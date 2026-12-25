@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\x5cu0061b: .5, $_: +5.}")

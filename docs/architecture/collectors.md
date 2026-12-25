@@ -235,6 +235,27 @@ or `run:`s a catalogued agent CLI (`claude -p`, `codex exec`, `gemini -p`,
 framework detected (dependency **and** import both present = `declared`;
 only one = `inferred`).
 
+## Parser differentials
+
+Where our readers and the tools' own readers can disagree about the same
+file, and which way we lean. Leaning "reads more" is safe: the census may
+show a setting the tool ignores, never miss one the tool uses.
+
+| Input | Tools | Muster |
+|---|---|---|
+| repeated JSON or YAML key | Node, Python and Go keep the last value; yaml.v3 into a map and some YAML tools refuse | keeps every value; `Get` gives the last; `All` and `Ambiguous` give all; note `duplicate-key`; analysis takes the riskiest |
+| JSONC (VS Code, Zed) | comments and trailing commas only | read with the JSON5 reader, which also takes single quotes, bare keys and hex: reads more |
+| byte order mark at the start | `JSON.parse` in Node fails on it unless the tool strips it | stripped; note `bom`: reads more |
+| invalid UTF-8 | Node replaces it with U+FFFD; Python fails | replaced with U+FFFD; note `invalid-utf8` with the first position |
+| YAML `on`, `yes`, `off` | YAML 1.1 readers (PyYAML) read them as booleans, also as keys; GitHub Actions and yaml.v3 read strings | strings (YAML 1.2); a workflow's `on:` key is the string `on` |
+| YAML merge key `<<` | not in YAML 1.2; some tools keep `<<` as a key or refuse | applied (keys the map sets win); note `merge-key`: reads more |
+| YAML anchors and aliases | expanded by most readers | expanded under the alias and node limits; a self-referencing alias is refused (`cycle`) |
+| second YAML document | most tools read the first | first read; note `more-documents` |
+| `.env` | dotenv libraries differ on `#` inside values, escapes in single quotes and `${VAR}` expansion | `#` starts a comment only after a space or tab; single quotes literal; no expansion (a `${VAR}` is kept as text and read as a reference) |
+| CSV with a stray quote | some tools guess | refused (`MS-900`) rather than guess where a field ends |
+| front matter closed by `...`, or a fence with trailing spaces | some readers want exactly `---` | accepted |
+| a number longer than 1 MiB | parsed to a float | its text is cut; note `cut` |
+
 ## Fixtures needed (each from a real install, values replaced)
 
 | Collector | Fixtures |

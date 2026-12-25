@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("KEY=value\x0aexport OTHER=\x22two\x0alines\x22\x0a# comment\x0aBAD LINE\x0a")

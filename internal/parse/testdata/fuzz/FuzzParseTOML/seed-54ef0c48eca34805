@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("account,team\x0aada,ops\x0abo,\x22dev, qa\x22,extra\x0a")

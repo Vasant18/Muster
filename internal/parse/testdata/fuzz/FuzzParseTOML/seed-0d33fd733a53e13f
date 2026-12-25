@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[[t]]\x0ax = 1\x0a[[t]]\x0ax = 2\x0a")

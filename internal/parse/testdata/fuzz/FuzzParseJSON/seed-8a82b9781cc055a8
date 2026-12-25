@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\x22mcpServers\x22: {\x22demo\x22: {\x22command\x22: \x22npx\x22, \x22args\x22: [\x22-y\x22, \x22made-up-server\x22]}}}")

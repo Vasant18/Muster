@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("on:\x0a  push:\x0a    branches: [main]\x0ajobs:\x0a  build:\x0a    runs-on: ubuntu-latest\x0a    steps:\x0a      - uses: actions/checkout@v4\x0a")

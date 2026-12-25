@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("a0: &a0 [x, x, x, x, x, x, x, x, x]\x0aa1: &a1 [*a0, *a0, *a0, *a0, *a0, *a0, *a0, *a0, *a0]\x0aa2: [*a1, *a1, *a1, *a1, *a1, *a1, *a1, *a1, *a1]\x0a")

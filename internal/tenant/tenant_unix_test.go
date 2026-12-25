@@ -3,6 +3,7 @@
 package tenant
 
 import (
+	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -24,5 +25,18 @@ func TestTenantFIFORefused(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("reading a FIFO hung")
+	}
+}
+
+func TestTenantHardLinkRefused(t *testing.T) {
+	h, dir := home(t)
+	a := create(t, h, "acme")
+	create(t, h, "other")
+	src := filepath.Join(dir, "tenants", "other", "keys", "collection.key")
+	if err := os.Link(src, filepath.Join(dir, "tenants", "acme", "owners.csv")); err != nil {
+		t.Skip(err)
+	}
+	if _, err := a.ReadFile("owners.csv", 1<<20); reasonOf(err) != ReasonHardLink {
+		t.Errorf("another tenant's key linked in: %v", err)
 	}
 }

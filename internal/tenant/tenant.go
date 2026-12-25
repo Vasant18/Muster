@@ -44,6 +44,7 @@ const (
 	ReasonBadName      = "bad-name"
 	ReasonUnkeyedNotes = "unkeyed-fingerprints"
 	ReasonRotatedKey   = "rotated-key"
+	ReasonHardLink     = "hard-link"
 )
 
 var (

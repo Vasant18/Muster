@@ -73,6 +73,10 @@ func readConfined(r *os.Root, name string, max int64) ([]byte, error) {
 	if err := private(lfi); err != nil {
 		return nil, err
 	}
+	// A second name could be another tenant's file linked in.
+	if hardLinked(lfi) {
+		return nil, refused(ReasonHardLink)
+	}
 	if lfi.Size() > max {
 		return nil, refused(ReasonTooLarge)
 	}

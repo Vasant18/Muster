@@ -1,0 +1,214 @@
+package analysis
+
+import (
+	"strings"
+
+	"github.com/Vasant18/muster/internal/model"
+)
+
+// modeEntry is one Agent.Modes key, split into its parts.
+type modeEntry struct {
+	key   string
+	scope model.Scope
+	name  string
+	ctx   model.ID
+	val   string
+}
+
+func parseModeKey(k string) (model.Scope, string, model.ID) {
+	var ctx model.ID
+	if i := strings.LastIndexByte(k, '@'); i >= 0 {
+		ctx, k = model.ID(k[i+1:]), k[:i]
+	}
+	if s, rest, ok := strings.Cut(k, "."); ok && scopeRank(model.Scope(s)) > 0 {
+		return model.Scope(s), rest, ctx
+	}
+	return model.ScopeUser, k, ctx
+}
+
+// scopeRank is the precedence of a settings scope: managed wins.
+func scopeRank(s model.Scope) int {
+	switch s {
+	case model.ScopeManaged:
+		return 5
+	case model.ScopeFlag:
+		return 4
+	case model.ScopeLocal:
+		return 3
+	case model.ScopeProject:
+		return 2
+	case model.ScopeUser:
+		return 1
+	}
+	return 0
+}
+
+// modes lists the agent's entries with the given name that apply to the
+// context (c may be nil for agent-wide settings).
+func modes(a *model.Agent, c *model.Context, name string) []modeEntry {
+	if a == nil {
+		return nil
+	}
+	var out []modeEntry
+	for k, v := range a.Modes {
+		s, n, ctx := parseModeKey(k)
+		if n != name || (ctx != "" && (c == nil || ctx != c.ID)) {
+			continue
+		}
+		out = append(out, modeEntry{key: k, scope: s, name: n, ctx: ctx, val: strings.TrimSpace(v.Raw())})
+	}
+	return out
+}
+
+// pick returns the entry that wins: the highest scope, then a
+// context-specific key, then the looser value.
+func pick(es []modeEntry) (modeEntry, bool) {
+	var best modeEntry
+	found := false
+	for _, e := range es {
+		if !found || better(e, best) {
+			best, found = e, true
+		}
+	}
+	return best, found
+}
+
+func better(e, best modeEntry) bool {
+	if r1, r2 := scopeRank(e.scope), scopeRank(best.scope); r1 != r2 {
+		return r1 > r2
+	}
+	if (e.ctx != "") != (best.ctx != "") {
+		return e.ctx != ""
+	}
+	if e.val != best.val {
+		return looserMode(e.name, e.val, best.val)
+	}
+	return e.key < best.key
+}
+
+// mode resolves one setting for a context.
+func mode(a *model.Agent, c *model.Context, name string) (modeEntry, bool) {
+	return pick(modes(a, c, name))
+}
+
+func truthy(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true", "1", "yes", "on", "disable", "disabled":
+		return true
+	}
+	return false
+}
+
+// norm folds a mode value for comparison.
+func norm(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
+
+// permissionMode resolves the effective permission mode and lists the
+// loosening values that were set but are not applied (project and local
+// bypass or auto, or bypass disabled by managed settings).
+func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, attempted []modeEntry) {
+	disabled := false
+	for _, e := range modes(a, c, model.ModeDisableBypass) {
+		if e.scope == model.ScopeManaged && truthy(e.val) {
+			disabled = true
+		}
+	}
+	var keep []modeEntry
+	for _, e := range modes(a, c, model.ModePermission) {
+		v := norm(e.val)
+		ignored := (v == "bypasspermissions" || v == "auto") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
+		if v == "bypasspermissions" && disabled {
+			ignored = true
+		}
+		if ignored {
+			attempted = append(attempted, e)
+			continue
+		}
+		keep = append(keep, e)
+	}
+	eff, ok = pick(keep)
+	return eff, ok, attempted
+}
+
+// Looseness orders (MS-110 and merging); a higher rank is looser.
+var modeOrder = map[string][]string{
+	model.ModePermission: {"plan", "default", "acceptedits", "dontask", "auto_edit", "auto", "yolo", "bypasspermissions"},
+	model.ModeApproval:   {"untrusted", "on-request", "on-failure", "never"},
+	model.ModeSandbox:    {"read-only", "workspace-write", "danger-full-access"},
+}
+
+// modeRank returns the looseness rank of a value, or -1 when unknown.
+func modeRank(name, v string) int {
+	o, ok := modeOrder[name]
+	if !ok {
+		if truthy(v) {
+			return 1
+		}
+		return 0
+	}
+	for i, x := range o {
+		if x == norm(v) {
+			return i
+		}
+	}
+	return -1
+}
+
+// looserMode reports whether a is looser than b for the named setting. An
+// unknown value counts as looser than a known one (riskier reading).
+func looserMode(name, a, b string) bool {
+	ra, rb := modeRank(name, a), modeRank(name, b)
+	if ra == -1 && rb != -1 {
+		return true
+	}
+	if ra != rb {
+		return ra > rb
+	}
+	return a > b
+}
+
+// permissive is the permission-mode family of a value. Loosening values are
+// read without case; restricting values must be spelled exactly, because a
+// product falls back to its default for a value it does not know.
+func permissive(v string) string {
+	switch norm(v) {
+	case "bypasspermissions":
+		return "bypass"
+	case "yolo":
+		return "yolo"
+	case "auto":
+		return "auto"
+	case "acceptedits":
+		return "acceptEdits"
+	case "auto_edit":
+		return "auto_edit"
+	}
+	switch strings.TrimSpace(v) {
+	case "plan":
+		return "plan"
+	case "dontAsk":
+		return "dontAsk"
+	}
+	return "default"
+}
+
+// codexSandboxRank orders Codex sandbox settings including network access.
+func codexSandboxRank(a *model.Agent, c *model.Context) (int, string) {
+	sb, ok := mode(a, c, model.ModeSandbox)
+	v := "workspace-write"
+	if ok {
+		v = norm(sb.val)
+	}
+	net, _ := mode(a, c, model.ModeNetwork)
+	switch v {
+	case "read-only":
+		return 0, v
+	case "workspace-write":
+		if truthy(net.val) {
+			return 2, "workspace-write with network"
+		}
+		return 1, v
+	case "danger-full-access":
+		return 3, v
+	}
+	return 3, v
+}

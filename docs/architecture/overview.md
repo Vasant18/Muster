@@ -76,6 +76,7 @@ internal/export            AgentShield plan, VEIL seed policy (return bytes)
 internal/sim               world generator (writes through an FS interface)
 internal/eval              metrics against ground truth
 internal/archtest          the import-rule tests
+internal/testkit/...       helpers imported only by tests (schemacheck: JSON Schema subset)
 scripts/                   collect-unix.sh, collect-windows.ps1 (partly generated), the twin test
 ```
 
@@ -87,7 +88,7 @@ Rules (enforced by `internal/archtest`, see [decisions.md](decisions.md)):
    with synthetic input.
 3. **One way down**: `cmd` → edge → core → base. A base package (`model`,
    `safeout`, `catalog`, `clock`) imports no other `internal/` package except
-   `catalog` → `model`. Cycles are impossible by this order; the test also
+   `catalog` → `model` and `safeout` → `model` (it takes a `model.Text`). Cycles are impossible by this order; the test also
    checks the order explicitly.
 4. **Renderers escape**: `report` and `export` write evidence only through
    `safeout`. `model.Text` (the type of every evidence string) has no `String`

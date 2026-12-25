@@ -34,13 +34,14 @@ lives.
 
 1. `go vet ./...` and `staticcheck` when installed (not a dependency).
 2. `go test ./...` including the `archtest` package.
-3. `go test -run 'Secret|Hostile|NoExec|NoNet|Twins' ./...` again, verbose, so
-   the safety tests are visible in the log.
+3. `go test -run 'Secret|Hostile|NoExec|NoNet|Twins|Planted|Raw|Neutralise|Formula' ./...`
+   again, verbose, so the safety tests are visible in the log.
 4. Each fuzz target for 30 seconds (`-fuzztime 30s`), with the committed
    corpus in `testdata/fuzz/`.
 5. `go mod verify`.
 6. `gofmt -l` is empty.
-7. The repo audit script for the personal identity and wording rules.
+7. The repo audit script for the personal identity and wording rules (path in
+   `MUSTER_AUDIT`; the step says so when it is not set).
 
 ## Fuzz targets
 
@@ -50,25 +51,39 @@ lives.
 | `FuzzRedactLine` | a line | output contains no match of any token shape (other than placeholders); idempotent |
 | `FuzzRedactTwins` (short corpus, needs `sh`) | a line | Go and `sh` outputs equal (in `scripts/`) |
 | `FuzzBundleRead` | tar.gz bytes | accept or exit-3 refusal; never reads past the limits |
-| `FuzzSafeoutHTML`, `FuzzSafeoutMD`, `FuzzSafeoutTerm` | a string | output has no `<`, no control characters, no unescaped Markdown block start |
+| `FuzzSafeoutHTML`, `FuzzSafeoutMD`, `FuzzSafeoutTerm`, `FuzzSafeoutCSV`, `FuzzSafeoutShell` | a string | output has no `<`, no invisible or control characters, no unescaped Markdown punctuation or block start, no formula start, no unsafe shell word; terminal and TOML escaping undo exactly |
 | `FuzzCollect<Tool>` | a fixture with mutated values | records and notes; never a panic; no input bytes outside escaped `Text` |
 
 ## What the import-graph test checks
 
-`internal/archtest` walks the import graph with `go/build.Import`, recursively
-from `./cmd/muster` (no process start, so the test itself needs no
-`os/exec`), then asserts:
+`internal/archtest` walks the import graph from `./cmd/muster` for darwin,
+linux and windows (cgo off). It reads packages with `go/build.ImportDir` and
+finds their directories itself (the module, `GOROOT/src` and its vendor tree,
+the module cache for a `go.mod` requirement), so it never starts the go
+command or any other process. All of it lives in `_test.go` files. It asserts:
 
 - the graph of `./cmd/muster` contains none of `os/exec`, `net`, `net/http`,
-  `net/rpc`, `crypto/tls`, `plugin`, `syscall/js`, `unsafe` (outside the
-  standard library);
-- only `cmd/muster`, `internal/walk`, `internal/bundle`, `internal/tenant` and
-  `internal/store` import `os`, `io/fs` writers or `path/filepath`
-  (`internal/sim` writes through an FS interface it is handed);
-- `report` and `export` do not call `model.Text.Raw` (checked with `go/ast`);
-- the layer order in [overview.md](overview.md#packages-and-import-rules);
+  `net/rpc`, `net/smtp`, `crypto/tls`, `plugin`, `syscall/js`, no package
+  outside the standard library that imports `unsafe`, and no test-only
+  package; no package of the module imports any of these directly either;
+- only `cmd/muster`, `internal/walk`, `internal/bundle`, `internal/tenant`,
+  `internal/store` (and the `scripts/` tooling) import `os`, `os/...`,
+  `path/filepath` or `syscall` (`io/fs` interfaces are allowed anywhere:
+  `internal/sim` writes through an FS it is handed);
+- `report` and `export` do not call a method named `Raw` (checked with
+  `go/ast`, without types, so any `Raw()` there is refused);
+- nothing outside `internal/clock` uses `time.Now`, `time.Since` or
+  `time.Until`;
+- a method `Collect` in `internal/collect/...` returns `collect.Result` and
+  nothing else;
+- the layer order in [overview.md](overview.md#packages-and-import-rules),
+  and every package is in the layer table (a new package must be placed);
+- `internal/testkit/...` is imported only by tests;
 - `_test.go` files that import `os/exec` exist only in `internal/redact` and
   `scripts/`.
+
+`TestPlantedViolationsAreCaught` runs the same rules on a small module in
+`internal/archtest/testdata/planted` that breaks each rule once.
 
 ## Secrets in this repository
 

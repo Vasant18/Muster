@@ -1,0 +1,71 @@
+{
+  "records": [
+    {
+      "id": "agt_d820a4436ead",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_5ed4fd95c565",
+          "path": "/home/alice/.claude-code/settings.json",
+          "line": 1,
+          "pointer": "/"
+        }
+      ],
+      "name": "claude-code",
+      "agent_kind": "coding-agent",
+      "tool": "claude-code",
+      "host": "hst_84d9f4de7304",
+      "os_user": "alice",
+      "modes": {
+        "mcp_state@ctx_0e08c1c942a8": "known"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_0e08c1c942a8"
+      ]
+    },
+    {
+      "id": "ctx_0e08c1c942a8",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_5ed4fd95c565",
+          "path": "/home/alice/.claude-code/settings.json",
+          "line": 1,
+          "pointer": "/"
+        }
+      ],
+      "agent": "agt_d820a4436ead",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    }
+  ],
+  "registry_loaded": true,
+  "stale": [
+    {
+      "Subject": "agt_0fb39a0f1165",
+      "Name": "old-bot",
+      "Evidence": {
+        "source": "src_513a8bc8e043",
+        "path": "registry.csv",
+        "line": 4,
+        "pointer": "/old-bot"
+      },
+      "Days": 120
+    }
+  ]
+}

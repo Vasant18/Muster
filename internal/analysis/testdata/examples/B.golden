@@ -1,0 +1,3 @@
+context : P yes, U yes, X yes -> trifecta
+MS-001 high 30 open: trifecta, high: P yes: Read (read-private-data, autonomous), gmail (read-private-data, ask); U yes: WebFetch (ingest-untrusted, ask), fetch (ingest-untrusted, ask), gmail (ingest-untrusted, ask); X yes: Bash (execute-code, ask, network open), WebFetch (communicate-out, ask), fetch (communicate-out, ask), gmail (communicate-out, ask). Every outbound capability asks first
+score 30

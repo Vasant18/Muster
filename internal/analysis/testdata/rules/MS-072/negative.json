@@ -1,0 +1,37 @@
+{
+  "records": [
+    {
+      "id": "agt_2e2886fa14bd",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_5774a8868152",
+          "path": ".github/workflows/agent.yml",
+          "line": 1,
+          "pointer": "/"
+        }
+      ],
+      "name": "claude-code-action",
+      "agent_kind": "ci-agent",
+      "tool": "claude-code-action",
+      "host": "hst_84d9f4de7304",
+      "modes": {
+        "ci_input.allowed_non_write_users": "alice,bob",
+        "ci_permissions": "read-all",
+        "ci_triggers": "issue_comment",
+        "ci_uses": "anthropics/claude-code-action@0123456789abcdef0123456789abcdef01234567"
+      },
+      "registry": "not-compared"
+    }
+  ],
+  "authors": [
+    {
+      "Email": "alice@example.com",
+      "Files": [
+        ".github/workflows/agent.yml"
+      ]
+    }
+  ]
+}

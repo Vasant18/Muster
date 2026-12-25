@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\x22bad\x22: \x22\xff\xfe\x22}")

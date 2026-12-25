@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[mcp_servers.demo]\x0acommand = \x22npx\x22\x0aargs = [\x22-y\x22, \x22made-up-server\x22]\x0aenv = { MODE = \x22x\x22 }\x0a")

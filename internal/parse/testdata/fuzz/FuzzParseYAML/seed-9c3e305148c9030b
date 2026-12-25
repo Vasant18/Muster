@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("base: &b {x: 1}\x0ause:\x0a  <<: [*b, {y: 2}]\x0a  x: 3\x0a")

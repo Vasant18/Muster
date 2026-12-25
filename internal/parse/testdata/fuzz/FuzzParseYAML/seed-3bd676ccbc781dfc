@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("a: yes\x0ab: 0o17\x0ac: .inf\x0ad: ~\x0a---\x0asecond: doc\x0a")

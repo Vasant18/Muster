@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("// c\x0a{unquoted: 'single', trailing: [1, 2,], hex: 0xFF, inf: -Infinity, nan: NaN,}")

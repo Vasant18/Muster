@@ -1,0 +1,57 @@
+{
+  "schema": "muster.roles/1.0",
+  "version": "1",
+  "roles": [
+    {
+      "name": "developer-assistant",
+      "all": [
+        "execute-code"
+      ],
+      "note": "runs code"
+    },
+    {
+      "name": "data-operator",
+      "all": [
+        "read-private-data",
+        "write-data"
+      ],
+      "note": "reads and changes private data"
+    },
+    {
+      "name": "messenger",
+      "all": [
+        "read-private-data",
+        "communicate-out"
+      ],
+      "note": "reads private data and sends messages"
+    },
+    {
+      "name": "researcher",
+      "all": [
+        "ingest-untrusted"
+      ],
+      "none": [
+        "read-private-data",
+        "write-data"
+      ],
+      "note": "reads the web, holds no private data"
+    },
+    {
+      "name": "reader",
+      "all": [
+        "read-private-data"
+      ],
+      "none": [
+        "communicate-out",
+        "write-data",
+        "execute-code"
+      ],
+      "note": "reads only"
+    },
+    {
+      "name": "assistant",
+      "all": [],
+      "note": "anything else"
+    }
+  ]
+}

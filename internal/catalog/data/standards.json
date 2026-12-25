@@ -1,0 +1,238 @@
+{
+  "schema": "muster.standards/1.0",
+  "version": "1",
+  "rules": {
+    "MS-001": {
+      "owasp_agentic": [
+        "ASI01",
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0051",
+        "AML.T0086"
+      ]
+    },
+    "MS-002": {
+      "owasp_agentic": [
+        "ASI01",
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0051",
+        "AML.T0086"
+      ]
+    },
+    "MS-010": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
+    "MS-011": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
+    "MS-012": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
+    "MS-020": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
+      ]
+    },
+    "MS-021": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
+      ]
+    },
+    "MS-022": {
+      "owasp_agentic": [
+        "ASI03",
+        "ASI07"
+      ]
+    },
+    "MS-023": {
+      "owasp_agentic": [
+        "ASI03",
+        "ASI07"
+      ]
+    },
+    "MS-024": {
+      "owasp_agentic": [
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
+    "MS-030": {
+      "owasp_agentic": [
+        "ASI02",
+        "ASI03"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
+    "MS-031": {
+      "owasp_agentic": [
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
+    "MS-032": {
+      "owasp_agentic": [
+        "ASI02"
+      ]
+    },
+    "MS-033": {
+      "owasp_agentic": [
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
+    "MS-040": {
+      "owasp_agentic": [
+        "ASI10"
+      ],
+      "owasp_mcp": [
+        "MCP09"
+      ]
+    },
+    "MS-041": {
+      "owasp_agentic": [
+        "ASI10"
+      ],
+      "owasp_mcp": [
+        "MCP09"
+      ]
+    },
+    "MS-042": {
+      "owasp_agentic": [
+        "ASI10"
+      ],
+      "owasp_mcp": [
+        "MCP09"
+      ]
+    },
+    "MS-050": {
+      "owasp_agentic": [
+        "ASI05"
+      ]
+    },
+    "MS-051": {
+      "owasp_agentic": [
+        "ASI05"
+      ]
+    },
+    "MS-060": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
+      ]
+    },
+    "MS-061": {
+      "owasp_agentic": [
+        "ASI04",
+        "ASI06"
+      ],
+      "mitre_atlas": [
+        "AML.T0080"
+      ]
+    },
+    "MS-062": {
+      "owasp_agentic": [
+        "ASI01"
+      ],
+      "mitre_atlas": [
+        "AML.T0051"
+      ]
+    },
+    "MS-070": {
+      "owasp_agentic": [
+        "ASI01",
+        "ASI03"
+      ],
+      "mitre_atlas": [
+        "AML.T0051"
+      ]
+    },
+    "MS-071": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
+    "MS-072": {
+      "owasp_agentic": [
+        "ASI01",
+        "ASI03"
+      ],
+      "mitre_atlas": [
+        "AML.T0051"
+      ]
+    },
+    "MS-073": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
+      ]
+    },
+    "MS-090": {
+      "owasp_agentic": [
+        "ASI03",
+        "ASI10"
+      ]
+    },
+    "MS-091": {
+      "owasp_agentic": [
+        "ASI03",
+        "ASI10"
+      ]
+    },
+    "MS-100": {
+      "owasp_agentic": [
+        "ASI10"
+      ]
+    },
+    "MS-110": {
+      "owasp_agentic": [
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
+    "MS-111": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0110"
+      ]
+    },
+    "MS-112": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
+      ]
+    }
+  }
+}

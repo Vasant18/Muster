@@ -235,3 +235,17 @@ servers with their capability classes, extra AI domains, extra agent
 actions, extra skill sources on the allow list. Local entries win over
 built-in ones with the same key; every override is listed in the report's
 "configuration" section.
+
+## Built-in data files
+
+Embedded from `internal/catalog/data/` and checked when they load (unknown
+fields refused, schema major 1 only):
+
+| File | Schema | Shape |
+|---|---|---|
+| `catalog.json` | `muster.catalog/1.x` | [formats/catalog.schema.json](formats/catalog.schema.json); a match value may name one server only, and a server's `per_tool` classes must be among its `classes` |
+| `standards.json` | `muster.standards/1.x` | `rules`: rule ID → `owasp_agentic`, `owasp_mcp`, `mitre_atlas` label lists |
+| `roles.json` | `muster.roles/1.x` | `roles`: ordered list of `name`, `all` (classes that must be present), `none` (classes that must be absent); the first match wins and the last role matches everything; names are shell-safe words |
+
+Token shapes and key names (Redaction) and `allowlist.json` (collection) are
+added by the parts that own them.

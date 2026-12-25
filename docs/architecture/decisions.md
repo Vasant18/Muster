@@ -139,7 +139,7 @@ external tool) and fails when a rule is broken:
 | no package compiled into the binary imports `os/exec`, `plugin`, `net/http`, `net/rpc`, `net/smtp`, `crypto/tls`, `net`, `syscall/js` | all non-test |
 | only these may import `os`, `io/fs` for real files, or `syscall` | `cmd/muster`, `internal/walk`, `internal/bundle`, `internal/tenant`, `internal/store` |
 | no import of `os` at all | `model`, `safeout`, `parse`, `redact`, `collect/...`, `repo`, `catalog`, `analysis`, `census`, `report`, `export`, `sim` (it writes through an interface), `eval` |
-| `report` and `export` import `safeout` and may not call `fmt.Fprint*` on evidence without it | checked by a lint test that rejects `%s`/`%v` on `model.Text` values |
+| `report` and `export` import `safeout` and may not call `Text.Raw` | checked by an AST test; `fmt` cannot leak a `model.Text` either, because its `Format` method prints only `model.Text(len=N)` for every verb |
 | `model` imports nothing from `internal/` | — |
 
 **Refinement of the brief.** The brief said nothing imports `os/exec`

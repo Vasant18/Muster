@@ -56,13 +56,17 @@ compares the whole file.
 
 | Format | Function | What it does |
 |---|---|---|
-| terminal | `safeout.Term` | C0 and C1 controls, DEL, bidi and zero-width characters become `\xNN` / `\u{NNNN}`; output is single-line unless the caller allows newlines |
-| Markdown | `safeout.MD` | escapes `\ \` * _ { } [ ] ( ) # + - . ! | < > ~`; line starts that would open a block are escaped; newlines become spaces in table cells; evidence goes in inline code with a fence longer than any backtick run in it |
-| HTML | `safeout.HTML` | `html.EscapeString` plus controls as in terminal; attributes are never built from evidence except `title`, also escaped |
-| CSV | `safeout.CSV` | `encoding/csv` quoting; a cell starting with `= + - @`, tab or CR gets a leading `'` |
-| shell (plan) | `safeout.ShellWord` | only `[A-Za-z0-9._@:/=-]`, else the item is left out with a comment `# skipped: name has characters outside the safe set` |
-| shell comment | `safeout.ShellComment` | the terminal rules plus newline → space; never starts a line, always after `# ` |
-| TOML (seed) | `safeout.TOMLString` | basic string with `\uNNNN` for every non-printing character |
+| terminal | `safeout.Term`, `TermLines` | `\` doubled; every rune a reader cannot see or that reorders text becomes `\xNN` (ASCII and invalid UTF-8 bytes) or `\u{NNNN}`: C0 and C1 controls, DEL, bidi, zero-width, tag characters, non-ASCII spaces and separators, unassigned and private-use code points, variation selectors and other default-ignorable runes (Hangul fillers). The escaping can be undone exactly. `Term` is single-line; `TermLines` keeps `\n` (never `\r`) |
+| Markdown | `safeout.MD` | one line (line breaks become spaces), invisible runes escaped as in `Term`, then every ASCII punctuation character backslash-escaped: emphasis, links, HTML, entities (`&`), autolinks (`: . @`), tables, math (`$`) and every block start are inert; a leading space is written `&#32;` so no indented code block. Renders exactly as the `Term` form |
+| Markdown code | `safeout.MDCode`, `MDCodeCell`, `MDFence` | inline code with a backtick fence longer than any run in the text, padded by one space; `MDCodeCell` also writes `\|` (GFM splits cells on `\|` even inside code); `MDFence` is a fenced block for multi-line evidence |
+| HTML | `safeout.HTML`, `HTMLLines`, `Attr` | the `Term` rules, then `html.EscapeString` (`< > & ' "`); for text and quoted attribute values only; attributes are never built from evidence except `title` |
+| CSV | `safeout.CSV`, `CSVLine` | one line with invisible runes escaped; a cell whose first non-blank character is `= + - @`, tab or CR gets a leading `'`; `encoding/csv` quotes |
+| shell (plan) | `safeout.ShellWord` | 1 to 256 of `[A-Za-z0-9._@:/=-]`, not starting with `-` (a flag); else the item is left out with a comment `# skipped: name has characters outside the safe set` |
+| shell comment | `safeout.ShellComment` | the terminal rules plus line breaks → space; never starts a line, always after `# ` |
+| TOML (seed) | `safeout.TOMLString` | quoted basic string; `"` and `\` escaped; every invisible rune `\uNNNN` or `\UNNNNNNNN`; invalid UTF-8 `\uFFFD` |
+
+Every function takes a `model.Text`; a renderer with a plain string wraps it
+in `model.T` first.
 
 `safeout` is the only package allowed to turn `model.Text` into a Go `string`
 (`Text.Raw()` is forbidden in `report` and `export`, checked by

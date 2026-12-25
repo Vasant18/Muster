@@ -1,0 +1,295 @@
+package tenant
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Vasant18/muster/internal/clock"
+	"github.com/Vasant18/muster/internal/model"
+)
+
+var clk = clock.Fixed{T: time.Date(2027, 1, 8, 9, 12, 44, 0, time.UTC)}
+
+func home(t *testing.T) (*Home, string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "home")
+	h, err := OpenHome(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.Close() })
+	return h, dir
+}
+
+func create(t *testing.T, h *Home, slug string) *Tenant {
+	t.Helper()
+	tn, err := h.Create(slug, "Acme \"Ltd\"\n", clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tn.Close() })
+	return tn
+}
+
+func reasonOf(err error) string {
+	var re *RefusedError
+	if errors.As(err, &re) {
+		return re.Reason
+	}
+	return ""
+}
+
+func TestTenantInitLayoutAndModes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Unix modes")
+	}
+	h, dir := home(t)
+	tn := create(t, h, "acme")
+	want := map[string]fs.FileMode{
+		"":                    0o700,
+		"keys":                0o700,
+		"bundles":             0o700,
+		"repos":               0o700,
+		"snapshots":           0o700,
+		"reports":             0o700,
+		"keys/collection.key": 0o600,
+		"tenant.toml":         0o600,
+	}
+	for name, mode := range want {
+		fi, err := os.Lstat(filepath.Join(dir, "tenants", "acme", name))
+		if err != nil || fi.Mode().Perm() != mode {
+			t.Errorf("%q: %v, %v; want %v", name, fi.Mode(), err, mode)
+		}
+	}
+	if fi, _ := os.Lstat(dir); fi.Mode().Perm() != 0o700 {
+		t.Errorf("home mode %v", fi.Mode())
+	}
+	key, err := tn.Key()
+	if err != nil || len(key) != 32 {
+		t.Fatalf("key: %v", err)
+	}
+	if id := KeyID(key); len(id) != 16 || strings.Trim(id, "0123456789abcdef") != "" {
+		t.Errorf("key id %q", id)
+	}
+	toml, _ := tn.ReadFile("tenant.toml", 1<<20)
+	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.0"`) {
+		t.Errorf("tenant.toml:\n%s", toml)
+	}
+	if _, err := h.Create("acme", "again", clk); !errors.Is(err, ErrExists) {
+		t.Errorf("second create: %v", err)
+	}
+	if got, _ := h.List(); len(got) != 1 || got[0] != "acme" {
+		t.Errorf("list %v", got)
+	}
+	again, err := h.Open("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Close()
+}
+
+func TestLooseModesRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Unix modes")
+	}
+	h, dir := home(t)
+	create(t, h, "acme")
+	tdir := filepath.Join(dir, "tenants", "acme")
+	for name, loose := range map[string]fs.FileMode{
+		"":                    0o750,
+		"keys":                0o705,
+		"keys/collection.key": 0o640,
+		"snapshots":           0o770,
+	} {
+		p := filepath.Join(tdir, name)
+		fi, _ := os.Lstat(p)
+		os.Chmod(p, loose)
+		if _, err := h.Open("acme"); !errors.Is(err, ErrLooseMode) {
+			t.Errorf("%q at %v: %v", name, loose, err)
+		}
+		os.Chmod(p, fi.Mode().Perm())
+	}
+	os.Chmod(filepath.Join(tdir, "tenant.toml"), 0o644)
+	tn, err := h.Open("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tn.Close()
+	if _, err := tn.ReadFile("tenant.toml", 1<<20); !errors.Is(err, ErrLooseMode) {
+		t.Errorf("loose tenant.toml: %v", err)
+	}
+	os.Chmod(dir, 0o770)
+	if _, err := OpenHome(dir); !errors.Is(err, ErrLooseMode) {
+		t.Errorf("group-writable home: %v", err)
+	}
+	os.Chmod(dir, 0o700)
+}
+
+func TestTenantPathEscapeRefused(t *testing.T) {
+	h, dir := home(t)
+	a := create(t, h, "acme")
+	create(t, h, "other")
+	other := filepath.Join(dir, "tenants", "other")
+
+	for _, name := range []string{"../other/tenant.toml", "/etc/passwd", "keys/../../other/tenant.toml", "a//b", "./tenant.toml", ""} {
+		if _, err := a.ReadFile(name, 1<<20); !errors.Is(err, ErrRefused) {
+			t.Errorf("ReadFile(%q) = %v", name, err)
+		}
+		if err := a.WriteFile(name, []byte("x")); !errors.Is(err, ErrRefused) {
+			t.Errorf("WriteFile(%q) = %v", name, err)
+		}
+	}
+	adir := filepath.Join(dir, "tenants", "acme")
+	os.Symlink(filepath.Join(other, "tenant.toml"), filepath.Join(adir, "owners.csv"))
+	os.Symlink("tenant.toml", filepath.Join(adir, "inside.toml"))
+	os.Symlink(filepath.Join(other, "keys"), filepath.Join(adir, "otherkeys"))
+	os.Symlink("keys", filepath.Join(adir, "keylink"))
+	for _, name := range []string{"owners.csv", "inside.toml", "otherkeys/collection.key", "keylink/collection.key"} {
+		if _, err := a.ReadFile(name, 1<<20); !errors.Is(err, ErrRefused) {
+			t.Errorf("ReadFile through link %q = %v", name, err)
+		}
+	}
+	if err := a.WriteFile("owners.csv", []byte("x")); reasonOf(err) != ReasonLink {
+		t.Errorf("WriteFile over a link = %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(other, "tenant.toml")); string(b) == "x" {
+		t.Error("write went through a link into another tenant")
+	}
+	if _, err := h.Open("../acme"); reasonOf(err) != ReasonBadSlug {
+		t.Errorf("bad slug: %v", err)
+	}
+	// A tenant directory replaced by a link to another tenant.
+	os.Rename(adir, adir+"-moved")
+	os.Symlink(other, adir)
+	if _, err := h.Open("acme"); reasonOf(err) != ReasonLink {
+		t.Errorf("tenant dir is a link: %v", err)
+	}
+}
+
+func TestWrongTenantBundleRefused(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	b := create(t, h, "other")
+	keyA, _ := a.Key()
+	keyB, _ := b.Key()
+
+	if _, err := a.AcceptBundle("other", KeyID(keyB)); reasonOf(err) != ReasonWrongTenant {
+		t.Errorf("bundle of another tenant: %v", err)
+	}
+	if _, err := a.AcceptBundle("acme", KeyID(keyB)); reasonOf(err) != ReasonUnknownKey {
+		t.Errorf("another tenant's key: %v", err)
+	}
+	acc, err := a.AcceptBundle("acme", KeyID(keyA))
+	if err != nil || string(acc.Key) != string(keyA) || acc.Note != nil {
+		t.Errorf("own key: %v", err)
+	}
+	acc, err = a.AcceptBundle("acme", "none")
+	if err != nil || acc.Key != nil || acc.Note == nil || acc.Note.Reason != ReasonUnkeyedNotes {
+		t.Errorf("unkeyed: %+v, %v", acc, err)
+	}
+	host := model.HostID("acme", "loc")
+	name := "acme-alice-20270108T091244Z.muster.tgz"
+	sum := strings.Repeat("ab", 32)
+	if err := a.StoreBundle(host, "other-alice-20270108T091244Z.muster.tgz", []byte("x"), sum); reasonOf(err) != ReasonBadName {
+		t.Errorf("storing another tenant's bundle name: %v", err)
+	}
+	for _, bad := range []string{"../x.muster.tgz", "acme-a-20270108T091244Z.muster.tgz/x"} {
+		if err := a.StoreBundle(host, bad, []byte("x"), sum); reasonOf(err) != ReasonBadName {
+			t.Errorf("bad name %q: %v", bad, err)
+		}
+	}
+	if err := a.StoreBundle("hst_../../x", name, []byte("x"), sum); reasonOf(err) != ReasonBadName {
+		t.Errorf("bad host: %v", err)
+	}
+	if err := a.StoreBundle(host, name, []byte("x"), sum); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StoreBundle(host, name, []byte("y"), sum); !errors.Is(err, ErrExists) {
+		t.Errorf("second store: %v", err)
+	}
+	if m, _ := a.Mode("bundles/" + string(host) + "/" + name); runtime.GOOS != "windows" && m.Perm() != 0o400 {
+		t.Errorf("stored bundle mode %v", m)
+	}
+}
+
+func TestFingerprintsDifferAcrossTenants(t *testing.T) {
+	h, _ := home(t)
+	keyA, _ := create(t, h, "acme").Key()
+	keyB, _ := create(t, h, "other").Key()
+	if KeyID(keyA) == KeyID(keyB) || model.HostLocator(keyA, "m-1", false) == model.HostLocator(keyB, "m-1", false) {
+		t.Error("two tenants share a key or a fingerprint")
+	}
+}
+
+func TestRotateKey(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	old, _ := a.Key()
+	newID, err := a.RotateKey(clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, _ := a.Key()
+	if KeyID(cur) != newID || newID == KeyID(old) {
+		t.Errorf("rotation ids")
+	}
+	if ids, _ := a.OldKeyIDs(); len(ids) != 1 || ids[0] != KeyID(old) {
+		t.Errorf("old ids %v", ids)
+	}
+	acc, err := a.AcceptBundle("acme", KeyID(old))
+	if err != nil || string(acc.Key) != string(old) {
+		t.Errorf("bundle made with the old key: %v", err)
+	}
+	log, err := a.ReadFile("keys/rotations.log", 1<<20)
+	if err != nil || string(log) != "2027-01-08T09:12:44Z "+KeyID(old)+" "+newID+"\n" {
+		t.Errorf("rotation log %q, %v", log, err)
+	}
+	if m, _ := a.Mode("keys/collection.key." + KeyID(old)); runtime.GOOS != "windows" && m.Perm() != 0o400 {
+		t.Errorf("old key mode %v", m)
+	}
+	if _, err := h.Open("acme"); err != nil {
+		t.Errorf("reopen after rotation: %v", err)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	decode := func(_ []byte, v any) error {
+		*v.(*Settings) = Settings{Schema: "muster.tenant/1.0", Name: "Acme", Slug: "acme", Created: "2027-01-08T09:12:44Z"}
+		return nil
+	}
+	s, err := a.Settings(decode)
+	if err != nil || s.HostStaleDays != 30 || s.AcceptMaxDays != 365 {
+		t.Errorf("settings %+v, %v", s, err)
+	}
+	wrong := func(_ []byte, v any) error {
+		*v.(*Settings) = Settings{Schema: "muster.tenant/1.0", Slug: "other"}
+		return nil
+	}
+	if _, err := a.Settings(wrong); reasonOf(err) != ReasonWrongTenant {
+		t.Errorf("tenant.toml of another tenant: %v", err)
+	}
+	newer := func(_ []byte, v any) error {
+		*v.(*Settings) = Settings{Schema: "muster.tenant/2.0", Slug: "acme"}
+		return nil
+	}
+	if _, err := a.Settings(newer); !errors.Is(err, model.ErrNewerSchema) {
+		t.Errorf("newer schema: %v", err)
+	}
+}
+
+func TestHomeLinkRefused(t *testing.T) {
+	_, dir := home(t)
+	link := filepath.Join(t.TempDir(), "home-link")
+	os.Symlink(dir, link)
+	if _, err := OpenHome(link); reasonOf(err) != ReasonLink {
+		t.Errorf("home through a link: %v", err)
+	}
+}

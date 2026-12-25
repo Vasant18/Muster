@@ -261,6 +261,13 @@ it, then compares the open file with its `lstat` (`os.SameFile`); on Windows,
 where there is no `O_NOFOLLOW`, the comparison alone is used. Symlinks are
 recorded, never opened.
 
+`os.Root` keeps a path inside the root but still follows a link whose target
+stays inside it, even with `O_NOFOLLOW` on the final component. So every
+reader `lstat`s each path component through the root and refuses a link at
+any of them, opens with `O_NOFOLLOW|O_NONBLOCK` (a FIFO then opens without
+blocking), and requires the open handle to be the same regular file as the
+final `lstat`. A link swapped in between the two is refused as "changed".
+
 ## What runs where
 
 **Chosen.** Muster never needs network access and opens no listening port.

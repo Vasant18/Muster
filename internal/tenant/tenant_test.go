@@ -179,17 +179,17 @@ func TestWrongTenantBundleRefused(t *testing.T) {
 	keyA, _ := a.Key()
 	keyB, _ := b.Key()
 
-	if _, err := a.AcceptBundle("other", KeyID(keyB)); reasonOf(err) != ReasonWrongTenant {
+	if _, err := a.AcceptBundle("other", KeyID(keyB), clk.T); reasonOf(err) != ReasonWrongTenant {
 		t.Errorf("bundle of another tenant: %v", err)
 	}
-	if _, err := a.AcceptBundle("acme", KeyID(keyB)); reasonOf(err) != ReasonUnknownKey {
+	if _, err := a.AcceptBundle("acme", KeyID(keyB), clk.T); reasonOf(err) != ReasonUnknownKey {
 		t.Errorf("another tenant's key: %v", err)
 	}
-	acc, err := a.AcceptBundle("acme", KeyID(keyA))
+	acc, err := a.AcceptBundle("acme", KeyID(keyA), clk.T)
 	if err != nil || string(acc.Key) != string(keyA) || acc.Note != nil {
 		t.Errorf("own key: %v", err)
 	}
-	acc, err = a.AcceptBundle("acme", "none")
+	acc, err = a.AcceptBundle("acme", "none", clk.T)
 	if err != nil || acc.Key != nil || acc.Note == nil || acc.Note.Reason != ReasonUnkeyedNotes {
 		t.Errorf("unkeyed: %+v, %v", acc, err)
 	}
@@ -242,9 +242,12 @@ func TestRotateKey(t *testing.T) {
 	if ids, _ := a.OldKeyIDs(); len(ids) != 1 || ids[0] != KeyID(old) {
 		t.Errorf("old ids %v", ids)
 	}
-	acc, err := a.AcceptBundle("acme", KeyID(old))
+	acc, err := a.AcceptBundle("acme", KeyID(old), clk.T.Add(-time.Hour))
 	if err != nil || string(acc.Key) != string(old) {
-		t.Errorf("bundle made with the old key: %v", err)
+		t.Errorf("bundle made with the old key before the rotation: %v", err)
+	}
+	if _, err := a.AcceptBundle("acme", KeyID(old), clk.T.Add(time.Hour)); reasonOf(err) != ReasonRotatedKey {
+		t.Errorf("old key after the rotation: %v", err)
 	}
 	log, err := a.ReadFile("keys/rotations.log", 1<<20)
 	if err != nil || string(log) != "2027-01-08T09:12:44Z "+KeyID(old)+" "+newID+"\n" {

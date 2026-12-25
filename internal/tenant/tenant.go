@@ -43,6 +43,7 @@ const (
 	ReasonBadKey       = "bad-key"
 	ReasonBadName      = "bad-name"
 	ReasonUnkeyedNotes = "unkeyed-fingerprints"
+	ReasonRotatedKey   = "rotated-key"
 )
 
 var (
@@ -417,6 +418,29 @@ func (t *Tenant) RotateKey(clk clock.Clock) (string, error) {
 	return newID, nil
 }
 
+// rotatedAt returns when keyID was rotated out, from keys/rotations.log, or
+// the zero time when the log does not name it.
+func (t *Tenant) rotatedAt(keyID string) (time.Time, error) {
+	logged, err := t.ReadFile(rotationLog, settingsMax)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	for _, line := range strings.Split(string(logged), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && f[1] == keyID {
+			at, err := time.Parse(time.RFC3339, f[0])
+			if err != nil {
+				return time.Time{}, refused(ReasonBadKey)
+			}
+			return at, nil
+		}
+	}
+	return time.Time{}, nil
+}
+
 // Accepted is the outcome of checking a bundle's tenant and key id.
 type Accepted struct {
 	Key   []byte      // the key the bundle's fingerprints were made with; nil when unkeyed
@@ -424,11 +448,12 @@ type Accepted struct {
 	Note  *model.Note // set when the bundle is accepted with a remark
 }
 
-// AcceptBundle checks a bundle's manifest tenant and collection key id. A
-// bundle naming another tenant, or a key this tenant never had, is refused.
-// A bundle with no key id is accepted with a note: its fingerprints cannot
-// be compared with other hosts.
-func (t *Tenant) AcceptBundle(manifestTenant, keyID string) (Accepted, error) {
+// AcceptBundle checks a bundle's manifest tenant, collection key id and
+// collection time. A bundle naming another tenant, a key this tenant never
+// had, or a rotated-out key after its rotation, is refused. A bundle with no
+// key id is accepted with a note: its fingerprints cannot be compared with
+// other hosts.
+func (t *Tenant) AcceptBundle(manifestTenant, keyID string, collectedAt time.Time) (Accepted, error) {
 	if manifestTenant != t.Slug {
 		return Accepted{}, refused(ReasonWrongTenant)
 	}
@@ -449,6 +474,13 @@ func (t *Tenant) AcceptBundle(manifestTenant, keyID string) (Accepted, error) {
 	}
 	if !slices.Contains(old, keyID) {
 		return Accepted{}, refused(ReasonUnknownKey)
+	}
+	rotated, err := t.rotatedAt(keyID)
+	if err != nil {
+		return Accepted{}, err
+	}
+	if !rotated.IsZero() && collectedAt.After(rotated) {
+		return Accepted{}, refused(ReasonRotatedKey)
 	}
 	key, err = readKey(t.root, "keys/collection.key."+keyID)
 	if err != nil {

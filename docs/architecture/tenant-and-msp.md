@@ -14,6 +14,7 @@ $MUSTER_HOME/                          0700
       keys/                            0700
         collection.key                 0600  32 bytes; never printed, never in a bundle
         collection.key.<keyid>         0400  old keys after rotation, for old bundles
+        rotations.log                  0600  one line per rotation: time, old id, new id
       bundles/                         0700
         hst_5a1b9e0c7d21/
           acme-alice-mbp-20270108T091244Z.muster.tgz        0400
@@ -68,9 +69,10 @@ checks the member list.
 ## Key rotation
 
 `tenant rotate-key` writes a new key, renames the old one to
-`collection.key.<keyid>`, and records the rotation time in `tenant.toml`. New
-bundles must use the new key id after the rotation time; old bundles stay
-readable. The next diff shows each credential's fingerprint changing once with
+`collection.key.<keyid>` (mode 0400), and appends the rotation time with the
+old and new key ids to `keys/rotations.log` (mode 0600; `tenant.toml` has no
+field for it). A bundle collected after the rotation time with the old key id
+is refused; old bundles stay readable. The next diff shows each credential's fingerprint changing once with
 the note "collection key rotated".
 
 ## MSP routine (later release: `muster msp`)

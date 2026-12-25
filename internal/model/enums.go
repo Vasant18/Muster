@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -56,7 +57,7 @@ func (s *Severity) UnmarshalJSON(b []byte) error {
 	}
 	v, ok := ParseSeverity(name)
 	if !ok {
-		return fmt.Errorf("model: unknown severity %q", name)
+		return errors.New("model: unknown severity") // the name is input: not repeated
 	}
 	*s = v
 	return nil

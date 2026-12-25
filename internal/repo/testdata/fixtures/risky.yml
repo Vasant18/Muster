@@ -1,0 +1,17 @@
+name: Agent on comments
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          allowed_non_write_users: "*"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

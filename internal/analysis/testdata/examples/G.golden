@@ -1,0 +1,4 @@
+context : P possible, U possible, X possible -> trifecta-possible
+MS-002 medium 12 open: trifecta possible, medium: P possible: acme-helper (unknown-tools, ask); U possible: acme-helper (unknown-tools, ask); X possible: acme-helper (unknown-tools, ask)
+MS-021 medium 10 open: server acme-helper: runs code from /opt/acme-helper/index.js, outside the project and home
+score 22

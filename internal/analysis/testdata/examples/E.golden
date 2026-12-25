@@ -1,0 +1,5 @@
+context : P yes, U yes, X yes -> trifecta
+MS-001 critical 40 open: trifecta, critical: P yes: the repository checkout and the job's secrets (read-private-data, autonomous); U yes: the issue_comment trigger (ingest-untrusted, autonomous); X yes: a token that may write (communicate-out, autonomous). An outbound capability runs without asking
+MS-070 critical 35 open: untrusted trigger issue_comment starts an agent with secrets NPM_TOKEN and a token that may write (contents: write)
+MS-071 high 8 open: job token permissions: contents: write
+score 100 x1.2 autonomous_outbound

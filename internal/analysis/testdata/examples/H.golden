@@ -1,0 +1,5 @@
+context : P yes, U yes, X yes -> trifecta
+MS-001 critical 40 open: trifecta, critical: P yes: read (read-private-data, autonomous); U yes: telegram (ingest-untrusted, autonomous), web_fetch (ingest-untrusted, autonomous); X yes: exec (execute-code, autonomous, network open), telegram (communicate-out, autonomous), web_fetch (communicate-out, autonomous). An outbound capability runs without asking
+MS-090 critical 35 open: gateway listens on 0.0.0.0:18789
+MS-091 high 10 open: literal key models.providers.anthropic.apiKey in the assistant's config
+score 100 x1.2 autonomous_outbound

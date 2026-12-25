@@ -1,0 +1,4 @@
+context : P yes, U yes, X yes -> trifecta
+MS-001 critical 40 open: trifecta, critical: P yes: Read (read-private-data, autonomous), gmail (read-private-data, autonomous); U yes: WebFetch (ingest-untrusted, autonomous), fetch (ingest-untrusted, autonomous), gmail (ingest-untrusted, autonomous); X yes: Bash (execute-code, autonomous, network open), WebFetch (communicate-out, autonomous), fetch (communicate-out, autonomous), gmail (communicate-out, autonomous). An outbound capability runs without asking
+MS-030 high 15 open: permission mode bypassPermissions lets tools that write or run code act without asking
+score 66 x1.2 autonomous_outbound

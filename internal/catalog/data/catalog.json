@@ -74,7 +74,11 @@
     {"tool": "gemini", "name": "write_file", "classes": ["write-data"]},
     {"tool": "gemini", "name": "replace", "classes": ["write-data"]},
     {"tool": "gemini", "name": "web_fetch", "classes": ["ingest-untrusted", "communicate-out"]},
-    {"tool": "gemini", "name": "google_web_search", "classes": ["ingest-untrusted", "communicate-out"]}
+    {"tool": "gemini", "name": "google_web_search", "classes": ["ingest-untrusted", "communicate-out"]},
+    {"tool": "openclaw", "name": "read", "classes": ["read-private-data"], "read_only": true},
+    {"tool": "openclaw", "name": "write", "classes": ["write-data"]},
+    {"tool": "openclaw", "name": "exec", "classes": ["execute-code"]},
+    {"tool": "openclaw", "name": "web_fetch", "classes": ["ingest-untrusted", "communicate-out"]}
   ],
   "scopes": [
     {"provider": "google", "scope": "https://mail.google.com/", "classes": ["read-private-data", "ingest-untrusted", "communicate-out", "write-data"], "broad": true},

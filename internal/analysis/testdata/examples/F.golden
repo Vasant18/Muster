@@ -1,0 +1,3 @@
+context : P yes, U possible, X possible -> trifecta-possible
+MS-002 medium 12 open: trifecta possible, medium: P yes: the repository checkout (read-private-data, autonomous); U possible: pull_request trigger (same-repository authors); X possible: comments on the repository (write-data, autonomous, where others read)
+score 12

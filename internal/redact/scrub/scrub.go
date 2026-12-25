@@ -179,7 +179,13 @@ func FirstChangedLine(before, after []byte) int {
 
 // SecretNote is the note import raises for a file in which the structural
 // pass found and replaced secrets.
+// A count of 0 means the file's content was dropped from the stored copy
+// because a secret in it could not be located.
 func SecretNote(path string, line, count int) model.Note {
+	if count == 0 {
+		return model.Note{Rule: RuleSecretInBundle, Reason: "secret-dropped-at-import", Path: model.T(path),
+			Message: model.T("content removed from the stored copy: a secret in it could not be located")}
+	}
 	return model.Note{Rule: RuleSecretInBundle, Reason: "secret-redacted-at-import", Path: model.T(path), Line: line,
 		Message: model.T(strconv.Itoa(count) + " value(s) replaced in the stored copy")}
 }

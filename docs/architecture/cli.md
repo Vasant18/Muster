@@ -46,6 +46,23 @@ muster collect --key FILE       # key file from the kit; never a key on the comm
 bundle with mode 0600 and prints its path and SHA-256. It never sends
 anything anywhere; it has no network code.
 
+Without `--tenant` or `MUSTER_TENANT`, the tenant is taken from the kit
+directory the key sits in (`kit-<slug>-<time>`), else `local`. `--list`
+prints one line per path, `kind`, `scope`, `content` or `metadata`, and the
+path; the scripts print the same lines for the same homes and projects.
+
+## Import, in detail
+
+`import` reads each bundle within the bundle limits, checks its `.sha256`
+when present, checks its tenant and collection key id, and runs the
+structural pass over every file. A bundle the pass does not change is stored
+byte for byte. When the pass replaces a value, the stored copy is written
+again: the file's `redactions.structural` count grows, `notes.txt` gains an
+`MS-903 <path> line <n>` line and the digest of the bundle as sent, and the
+command prints the `MS-903` warning. A file holding a secret that cannot be
+located keeps its manifest entry with empty content and a `skipped` entry
+`dropped at import: …`. Census raises `MS-903` from those notes.
+
 ## Exit codes
 
 | Code | Meaning |

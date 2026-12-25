@@ -1,0 +1,630 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Vasant18/muster/internal/bundle"
+	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/parse"
+	"github.com/Vasant18/muster/internal/redact"
+	"github.com/Vasant18/muster/internal/redact/scrub"
+	"github.com/Vasant18/muster/internal/tenant"
+	"github.com/Vasant18/muster/internal/walk"
+)
+
+const (
+	maxProjectsPerUser = 200
+	maxBundleFiles     = 5000
+	maxGlobMatches     = 500
+	maxKeyNames        = 128
+	keyFileName        = "collect.key"
+	// maxCollectFile is the largest file read: a bundle member's limit.
+	// Tool state files such as ~/.claude.json grow past the usual 2 MiB.
+	maxCollectFile = 8 << 20
+)
+
+func collectLimits() walk.Limits {
+	l := walk.DefaultLimits()
+	l.MaxFile = maxCollectFile
+	return l
+}
+
+var kitDirName = regexp.MustCompile(`^kit-([a-z0-9-]{1,40})-[0-9]{8}T[0-9]{6}Z$`)
+
+func (a *app) collect(args []string) int {
+	fs := flag.NewFlagSet("collect", flag.ContinueOnError)
+	keyPath := fs.String("key", "", "")
+	out := fs.String("out", ".", "")
+	slug := fs.String("tenant", "", "")
+	list := fs.Bool("list", false, "")
+	var homes, projects multi
+	fs.Var(&homes, "home", "")
+	fs.Var(&projects, "projects", "")
+	if pos, err := parseArgs(fs, args); err != nil || len(pos) != 0 {
+		return a.usage("collect")
+	}
+	al, err := catalog.AllowlistRules()
+	if err != nil {
+		return a.internal(err)
+	}
+	root := a.euid == 0
+	if len(homes) == 0 {
+		hs, err := a.defaultHomes(root)
+		if err != nil {
+			return a.fail("homes", err)
+		}
+		homes = hs
+	}
+	if *list {
+		for _, l := range al.ListLines(a.goos, slashAll(homes), slashAll(projects), root) {
+			f := strings.Split(l, "\t")
+			for i := range f {
+				f[i] = term(f[i])
+			}
+			fmt.Fprintln(a.stdout, strings.Join(f, "\t"))
+		}
+		a.say("also the project files above under each project named in a home's .claude.json")
+		return exitOK
+	}
+
+	key, keyID, keyDir, code := a.collectionKey(*keyPath)
+	if code != exitOK {
+		return code
+	}
+	tslug := *slug
+	if tslug == "" {
+		tslug = a.getenv("MUSTER_TENANT")
+	}
+	if tslug == "" && keyDir != "" {
+		if m := kitDirName.FindStringSubmatch(filepath.Base(keyDir)); m != nil {
+			tslug = m[1]
+		}
+	}
+	if tslug == "" {
+		tslug = "local"
+	}
+	if !model.ValidSlug(tslug) {
+		a.say("a tenant slug is 1 to 40 of a-z, 0-9 and -")
+		return exitUsage
+	}
+	eng, err := redact.Default()
+	if err != nil {
+		return a.internal(err)
+	}
+	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}}
+	for _, h := range homes {
+		c.home(h)
+	}
+	for _, p := range projects {
+		uid := a.euid
+		if root {
+			uid = -1
+		}
+		c.project(p, "", uid)
+	}
+	if root {
+		c.fixed()
+	}
+	host, _ := a.hostname()
+	cat, _ := catalog.Builtin()
+	red, _ := catalog.RedactionRules()
+	m := bundle.Manifest{
+		Tenant:          tslug,
+		BundleKind:      "host",
+		Collector:       bundle.Collector{Kind: "binary", Version: model.T(version), Catalog: model.T(cat.Version), Redaction: model.T("textual+structural/" + red.Version)},
+		CollectionKeyID: keyID,
+		CollectedAt:     c.at.Format(time.RFC3339),
+		Host:            bundle.Host{Hostname: model.T(host), OS: manifestOS(a.goos), Arch: model.T(a.goarch), Users: model.Texts(c.users...), RanAs: model.T(a.ranAs())},
+		Limits:          bundle.ManifestLimits{MaxFile: maxCollectFile, MaxFiles: maxBundleFiles, MaxDepth: collectLimits().MaxDepth},
+		Files:           c.files,
+		Links:           c.links,
+		Skipped:         c.skipped,
+		CredentialFiles: c.creds,
+	}
+	if id := a.machineID(); id != "" {
+		m.Host.MachineID, m.Host.MachineIDPresent = model.T(id), true
+	}
+	var buf bytes.Buffer
+	sum, err := bundle.Write(&buf, m, c.notesText(), c.contents)
+	if err != nil {
+		return a.internal(err)
+	}
+	name := bundle.Name(tslug, host, c.at)
+	if err := os.MkdirAll(*out, 0o700); err != nil {
+		return a.fail("--out", err)
+	}
+	if err := bundle.Save(*out, name, buf.Bytes(), sum); err != nil {
+		return a.fail(name, err)
+	}
+	a.say("%d files, %d skipped, %d credential files (metadata only)", len(c.files), len(c.skipped), len(c.creds))
+	fmt.Fprintf(a.stdout, "%s\nsha256 %s\n", term(filepath.Join(*out, name)), sum)
+	return exitOK
+}
+
+func slashAll(dirs []string) []string {
+	out := make([]string, len(dirs))
+	for i, d := range dirs {
+		out[i] = filepath.ToSlash(d)
+	}
+	return out
+}
+
+func manifestOS(goos string) string {
+	switch goos {
+	case "darwin", "linux", "windows":
+		return goos
+	}
+	return "other"
+}
+
+func (a *app) ranAs() string {
+	if a.euid == 0 {
+		return "root"
+	}
+	h, err := a.userHome()
+	if err != nil {
+		return ""
+	}
+	return filepath.Base(h)
+}
+
+// machineID reads the Linux machine id; other systems need a program or the
+// registry to tell it, and the host is then known by its name.
+func (a *app) machineID() string {
+	if a.goos != "linux" || a.fixedRoot != "" {
+		return ""
+	}
+	w, err := walk.Open("/etc", walk.Limits{MaxFile: 256}, -1)
+	if err != nil {
+		return ""
+	}
+	defer w.Close()
+	b, _, err := w.ReadFile("machine-id", 256)
+	if err != nil {
+		return ""
+	}
+	id := strings.TrimSpace(string(b))
+	if len(id) != 32 || strings.Trim(id, "0123456789abcdef") != "" {
+		return ""
+	}
+	return id
+}
+
+// defaultHomes is the running user's home, or every user's home for a run
+// as root or Administrator.
+func (a *app) defaultHomes(root bool) ([]string, error) {
+	if !root {
+		h, err := a.userHome()
+		if err != nil {
+			return nil, err
+		}
+		return []string{h}, nil
+	}
+	var bases []string
+	skip := []string{"Shared", "Guest", ".localized", "lost+found", "Public", "Default", "Default User", "All Users"}
+	switch a.goos {
+	case "windows":
+		bases = []string{`C:\Users`}
+	default:
+		bases = []string{"/Users", "/home"}
+	}
+	var homes []string
+	for _, b := range bases {
+		ents, err := os.ReadDir(b)
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			if e.Type()&fs.ModeSymlink != 0 || !e.IsDir() || slices.Contains(skip, e.Name()) {
+				continue
+			}
+			homes = append(homes, filepath.Join(b, e.Name()))
+		}
+	}
+	return homes, nil
+}
+
+// collectionKey finds the key: --key, then the file MUSTER_COLLECT_KEY names,
+// then collect.key next to the binary. Without one, a throwaway salt keeps
+// fingerprints apart from every other bundle. A key is never taken from the
+// command line or the environment itself, and a path that fails is not echoed,
+// in case a key was put there by mistake.
+func (a *app) collectionKey(flagPath string) (redact.Key, string, string, int) {
+	p, from := flagPath, "--key"
+	if p == "" {
+		p, from = a.getenv("MUSTER_COLLECT_KEY"), "MUSTER_COLLECT_KEY"
+	}
+	if p == "" {
+		if exe, err := a.exe(); err == nil {
+			cand := filepath.Join(filepath.Dir(exe), keyFileName)
+			if _, err := os.Lstat(cand); err == nil {
+				p, from = cand, keyFileName+" next to muster"
+			}
+		}
+	}
+	if p == "" {
+		k, err := redact.NewBundleSalt(rand.Reader)
+		if err != nil {
+			return redact.Key{}, "", "", a.internal(err)
+		}
+		a.say("no collection key: fingerprints in this bundle link only with each other")
+		return k, "none", "", exitOK
+	}
+	raw, err := readKeyFile(p, a.goos)
+	if err != nil {
+		a.say("the key file named by %s cannot be used: %s", from, term(reasonOf(err)))
+		return redact.Key{}, "", "", exitRefused
+	}
+	k, err := redact.NewKey(raw)
+	if err != nil {
+		a.say("the key file named by %s cannot be used: bad-key", from)
+		return redact.Key{}, "", "", exitRefused
+	}
+	id := tenant.KeyID(raw)
+	clear(raw)
+	a.say("collection key %s", id)
+	return k, id, filepath.Dir(p), exitOK
+}
+
+// readKeyFile reads a key file of 1 to 64 bytes. It refuses a link, anything
+// but a regular file, a file group or others can read, and a file swapped
+// between the lstat and the open.
+func readKeyFile(p, goos string) ([]byte, error) {
+	lfi, err := os.Lstat(p)
+	if err != nil {
+		return nil, refuse("key-unreadable")
+	}
+	if !lfi.Mode().IsRegular() {
+		return nil, refuse("key-not-regular")
+	}
+	if goos != "windows" && lfi.Mode().Perm()&0o077 != 0 {
+		return nil, refuse("key-readable-by-others")
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, refuse("key-unreadable")
+	}
+	defer f.Close()
+	ofi, err := f.Stat()
+	if err != nil || !os.SameFile(lfi, ofi) {
+		return nil, refuse("key-changed")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 65))
+	if err != nil || len(b) < 1 || len(b) > 64 {
+		return nil, refuse("key-length")
+	}
+	return b, nil
+}
+
+// collector gathers the files of one run.
+type collector struct {
+	a        *app
+	al       *catalog.Allowlist
+	eng      *redact.Engine
+	key      redact.Key
+	at       time.Time
+	files    []bundle.File
+	contents [][]byte
+	links    []bundle.Link
+	skipped  []bundle.Skipped
+	creds    []bundle.CredentialFile
+	notes    []string
+	users    []string
+	seen     map[string]bool // projects already read
+	full     bool
+}
+
+// place says where a walker is rooted, for display paths and the manifest.
+type place struct {
+	w       *walk.Walker
+	display func(rel string) string
+	user    string
+	project string
+	root    string // catalog.Root*
+}
+
+func (c *collector) home(dir string) {
+	w, uid, err := openOwned(dir, c.a.euid)
+	if err != nil {
+		c.skip("~"+filepath.Base(dir), "home-unreadable")
+		return
+	}
+	defer w.Close()
+	user := filepath.Base(dir)
+	c.users = append(c.users, user)
+	p := place{w: w, user: user, root: catalog.RootHome, display: func(rel string) string { return "~" + user + "/" + rel }}
+	var projects []string
+	c.entries(p, func(e catalog.AllowEntry, rel string, raw []byte) {
+		if e.Kind == "claude-code/state" && rel == ".claude.json" {
+			projects = projectsOf(raw, c.a.goos)
+		}
+	})
+	c.walkerNotes(p)
+	for _, pr := range projects {
+		c.project(pr, user, uid)
+	}
+}
+
+// openOwned opens a walker on a home. As an ordinary user it expects the
+// user's own files; as root it expects the owner of the home directory.
+func openOwned(dir string, euid int) (*walk.Walker, int, error) {
+	uid := euid
+	if euid == 0 {
+		w, err := walk.Open(dir, collectLimits(), -1)
+		if err != nil {
+			return nil, 0, err
+		}
+		e, err := w.Lstat(".")
+		w.Close()
+		if err != nil {
+			return nil, 0, err
+		}
+		uid = e.UID
+	}
+	w, err := walk.Open(dir, collectLimits(), uid)
+	return w, uid, err
+}
+
+func (c *collector) project(dir, user string, uid int) {
+	key := filepath.Clean(dir)
+	if c.seen[key] {
+		return
+	}
+	c.seen[key] = true
+	w, err := walk.Open(dir, collectLimits(), uid)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			c.skip(filepath.ToSlash(dir), "project-unreadable")
+		}
+		return
+	}
+	defer w.Close()
+	base := strings.TrimSuffix(filepath.ToSlash(dir), "/")
+	p := place{w: w, user: user, project: base, root: catalog.RootProject, display: func(rel string) string { return base + "/" + rel }}
+	c.entries(p, nil)
+	c.walkerNotes(p)
+}
+
+// fixed reads the fixed paths: managed settings and system services.
+func (c *collector) fixed() {
+	rootDir := c.a.fixedRoot
+	for _, e := range c.al.ForOS(c.a.goos) {
+		if e.Root != catalog.RootFixed {
+			continue
+		}
+		vol, rel, _ := strings.Cut(e.Path, "/")
+		dir := rootDir
+		if dir == "" {
+			dir = vol + "/"
+		}
+		w, err := walk.Open(dir, collectLimits(), -1)
+		if err != nil {
+			continue
+		}
+		p := place{w: w, root: catalog.RootFixed, display: func(r string) string { return vol + "/" + r }}
+		ent := e
+		ent.Path = rel
+		c.entry(p, ent, nil)
+		c.walkerNotes(p)
+		w.Close()
+	}
+}
+
+func (c *collector) entries(p place, seen func(catalog.AllowEntry, string, []byte)) {
+	for _, e := range c.al.ForOS(c.a.goos) {
+		if e.Root == p.root {
+			c.entry(p, e, seen)
+		}
+	}
+}
+
+func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.AllowEntry, string, []byte)) {
+	for _, rel := range expand(p.w, e.Path) {
+		if c.full {
+			return
+		}
+		c.file(p, e, rel, seen)
+	}
+}
+
+// expand turns an allowlist path into the paths that exist, reading only
+// directory listings for its "*" segments.
+func expand(w *walk.Walker, pattern string) []string {
+	segs := strings.Split(pattern, "/")
+	cur := []string{""}
+	for i, s := range segs {
+		var next []string
+		for _, base := range cur {
+			if !strings.Contains(s, "*") {
+				next = append(next, path.Join(base, s))
+				continue
+			}
+			dir := base
+			if dir == "" {
+				dir = "."
+			}
+			last := i == len(segs)-1
+			w.Walk(dir, func(e walk.Entry) error {
+				if ok, _ := path.Match(s, path.Base(e.Path)); ok && (last != (e.Type == walk.TypeDir)) {
+					next = append(next, e.Path)
+				}
+				if e.Type == walk.TypeDir {
+					return walk.SkipDir
+				}
+				return nil
+			})
+		}
+		if len(next) > maxGlobMatches {
+			next = next[:maxGlobMatches]
+		}
+		cur = next
+	}
+	return cur
+}
+
+func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(catalog.AllowEntry, string, []byte)) {
+	shown := p.display(rel)
+	st, err := p.w.Lstat(rel)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			c.skip(shown, reasonOf(err))
+		}
+		return
+	}
+	if st.Type == walk.TypeLink {
+		c.links = append(c.links, bundle.Link{Path: model.T(shown), Target: model.T(st.Target)})
+		c.skip(shown, "link: not followed")
+		return
+	}
+	if e.Credential {
+		c.credential(p, e, rel, shown, st)
+		return
+	}
+	if len(c.files) >= maxBundleFiles {
+		c.full = true
+		c.notes = append(c.notes, fmt.Sprintf("the bundle holds at most %d files; the rest were not read", maxBundleFiles))
+		return
+	}
+	c.a.say("reading %s", term(shown))
+	data, st, err := p.w.ReadFile(rel, 0)
+	if err != nil {
+		c.skip(shown, reasonOf(err))
+		return
+	}
+	if seen != nil {
+		seen(e, rel, data)
+	}
+	out := scrub.File(c.eng, data, e.Format, c.key, parse.Limits{MaxBytes: maxCollectFile, Clock: c.a.clock})
+	if out.Drop != "" {
+		c.skip(shown, out.Drop)
+		return
+	}
+	text, cut := out.Text, false
+	if e.Size == catalog.SizeInstructions && len(text) > catalog.InstructionBytes {
+		text, cut = cutAtLine(text, catalog.InstructionBytes), true
+	}
+	orig := st.Size
+	f := bundle.File{
+		Path: model.T(shown), Kind: e.Kind, Scope: e.Scope, User: model.T(p.user), Project: model.T(p.project),
+		OrigSize: &orig, Mode: fmt.Sprintf("%04o", st.Mode.Perm()), MTime: st.MTime.UTC().Truncate(time.Second).Format(time.RFC3339),
+		Redactions: &bundle.Redactions{Textual: out.Textual, Structural: out.Structural}, Truncated: cut,
+	}
+	if st.UID >= 0 {
+		uid := st.UID
+		f.UID = &uid
+	}
+	c.files = append(c.files, f)
+	c.contents = append(c.contents, text)
+}
+
+// credential records an auth file's metadata and its top-level key names,
+// never its content.
+func (c *collector) credential(p place, e catalog.AllowEntry, rel, shown string, st walk.Entry) {
+	cf := bundle.CredentialFile{Path: model.T(shown), Mode: fmt.Sprintf("%04o", st.Mode.Perm()),
+		MTime: st.MTime.UTC().Truncate(time.Second).Format(time.RFC3339)}
+	size := st.Size
+	cf.Size = &size
+	if st.UID >= 0 {
+		uid := st.UID
+		cf.UID = &uid
+	}
+	if f, ok := scrub.Format(e.Format); ok {
+		if data, _, err := p.w.ReadFile(rel, 1<<20); err == nil {
+			if res := parse.Parse(f, data, parse.ConfigLimits(c.a.clock)); res.Tree != nil && res.Tree.Root.Kind == parse.Map {
+				for _, en := range res.Tree.Root.Entries {
+					if len(cf.JSONKeys) >= maxKeyNames {
+						break
+					}
+					if len(en.Key) <= 128 && !c.eng.MatchesShape([]byte(en.Key)) {
+						cf.JSONKeys = append(cf.JSONKeys, model.T(en.Key))
+					}
+				}
+			}
+			clear(data)
+		}
+	}
+	c.creds = append(c.creds, cf)
+	c.skip(shown, "credential-file: metadata only")
+}
+
+func (c *collector) skip(shown, reason string) {
+	c.skipped = append(c.skipped, bundle.Skipped{Path: model.T(shown), Reason: model.T(reason)})
+}
+
+func (c *collector) walkerNotes(p place) {
+	for _, n := range p.w.Notes() {
+		c.notes = append(c.notes, n.Reason+": "+p.display(n.Path.Raw()))
+	}
+}
+
+// notesText is notes.txt: what was skipped and why, and the walker's notes.
+// It names paths and reasons only.
+func (c *collector) notesText() []byte {
+	var b strings.Builder
+	b.WriteString("Collected by muster " + version + "\n")
+	for _, s := range c.skipped {
+		b.WriteString("skipped " + s.Path.Raw() + ": " + s.Reason.Raw() + "\n")
+	}
+	seen := map[string]bool{}
+	for _, n := range c.notes {
+		if !seen[n] {
+			seen[n] = true
+			b.WriteString("note " + n + "\n")
+		}
+	}
+	return []byte(b.String())
+}
+
+// cutAtLine keeps at most max bytes, ending at a line break when there is one.
+func cutAtLine(b []byte, max int) []byte {
+	b = b[:max]
+	if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
+		return b[:i+1]
+	}
+	return b
+}
+
+// projectsOf lists the project directories named in a .claude.json, in file
+// order, at most maxProjectsPerUser. A name that is not a clean absolute path
+// is ignored.
+func projectsOf(raw []byte, goos string) []string {
+	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
+	if res.Tree == nil {
+		return nil
+	}
+	pm := res.Tree.Root.Get("projects")
+	if pm == nil || pm.Kind != parse.Map {
+		return nil
+	}
+	var out []string
+	for _, e := range pm.Entries {
+		p := e.Key
+		ok := len(p) < 4096 && !strings.ContainsRune(p, 0)
+		if goos == "windows" {
+			ok = ok && len(p) > 3 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
+		} else {
+			ok = ok && strings.HasPrefix(p, "/") && path.Clean(p) == p
+		}
+		if ok && !slices.Contains(out, p) {
+			out = append(out, filepath.FromSlash(p))
+		}
+		if len(out) == maxProjectsPerUser {
+			break
+		}
+	}
+	return out
+}

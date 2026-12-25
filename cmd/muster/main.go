@@ -3,11 +3,23 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
 
+	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/clock"
+	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/tenant"
+	"github.com/Vasant18/muster/internal/walk"
 )
 
 // version is set at release with -ldflags "-X main.version=...".
@@ -16,21 +28,224 @@ var version = "0.0.0-dev"
 const (
 	exitOK       = 0
 	exitUsage    = 2
+	exitRefused  = 3
 	exitInternal = 4
 )
+
+// app is everything a command may read from the outside world. Tests replace
+// any of it; nothing else in the program reads the environment or the clock.
+type app struct {
+	stdout, stderr io.Writer
+	getenv         func(string) string
+	clock          clock.Clock
+	exe            func() (string, error)
+	userHome       func() (string, error)
+	hostname       func() (string, error)
+	euid           int
+	goos, goarch   string
+	// fixedRoot replaces "/" (or a drive) under which fixed allowlist
+	// paths are read; tests point it at a fixture.
+	fixedRoot string
+}
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && args[0] == "version" {
-		c, err := catalog.Builtin()
-		if err != nil {
-			fmt.Fprintln(stderr, "muster: the built-in catalogue does not load:", err)
-			return exitInternal
-		}
-		fmt.Fprintf(stdout, "muster %s\ncatalog %s (standards %s, roles %s)\n", version, c.Version, c.StandardsVersion, c.RolesVersion)
-		return exitOK
+	return newApp(stdout, stderr).run(args)
+}
+
+func newApp(stdout, stderr io.Writer) *app {
+	return &app{
+		stdout: stdout, stderr: stderr,
+		getenv:   os.Getenv,
+		clock:    clock.System{},
+		exe:      os.Executable,
+		userHome: os.UserHomeDir,
+		hostname: os.Hostname,
+		euid:     os.Geteuid(),
+		goos:     runtime.GOOS, goarch: runtime.GOARCH,
 	}
-	fmt.Fprintln(stderr, "usage: muster version")
+}
+
+// command is one top-level command. New commands add a row here.
+type command struct {
+	name, usage string
+	run         func(a *app, args []string) int
+}
+
+func commands() []command {
+	return []command{
+		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
+		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
+		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
+		{"version", "version", (*app).versionCmd},
+	}
+}
+
+func (a *app) run(args []string) int {
+	if len(args) > 0 {
+		for _, c := range commands() {
+			if c.name == args[0] {
+				return c.run(a, args[1:])
+			}
+		}
+	}
+	return a.usage("")
+}
+
+func (a *app) usage(cmd string) int {
+	var lines []string
+	for _, c := range commands() {
+		if cmd == "" || c.name == cmd {
+			lines = append(lines, "muster "+c.usage)
+		}
+	}
+	fmt.Fprintln(a.stderr, "usage:\n  "+strings.Join(lines, "\n  "))
 	return exitUsage
+}
+
+func (a *app) versionCmd(args []string) int {
+	if len(args) != 0 {
+		return a.usage("version")
+	}
+	c, err := catalog.Builtin()
+	if err != nil {
+		return a.internal(err)
+	}
+	fmt.Fprintf(a.stdout, "muster %s\ncatalog %s (standards %s, roles %s)\n", version, c.Version, c.StandardsVersion, c.RolesVersion)
+	return exitOK
+}
+
+// say writes one line of progress to stderr. Hostile text goes through
+// safeout; format strings are ours.
+func (a *app) say(format string, args ...any) {
+	fmt.Fprintf(a.stderr, "muster: "+format+"\n", args...)
+}
+
+func term(s string) string { return safeout.Term(model.T(s)) }
+
+// fail prints why something stopped and maps it to an exit code. Refusals
+// name their reason; nothing here carries file content.
+func (a *app) fail(what string, err error) int {
+	if refusedErr(err) {
+		a.say("%s: refused: %s", term(what), term(reasonOf(err)))
+		return exitRefused
+	}
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		a.say("%s: %s %s: %s", term(what), pe.Op, term(pe.Path), term(pe.Err.Error()))
+		return exitRefused
+	}
+	return a.internal(fmt.Errorf("%s: %w", what, err))
+}
+
+func (a *app) internal(err error) int {
+	a.say("internal error: %s; please report it with the output of muster version", term(err.Error()))
+	return exitInternal
+}
+
+func refusedErr(err error) bool {
+	return errors.Is(err, tenant.ErrRefused) || errors.Is(err, bundle.ErrRefused) ||
+		errors.Is(err, walk.ErrRefused) || errors.Is(err, errRefused)
+}
+
+func reasonOf(err error) string {
+	var te *tenant.RefusedError
+	var be *bundle.RefusedError
+	var we *walk.RefusedError
+	var ce *cliRefusal
+	switch {
+	case errors.As(err, &ce):
+		return ce.reason
+	case errors.As(err, &te):
+		return te.Reason
+	case errors.As(err, &be):
+		return be.Reason
+	case errors.As(err, &we):
+		return we.Reason
+	}
+	return "refused"
+}
+
+var errRefused = errors.New("refused")
+
+// cliRefusal is a refusal the command makes itself.
+type cliRefusal struct{ reason string }
+
+func (e *cliRefusal) Error() string { return "refused: " + e.reason }
+func (e *cliRefusal) Unwrap() error { return errRefused }
+
+func refuse(reason string) error { return &cliRefusal{reason} }
+
+// multi is a repeatable string flag.
+type multi []string
+
+func (m *multi) String() string     { return strings.Join(*m, ",") }
+func (m *multi) Set(s string) error { *m = append(*m, s); return nil }
+
+// parseArgs parses flags that may come before, between or after positional
+// arguments, and returns the positionals.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	fs.SetOutput(io.Discard)
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		args = fs.Args()
+		if len(args) == 0 {
+			return pos, nil
+		}
+		if args[0] == "--" {
+			return append(pos, args[1:]...), nil
+		}
+		pos = append(pos, args[0])
+		args = args[1:]
+	}
+}
+
+// home opens MUSTER_HOME.
+func (a *app) home() (*tenant.Home, error) {
+	dir := a.getenv("MUSTER_HOME")
+	if dir == "" {
+		h, err := a.userHome()
+		if err != nil {
+			return nil, err
+		}
+		if a.goos == "windows" {
+			if l := a.getenv("LOCALAPPDATA"); l != "" {
+				return tenant.OpenHome(filepath.Join(l, "muster"))
+			}
+		}
+		dir = filepath.Join(h, ".muster")
+	}
+	return tenant.OpenHome(dir)
+}
+
+// openTenant picks the tenant from --tenant, MUSTER_TENANT, or the only one.
+func (a *app) openTenant(h *tenant.Home, slug string) (*tenant.Tenant, int) {
+	if slug == "" {
+		slug = a.getenv("MUSTER_TENANT")
+	}
+	if slug == "" {
+		list, err := h.List()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, a.fail("tenants", err)
+		}
+		sort.Strings(list)
+		if len(list) != 1 {
+			a.say("name a tenant with --tenant SLUG or MUSTER_TENANT (%d tenants)", len(list))
+			return nil, exitUsage
+		}
+		slug = list[0]
+	}
+	if !model.ValidSlug(slug) {
+		a.say("a tenant slug is 1 to 40 of a-z, 0-9 and -")
+		return nil, exitUsage
+	}
+	t, err := h.Open(slug)
+	if err != nil {
+		return nil, a.fail("tenant "+slug, err)
+	}
+	return t, exitOK
 }

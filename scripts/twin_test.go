@@ -1,0 +1,347 @@
+package scripts
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/Vasant18/muster/internal/redact"
+	"github.com/Vasant18/muster/internal/testkit/tokens"
+)
+
+// twin is one way to run a script's --redact-only mode.
+type twin struct {
+	name string
+	argv []string
+}
+
+// shellTwins lists the POSIX shells present on this machine.
+func shellTwins(t testing.TB) []twin {
+	tw := []twin{{"sh", []string{"/bin/sh", Unix}}}
+	if p, err := exec.LookPath("dash"); err == nil {
+		tw = append(tw, twin{"dash", []string{p, Unix}})
+	}
+	if p, err := exec.LookPath("bash"); err == nil {
+		tw = append(tw, twin{"bash --posix", []string{p, "--posix", Unix}})
+	}
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("no /bin/sh")
+	}
+	for _, tool := range []string{"sha256sum", "shasum", "openssl"} {
+		if _, err := exec.LookPath(tool); err == nil {
+			return tw
+		}
+	}
+	t.Skip("no SHA-256 tool, so the shell twin writes 'none' fingerprints")
+	return nil
+}
+
+// Unix and Windows name the scripts in this directory.
+const (
+	Unix    = "collect-unix.sh"
+	Windows = "collect-windows.ps1"
+)
+
+func powershellTwin() (twin, bool) {
+	p, err := exec.LookPath("pwsh")
+	if err != nil {
+		return twin{}, false
+	}
+	return twin{"pwsh", []string{p, "-NoProfile", "-NonInteractive", "-File", Windows}}, true
+}
+
+// run runs a twin on a file and returns stdout and the exit status.
+func (tw twin) run(keyPath, file string) ([]byte, int, error) {
+	cmd := exec.Command(tw.argv[0], append(tw.argv[1:], "--redact-only", file)...)
+	cmd.Env = append(os.Environ(), "MUSTER_COLLECT_KEY="+keyPath)
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	err := cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return out.Bytes(), ee.ExitCode(), nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	return out.Bytes(), 0, nil
+}
+
+func testKey(t testing.TB) (redact.Key, string) {
+	b := make([]byte, 32)
+	for i := range b {
+		b[i] = byte(i)
+	}
+	k, err := redact.NewKey(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "collection.key")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return k, p
+}
+
+var marker = regexp.MustCompile(`\{\{([a-z]+):([A-Za-z0-9-]*)(?::([0-9]+))?\}\}`)
+
+// expand fills a fixture template: tokens are built here, so the repository
+// never holds one whole. Markers: {{token:SHAPE:SEED}}, {{short:SHAPE:SEED}},
+// {{fill:LENGTH:SEED}}, {{begin:TYPE}} and {{end:TYPE}}.
+func expand(t testing.TB, tmpl string) string {
+	out := marker.ReplaceAllStringFunc(tmpl, func(m string) string {
+		g := marker.FindStringSubmatch(m)
+		n, _ := strconv.Atoi(g[3])
+		switch g[1] {
+		case "token", "short":
+			r, ok := tokens.Shapes[g[2]]
+			if !ok {
+				t.Fatalf("no token recipe %s", g[2])
+			}
+			if g[1] == "short" {
+				return r.Short(n)
+			}
+			return r.Good(n)
+		case "fill":
+			ln, _ := strconv.Atoi(g[2])
+			return tokens.Fill(ln, tokens.Alpha, n)
+		case "begin", "end":
+			kind := g[2]
+			if kind != "" {
+				kind += " "
+			}
+			if g[1] == "begin" {
+				return tokens.Begin(kind)
+			}
+			return tokens.End(kind)
+		}
+		t.Fatalf("unknown marker %s", m)
+		return ""
+	})
+	if strings.Contains(out, "{{") {
+		t.Fatalf("marker left after expansion: %q", out)
+	}
+	return out
+}
+
+// hostile builds a generated test file: tokens in odd places, near misses,
+// references beside literals, CRLF, BOM, long lines, key blocks, non-ASCII
+// text and now and then a file that must not be copied at all.
+func hostile(seed int) []byte {
+	r := rand.New(rand.NewPCG(uint64(seed), 7))
+	names := make([]string, 0, len(tokens.Shapes))
+	for n := range tokens.Shapes {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	tok := func() string {
+		rc := tokens.Shapes[names[r.IntN(len(names))]]
+		if r.IntN(5) == 0 {
+			return rc.Short(r.IntN(50))
+		}
+		return rc.Good(r.IntN(50))
+	}
+	keys := []string{"api_key", "API-KEY", "token", "Authorization", "password", "x.api.key", "client_secret", "db_password", "public_key", "max_tokens", "monkey", "name", "session", "my_pat"}
+	seps := []string{": ", "=", " = ", `":"`, `': '`, ":\t", `" : "`, "=\""}
+	vals := []string{"${HOME}", "$VAR", "env:X", "op://v/i", "true", "none", "****", "xxxx", "abc", "MUSTER-REDACTED-l8-0123456789ab", "hunter22", "s3cr3t!value", "a b c d"}
+	wraps := []string{"%s", `"%s"`, "'%s'", "https://example.com/v1?key=%s&x=1", "https://user:%s@example.com", "Bearer %s", `%s\n`, `\"%s\"`, "%s%s", "%s,%s", "[%s]", "(%s)", "é%s→", "%s" + strings.Repeat("y", 300)}
+	ends := []string{"\n", "\r\n", " ", "", "\t", ","}
+	var b strings.Builder
+	if r.IntN(10) == 0 {
+		b.WriteString("\ufeff")
+	}
+	for range 1 + r.IntN(12) {
+		switch r.IntN(9) {
+		case 0:
+			b.WriteString(keys[r.IntN(len(keys))] + seps[r.IntN(len(seps))] + vals[r.IntN(len(vals))])
+		case 1:
+			b.WriteString(keys[r.IntN(len(keys))] + seps[r.IntN(len(seps))] + tok())
+		case 2:
+			nl := []string{"\n", "\r\n"}[r.IntN(2)]
+			kind := []string{"RSA ", "EC ", "OPENSSH ", ""}[r.IntN(4)]
+			b.WriteString("pre " + tokens.Begin(kind) + nl + tokens.Fill(1+r.IntN(64), tokens.Alpha, r.IntN(99)) + nl)
+			if r.IntN(4) > 0 {
+				b.WriteString(tokens.End(kind) + " post")
+			}
+		case 3:
+			b.WriteString(tokens.Begin("") + tokens.Fill(20, tokens.Alpha, r.IntN(9)) + tokens.End(""))
+		case 4:
+			b.WriteString(tokens.Fill(1+r.IntN(80), tokens.Alpha+"+/=_-.:~%$&", r.IntN(500)))
+		case 5:
+			b.WriteString("名前: 値 🙂 " + tok())
+		default:
+			b.WriteString(strings.ReplaceAll(wraps[r.IntN(len(wraps))], "%s", tok()))
+		}
+		b.WriteString(ends[r.IntN(len(ends))])
+	}
+	out := []byte(b.String())
+	switch r.IntN(100) {
+	case 0:
+		out = append(out, 0)
+	case 1:
+		out = append(out, 0xff, 'x')
+	}
+	return out
+}
+
+type twinCase struct {
+	name string
+	data []byte
+}
+
+func twinCases(t *testing.T) []twinCase {
+	var cs []twinCase
+	tmpls, _ := filepath.Glob(filepath.Join("testdata", "twins", "*.tmpl"))
+	if len(tmpls) == 0 {
+		t.Fatal("no twin fixtures")
+	}
+	for _, p := range tmpls {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cs = append(cs, twinCase{filepath.Base(p), []byte(expand(t, string(b)))})
+	}
+	n := 2000
+	if testing.Short() {
+		n = 150
+	}
+	for i := range n {
+		cs = append(cs, twinCase{fmt.Sprintf("hostile-%d", i), hostile(i)})
+	}
+	return cs
+}
+
+// compare checks one twin against the Go textual pass on one input.
+func compare(e *redact.Engine, k redact.Key, tw twin, keyPath, dir string, c twinCase) error {
+	f := filepath.Join(dir, c.name)
+	if err := os.WriteFile(f, c.data, 0o600); err != nil {
+		return err
+	}
+	want := e.Textual(c.data, k)
+	got, code, err := tw.run(keyPath, f)
+	if err != nil {
+		return err
+	}
+	switch {
+	case want.Skipped != "" && (code != 3 || len(got) != 0):
+		return fmt.Errorf("%s: %s: Go skips the file (%s), the twin exited %d with %d bytes", tw.name, c.name, want.Skipped, code, len(got))
+	case want.Skipped == "" && code != 0:
+		return fmt.Errorf("%s: %s: twin exited %d", tw.name, c.name, code)
+	case want.Skipped == "" && !bytes.Equal(got, want.Text):
+		return fmt.Errorf("%s: %s: outputs differ\n in  %q\n go  %q\n twin %q", tw.name, c.name, c.data, want.Text, got)
+	}
+	return nil
+}
+
+// TestTwinsAgree runs the binary's textual pass and each script twin on the
+// fixture corpus and on generated hostile files and requires the same bytes.
+func TestTwinsAgree(t *testing.T) {
+	e, err := redact.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, keyPath := testKey(t)
+	cases := twinCases(t)
+	tws := shellTwins(t)
+	if ps, ok := powershellTwin(); ok {
+		tws = append(tws, ps)
+	} else {
+		t.Log("pwsh is not installed: the PowerShell twin is not checked here")
+	}
+	for _, tw := range tws {
+		t.Run(tw.name, func(t *testing.T) {
+			dir := t.TempDir()
+			work := make(chan twinCase)
+			var mu sync.Mutex
+			var errs []error
+			var wg sync.WaitGroup
+			for range runtime.NumCPU() {
+				wg.Go(func() {
+					for c := range work {
+						if err := compare(e, k, tw, keyPath, dir, c); err != nil {
+							mu.Lock()
+							errs = append(errs, err)
+							mu.Unlock()
+						}
+					}
+				})
+			}
+			for _, c := range cases {
+				work <- c
+			}
+			close(work)
+			wg.Wait()
+			for i, err := range errs {
+				if i == 5 {
+					t.Errorf("and %d more", len(errs)-5)
+					break
+				}
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// TestPowerShellTwin says plainly when the PowerShell twin was not run.
+func TestPowerShellTwin(t *testing.T) {
+	if _, ok := powershellTwin(); !ok {
+		t.Skip("pwsh is not installed; TestTwinsAgree checks collect-windows.ps1 wherever it is")
+	}
+}
+
+func TestShellKeyHandling(t *testing.T) {
+	tws := shellTwins(t)
+	dir := t.TempDir()
+	f := filepath.Join(dir, "in.txt")
+	in := "api_key: abcd1234\n"
+	if err := os.WriteFile(f, []byte(in), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(dir, "empty.key")
+	long := filepath.Join(dir, "long.key")
+	os.WriteFile(empty, nil, 0o600)
+	os.WriteFile(long, make([]byte, 65), 0o600)
+	salted := regexp.MustCompile(`^api_key: MUSTER-REDACTED-l8-b[0-9a-f]{11}\n$`)
+	for _, tw := range tws {
+		for _, bad := range []string{empty, long, filepath.Join(dir, "missing.key")} {
+			if _, code, err := tw.run(bad, f); err != nil || code != 2 {
+				t.Errorf("%s: key %s: exit %d, %v", tw.name, filepath.Base(bad), code, err)
+			}
+		}
+		out, code, err := tw.run("", f)
+		if err != nil || code != 0 || !salted.Match(out) {
+			t.Errorf("%s: without a key: exit %d %q %v", tw.name, code, out, err)
+		}
+	}
+}
+
+func FuzzRedactTwins(f *testing.F) {
+	f.Add([]byte("api_key: abcd1234\r\n"))
+	for i := range 20 {
+		f.Add(hostile(i))
+	}
+	e, err := redact.Default()
+	if err != nil {
+		f.Fatal(err)
+	}
+	k, keyPath := testKey(f)
+	tw := shellTwins(f)[0]
+	dir := f.TempDir()
+	f.Fuzz(func(t *testing.T, in []byte) {
+		if err := compare(e, k, tw, keyPath, dir, twinCase{"fuzz", in}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

@@ -72,15 +72,20 @@ TOML has no aliases. Duplicate keys are a syntax error in TOML, so a refused
 file becomes finding `MS-900` with the parser's message, and the file is still
 listed.
 
+The pre-scan also adds the root table, table header segments and dotted-key
+segments to the depth. The library returns no positions, so TOML nodes have
+line 0.
+
 ## Reading JSON5 and JSONC
 
-**Chosen.** Our own reader in `internal/parse/json5`, about 600 lines, for
+**Chosen.** Our own reader in `internal/parse` (`json5.go`), about 500 lines, for
 OpenClaw (`openclaw.json`, JSON5), VS Code and Zed settings (JSONC: comments
 and trailing commas). It accepts comments, trailing commas, unquoted
 identifier keys, single-quoted strings, hexadecimal numbers, leading or
 trailing decimal points, `Infinity` and `NaN`, and line continuations. It
-emits the same token stream as the JSON reader, so one tree builder serves
-both.
+builds the same `parse.Tree` under the same budget as the JSON reader; any
+file the JSON reader accepts gives an equal tree (checked by
+`FuzzParseJSON5`).
 
 **Why.** JSON5 is small; the maintained Go readers are thin and unbounded, and
 we need the same limits and notes as for JSON.
@@ -103,6 +108,15 @@ Limits enforced by every reader, before or during parsing, from one
 | aliases expanded per file | 1,000 | stop; `MS-900` with `aliases` |
 | string length | 1 MiB | the string is cut and marked; note `cut` |
 | time per file | 2 s (checked between tokens) | stop; `MS-900` with `time` |
+| structure characters (YAML, TOML) | the node limit | not handed to the library; `MS-900` with `budget` |
+
+yaml.v3 and go-toml build their whole tree before ours can count it: an
+8 MiB workflow of short list items cost about 1 GiB in yaml.v3. So the YAML
+and TOML readers first count the characters that start values (`[ { , - : ?
+*` and newlines for YAML; `, = [ { .` outside strings for TOML) and refuse a
+file with more of them than the node limit; the worst file that passes
+allocates about 120 MiB. JSON, JSON5, CSV and `.env` build
+our nodes directly and need no guard.
 
 ## Ambiguity resolves to the riskier reading
 

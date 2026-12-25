@@ -27,7 +27,11 @@ MUSTER-REDACTED-<len>-<fp>
 Only `A–Z a–z 0–9 -`: valid unquoted in JSON5, YAML, TOML and `.env`, and
 inside quotes in JSON. Tests: `TestPlaceholderMatchesNoShape` (a placeholder
 never matches a token shape or a key-value rule, so passes are idempotent),
-`TestRedactionIdempotent` (running the pass twice changes nothing more).
+`TestRedactionIdempotent` (running the pass twice changes nothing more). A
+placeholder can still complete a new match with the text beside it (its last
+hex digit followed by `//…` looks like a Google refresh token), so the pass
+repeats until the text stops changing; a file still changing after four rounds
+is not copied.
 
 ## Rule kinds
 
@@ -38,6 +42,7 @@ the match with a **template**:
 |---|---|---|
 | `whole` | the whole match | `{PH}` |
 | `after-eq` | text after the first `=` | text through the first `=`, then `{PH}` |
+| `after-space` | text after the first space | text through the first space, then `{PH}` |
 | `userinfo` | text between the `:` after `://` and the `@` | `://` + user + `:` + `{PH}` + `@` |
 | `kv` | the value (after the separator and an optional opening quote) | everything before the value, then `{PH}` (a closing quote, if any, stays) |
 | `pem` | the first base64 line of the block | every line of the block becomes `{PH}` |
@@ -70,14 +75,16 @@ alternatives that cannot both match at one position.
 | groq | `gsk_[A-Za-z0-9]{40,}` | whole | `"gsk_" + "P"×52` |
 | xai | `xai-[A-Za-z0-9]{40,}` | whole | `"xai-" + "Q"×80` |
 | jwt | `eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}` | whole | `"eyJ" + "R"×20 + "." + "S"×20 + "." + "U"×20` |
-| bearer | `[Bb]earer [A-Za-z0-9._~+/=-]{16,}` | whole | `"Bearer " + "V"×32` |
+| bearer | `[Bb]earer [A-Za-z0-9._~+/=-]{16,}` | after-space | `"Bearer " + "V"×32` |
 | url-userinfo | `://[A-Za-z0-9._~%!$&*+;=-]{1,64}:[A-Za-z0-9._~%!$&*+;=-]{1,255}@` | userinfo | `"https://bob:" + "W"×16 + "@db.example.com"` |
 | query-secret | `[?&]([Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss]_[Tt][Oo][Kk][Ee][Nn]|[Ss][Ii][Gg]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd])=[A-Za-z0-9._~%+/=-]{4,}` | after-eq | `"?api_key=" + "X"×20` |
 | pem | from a line containing `-----BEGIN ` and `PRIVATE KEY-----` to the next line containing `-----END ` | pem | a block of 3 base64 lines of `"Y"×64` |
 
 The order above is the order of application. Earlier matches become
 placeholders, so later patterns never see them (`sk-ant-…` is taken before
-`sk-…`).
+`sk-…`). A match whose secret part is already a placeholder is left alone
+(`Bearer MUSTER-REDACTED-…`). Within one pattern, longer matches are replaced
+first, so a shorter token that is a prefix of a longer one never splits it.
 
 Tests: `TestShapesPortableSubset` (each pattern parses under a strict checker
 of the subset), `TestShapesSameUnderPOSIX` (Go `Compile` and `CompilePOSIX`
@@ -93,7 +100,7 @@ and is not in the **never** list.
 
 | List | Entries |
 |---|---|
-| exact | `apikey`, `api_key`, `key`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `auth_token`, `id_token`, `bearer`, `password`, `passwd`, `pwd`, `passphrase`, `private_key`, `authorization`, `x_api_key`, `cookie`, `session`, `credentials`, `connection_string`, `dsn`, `webhook`, `webhook_url` |
+| exact | `apikey`, `api_key`, `auth`, `key`, `key_id`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `auth_token`, `id_token`, `bearer`, `password`, `passwd`, `pwd`, `passphrase`, `private_key`, `authorization`, `x_api_key`, `cookie`, `session`, `credentials`, `connection_string`, `dsn`, `webhook`, `webhook_url` |
 | suffix | `_key`, `_token`, `_secret`, `_password`, `_passwd`, `_pat`, `_apikey`, `_credential`, `_credentials`, `_dsn`, `_webhook` |
 | never | `key_id` is still redacted (AWS key IDs are sensitive); `public_key`, `keybindings`, `sort_key`, `primary_key`, `foreign_key`, `max_tokens`, `token_limit`, `tokens_per_minute`, `keychain`, `keys` (a container, not a value) |
 
@@ -105,11 +112,15 @@ The script patterns for keys are generated from these lists by
 For each line, in this order, the first matching form wins:
 
 ```
-(^|[ \t"'{,])  KEY  ["']?  [ \t]*  [:=]  [ \t]*  ["']?  VALUE
+(^|[ \t"'{,?&;])  KEY  ["']?  [ \t]*  (:|=)  [ \t]*  ["']?  VALUE
 ```
 
 - `KEY` is the generated alternation of the exact names and
-  `[A-Za-z0-9_.-]*(suffixes)`, case-expanded.
+  `[A-Za-z0-9_.-]*(suffixes)`, case-expanded. `?`, `&` and `;` count as
+  boundaries so query strings and connection strings are covered; `(:|=)` is
+  an alternation because `[:` opens a class name to GNU `grep`.
+- `^` is the start of a line; a byte order mark at the start of the file is
+  looked past.
 - `VALUE` is `[!#$%&()*+./0-9:;<=>?@A-Z^_a-z|~-]{4,}` (printable ASCII
   without space, quotes, comma, braces, brackets, backslash and backtick).
 - **Kept, not redacted**: values that are references (start with `${`, `$`
@@ -129,13 +140,15 @@ shape passes. Bundles are therefore treated as sensitive regardless.
 redact_file(bytes, key):
   if not valid UTF-8 or contains NUL: return SKIP("not text")
   text = bytes                               # LC_ALL=C in sh; byte-exact
+  repeat up to 4 times, until a round changes nothing (else SKIP):
   text = apply_pem(text)                     # line state machine
-  for shape in SHAPES (table order):         # whole-text, no line splitting
-      for m in unique(matches(shape, text)), in first-seen order:
+  for shape in SHAPES (table order):         # matches found line by line
+      for m in unique(matches(shape, text)), longest first, then first seen:
+          if secret_part is a placeholder: continue
           part = secret_part(shape.kind, m)
           ph   = placeholder(len(part), hmac(key, "muster-fp-v1\0" ‖ part))
           text = replace_all_literal(text, m, template(shape.kind, m, ph))
-  for m in unique(matches(KV, text)), first-seen order:
+  for m in unique(matches(KV, text)), longest first, then first seen:
           part = value_of(m)
           if keep(part): continue
           text = replace_all_literal(text, m, prefix_of(m) + placeholder(...))
@@ -145,10 +158,11 @@ redact_file(bytes, key):
 | Step | Go | POSIX `sh` | PowerShell |
 |---|---|---|---|
 | matches | `regexp.FindAll` on `[]byte` | `grep -oE` per pattern | `[regex]::Matches` |
-| unique, first seen | slice + set | `awk '!seen[$0]++'` | `Select-Object -Unique` (keeps first) |
+| unique, longest first | slice + set, stable sort | `awk '!seen[$0]++'`, `sort -k1,1nr -k2,2n` on length and line number | hash set, sort on length and sequence |
 | secret part | string ops | parameter expansion (`${m#*=}`, `${m%%@*}`) | string methods |
 | HMAC | `crypto/hmac` | SHA-256 tool + pads built with `$(( ))`, `printf` octal; value through `printf '%s'` builtin | `HMACSHA256` |
-| literal replace | `bytes.ReplaceAll` | `sed` with the match and replacement escaped for `sed` (helper `sed_escape`) | `.Replace()` (literal) |
+| literal replace | `bytes.ReplaceAll` | `awk` `index`/`substr`, match and replacement passed through `ENVIRON` (no escape processing) | `.Replace()` (ordinal) |
+| UTF-8 check | `utf8.Valid` | `grep -v` against a byte-range regex of valid UTF-8 (iconv on macOS accepts code points above U+10FFFF) | strict `UTF8Encoding` decode |
 | UTF-8 and line endings | bytes, untouched | `LC_ALL=C`, bytes, untouched | `ReadAllBytes` and `UTF8Encoding($false)` round trip; BOM and CRLF preserved |
 
 **Differential test** (`TestTwinsAgree`, in `scripts/twin_test.go`): runs the

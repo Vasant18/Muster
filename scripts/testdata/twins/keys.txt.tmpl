@@ -1,0 +1,14 @@
+deploy key:
+{{begin:OPENSSH}}
+{{fill:70:1}}
+{{fill:50:2}}
+{{end:OPENSSH}} # end
+inline: "{{begin:}}{{fill:16:3}}{{end:}}"
+cert:
+-----BEGIN CERTIFICATE-----
+{{fill:40:4}}
+-----END CERTIFICATE-----
+query: https://api.example.com/v1?key={{token:google-api:3}}&sig=abcdef123
+unterminated:
+{{begin:RSA}}
+{{fill:20:5}}

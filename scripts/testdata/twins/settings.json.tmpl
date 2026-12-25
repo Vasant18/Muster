@@ -1,0 +1,18 @@
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "{{token:anthropic:1}}",
+    "OPENAI_API_KEY": "${OPENAI_API_KEY}",
+    "GITHUB_TOKEN": "{{token:github-classic:2}}",
+    "max_tokens": "4096"
+  },
+  "mcpServers": {
+    "search": {
+      "command": "npx",
+      "args": ["-y", "search-server", "--token", "{{token:github-fine:3}}"],
+      "url": "https://bot:{{token:gitlab:4}}@mcp.example.com/sse?api_key={{fill:12:6}}"
+    },
+    "files": { "headers": { "Authorization": "{{token:bearer:5}}" } }
+  },
+  "public_key": "ssh-ed25519 AAAAexample",
+  "password": "********"
+}

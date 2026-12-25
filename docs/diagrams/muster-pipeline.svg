@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1652" height="746" viewBox="4 40 1652 746" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1652" height="746" fill="#1e1e1e"/>
+<rect x="40" y="90" width="1200" height="170" rx="2" fill="#2f2224" stroke="#e5484d" stroke-width="1.6"/>
+<rect x="40" y="76" width="292.71875" height="28" fill="#e5484d"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#fff1f1">Customer host: every file is hostile input</text>
+<rect x="40" y="340" width="1200" height="170" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="40" y="326" width="417.68359375" height="28" fill="#ff8a1f"/>
+<text x="51" y="345" font-size="14" font-weight="600" fill="#1e1e1e">Analyst machine: one tenant directory, confined by os.Root</text>
+<rect x="40" y="590" width="560" height="160" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="40" y="576" width="77.25" height="28" fill="#3fbf66"/>
+<text x="51" y="595" font-size="14" font-weight="600" fill="#102016">Readers</text>
+<text x="1294" y="98" font-size="14" fill="#a3a3aa">Trust rules</text>
+<rect x="1290" y="110" width="330" height="234" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1300" y="122" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="142" font-size="13" fill="#ececec">file text is model.Text, never trusted</text>
+<rect x="1300" y="159" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="179" font-size="13" fill="#ececec">no link followed, no exec, no network</text>
+<rect x="1300" y="196" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="216" font-size="13" fill="#ececec">secrets leave the host redacted</text>
+<rect x="1300" y="233" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="253" font-size="13" fill="#ececec">a bad file is a note, not a stop</text>
+<rect x="1300" y="270" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="290" font-size="13" fill="#ececec">output only through safeout</text>
+<rect x="1300" y="307" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="327" font-size="13" fill="#ececec">a renderer sees one tenant</text>
+<rect x="70" y="135" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="163.0" font-size="15" font-weight="600" fill="#ececec">Allow list</text>
+<text x="84" y="187.0" font-size="12" fill="#a3a3aa">known config paths only</text>
+<text x="84" y="203.0" font-size="12" fill="#a3a3aa">printed before reading</text>
+<rect x="306" y="135" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="320" y="163.0" font-size="15" font-weight="600" fill="#ececec">Walk</text>
+<text x="320" y="187.0" font-size="12" fill="#a3a3aa">lstat; links recorded,</text>
+<text x="320" y="203.0" font-size="12" fill="#a3a3aa">never followed</text>
+<rect x="542" y="135" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="556" y="163.0" font-size="15" font-weight="600" fill="#ececec">Read and parse</text>
+<text x="556" y="187.0" font-size="12" fill="#a3a3aa">size, depth, alias limits</text>
+<text x="556" y="203.0" font-size="12" fill="#a3a3aa">into one bounded tree</text>
+<rect x="778" y="135" width="190" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="792" y="163.0" font-size="15" font-weight="600" fill="#ececec">Redact</text>
+<text x="792" y="187.0" font-size="12" fill="#a3a3aa">textual pass (twins),</text>
+<text x="792" y="203.0" font-size="12" fill="#a3a3aa">then structural pass</text>
+<rect x="1014" y="135" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1028" y="163.0" font-size="15" font-weight="600" fill="#ececec">Bundle</text>
+<text x="1028" y="187.0" font-size="12" fill="#a3a3aa">tar.gz with digests</text>
+<text x="1028" y="203.0" font-size="12" fill="#a3a3aa">and a manifest</text>
+<rect x="1014" y="385" width="190" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="1028" y="413.0" font-size="15" font-weight="600" fill="#ececec">Verify and import</text>
+<text x="1028" y="437.0" font-size="12" fill="#a3a3aa">digests and limits; tenant</text>
+<text x="1028" y="453.0" font-size="12" fill="#a3a3aa">and key id must match</text>
+<rect x="778" y="385" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="792" y="413.0" font-size="15" font-weight="600" fill="#ececec">Collectors</text>
+<text x="792" y="437.0" font-size="12" fill="#a3a3aa">records and notes,</text>
+<text x="792" y="453.0" font-size="12" fill="#a3a3aa">never an error</text>
+<rect x="542" y="385" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="556" y="413.0" font-size="15" font-weight="600" fill="#ececec">Analysis</text>
+<text x="556" y="437.0" font-size="12" fill="#a3a3aa">pure: contexts, trifecta,</text>
+<text x="556" y="453.0" font-size="12" fill="#a3a3aa">rules, owners, score</text>
+<rect x="306" y="385" width="190" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="320" y="413.0" font-size="15" font-weight="600" fill="#ececec">Census</text>
+<text x="320" y="437.0" font-size="12" fill="#a3a3aa">snapshot, diff, drift,</text>
+<text x="320" y="453.0" font-size="12" fill="#a3a3aa">accepted risks</text>
+<rect x="70" y="385" width="190" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="84" y="413.0" font-size="15" font-weight="600" fill="#ececec">Render</text>
+<text x="84" y="437.0" font-size="12" fill="#a3a3aa">every string escaped</text>
+<text x="84" y="453.0" font-size="12" fill="#a3a3aa">by safeout</text>
+<rect x="70" y="640" width="500" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="668.0" font-size="15" font-weight="600" fill="#ececec">Reports and the plan</text>
+<text x="84" y="692.0" font-size="12" fill="#a3a3aa">HTML with a strict CSP and no scripts; evidence marked as quoted</text>
+<text x="84" y="708.0" font-size="12" fill="#a3a3aa">data; the AgentShield plan is read and run by a person</text>
+<rect x="1290" y="400" width="330" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="1304" y="428.0" font-size="15" font-weight="600" fill="#ececec">Script bundles</text>
+<text x="1304" y="452.0" font-size="12" fill="#a3a3aa">Only the textual pass ran on the host. Ingest runs the</text>
+<text x="1304" y="468.0" font-size="12" fill="#a3a3aa">structural pass and raises MS-903 if it finds a secret.</text>
+<path d="M260,176.5 L306,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M306.0,176.5 L297.0,180.6 L297.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M496,176.5 L542,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M542.0,176.5 L533.0,180.6 L533.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M732,176.5 L778,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M778.0,176.5 L769.0,180.6 L769.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M968,176.5 L1014,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1014.0,176.5 L1005.0,180.6 L1005.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M1014,426.5 L968,426.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M968.0,426.5 L977.0,422.4 L977.0,430.6 Z" fill="#9a9aa0"/>
+<path d="M778,426.5 L732,426.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M732.0,426.5 L741.0,422.4 L741.0,430.6 Z" fill="#9a9aa0"/>
+<path d="M542,426.5 L496,426.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M496.0,426.5 L505.0,422.4 L505.0,430.6 Z" fill="#9a9aa0"/>
+<path d="M306,426.5 L260,426.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M260.0,426.5 L269.0,422.4 L269.0,430.6 Z" fill="#9a9aa0"/>
+<path d="M1109.0,218 L1109.0,385" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1109.0,385.0 L1105.0,376.0 L1113.0,376.0 Z" fill="#9a9aa0"/>
+<path d="M165.0,468 L165.0,640" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M165.0,640.0 L160.9,631.0 L169.1,631.0 Z" fill="#9a9aa0"/>
+<rect x="1061.630859375" y="291.5" width="94.73828125" height="20" fill="#1e1e1e"/>
+<text x="1109.0" y="306.0" font-size="12" text-anchor="middle" fill="#dcdcdf">carried by hand</text>
+</svg>

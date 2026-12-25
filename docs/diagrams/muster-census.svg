@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1652" height="746" viewBox="4 40 1652 746" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1652" height="746" fill="#1e1e1e"/>
+<rect x="40" y="90" width="1180" height="170" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="76" width="295.06640625" height="28" fill="#4da3f0"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#10202e">Snapshots: one per census, never edited</text>
+<rect x="40" y="340" width="1180" height="170" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="40" y="326" width="392.2734375" height="28" fill="#ff8a1f"/>
+<text x="51" y="345" font-size="14" font-weight="600" fill="#1e1e1e">Drift: changes that raise findings in the newer snapshot</text>
+<rect x="40" y="590" width="1180" height="160" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="40" y="576" width="211.0390625" height="28" fill="#3fbf66"/>
+<text x="51" y="595" font-size="14" font-weight="600" fill="#102016">The weekly diff, in this order</text>
+<text x="1284" y="98" font-size="14" fill="#a3a3aa">Applied to every snapshot</text>
+<rect x="1280" y="110" width="340" height="234" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1290" y="122" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="142" font-size="13" fill="#ececec">accepted risks, each with an expiry</text>
+<rect x="1290" y="159" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="179" font-size="13" fill="#ececec">an expired acceptance reopens</text>
+<rect x="1290" y="196" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="216" font-size="13" fill="#ececec">registry: known, unknown, stale</text>
+<rect x="1290" y="233" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="253" font-size="13" fill="#ececec">matched by muster_id, never by name</text>
+<rect x="1290" y="270" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="290" font-size="13" fill="#ececec">coverage: hosts collected of expected</text>
+<rect x="1290" y="307" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="327" font-size="13" fill="#ececec">a stale host: listed, then dropped</text>
+<rect x="70" y="135" width="220" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="163.0" font-size="15" font-weight="600" fill="#ececec">Week 1</text>
+<text x="84" y="187.0" font-size="12" fill="#a3a3aa">5 agents, 1 critical;</text>
+<text x="84" y="203.0" font-size="12" fill="#a3a3aa">the first look</text>
+<rect x="370" y="135" width="220" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="384" y="163.0" font-size="15" font-weight="600" fill="#ececec">Week 2</text>
+<text x="384" y="187.0" font-size="12" fill="#a3a3aa">Cursor added on</text>
+<text x="384" y="203.0" font-size="12" fill="#a3a3aa">a laptop; a server pinned</text>
+<rect x="670" y="135" width="220" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="684" y="163.0" font-size="15" font-weight="600" fill="#ececec">Week 3</text>
+<text x="684" y="187.0" font-size="12" fill="#a3a3aa">a mode loosened;</text>
+<text x="684" y="203.0" font-size="12" fill="#a3a3aa">a pin weakened</text>
+<rect x="970" y="135" width="220" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="984" y="163.0" font-size="15" font-weight="600" fill="#ececec">Week 4</text>
+<text x="984" y="187.0" font-size="12" fill="#a3a3aa">a laptop was off: its</text>
+<text x="984" y="203.0" font-size="12" fill="#a3a3aa">records carried forward</text>
+<rect x="70" y="385" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="413.0" font-size="15" font-weight="600" fill="#ececec">MS-110 loosened</text>
+<text x="84" y="437.0" font-size="12" fill="#a3a3aa">default to bypassPermissions;</text>
+<text x="84" y="453.0" font-size="12" fill="#a3a3aa">a new allow-everything rule</text>
+<rect x="360" y="385" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="374" y="413.0" font-size="15" font-weight="600" fill="#ececec">MS-111 re-pointed</text>
+<text x="374" y="437.0" font-size="12" fill="#a3a3aa">same server name,</text>
+<text x="374" y="453.0" font-size="12" fill="#a3a3aa">another package or URL</text>
+<rect x="650" y="385" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="664" y="413.0" font-size="15" font-weight="600" fill="#ececec">MS-112 pin weakened</text>
+<text x="664" y="437.0" font-size="12" fill="#a3a3aa">@1.4.2 to @latest;</text>
+<text x="664" y="453.0" font-size="12" fill="#a3a3aa">a digest to a tag</text>
+<rect x="940" y="385" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="954" y="413.0" font-size="15" font-weight="600" fill="#ececec">MS-061 content changed</text>
+<text x="954" y="437.0" font-size="12" fill="#a3a3aa">skill or instruction digest</text>
+<text x="954" y="453.0" font-size="12" fill="#a3a3aa">changed, version did not</text>
+<rect x="70" y="635" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="663.0" font-size="15" font-weight="600" fill="#ececec">Agents</text>
+<text x="84" y="687.0" font-size="12" fill="#a3a3aa">new and removed agents;</text>
+<text x="84" y="703.0" font-size="12" fill="#a3a3aa">a stale host&#x27;s records</text>
+<rect x="460" y="635" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="474" y="663.0" font-size="15" font-weight="600" fill="#ececec">Changes</text>
+<text x="474" y="687.0" font-size="12" fill="#a3a3aa">servers, modes, permissions:</text>
+<text x="474" y="703.0" font-size="12" fill="#a3a3aa">field by field, JSON Pointer</text>
+<rect x="850" y="635" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="864" y="663.0" font-size="15" font-weight="600" fill="#ececec">Findings</text>
+<text x="864" y="687.0" font-size="12" fill="#a3a3aa">new and closed, with the reason:</text>
+<text x="864" y="703.0" font-size="12" fill="#a3a3aa">fixed, accepted or removed</text>
+<rect x="1280" y="400" width="340" height="83" rx="7" fill="#1a2c2c" stroke="#22a6a6" stroke-width="2"/>
+<text x="1294" y="428.0" font-size="15" font-weight="600" fill="#ececec">Keep the history</text>
+<text x="1294" y="452.0" font-size="12" fill="#a3a3aa">Snapshots are small and append-only. ARK can hold them</text>
+<text x="1294" y="468.0" font-size="12" fill="#a3a3aa">under a lock, so nobody can erase what existed.</text>
+<path d="M290,176.5 L370,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M370.0,176.5 L361.0,180.6 L361.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M590,176.5 L670,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M670.0,176.5 L661.0,180.6 L661.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M890,176.5 L970,176.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M970.0,176.5 L961.0,180.6 L961.0,172.4 Z" fill="#9a9aa0"/>
+<path d="M780.0,218 L780.0,340" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M780.0,340.0 L776.0,331.0 L784.0,331.0 Z" fill="#9a9aa0"/>
+<path d="M437.5,510 L437.5,590" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M437.5,590.0 L433.4,581.0 L441.6,581.0 Z" fill="#9a9aa0"/>
+<rect x="316.09765625" y="166.5" width="27.8046875" height="20" fill="#1f262e"/>
+<text x="330.0" y="181.0" font-size="12" text-anchor="middle" fill="#dcdcdf">diff</text>
+<rect x="616.09765625" y="166.5" width="27.8046875" height="20" fill="#1f262e"/>
+<text x="630.0" y="181.0" font-size="12" text-anchor="middle" fill="#dcdcdf">diff</text>
+<rect x="916.09765625" y="166.5" width="27.8046875" height="20" fill="#1f262e"/>
+<text x="930.0" y="181.0" font-size="12" text-anchor="middle" fill="#dcdcdf">diff</text>
+<rect x="714.2890625" y="269.0" width="131.421875" height="20" fill="#1e1e1e"/>
+<text x="780.0" y="283.5" font-size="12" text-anchor="middle" fill="#dcdcdf">compared with week 2</text>
+<rect x="413.59375" y="540.0" width="47.8125" height="20" fill="#1e1e1e"/>
+<text x="437.5" y="554.5" font-size="12" text-anchor="middle" fill="#dcdcdf">diff.md</text>
+</svg>

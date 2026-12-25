@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1652" height="926" viewBox="4 40 1652 926" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1652" height="926" fill="#1e1e1e"/>
+<rect x="40" y="90" width="1180" height="120" rx="2" fill="#252526" stroke="#7a7a80" stroke-width="1.6"/>
+<rect x="40" y="76" width="57.7890625" height="28" fill="#8a8a90"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#1e1e1e">Entry</text>
+<rect x="40" y="270" width="1180" height="140" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="40" y="256" width="289.6015625" height="28" fill="#ff8a1f"/>
+<text x="51" y="275" font-size="14" font-weight="600" fill="#1e1e1e">Edge: the only packages that touch files</text>
+<rect x="40" y="470" width="1180" height="260" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="456" width="199.3828125" height="28" fill="#4da3f0"/>
+<text x="51" y="475" font-size="14" font-weight="600" fill="#10202e">Core: values in, values out</text>
+<rect x="40" y="790" width="1180" height="140" rx="2" fill="#2a2336" stroke="#7a5ad0" stroke-width="1.6"/>
+<rect x="40" y="776" width="309.05078125" height="28" fill="#7a5ad0"/>
+<text x="51" y="795" font-size="14" font-weight="600" fill="#f4f0ff">Base: imported by all, imports nothing else</text>
+<rect x="1280" y="580" width="340" height="150" rx="2" fill="#252526" stroke="#7a7a80" stroke-width="1.6" stroke-dasharray="7 5"/>
+<rect x="1280" y="566" width="144.91015625" height="28" fill="#8a8a90"/>
+<text x="1291" y="585" font-size="14" font-weight="600" fill="#1e1e1e">Outside the binary</text>
+<text x="1284" y="98" font-size="14" fill="#a3a3aa">Import rules, checked by a test</text>
+<rect x="1280" y="110" width="340" height="234" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1290" y="122" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="142" font-size="13" fill="#ececec">only cmd and the edge import os</text>
+<rect x="1290" y="159" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="179" font-size="13" fill="#ececec">nothing imports os/exec or net</text>
+<rect x="1290" y="196" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="216" font-size="13" fill="#ececec">renderers never call Text.Raw()</text>
+<rect x="1290" y="233" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="253" font-size="13" fill="#ececec">collectors return no error</text>
+<rect x="1290" y="270" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="290" font-size="13" fill="#ececec">imports go one way: down</text>
+<rect x="1290" y="307" width="320" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1302" y="327" font-size="13" fill="#ececec">tests may start sh: redact, scripts</text>
+<rect x="70" y="130" width="1120" height="67" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="158.0" font-size="15" font-weight="600" fill="#ececec">cmd/muster</text>
+<text x="84" y="182.0" font-size="12" fill="#a3a3aa">flags, environment, the clock, wiring; writes the bytes that the renderers return</text>
+<rect x="70" y="315" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="343.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">walk</text>
+<text x="84" y="367.0" font-size="12" fill="#a3a3aa">bounded lstat walk,</text>
+<text x="84" y="383.0" font-size="12" fill="#a3a3aa">O_NOFOLLOW + SameFile</text>
+<rect x="355" y="315" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="369" y="343.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">bundle</text>
+<text x="369" y="367.0" font-size="12" fill="#a3a3aa">write, bounded read,</text>
+<text x="369" y="383.0" font-size="12" fill="#a3a3aa">verify digests</text>
+<rect x="640" y="315" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="654" y="343.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">tenant</text>
+<text x="654" y="367.0" font-size="12" fill="#a3a3aa">os.Root, keys, modes,</text>
+<text x="654" y="383.0" font-size="12" fill="#a3a3aa">the collection kit</text>
+<rect x="925" y="315" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="939" y="343.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">store</text>
+<text x="939" y="367.0" font-size="12" fill="#a3a3aa">snapshots written once,</text>
+<text x="939" y="383.0" font-size="12" fill="#a3a3aa">mode 0400</text>
+<rect x="70" y="515" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="543.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">parse</text>
+<text x="84" y="567.0" font-size="12" fill="#a3a3aa">one bounded Tree,</text>
+<text x="84" y="583.0" font-size="12" fill="#a3a3aa">five readers</text>
+<rect x="300" y="515" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="314" y="543.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">redact</text>
+<text x="314" y="567.0" font-size="12" fill="#a3a3aa">textual and structural</text>
+<text x="314" y="583.0" font-size="12" fill="#a3a3aa">passes, fingerprints</text>
+<rect x="530" y="515" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="544" y="543.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">collect/&lt;tool&gt;</text>
+<text x="544" y="567.0" font-size="12" fill="#a3a3aa">one package per tool:</text>
+<text x="544" y="583.0" font-size="12" fill="#a3a3aa">records and notes</text>
+<rect x="760" y="515" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="774" y="543.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">repo</text>
+<text x="774" y="567.0" font-size="12" fill="#a3a3aa">workflows, manifests,</text>
+<text x="774" y="583.0" font-size="12" fill="#a3a3aa">frameworks</text>
+<rect x="990" y="515" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1004" y="543.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">analysis</text>
+<text x="1004" y="567.0" font-size="12" fill="#a3a3aa">contexts, trifecta, rules,</text>
+<text x="1004" y="583.0" font-size="12" fill="#a3a3aa">owners, score</text>
+<rect x="70" y="625" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">census</text>
+<text x="84" y="677.0" font-size="12" fill="#a3a3aa">snapshot, diff, drift,</text>
+<text x="84" y="693.0" font-size="12" fill="#a3a3aa">accepted, registry</text>
+<rect x="300" y="625" width="200" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="314" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">report</text>
+<text x="314" y="677.0" font-size="12" fill="#a3a3aa">HTML, Markdown, JSON,</text>
+<text x="314" y="693.0" font-size="12" fill="#a3a3aa">CSV, diff</text>
+<rect x="530" y="625" width="200" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="544" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">export</text>
+<text x="544" y="677.0" font-size="12" fill="#a3a3aa">AgentShield plan,</text>
+<text x="544" y="693.0" font-size="12" fill="#a3a3aa">VEIL seed (later)</text>
+<rect x="760" y="625" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="774" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">sim</text>
+<text x="774" y="677.0" font-size="12" fill="#a3a3aa">synthetic worlds via</text>
+<text x="774" y="693.0" font-size="12" fill="#a3a3aa">an FS interface</text>
+<rect x="990" y="625" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1004" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">eval</text>
+<text x="1004" y="677.0" font-size="12" fill="#a3a3aa">metrics against</text>
+<text x="1004" y="693.0" font-size="12" fill="#a3a3aa">truth.json</text>
+<rect x="70" y="835" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="863.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">model</text>
+<text x="84" y="887.0" font-size="12" fill="#a3a3aa">records, IDs, and Text:</text>
+<text x="84" y="903.0" font-size="12" fill="#a3a3aa">a string with no String()</text>
+<rect x="355" y="835" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="369" y="863.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">safeout</text>
+<text x="369" y="887.0" font-size="12" fill="#a3a3aa">the one sanitiser: terminal,</text>
+<text x="369" y="903.0" font-size="12" fill="#a3a3aa">MD, HTML, CSV, shell</text>
+<rect x="640" y="835" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="654" y="863.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">catalog</text>
+<text x="654" y="887.0" font-size="12" fill="#a3a3aa">embedded data: servers,</text>
+<text x="654" y="903.0" font-size="12" fill="#a3a3aa">tools, shapes, standards</text>
+<rect x="925" y="835" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="939" y="863.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">clock</text>
+<text x="939" y="887.0" font-size="12" fill="#a3a3aa">the injected clock;</text>
+<text x="939" y="903.0" font-size="12" fill="#a3a3aa">tests fix the time</text>
+<rect x="1280" y="400" width="340" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="1294" y="428.0" font-size="15" font-weight="600" fill="#ececec">Not in the binary</text>
+<text x="1294" y="452.0" font-size="12" fill="#a3a3aa">os/exec, net, net/http, crypto/tls, plugin: the import-graph</text>
+<text x="1294" y="468.0" font-size="12" fill="#a3a3aa">test fails the build if one appears.</text>
+<rect x="1300" y="625" width="300" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1314" y="653.0" font-size="15" font-weight="600" fill="#ececec" font-family="Menlo, monospace">scripts/</text>
+<text x="1314" y="677.0" font-size="12" fill="#a3a3aa">collect-unix.sh, collect-windows.ps1</text>
+<text x="1314" y="693.0" font-size="12" fill="#a3a3aa">and the twin test</text>
+<path d="M627.5,197 L627.5,270" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M627.5,270.0 L623.5,261.0 L631.5,261.0 Z" fill="#9a9aa0"/>
+<path d="M627.5,410 L627.5,470" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M627.5,470.0 L623.5,461.0 L631.5,461.0 Z" fill="#9a9aa0"/>
+<path d="M627.5,730 L627.5,790" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M627.5,790.0 L623.5,781.0 L631.5,781.0 Z" fill="#9a9aa0"/>
+<rect x="601.826171875" y="223.5" width="51.34765625" height="20" fill="#1e1e1e"/>
+<text x="627.5" y="238.0" font-size="12" text-anchor="middle" fill="#dcdcdf">imports</text>
+<rect x="601.826171875" y="430.0" width="51.34765625" height="20" fill="#1e1e1e"/>
+<text x="627.5" y="444.5" font-size="12" text-anchor="middle" fill="#dcdcdf">imports</text>
+<rect x="601.826171875" y="750.0" width="51.34765625" height="20" fill="#1e1e1e"/>
+<text x="627.5" y="764.5" font-size="12" text-anchor="middle" fill="#dcdcdf">imports</text>
+</svg>

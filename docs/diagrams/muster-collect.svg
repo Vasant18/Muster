@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1652" height="726" viewBox="4 40 1652 726" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1652" height="726" fill="#1e1e1e"/>
+<rect x="40" y="90" width="1200" height="400" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="76" width="148.03125" height="28" fill="#4da3f0"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#10202e">Customer machine</text>
+<rect x="40" y="570" width="1200" height="160" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="40" y="556" width="133.2578125" height="28" fill="#ff8a1f"/>
+<text x="51" y="575" font-size="14" font-weight="600" fill="#1e1e1e">Analyst machine</text>
+<text x="1294" y="98" font-size="14" fill="#a3a3aa">The machine is not changed</text>
+<rect x="1290" y="110" width="330" height="197" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1300" y="122" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="142" font-size="13" fill="#ececec">reads only; writes one bundle</text>
+<rect x="1300" y="159" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="179" font-size="13" fill="#ececec">no network, no upload</text>
+<rect x="1300" y="196" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="216" font-size="13" fill="#ececec">no process started</text>
+<rect x="1300" y="233" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="253" font-size="13" fill="#ececec">no file followed through a link</text>
+<rect x="1300" y="270" width="310" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="290" font-size="13" fill="#ececec">a skipped file is listed: MS-902</text>
+<rect x="70" y="140" width="250" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="84" y="168.0" font-size="15" font-weight="600" fill="#ececec">muster collect</text>
+<text x="84" y="192.0" font-size="12" fill="#a3a3aa">the primary collector:</text>
+<text x="84" y="208.0" font-size="12" fill="#a3a3aa">both redaction passes</text>
+<rect x="70" y="257" width="250" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="285.0" font-size="15" font-weight="600" fill="#ececec">The readable scripts</text>
+<text x="84" y="309.0" font-size="12" fill="#a3a3aa">collect-unix.sh and .ps1:</text>
+<text x="84" y="325.0" font-size="12" fill="#a3a3aa">the textual pass only</text>
+<rect x="400" y="140" width="200" height="200" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="414" y="168.0" font-size="15" font-weight="600" fill="#ececec">Allow list</text>
+<text x="414" y="192.0" font-size="12" fill="#a3a3aa">known config paths per</text>
+<text x="414" y="208.0" font-size="12" fill="#a3a3aa">tool, from the catalogue;</text>
+<text x="414" y="224.0" font-size="12" fill="#a3a3aa">every path is printed</text>
+<text x="414" y="240.0" font-size="12" fill="#a3a3aa">before it is read</text>
+<rect x="660" y="198.5" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="674" y="226.5" font-size="15" font-weight="600" fill="#ececec">lstat each path</text>
+<text x="674" y="250.5" font-size="12" fill="#a3a3aa">links, FIFOs, devices:</text>
+<text x="674" y="266.5" font-size="12" fill="#a3a3aa">metadata, never opened</text>
+<rect x="920" y="198.5" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="934" y="226.5" font-size="15" font-weight="600" fill="#ececec">Open and read</text>
+<text x="934" y="250.5" font-size="12" fill="#a3a3aa">O_NOFOLLOW + SameFile;</text>
+<text x="934" y="266.5" font-size="12" fill="#a3a3aa">a size limit per kind</text>
+<rect x="920" y="380" width="200" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="934" y="408.0" font-size="15" font-weight="600" fill="#ececec">Textual pass</text>
+<text x="934" y="432.0" font-size="12" fill="#a3a3aa">same bytes in Go, sh</text>
+<text x="934" y="448.0" font-size="12" fill="#a3a3aa">and PowerShell (twins)</text>
+<rect x="660" y="380" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="674" y="408.0" font-size="15" font-weight="600" fill="#ececec">Structural pass</text>
+<text x="674" y="432.0" font-size="12" fill="#a3a3aa">binary only: parse, then</text>
+<text x="674" y="448.0" font-size="12" fill="#a3a3aa">redact by key name</text>
+<rect x="400" y="380" width="200" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="414" y="408.0" font-size="15" font-weight="600" fill="#ececec">Bundle</text>
+<text x="414" y="432.0" font-size="12" fill="#a3a3aa">.muster.tgz + .sha256,</text>
+<text x="414" y="448.0" font-size="12" fill="#a3a3aa">mode 0600, a manifest</text>
+<rect x="70" y="380" width="250" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="84" y="408.0" font-size="15" font-weight="600" fill="#ececec">Never in a bundle</text>
+<text x="84" y="432.0" font-size="12" fill="#a3a3aa">credential file contents;</text>
+<text x="84" y="448.0" font-size="12" fill="#a3a3aa">anything not on the list</text>
+<rect x="400" y="615" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="414" y="643.0" font-size="15" font-weight="600" fill="#ececec">muster import</text>
+<text x="414" y="667.0" font-size="12" fill="#a3a3aa">verify digests and limits;</text>
+<text x="414" y="683.0" font-size="12" fill="#a3a3aa">refuse a mismatch</text>
+<rect x="660" y="615" width="200" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="674" y="643.0" font-size="15" font-weight="600" fill="#ececec">Ingest check</text>
+<text x="674" y="667.0" font-size="12" fill="#a3a3aa">script bundles get the</text>
+<text x="674" y="683.0" font-size="12" fill="#a3a3aa">structural pass: MS-903</text>
+<rect x="920" y="615" width="200" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="934" y="643.0" font-size="15" font-weight="600" fill="#ececec">Census</text>
+<text x="934" y="667.0" font-size="12" fill="#a3a3aa">records into this</text>
+<text x="934" y="683.0" font-size="12" fill="#a3a3aa">tenant&#x27;s snapshot</text>
+<rect x="1290" y="360" width="330" height="83" rx="7" fill="#1a2c2c" stroke="#22a6a6" stroke-width="2"/>
+<text x="1304" y="388.0" font-size="15" font-weight="600" fill="#ececec">Without a kit key</text>
+<text x="1304" y="412.0" font-size="12" fill="#a3a3aa">Fingerprints use a throwaway salt and link places inside</text>
+<text x="1304" y="428.0" font-size="12" fill="#a3a3aa">one bundle only (marked b).</text>
+<path d="M320,181.5 L400,181.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M400.0,181.5 L391.0,185.6 L391.0,177.4 Z" fill="#9a9aa0"/>
+<path d="M320,298.5 L400,298.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M400.0,298.5 L391.0,302.6 L391.0,294.4 Z" fill="#9a9aa0"/>
+<path d="M600,240.0 L660,240.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M660.0,240.0 L651.0,244.1 L651.0,235.9 Z" fill="#9a9aa0"/>
+<path d="M860,240.0 L920,240.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M920.0,240.0 L911.0,244.1 L911.0,235.9 Z" fill="#9a9aa0"/>
+<path d="M1020.0,281.5 L1020.0,380" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1020.0,380.0 L1016.0,371.0 L1024.0,371.0 Z" fill="#9a9aa0"/>
+<path d="M920,421.5 L860,421.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M860.0,421.5 L869.0,417.4 L869.0,425.6 Z" fill="#9a9aa0"/>
+<path d="M660,421.5 L600,421.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M600.0,421.5 L609.0,417.4 L609.0,425.6 Z" fill="#9a9aa0"/>
+<path d="M500.0,463 L500.0,615" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M500.0,615.0 L495.9,606.0 L504.1,606.0 Z" fill="#9a9aa0"/>
+<path d="M600,656.5 L660,656.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M660.0,656.5 L651.0,660.5 L651.0,652.5 Z" fill="#9a9aa0"/>
+<path d="M860,656.5 L920,656.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M920.0,656.5 L911.0,660.5 L911.0,652.5 Z" fill="#9a9aa0"/>
+<rect x="452.630859375" y="529.0" width="94.73828125" height="20" fill="#1e1e1e"/>
+<text x="500.0" y="543.5" font-size="12" text-anchor="middle" fill="#dcdcdf">carried by hand</text>
+</svg>

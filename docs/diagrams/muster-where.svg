@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1752" height="576" viewBox="4 40 1752 576" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1752" height="576" fill="#1e1e1e"/>
+<rect x="40" y="90" width="600" height="490" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="76" width="159.171875" height="28" fill="#4da3f0"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#10202e">Customer: Acme Ltd</text>
+<rect x="820" y="90" width="480" height="490" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="820" y="76" width="240.3828125" height="28" fill="#ff8a1f"/>
+<text x="831" y="95" font-size="14" font-weight="600" fill="#1e1e1e">MSP or IT team: analyst machine</text>
+<rect x="1420" y="90" width="300" height="490" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="1420" y="76" width="123.1171875" height="28" fill="#3fbf66"/>
+<text x="1431" y="95" font-size="14" font-weight="600" fill="#102016">Other products</text>
+<rect x="70" y="140" width="300" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="168.0" font-size="15" font-weight="600" fill="#ececec">Developer laptops</text>
+<text x="84" y="192.0" font-size="12" fill="#a3a3aa">Claude Code, Cursor, Codex, Gemini CLI</text>
+<text x="84" y="208.0" font-size="12" fill="#a3a3aa">VS Code with Copilot</text>
+<rect x="70" y="257" width="300" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="285.0" font-size="15" font-weight="600" fill="#ececec">Desktops and small servers</text>
+<text x="84" y="309.0" font-size="12" fill="#a3a3aa">Claude Desktop, OpenClaw</text>
+<text x="84" y="325.0" font-size="12" fill="#a3a3aa">agent services and their configs</text>
+<rect x="70" y="374" width="300" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="402.0" font-size="15" font-weight="600" fill="#ececec">Repositories</text>
+<text x="84" y="426.0" font-size="12" fill="#a3a3aa">CI workflows that run agents</text>
+<text x="84" y="442.0" font-size="12" fill="#a3a3aa">agent frameworks in code</text>
+<rect x="470" y="140" width="140" height="317" rx="7" fill="#1a2c2c" stroke="#22a6a6" stroke-width="2"/>
+<text x="484" y="168.0" font-size="15" font-weight="600" fill="#ececec">Bundles</text>
+<text x="484" y="192.0" font-size="12" fill="#a3a3aa">one per host or repo</text>
+<text x="484" y="208.0" font-size="12" fill="#a3a3aa">secrets redacted</text>
+<text x="484" y="224.0" font-size="12" fill="#a3a3aa">on the machine</text>
+<text x="484" y="240.0" font-size="12" fill="#a3a3aa">digests in a manifest</text>
+<rect x="70" y="494" width="540" height="67" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="84" y="522.0" font-size="15" font-weight="600" fill="#ececec">Collection kit from the MSP</text>
+<text x="84" y="546.0" font-size="12" fill="#a3a3aa">the muster binary or a readable script, plus this tenant&#x27;s key</text>
+<rect x="850" y="140" width="420" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="864" y="168.0" font-size="15" font-weight="600" fill="#ececec">Tenant directories</text>
+<text x="864" y="192.0" font-size="12" fill="#a3a3aa">acme/, globex/, initech/: nothing shared</text>
+<text x="864" y="208.0" font-size="12" fill="#a3a3aa">keys, bundles, snapshots, reports</text>
+<rect x="850" y="257.0" width="420" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="864" y="285.0" font-size="15" font-weight="600" fill="#ececec">muster import, census, report</text>
+<text x="864" y="309.0" font-size="12" fill="#a3a3aa">verify digests, refuse what is too big</text>
+<text x="864" y="325.0" font-size="12" fill="#a3a3aa">analyse, keep a snapshot, render</text>
+<rect x="850" y="374" width="420" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="864" y="402.0" font-size="15" font-weight="600" fill="#ececec">Reports per tenant</text>
+<text x="864" y="426.0" font-size="12" fill="#a3a3aa">report.html and .md, census.json, audit.csv</text>
+<text x="864" y="442.0" font-size="12" fill="#a3a3aa">weekly diff, AgentShield plan</text>
+<rect x="850" y="494" width="420" height="67" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="864" y="522.0" font-size="15" font-weight="600" fill="#ececec">Muster connects to nothing</text>
+<text x="864" y="546.0" font-size="12" fill="#a3a3aa">no network code and no process execution: every input is a file you give it</text>
+<rect x="1440" y="140" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1454" y="168.0" font-size="15" font-weight="600" fill="#ececec">AgentShield</text>
+<text x="1454" y="192.0" font-size="12" fill="#a3a3aa">registers unknown agents</text>
+<text x="1454" y="208.0" font-size="12" fill="#a3a3aa">from the reviewed plan</text>
+<rect x="1440" y="253" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1454" y="281.0" font-size="15" font-weight="600" fill="#ececec">VEIL</text>
+<text x="1454" y="305.0" font-size="12" fill="#a3a3aa">seed policy draft (later)</text>
+<text x="1454" y="321.0" font-size="12" fill="#a3a3aa">audit log as an input (later)</text>
+<rect x="1440" y="366" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1454" y="394.0" font-size="15" font-weight="600" fill="#ececec">Inquest</text>
+<text x="1454" y="418.0" font-size="12" fill="#a3a3aa">census.json as case evidence</text>
+<text x="1454" y="434.0" font-size="12" fill="#a3a3aa">which agents touched a host</text>
+<rect x="1440" y="479" width="260" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1454" y="507.0" font-size="15" font-weight="600" fill="#ececec">ARK</text>
+<text x="1454" y="531.0" font-size="12" fill="#a3a3aa">keeps snapshots under</text>
+<text x="1454" y="547.0" font-size="12" fill="#a3a3aa">a lock nobody can lift</text>
+<path d="M370,181.5 L470,181.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M470.0,181.5 L461.0,185.6 L461.0,177.4 Z" fill="#9a9aa0"/>
+<path d="M370,298.5 L470,298.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M470.0,298.5 L461.0,302.6 L461.0,294.4 Z" fill="#9a9aa0"/>
+<path d="M370,415.5 L470,415.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M470.0,415.5 L461.0,419.6 L461.0,411.4 Z" fill="#9a9aa0"/>
+<path d="M610,298.5 L850,298.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M850.0,298.5 L841.0,302.6 L841.0,294.4 Z" fill="#9a9aa0"/>
+<path d="M1060.0,223 L1060.0,257.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1060.0,257.0 L1056.0,248.0 L1064.0,248.0 Z" fill="#9a9aa0"/>
+<path d="M1060.0,223.0 L1064.0,232.0 L1056.0,232.0 Z" fill="#9a9aa0"/>
+<path d="M1060.0,340.0 L1060.0,374" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1060.0,374.0 L1056.0,365.0 L1064.0,365.0 Z" fill="#9a9aa0"/>
+<path d="M1300,181.5 L1440,181.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1440.0,181.5 L1431.0,185.6 L1431.0,177.4 Z" fill="#9a9aa0"/>
+<path d="M1300,294.5 L1440,294.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1440.0,294.5 L1431.0,298.6 L1431.0,290.4 Z" fill="#9a9aa0"/>
+<path d="M1300,407.5 L1440,407.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1440.0,407.5 L1431.0,411.6 L1431.0,403.4 Z" fill="#9a9aa0"/>
+<path d="M1300,520.5 L1440,520.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1440.0,520.5 L1431.0,524.5 L1431.0,516.5 Z" fill="#9a9aa0"/>
+<rect x="396.98828125" y="171.5" width="46.0234375" height="20" fill="#1f262e"/>
+<text x="420.0" y="186.0" font-size="12" text-anchor="middle" fill="#dcdcdf">collect</text>
+<rect x="387.64453125" y="405.5" width="64.7109375" height="20" fill="#1f262e"/>
+<text x="420.0" y="420.0" font-size="12" text-anchor="middle" fill="#dcdcdf">repo scan</text>
+<rect x="637.916015625" y="288.5" width="184.16796875" height="20" fill="#1e1e1e"/>
+<text x="730.0" y="303.0" font-size="12" text-anchor="middle" fill="#dcdcdf">carried by hand, never uploaded</text>
+<rect x="1352.65234375" y="171.5" width="34.6953125" height="20" fill="#1e1e1e"/>
+<text x="1370.0" y="186.0" font-size="12" text-anchor="middle" fill="#dcdcdf">plan</text>
+<rect x="1334.978515625" y="284.5" width="70.04296875" height="20" fill="#1e1e1e"/>
+<text x="1370.0" y="299.0" font-size="12" text-anchor="middle" fill="#dcdcdf">policy draft</text>
+<rect x="1332.30859375" y="397.5" width="75.3828125" height="20" fill="#1e1e1e"/>
+<text x="1370.0" y="412.0" font-size="12" text-anchor="middle" fill="#dcdcdf">census.json</text>
+<rect x="1336.642578125" y="510.5" width="66.71484375" height="20" fill="#1e1e1e"/>
+<text x="1370.0" y="525.0" font-size="12" text-anchor="middle" fill="#dcdcdf">snapshots</text>
+</svg>

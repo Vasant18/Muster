@@ -1,0 +1,253 @@
+# Collectors
+
+A collector turns one file (already redacted and parsed) into records. This
+file fixes, per tool: which files are collected (the **allowlist**, which the
+binary and both scripts share), the fields read, how scopes combine, what
+becomes which record, and the fixtures each parser needs.
+
+Marks: **[v]** verified locally on a real install (field names only),
+**[d]** from documentation summaries, **[t]** from third-party write-ups. Every
+**[d]** and **[t]** item must be confirmed against a fixture taken from a real,
+current install before release; until then the parser treats the field as
+optional and reports the file version it saw. See
+[docs/research.md](../research.md).
+
+## Shared rules
+
+- **The allowlist is the only way a file enters a bundle.** It is a table in
+  `internal/catalog/data/allowlist.json`, from which the scripts' path lists
+  are generated (`go generate ./scripts`; `TestScriptsMatchAllowlist` fails if
+  the committed scripts differ from a fresh generation).
+- Each allowlist entry: `kind` (`tool/file`), OS, path pattern relative to a
+  home directory or a fixed root, scope, whether it is a credential file
+  (metadata only), the size limit class.
+- **Homes.** Run as an ordinary user: that user's home only. Run as root or
+  Administrator: every home under `/Users`, `/home`, `C:\Users` (excluding
+  system accounts by a fixed list) and the managed-settings roots.
+- **Projects.** The collector does not crawl the disk for projects. It reads
+  project paths from the tools' own files (`~/.claude.json` `projects`, recent
+  workspace lists) and from `--project DIR` flags, and then collects the
+  allowlisted project files under each (bounded: at most 200 projects per user,
+  most recently used first).
+- **Unknown keys** are kept in a `extras` map on the record (names only, never
+  values), listed in the report's evidence quality section, and counted
+  (`MS-901` when a file has a top-level key the parser does not know at all and
+  the file's format version is newer than the parser's).
+- **Variable references** (`${VAR}`, `${VAR:-default}`, `${env:NAME}`,
+  `${input:id}`, `env:NAME`, `{env:NAME}`) are recorded as references; a
+  reference is not a secret.
+- **Placeholders** from redaction (`MUSTER-REDACTED-…`) are read as "a literal
+  secret was here" and produce a `Credential` with `place = *-literal`.
+
+## Claude Code
+
+Allowlist **[d][v]**:
+
+| Kind | Path (per OS) | Scope |
+|---|---|---|
+| `claude-code/settings` | `~/.claude/settings.json` | user |
+| `claude-code/settings` | `<project>/.claude/settings.json` | project |
+| `claude-code/settings` | `<project>/.claude/settings.local.json` | local |
+| `claude-code/settings` | `managed-settings.json` in `/Library/Application Support/ClaudeCode/`, `/etc/claude-code/`, `C:\ProgramData\ClaudeCode\` | managed |
+| `claude-code/managed-mcp` | `managed-mcp.json` next to it | managed |
+| `claude-code/state` | `~/.claude.json` | user (contains per-project entries) |
+| `claude-code/mcp` | `<project>/.mcp.json` | project |
+| `claude-code/skill` | `~/.claude/skills/*/SKILL.md`, `<project>/.claude/skills/*/SKILL.md` (front matter and first 64 KiB) | user, project |
+| `claude-code/agent` | `~/.claude/agents/*.md`, `<project>/.claude/agents/*.md` | user, project |
+| `claude-code/plugin` | `~/.claude/plugins/**/.claude-plugin/plugin.json` (depth 4) | user |
+| `claude-code/instructions` | `~/.claude/CLAUDE.md`, `<project>/CLAUDE.md`, `<project>/.claude/CLAUDE.md` | user, project |
+| credential (metadata only) | `~/.claude/.credentials.json` | user |
+
+Never collected: `history.jsonl`, `projects/` (transcripts), `sessions/`,
+`todos/`, caches.
+
+Fields read and records produced:
+
+| Field | Record | Notes |
+|---|---|---|
+| `permissions.allow[]`, `.ask[]`, `.deny[]` | `Permission` per rule, per scope | rule text kept verbatim (it is evidence) |
+| `permissions.defaultMode` | `Agent.modes["permission_mode"]` per scope | values `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` **[v]** |
+| `permissions.additionalDirectories[]` | widens file reach of read tools | |
+| `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | `Agent.modes[...]` | managed or user |
+| `hooks.<Event>[].matcher`, `.hooks[].type`, `.command`, `.url` | `Hook` per handler | `command` kept as redacted text, never run |
+| `env.<NAME>` | `Credential` (literal or reference) when NAME is secret-like; otherwise ignored | names of all env keys listed in `extras` |
+| `apiKeyHelper` | `Credential(place=helper-command)` + `MS-012` | |
+| `enabledPlugins`, `extraKnownMarketplaces` | `Skill` source information for plugins | |
+| `~/.claude.json` `mcpServers.<name>` | `McpServer` used by the user context | stdio `command,args,env`; remote `type,url,headers,headersHelper,oauth` |
+| `~/.claude.json` `projects.<path>.mcpServers`, `.enabledMcpjsonServers[]`, `.disabledMcpjsonServers[]`, `.disabledMcpServers[]`, `.allowedTools[]`, `.hasTrustDialogAccepted` **[v]** | `Context` per project; which `.mcp.json` servers are active | |
+| `.mcp.json` `mcpServers.<name>` | `McpServer`; active in the project context when enabled per above or by `enableAllProjectMcpServers` | `active = unknown` when no state file was collected |
+| managed `allowedMcpServers[]`, `deniedMcpServers[]` (by `serverName`, `serverCommand`, `serverUrl`) | filters: denied servers are inactive in every context | |
+| skill front matter `name`, `description`, `allowed-tools`; presence of non-Markdown files in the skill directory | `Skill` (`has_scripts`) | description is hostile text |
+
+**Precedence** (decided per context): managed, then command-line flags (not
+visible to a file scan: noted in limits), then local, then project, then user.
+For permission rules: a `deny` from any scope wins; then `ask`; then `allow`.
+For `defaultMode`: the value from the highest-precedence scope that sets it,
+except that `bypassPermissions` and `auto` set in project or local scope are
+ignored by current versions **[d]** (recorded, flagged by `MS-033` as
+"attempted", not applied). `allowManagedPermissionRulesOnly = true` drops
+user, project and local rules.
+
+**Agent and contexts.** One `Agent` per (host, OS user, `claude-code`). One
+`Context` for the user scope and one per project seen in `~/.claude.json` or
+via `--project`.
+
+Fixtures: user settings with every key above; project and local settings that
+try to loosen; managed settings and managed MCP; `~/.claude.json` with three
+projects (one with an enabled `.mcp.json` server, one disabled, one with no
+decision); a hook of each type; a plugin directory; skills with and without
+scripts; both env literals and references.
+
+## Claude Desktop
+
+| Kind | Path | Notes |
+|---|---|---|
+| `claude-desktop/config` | macOS `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows `%APPDATA%\Claude\claude_desktop_config.json`; Linux `~/.config/Claude/claude_desktop_config.json` **[t]** | `mcpServers` like Claude Code; `preferences` ignored |
+| `claude-desktop/extension` | `manifest.json` of installed `.mcpb`/`.dxt` extensions, directory **to confirm** | server entry point, declared `user_config` keys (names only; fields marked sensitive are in the OS keychain) |
+
+One `Agent(kind=desktop-assistant)` per host and user; one user `Context`
+(Desktop has no projects). Permission model: every tool call asks unless the
+user ticked "allow always" in the app (not in a file): autonomy `ask` with a
+limits note.
+
+## Cursor
+
+| Kind | Path | Scope |
+|---|---|---|
+| `cursor/mcp` | `~/.cursor/mcp.json`; `<project>/.cursor/mcp.json` **[d]** | user, project (project wins on the same name) |
+| `cursor/rules` | `<project>/.cursor/rules/*` (64 KiB each), `<project>/.cursorrules` **[t]** | instruction files |
+
+`mcpServers` entries: `command,args,env,envFile,url,headers,auth` **[d]**.
+`envFile` target is recorded as a path; the file is collected only if it is on
+the allowlist (`*.env` next to the project config: metadata and key names
+only). Autonomy: Cursor's auto-run setting lives in its state database, which
+Muster does not read; autonomy is `unknown`, and the trifecta treats
+`unknown` as `ask` for the X leg and notes it.
+
+## VS Code and GitHub Copilot
+
+| Kind | Path | Notes |
+|---|---|---|
+| `vscode/mcp` | `<project>/.vscode/mcp.json`; user profile `mcp.json` (`~/Library/Application Support/Code/User/mcp.json`, `~/.config/Code/User/mcp.json`, `%APPDATA%\Code\User\mcp.json`) **[d]** | top-level `servers`, `inputs`; JSONC |
+| `copilot/mcp` | `~/.copilot/mcp-config.json`, `<project>/.mcp.json` **[d]** | `mcpServers` |
+| `copilot/config` | `~/.copilot/config.json` **[v]** | read only for top-level key names; a token-shaped value means a plaintext login (`Credential`) |
+| credential (metadata only) | `~/.config/github-copilot/hosts.json`, `apps.json` **[t]** | |
+| `copilot/instructions` | `<project>/.github/copilot-instructions.md`, `<project>/.github/agents/*.md` **[t]** | instruction files |
+
+`${input:id}` references are recorded as prompted secrets (not literals).
+Both generations of file are read; when both define the same server name in
+the same scope, the record is `ambiguous`.
+
+## Codex CLI
+
+| Kind | Path | Scope |
+|---|---|---|
+| `codex/config` | `~/.codex/config.toml` **[v]**; `<project>/.codex/config.toml` (used by Codex only for trusted projects) **[d]** | user, project |
+| `codex/instructions` | `~/.codex/AGENTS.md`, `<project>/AGENTS.md`, `AGENTS.override.md` | |
+| `codex/skill` | `~/.codex/skills/*/SKILL.md` **[v]** | |
+| credential (metadata only) | `~/.codex/auth.json` **[t]** | |
+
+Fields: `approval_policy` (`untrusted`, `on-request`, `on-failure`, `never`),
+`sandbox_mode` (`read-only`, `workspace-write`, `danger-full-access`),
+`[sandbox_workspace_write] network_access`, `[mcp_servers.<name>]`
+(`command,args,env,url,enabled,enabled_tools,disabled_tools,
+default_tools_approval_mode`), `[projects."<path>"] trust_level`,
+`cli_auth_credentials_store` **[d]**. Profiles (`[profiles.<name>]`) are
+contexts with their own modes; the worst profile is used for the agent verdict,
+and the default profile is shown first.
+
+Sandbox mapping for the trifecta: `read-only` → `sandbox=read-only`;
+`workspace-write` with `network_access` absent or false →
+`workspace-write-no-network`; with network → `workspace-write`;
+`danger-full-access` → `none`.
+
+## Gemini CLI
+
+| Kind | Path |
+|---|---|
+| `gemini/settings` | `~/.gemini/settings.json`, `<project>/.gemini/settings.json` **[d]** |
+| `gemini/instructions` | `~/.gemini/GEMINI.md`, `<project>/GEMINI.md` |
+| credential (metadata only) | `~/.gemini/oauth_creds.json`, `~/.gemini/gemini-credentials.json`, `~/.gemini/.env`, `<project>/.gemini/.env` **[t]** |
+
+`mcpServers.<name>`: `command,args,env,cwd,url,httpUrl,headers,timeout,trust,
+includeTools,excludeTools` **[d]**. `trust: true` makes the server's tools
+`autonomous` and raises `MS-024`. Other settings keys that may change
+autonomy are **to confirm** from fixtures; until then autonomy is `ask` with a
+note. The successor product's state database is not read (limits).
+
+## OpenClaw
+
+| Kind | Path |
+|---|---|
+| `openclaw/config` | `~/.openclaw/openclaw.json` (JSON5) **[d]**; also the path in `OPENCLAW_CONFIG_PATH` when given to the collector with `--openclaw-config` |
+| `openclaw/skill` | `~/.openclaw/skills/*/SKILL.md`, `<workspace>/skills/*/SKILL.md`, and each directory in `skills.load.extraDirs` (only if under a home; never an absolute system path) |
+
+Fields: `gateway.bind`/host and port, `gateway.auth` presence, provider keys
+(literal or `env:NAME`), channel sections (names and token presence),
+`skills.entries.<key>.env` and `.apiKey`, `security.installPolicy` **[d]**.
+Records: `Agent(kind=local-assistant)`, `Credential` per literal key, channel
+`Capability` (`ingest-untrusted` from chat channels, `communicate-out` from
+sending), `MS-090` when the gateway binds a non-loopback address or has no
+auth, `MS-091` for literal keys.
+
+## Services that run agents
+
+| Kind | Path | Read as |
+|---|---|---|
+| `services/systemd` | `/etc/systemd/system/*.service`, `~/.config/systemd/user/*.service` | text; `ExecStart=` matched against the agent CLI catalogue |
+| `services/launchd` | `~/Library/LaunchAgents/*.plist`, `/Library/LaunchDaemons/*.plist` (XML plists only; binary plists listed, not parsed) | `ProgramArguments` |
+| `services/compose` | `docker-compose*.yml`, `compose*.yml` in collected projects | `image:` matched against agent images; `environment:` secret names |
+
+A match produces `Agent(kind=local-assistant or framework-app,
+confidence=declared)` with `seen_running=false` (a unit file is not a
+process).
+
+## Instruction files
+
+Collected per the tables above (first 64 KiB). The `instructions` collector
+produces no agent; it attaches a `Source` to the agent's context and scans the
+text for `MS-062` signals: zero-width and bidirectional control characters,
+HTML comments containing imperative verbs from a fixed list, lines over
+4,000 characters, and text after 50 blank lines. Digest changes between
+snapshots feed `MS-061`.
+
+## Repository scan
+
+`muster repo DIR` builds a **repo bundle** (same format, `bundle_kind=repo`)
+from a checkout: allowlisted repo files (`.github/workflows/*.y*ml`,
+`action.y*ml` of local composite actions, `package.json`, `pyproject.toml`,
+`requirements*.txt`, `go.mod`, lock files' package names only, `Dockerfile*`,
+the repo-local agent configs listed above), source files matched by extension
+(`.py`, `.ts`, `.js`, `.mjs`, `.go`; first 256 KiB each, at most 5,000 files)
+for the import scan. Commit authors (for owner attribution) come from a
+`--authors FILE` the user produces with the documented command
+`git log --format='%ae%x09%H' --name-only -- .github .claude .mcp.json`,
+because Muster never runs `git` itself.
+
+Workflow fields: `on` (string, list or map), `permissions` (workflow and job;
+string or map), `jobs.<id>.steps[].uses`, `.with`, `.run` (text), `.env`,
+`jobs.<id>.if`, `secrets.*` references anywhere in the job. No expression is
+evaluated; `${{ ... }}` is text.
+
+Records: `Agent(kind=ci-agent)` per job that `uses:` a catalogued agent action
+or `run:`s a catalogued agent CLI (`claude -p`, `codex exec`, `gemini -p`,
+`npx @anthropic-ai/claude-code`, …); `Agent(kind=framework-app)` per
+framework detected (dependency **and** import both present = `declared`;
+only one = `inferred`).
+
+## Fixtures needed (each from a real install, values replaced)
+
+| Collector | Fixtures |
+|---|---|
+| claude-code | settings ×4 scopes, managed ×2, `~/.claude.json` with projects, `.mcp.json`, skills ×3, plugin, agents, hooks of every type |
+| claude-desktop | config with stdio and remote servers; one extension manifest |
+| cursor | user and project `mcp.json`, `envFile`, rules |
+| vscode / copilot | legacy `mcp.json` with `inputs`, new `mcp-config.json`, both present at once |
+| codex | config with profiles, sandbox settings, MCP tables, trusted projects |
+| gemini | settings with `trust`, `includeTools`, `httpUrl` |
+| openclaw | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
+| services | a systemd unit and a plist that run an agent; a compose file with an agent image |
+| repo | the workflows in [testing.md](testing.md); Python and TypeScript projects for each framework in the research table |
+
+Each fixture lives in `testdata/fixtures/<collector>/<tool-version>/` with a
+`SOURCE.md` saying which version produced it and what was replaced.

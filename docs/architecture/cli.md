@@ -1,0 +1,85 @@
+# Command line
+
+One binary, `muster`. `cmd/muster` parses flags with the standard `flag`
+package (one `FlagSet` per command), opens the tenant through `internal/tenant`,
+calls the pure packages, and writes through `internal/store`. Nothing else in
+the program reads flags, the environment or the clock.
+
+## Commands
+
+| Command | Does | Reads | Writes |
+|---|---|---|---|
+| `muster collect [--key FILE] [--out DIR] [--home DIR]… [--projects DIR]… [--list]` | scan this machine, write one bundle | allowlisted files under the homes | `DIR/<tenant>-<hostname>-<time>.muster.tgz` and `.sha256` |
+| `muster scan` | `collect` then `census` on the same machine, for a first look | as above | a one-off tenant `local` under `$MUSTER_HOME` |
+| `muster repo PATH [--authors FILE]` | scan a checkout for agent workflows and frameworks | files under PATH (no `.git` internals) | a repo bundle in the tenant |
+| `muster verify BUNDLE` | check digests and limits; print the manifest summary | the bundle and its `.sha256` | nothing |
+| `muster import BUNDLE…` | verify, run the structural pass, copy into the tenant | bundles | `bundles/<host>/` |
+| `muster census` | ingest every bundle, analyse, write a snapshot | tenant | `snapshots/` |
+| `muster diff [OLD] [NEW]` | compare two snapshots (default: the last two) | snapshots | stdout or `--out` |
+| `muster report [--format html,md,json,csv]` | render the latest snapshot | snapshot, previous snapshot | `reports/<time>/` |
+| `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
+| `muster registry FILE` | load an AgentShield agent list | the file | `registry.json` |
+| `muster accept RULE SUBJECT --reason TEXT --by EMAIL --days N` | add an acceptance | `accepted.toml` | `accepted.toml` (rewritten through a temp file and rename) |
+| `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |
+| `muster tenant kit [--out DIR]` | build the collection kit | tenant key, release binaries next to `muster` | `kit-<slug>-<time>/` |
+| `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles | key | key |
+| `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
+| `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
+| `muster eval WORLD` | run the whole pipeline on a world and print metrics against truth | world | stdout, `--out` |
+| `muster version` | version, commit, catalogue and collector versions | — | stdout |
+
+Later releases add `muster msp`, `muster import-saas KIND FILE` and
+`muster net KIND FILE`.
+
+Every command except `collect`, `verify`, `rules`, `sim` and `version` needs a
+tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant only, it is used.
+
+## Collect, in detail
+
+```
+muster collect --list           # print every path it would read, read nothing
+muster collect                  # uses ./collect.key next to the binary if present
+muster collect --key FILE       # key file from the kit; never a key on the command line
+```
+
+`collect` prints the paths before reading them (as the scripts do), writes the
+bundle with mode 0600 and prints its path and SHA-256. It never sends
+anything anywhere; it has no network code.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | done; no finding at or above `--fail-on` (default: none, so always 0) |
+| 1 | done; findings at or above `--fail-on LEVEL` (`info`…`critical`), for CI use |
+| 2 | usage error (unknown flag, missing argument, no tenant) |
+| 3 | input refused (bundle digest mismatch, limit exceeded, newer schema major, path outside the tenant, wrong tenant in the manifest) |
+| 4 | internal error (a bug; the message asks for a report with `muster version`) |
+
+A collector problem is never an exit code: it is a note and an MS-9xx finding.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `MUSTER_HOME` | root for tenants; default `~/.muster` (Windows `%LOCALAPPDATA%\muster`) |
+| `MUSTER_TENANT` | default tenant slug |
+| `MUSTER_COLLECT_KEY` | **path** to a collection key file (never the key itself) |
+| `NO_COLOR` | no colour in terminal output |
+| `SOURCE_DATE_EPOCH` | used by `sim` and tests only, through the injected clock |
+
+## Output rules
+
+- All terminal text goes through `safeout.Term`.
+- Progress goes to stderr; results to stdout; `--json` on `diff`, `rules`,
+  `verify` and `version` prints JSON instead.
+- No colour when stdout is not a terminal or `NO_COLOR` is set.
+- Error messages name the file and the rule that refused it, never file
+  content.
+
+## Tests
+
+`cmd/muster` tests run each command against a temporary `MUSTER_HOME` with
+the simulator's `small-office` world: exit codes per row above, golden stdout
+for `rules`, `verify`, `diff --json`, and `TestCLINoKeyOnArgv` (no flag accepts
+key bytes).

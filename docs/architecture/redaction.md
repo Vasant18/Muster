@@ -1,0 +1,167 @@
+# Redaction
+
+The worst failure Muster can have is to carry a secret off a customer's
+machine. Redaction happens **on the customer's machine, before a byte is
+written into a bundle**, in two passes (why: [decisions.md](decisions.md)).
+
+| Pass | Where | What |
+|---|---|---|
+| textual | binary and both scripts (the **twins**), identical output | token shapes anywhere; `key: value` forms; private-key blocks; URL credentials; secret query parameters |
+| structural | binary at collection; analyst side at ingest of a script bundle | parse the redacted text; any string under a secret-like key or matching a token shape that survived is replaced too |
+
+Credential files (`auth.json`, `.credentials.json`, `oauth_creds.json`,
+`hosts.json`, `*.env` outside projects) are **never copied**: only metadata
+and top-level key names (see [formats.md](formats.md)).
+
+## The placeholder
+
+```
+MUSTER-REDACTED-<len>-<fp>
+```
+
+| Part | Values |
+|---|---|
+| `<len>` | `l8` (≤ 8 bytes), `l16`, `l32`, `l64`, `l128`, `lx` (> 128) of the secret part |
+| `<fp>` | 12 lowercase hex of `HMAC-SHA256(collection key, "muster-fp-v1\0" ‖ secret part)`; `b` + 11 hex when keyed with a throwaway bundle salt; `none` when no SHA-256 tool was available |
+
+Only `A–Z a–z 0–9 -`: valid unquoted in JSON5, YAML, TOML and `.env`, and
+inside quotes in JSON. Tests: `TestPlaceholderMatchesNoShape` (a placeholder
+never matches a token shape or a key-value rule, so passes are idempotent),
+`TestRedactionIdempotent` (running the pass twice changes nothing more).
+
+## Rule kinds
+
+Every rule extracts a **match**, then a **secret part** from it, then replaces
+the match with a **template**:
+
+| Kind | Secret part | Template |
+|---|---|---|
+| `whole` | the whole match | `{PH}` |
+| `after-eq` | text after the first `=` | text through the first `=`, then `{PH}` |
+| `userinfo` | text between the `:` after `://` and the `@` | `://` + user + `:` + `{PH}` + `@` |
+| `kv` | the value (after the separator and an optional opening quote) | everything before the value, then `{PH}` (a closing quote, if any, stays) |
+| `pem` | the first base64 line of the block | every line of the block becomes `{PH}` |
+
+## Token shapes
+
+Patterns use the portable subset ([decisions.md](decisions.md)): positive
+ASCII bracket classes only (a negated class matches a newline in Go and .NET
+but not in `grep`), interval bounds of at most 255, `(a|b)` only between
+alternatives that cannot both match at one position.
+
+| Name | Pattern | Kind | Test vector (built at test time; never stored as a literal) |
+|---|---|---|---|
+| anthropic | `sk-ant-[A-Za-z0-9_-]{20,}` | whole | `"sk-ant-api03-" + "A"×40` |
+| openrouter | `sk-or-v1-[a-f0-9]{64}` | whole | `"sk-or-v1-" + "a"×64` |
+| openai-project | `sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}` | whole | `"sk-proj-" + "B"×48` |
+| openai-legacy | `sk-[A-Za-z0-9]{32,}` | whole | `"sk-" + "C"×48` |
+| github-classic | `gh[pousr]_[A-Za-z0-9]{36,}` | whole | `"ghp_" + "D"×36` |
+| github-fine | `github_pat_[A-Za-z0-9_]{22,}` | whole | `"github_pat_" + "E"×60` |
+| gitlab | `glpat-[A-Za-z0-9_-]{20,}` | whole | `"glpat-" + "F"×20` |
+| aws-key-id | `(AKIA|ASIA)[A-Z0-9]{16}` | whole | `"AKIA" + "G"×16` |
+| google-api | `AIza[A-Za-z0-9_-]{35}` | whole | `"AIza" + "H"×35` |
+| google-access | `ya29[.][A-Za-z0-9_-]{20,}` | whole | `"ya29." + "I"×40` |
+| google-refresh | `1//[A-Za-z0-9_-]{30,}` | whole | `"1//" + "J"×40` |
+| slack-token | `xox[abposr]-[A-Za-z0-9-]{10,}` | whole | `"xoxb-" + "1"×12 + "-" + "K"×24` |
+| slack-webhook | `https://hooks[.]slack[.]com/services/[A-Za-z0-9/]{20,}` | whole | `"https://hooks.slack.com/services/" + "T"×9 + "/" + "L"×24` |
+| stripe | `(sk|rk)_(live|test)_[A-Za-z0-9]{16,}` | whole | `"sk_test_" + "M"×24` |
+| huggingface | `hf_[A-Za-z0-9]{30,}` | whole | `"hf_" + "N"×34` |
+| npm | `npm_[A-Za-z0-9]{36}` | whole | `"npm_" + "O"×36` |
+| groq | `gsk_[A-Za-z0-9]{40,}` | whole | `"gsk_" + "P"×52` |
+| xai | `xai-[A-Za-z0-9]{40,}` | whole | `"xai-" + "Q"×80` |
+| jwt | `eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}` | whole | `"eyJ" + "R"×20 + "." + "S"×20 + "." + "U"×20` |
+| bearer | `[Bb]earer [A-Za-z0-9._~+/=-]{16,}` | whole | `"Bearer " + "V"×32` |
+| url-userinfo | `://[A-Za-z0-9._~%!$&*+;=-]{1,64}:[A-Za-z0-9._~%!$&*+;=-]{1,255}@` | userinfo | `"https://bob:" + "W"×16 + "@db.example.com"` |
+| query-secret | `[?&]([Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss]_[Tt][Oo][Kk][Ee][Nn]|[Ss][Ii][Gg]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd])=[A-Za-z0-9._~%+/=-]{4,}` | after-eq | `"?api_key=" + "X"×20` |
+| pem | from a line containing `-----BEGIN ` and `PRIVATE KEY-----` to the next line containing `-----END ` | pem | a block of 3 base64 lines of `"Y"×64` |
+
+The order above is the order of application. Earlier matches become
+placeholders, so later patterns never see them (`sk-ant-…` is taken before
+`sk-…`).
+
+Tests: `TestShapesPortableSubset` (each pattern parses under a strict checker
+of the subset), `TestShapesSameUnderPOSIX` (Go `Compile` and `CompilePOSIX`
+find the same matches on the vectors and on 10,000 fuzzed lines),
+`TestShapeVectors` (each vector is caught, and the vector with one character
+fewer than the minimum is not).
+
+## Secret-like key names
+
+A key is normalised before matching: lowercased, `-` and `.` turned into `_`.
+It is secret-like when it is in the **exact** list, or ends with a **suffix**,
+and is not in the **never** list.
+
+| List | Entries |
+|---|---|
+| exact | `apikey`, `api_key`, `key`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `auth_token`, `id_token`, `bearer`, `password`, `passwd`, `pwd`, `passphrase`, `private_key`, `authorization`, `x_api_key`, `cookie`, `session`, `credentials`, `connection_string`, `dsn`, `webhook`, `webhook_url` |
+| suffix | `_key`, `_token`, `_secret`, `_password`, `_passwd`, `_pat`, `_apikey`, `_credential`, `_credentials`, `_dsn`, `_webhook` |
+| never | `key_id` is still redacted (AWS key IDs are sensitive); `public_key`, `keybindings`, `sort_key`, `primary_key`, `foreign_key`, `max_tokens`, `token_limit`, `tokens_per_minute`, `keychain`, `keys` (a container, not a value) |
+
+The script patterns for keys are generated from these lists by
+`go generate ./scripts` (case is expanded into bracket classes).
+
+## The key-value rule
+
+For each line, in this order, the first matching form wins:
+
+```
+(^|[ \t"'{,])  KEY  ["']?  [ \t]*  [:=]  [ \t]*  ["']?  VALUE
+```
+
+- `KEY` is the generated alternation of the exact names and
+  `[A-Za-z0-9_.-]*(suffixes)`, case-expanded.
+- `VALUE` is `[!#$%&()*+./0-9:;<=>?@A-Z^_a-z|~-]{4,}` (printable ASCII
+  without space, quotes, comma, braces, brackets, backslash and backtick).
+- **Kept, not redacted**: values that are references (start with `${`, `$`
+  followed by a letter, `env:`, `{env:`, `{{`, `op://`, `keychain:`,
+  `vault:`), placeholders, `true`, `false`, `null`, `none`, values made only
+  of `*` or `x`, and values shorter than 4 bytes.
+
+Known gaps, written in the report's limits: a secret that contains a space or
+a quote is cut at that character (the rest of the line is then caught only by
+the structural pass); a value on the next line (a YAML block scalar) is left
+to the structural pass; a secret under an unrecognised key and not matching a
+shape passes. Bundles are therefore treated as sensitive regardless.
+
+## The twins
+
+```
+redact_file(bytes, key):
+  if not valid UTF-8 or contains NUL: return SKIP("not text")
+  text = bytes                               # LC_ALL=C in sh; byte-exact
+  text = apply_pem(text)                     # line state machine
+  for shape in SHAPES (table order):         # whole-text, no line splitting
+      for m in unique(matches(shape, text)), in first-seen order:
+          part = secret_part(shape.kind, m)
+          ph   = placeholder(len(part), hmac(key, "muster-fp-v1\0" ‖ part))
+          text = replace_all_literal(text, m, template(shape.kind, m, ph))
+  for m in unique(matches(KV, text)), first-seen order:
+          part = value_of(m)
+          if keep(part): continue
+          text = replace_all_literal(text, m, prefix_of(m) + placeholder(...))
+  return text
+```
+
+| Step | Go | POSIX `sh` | PowerShell |
+|---|---|---|---|
+| matches | `regexp.FindAll` on `[]byte` | `grep -oE` per pattern | `[regex]::Matches` |
+| unique, first seen | slice + set | `awk '!seen[$0]++'` | `Select-Object -Unique` (keeps first) |
+| secret part | string ops | parameter expansion (`${m#*=}`, `${m%%@*}`) | string methods |
+| HMAC | `crypto/hmac` | SHA-256 tool + pads built with `$(( ))`, `printf` octal; value through `printf '%s'` builtin | `HMACSHA256` |
+| literal replace | `bytes.ReplaceAll` | `sed` with the match and replacement escaped for `sed` (helper `sed_escape`) | `.Replace()` (literal) |
+| UTF-8 and line endings | bytes, untouched | `LC_ALL=C`, bytes, untouched | `ReadAllBytes` and `UTF8Encoding($false)` round trip; BOM and CRLF preserved |
+
+**Differential test** (`TestTwinsAgree`, in `scripts/twin_test.go`): runs the
+binary's textual pass, `sh scripts/collect-unix.sh --redact-only FILE` and
+(when `pwsh` is installed) the PowerShell twin on the whole fixture corpus
+plus 2,000 generated hostile files (secrets in odd places, CRLF, BOM, long
+lines, near-miss shapes, references next to literals), with a fixed test key,
+and requires byte-identical output. When `pwsh` is missing, the test says so
+and the CI matrix runs it on a Windows runner. A twin that disagrees fails the
+build.
+
+**Secret-safety gate** (`TestNoPlantedSecretAnywhere`, see
+[security.md](security.md)): every planted secret value in every simulator
+world is searched for, as bytes and as base64, in every bundle, snapshot,
+report, export, log line and error message produced by a full run. One hit
+fails the build.

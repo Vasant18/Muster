@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/bundle-manifest.schema.json",
+  "title": "Muster bundle manifest (bundle.json)",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant",
+    "collector",
+    "collected_at",
+    "host",
+    "limits",
+    "files",
+    "skipped"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.bundle/1\\.[0-9]+$"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "bundle_kind": {
+      "enum": [
+        "host",
+        "repo"
+      ],
+      "default": "host"
+    },
+    "collector": {
+      "type": "object",
+      "required": [
+        "kind",
+        "version",
+        "catalog",
+        "redaction"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "binary",
+            "script-sh",
+            "script-ps1"
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "catalog": {
+          "type": "string"
+        },
+        "redaction": {
+          "type": "string"
+        }
+      }
+    },
+    "collection_key_id": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{16}|none)$"
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "host": {
+      "type": "object",
+      "required": [
+        "hostname",
+        "os"
+      ],
+      "properties": {
+        "hostname": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "machine_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "machine_id_present": {
+          "type": "boolean"
+        },
+        "os": {
+          "enum": [
+            "darwin",
+            "linux",
+            "windows",
+            "other"
+          ]
+        },
+        "arch": {
+          "type": "string"
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ran_as": {
+          "type": "string"
+        }
+      }
+    },
+    "repo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "remote": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "emails": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_file": {
+          "type": "integer"
+        },
+        "max_files": {
+          "type": "integer"
+        },
+        "max_depth": {
+          "type": "integer"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "path",
+          "kind",
+          "sha256",
+          "size",
+          "mode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+/[a-z0-9.-]+$"
+          },
+          "scope": {
+            "enum": [
+              "managed",
+              "user",
+              "project",
+              "local",
+              "system",
+              "repo"
+            ]
+          },
+          "user": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8388608
+          },
+          "orig_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mode": {
+            "type": "string",
+            "pattern": "^0[0-7]{3,4}$"
+          },
+          "uid": {
+            "type": "integer"
+          },
+          "mtime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "redactions": {
+            "type": "object",
+            "properties": {
+              "textual": {
+                "type": "integer"
+              },
+              "structural": {
+                "type": "integer"
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "target"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "credential_files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "mode"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "mtime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "json_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "shared_folder": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "processes": {
+      "type": "array",
+      "description": "later release: process names of known agents",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

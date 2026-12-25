@@ -1,0 +1,231 @@
+# Formats
+
+Every file Muster writes carries `"schema": "muster.<kind>/<major>.<minor>"`
+(versioning rules in [decisions.md](decisions.md)). The JSON Schemas in
+[formats/](formats/) are the contract; tests validate every golden file
+against them (`TestGoldenFilesMatchSchemas`). For TOML files the schema
+applies to the decoded data.
+
+| File | Kind | Schema | Written by | Read by |
+|---|---|---|---|---|
+| `bundle.json` inside a bundle | `muster.bundle/1.0` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
+| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.0` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
+| `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
+| `tenant.toml` | `muster.tenant/1.0` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
+| `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
+| `weights.toml` | `muster.weights/1.0` | [weights](formats/weights.schema.json) | people | `analysis` |
+| `catalog.local.toml` | `muster.catalog/1.0` | [catalog](formats/catalog.schema.json) | people | `catalog` (merged over the built-in one) |
+| `registry-map.toml` | `muster.registry-map/1.0` | [registry-map](formats/registry-map.schema.json) | people | `census` |
+| `owners.csv` | CSV, header row | below | people (HR or directory export) | `analysis` |
+| `registry.json` | AgentShield's `GET /v1/agents` answer | AgentShield's | `curl` or `veilctl` | `census` |
+| `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
+| `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
+| `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
+
+## IDs
+
+```
+ID = prefix "_" lowercase-hex( SHA-256( tenant "\0" kind "\0" locator ) )[:12]
+```
+
+| Record | Prefix | Locator (all parts joined with `\0`, every path in canonical form) |
+|---|---|---|
+| Org | `org_` | tenant slug |
+| Host | `hst_` | `HMAC(collection key, machine-id or else lowercase hostname)` as hex: the host ID is keyed so that the MSP view cannot be joined to other data |
+| Agent | `agt_` | host ID, tool, OS user, scope root (`user` or the managed path) |
+| Context | `ctx_` | agent ID, project path (empty for the user context) |
+| McpServer | `mcp_` | transport, then for stdio: command and args with placeholders kept as is; for remote: scheme, host, port, path (no query, no fragment, no userinfo) |
+| Skill | `skl_` | agent ID, skill directory, SHA-256 of `SKILL.md` |
+| Hook | `hok_` | context ID, event, matcher, handler kind, handler text |
+| Credential | `crd_` | agent ID, place kind, file or object path, key name |
+| Permission | `prm_` | context ID, scope file, decision, rule text |
+| Capability | `cap_` | context ID, class, evidence record ID |
+| Owner | `own_` | lowercase principal (email or account) |
+| Location | `loc_` | host ID, path |
+| Source | `src_` | SHA-256 of the file's redacted bytes |
+| Finding | `fnd_` | rule ID, subject record ID, sorted evidence IDs |
+
+**Canonical path.** Forward slashes; the user's home replaced by `~user/`
+where `user` is the OS account; no trailing slash; Windows drive letters
+lowercased (`c:/users/alice/...`). Path text is not otherwise normalised: a
+`..` stays in the locator, so two spellings are two locations (and a finding
+may point that out).
+
+**Stability tests.** `TestIDsStableAcrossRuns` (same input, same IDs);
+`TestIDsIgnoreVolatileFields` (changing `mtime` or `collected_at` does not
+change an ID); `TestIDsDifferPerTenant` (the same locator in two tenants gives
+two IDs).
+
+## Bundle
+
+A bundle is `<tenant>-<host-hint>-<UTC yyyymmddThhmmssZ>.muster.tgz`, a
+gzipped POSIX tar with exactly these members, in this order:
+
+```
+bundle.json        the manifest (below)
+notes.txt          human-readable: what was skipped and why; collector warnings
+files/000001       redacted file contents, numbered in manifest order
+files/000002
+...
+```
+
+A second file next to it, `<same name>.sha256`, holds the SHA-256 of the tgz,
+so the customer can send the digest by a different channel.
+
+**Reading a bundle is bounded.** `bundle.Read` refuses: a member that is not a
+regular file (links, devices, directories other than `files/`); a name not in
+the list above; a member larger than its manifest size or than 8 MiB; more than
+20,000 members; a total over 512 MiB; a manifest over 16 MiB; a gzip ratio
+over 100:1 (a "zip bomb"). Each refusal is exit code 3 with the reason.
+
+**Manifest fields** (full list in the schema):
+
+```json
+{
+  "schema": "muster.bundle/1.0",
+  "tenant": "acme",
+  "collector": {"kind": "binary", "version": "0.1.0",
+                "catalog": "2026.12.1", "redaction": "textual+structural/1"},
+  "collection_key_id": "9c41a7d03e5b8f21",
+  "collected_at": "2027-01-08T09:12:44Z",
+  "host": {"hostname": "alice-mbp", "machine_id_present": false,
+           "os": "darwin", "arch": "arm64", "users": ["alice"], "ran_as": "alice"},
+  "limits": {"max_file": 2097152, "max_files": 5000, "max_depth": 12},
+  "files": [
+    {"n": 1, "path": "~alice/.claude/settings.json", "kind": "claude-code/settings",
+     "scope": "user", "user": "alice", "sha256": "…", "size": 1204,
+     "orig_size": 1240, "mode": "0644", "uid": 501, "mtime": "2027-01-07T16:02:10Z",
+     "redactions": {"textual": 1, "structural": 0}, "truncated": false}
+  ],
+  "links": [{"path": "~alice/.cursor/mcp.json", "target": "/Users/shared/mcp.json"}],
+  "skipped": [{"path": "~alice/.codex/auth.json", "reason": "credential-file: metadata only"}],
+  "credential_files": [{"path": "~alice/.codex/auth.json", "mode": "0600", "uid": 501,
+                        "size": 412, "mtime": "2027-01-02T10:00:00Z",
+                        "json_keys": ["OPENAI_API_KEY", "tokens"]}]
+}
+```
+
+`kind` is set at collection from the allowlist in [collectors.md](collectors.md):
+the collector that claims a file is chosen by `kind`, never by guessing from
+content. `credential_files` lists auth files whose content is **never**
+copied; only metadata and the top-level key names are recorded.
+
+## Snapshot
+
+One file per `muster census` run:
+`snapshots/<UTC yyyymmddThhmmssZ>-<first 12 hex of content digest>.json.gz`.
+
+```json
+{
+  "schema": "muster.snapshot/1.0",
+  "tenant": "acme",
+  "taken_at": "2027-01-08T10:00:00Z",
+  "muster": "0.1.0",
+  "versions": {"catalog": "2026.12.1", "collectors": {"claude-code": "3", "codex": "2"}},
+  "inputs": [{"bundle": "acme-alice-mbp-20270108T091244Z.muster.tgz", "sha256": "…",
+              "host": "hst_5a1b…", "collected_at": "2027-01-08T09:12:44Z"}],
+  "coverage": {"hosts_expected": 12, "hosts_collected": 9, "stale_hosts": ["hst_…"],
+               "files_read": 214, "files_skipped": 6, "files_unparsed": 1},
+  "records": [ { "id": "agt_…", "kind": "agent", "hash": "…", "…": "…" } ],
+  "findings": [ { "id": "fnd_…", "rule": "MS-001", "…": "…" } ],
+  "scores": [ {"subject": "agt_…", "score": 64, "parts": [ … ] } ]
+}
+```
+
+`hash` per record is the SHA-256 of the record's canonical JSON without the
+volatile fields (`last_seen`, `collected_at`, `seen_running`). The diff uses
+it (see [census.md](census.md)). Snapshots are written once, mode 0400, and
+never edited.
+
+## census.json
+
+The public export: the latest snapshot plus scores, standards labels,
+registry status and the accepted state of each finding. It is the stable
+contract for other tools (Inquest ingests it as evidence). Field reference:
+[formats/census.schema.json](formats/census.schema.json), whose `$defs` also
+define every record type.
+
+## tenant.toml
+
+```toml
+schema = "muster.tenant/1.0"
+name = "Acme Ltd"
+slug = "acme"                 # [a-z0-9-]{1,40}; the directory name
+created = 2027-01-02T09:00:00Z
+host_stale_days = 30          # a host not re-collected for this long is "stale"
+registry_stale_days = 30      # MS-042 after this many days unseen
+accept_max_days = 365         # longest allowed acceptance
+expected_hosts = 12           # optional; coverage line uses it
+show_hostnames_in_msp_view = false
+```
+
+## accepted.toml
+
+```toml
+schema = "muster.accepted/1.0"
+
+[[accept]]
+rule = "MS-060"                      # required
+subject = "skl_7c2d91e04b11"         # a record ID; or use `match` below
+reason = "Internal skill, reviewed in ticket form"
+by = "alice@example.com"
+created = 2027-01-08
+expires = 2027-04-08                 # required; at most accept_max_days after created
+
+[[accept]]
+rule = "MS-031"
+match = { tool = "claude-code", rule_text = "Bash(npm test:*)" }
+reason = "Allowed test command"
+by = "bob@example.com"
+created = 2027-01-08
+expires = 2027-07-08
+```
+
+`match` keys are a fixed set (`tool`, `agent_name`, `server_package`,
+`rule_text`, `repo`, `workflow`) compared exactly. An entry that matches
+nothing is reported as a stale acceptance.
+
+## weights.toml
+
+```toml
+schema = "muster.weights/1.0"
+[points]                # by rule and severity; missing entries use the built-in table
+"MS-001.critical" = 40
+"MS-001.high" = 30
+"MS-020.stdio" = 12
+[modifiers]
+autonomous_outbound = 1.2
+sandboxed_no_network = 0.6
+```
+
+## owners.csv
+
+UTF-8, comma-separated, header row required, other columns ignored and
+listed:
+
+| Column | Aliases accepted | Meaning |
+|---|---|---|
+| `account` | `user`, `username`, `login`, `sam_account_name` | OS account or SaaS principal as it appears in evidence |
+| `owner` | `email`, `mail`, `upn`, `person` | the person's email or name |
+| `team` | `department`, `group` | optional |
+| `shared` | `is_shared` | `true` marks a shared account; never an owner |
+
+A cell that starts with `=`, `+`, `-`, `@`, tab or carriage return is read as
+text (never evaluated) and flagged in the report.
+
+## registry-map.toml
+
+```toml
+schema = "muster.registry-map/1.0"
+[map]
+"agt_3f9a0c1d2e4b" = "finance-agent"   # census agent → AgentShield agent name
+```
+
+## catalog.local.toml
+
+The same structure as the built-in catalogue entries
+([formats/catalog.schema.json](formats/catalog.schema.json)): extra MCP
+servers with their capability classes, extra AI domains, extra agent
+actions, extra skill sources on the allow list. Local entries win over
+built-in ones with the same key; every override is listed in the report's
+"configuration" section.

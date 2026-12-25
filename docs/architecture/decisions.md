@@ -1,0 +1,268 @@
+# Decisions
+
+Each decision names the topic, what was chosen, the alternatives and why.
+They bind the builders; changing one means editing this file in the same
+commit as the code.
+
+## Language and dependencies
+
+**Chosen.** Go 1.27.4, module `github.com/Vasant18/muster`, everything under
+`internal/` except `cmd/muster`. Standard library first. Two third-party
+modules, both pinned in `go.mod` and vendored in release builds:
+
+| Module | Version | Used for |
+|---|---|---|
+| `go.yaml.in/yaml/v3` | v3.0.4 | GitHub workflow files, Continue configs, skill front matter |
+| `github.com/pelletier/go-toml/v2` | v2.4.3 | Codex `config.toml`, Muster's own TOML files |
+
+**Why.** YAML and TOML are large grammars; writing our own readers for hostile
+input invites the parser-differential bugs a census must not have. Both
+modules are widely used and maintained. `go-toml/v2` is already a dependency
+of VEIL, so the platform carries one TOML reader. No other dependency is
+allowed without a new entry here.
+
+## Reading JSON
+
+**Chosen.** `encoding/json/jsontext` (standard library since Go 1.25, no
+experiment flag in 1.27) as a token stream, with
+`AllowDuplicateNames(true)` and `AllowInvalidUTF8(true)`, feeding the bounded
+tree builder. Duplicates and invalid UTF-8 are then recorded by our code as
+notes on the tree instead of failing the file.
+
+**Why.** Rejecting a file because of a duplicate key would let an attacker
+hide a configuration from the census with one extra key. Recording it and
+analysing every value (see "Ambiguity") keeps the file visible.
+
+## Reading YAML
+
+**Chosen.** Decode only into `yaml.Node`, never into Go values. Our adapter
+then walks the node tree into the bounded tree and does alias expansion,
+merge keys and duplicate detection itself, under a budget.
+
+Checked by a spike on v3.0.4 (December 2026):
+
+| Input | `yaml.Node` decode | Decode into `any` |
+|---|---|---|
+| 480-byte "billion laughs" (10 levels × 10 aliases) | 122 nodes, 90 alias nodes, 0.3 ms: aliases are **not** expanded | refused: "excessive aliasing" |
+| `a: &a [*a]` (an alias inside its own anchor) | accepted, no error | — |
+| 9,000 nested flow sequences | accepted (library limit is 10,000) | — |
+| duplicate mapping keys | accepted silently | refused |
+| merge key `<<: *b` | kept as a key with an alias value | — |
+
+So the library is safe to *parse* with (linear in input) but leaves four
+things to us: alias expansion with a node budget, cycle detection (an alias
+that points at one of its own ancestors), our own depth limit (64, far below
+the library's 10,000), and duplicate keys.
+
+## Reading TOML
+
+**Chosen.** `pelletier/go-toml/v2` decoding into `map[string]any`, after a
+pre-scan of the raw text that counts bracket and brace nesting outside strings
+and comments and refuses depth over 64 before the library runs.
+
+Checked by a spike (December 2026):
+
+| Input | pelletier v2.4.3 | BurntSushi v1.6.0 |
+|---|---|---|
+| array nesting 5,000 | accepted, 12 ms | accepted, 3 ms |
+| array nesting 200,000 | **refused**, 7 ms | accepted, 135 ms |
+| duplicate key | refused (TOML forbids it) | refused |
+
+TOML has no aliases. Duplicate keys are a syntax error in TOML, so a refused
+file becomes finding `MS-900` with the parser's message, and the file is still
+listed.
+
+## Reading JSON5 and JSONC
+
+**Chosen.** Our own reader in `internal/parse/json5`, about 600 lines, for
+OpenClaw (`openclaw.json`, JSON5), VS Code and Zed settings (JSONC: comments
+and trailing commas). It accepts comments, trailing commas, unquoted
+identifier keys, single-quoted strings, hexadecimal numbers, leading or
+trailing decimal points, `Infinity` and `NaN`, and line continuations. It
+emits the same token stream as the JSON reader, so one tree builder serves
+both.
+
+**Why.** JSON5 is small; the maintained Go readers are thin and unbounded, and
+we need the same limits and notes as for JSON.
+
+## One bounded tree
+
+**Chosen.** Every reader produces `parse.Tree`: nodes of kind map, list,
+string, number (kept as text), bool and null, each with a line and column,
+plus `Notes` (duplicates, invalid UTF-8, truncation, alias use, comments
+seen). Collectors only ever see `parse.Tree`, never a library type.
+
+Limits enforced by every reader, before or during parsing, from one
+`parse.Limits` value:
+
+| Limit | Default | When exceeded |
+|---|---|---|
+| file size | 2 MiB config, 8 MiB workflow, 64 KiB instruction file read for scanning | not parsed; note `too-large`; finding `MS-902` |
+| depth | 64 | parse stops; `MS-900` with `depth` |
+| nodes per file | 200,000 (after alias expansion) | stop; `MS-900` with `budget` |
+| aliases expanded per file | 1,000 | stop; `MS-900` with `aliases` |
+| string length | 1 MiB | the string is cut and marked; note `cut` |
+| time per file | 2 s (checked between tokens) | stop; `MS-900` with `time` |
+
+## Ambiguity resolves to the riskier reading
+
+**Chosen.** When a file is ambiguous (a duplicate key, a key given both in
+camel and snake case where the tool accepts both, a value that two tools read
+differently), the collector keeps every candidate value, marks the record
+`ambiguous`, and the analysis takes the riskiest one (the loosest permission,
+the unpinned version, the remote URL).
+
+**Why.** Which value the tool uses can depend on its parser. A census that
+picks the safe-looking one can be steered by an attacker.
+
+## Muster's own files
+
+**Chosen.** TOML for files people edit (`tenant.toml`, `accepted.toml`,
+`weights.toml`, `catalog.local.toml`, `registry-map.toml`); CSV for
+`owners.csv` (it usually comes from an HR or directory export); JSON for files
+machines write (bundle manifest, snapshot, `census.json`); gzipped tar for
+bundles.
+
+**Why.** TOML has comments, no aliases, no implicit typing surprises, and the
+reader is already a dependency. YAML was in the first design for
+`accepted.yaml` and `tenant.yaml`; it is replaced so that no file Muster
+trusts is YAML.
+
+## Package layout and import rules
+
+**Chosen.** The layout in [overview.md](overview.md). A test in
+`internal/archtest` reads every non-test Go file with `go/parser` (no
+external tool) and fails when a rule is broken:
+
+| Rule | Packages |
+|---|---|
+| no package compiled into the binary imports `os/exec`, `plugin`, `net/http`, `net/rpc`, `net/smtp`, `crypto/tls`, `net`, `syscall/js` | all non-test |
+| only these may import `os`, `io/fs` for real files, or `syscall` | `cmd/muster`, `internal/walk`, `internal/bundle`, `internal/tenant`, `internal/store` |
+| no import of `os` at all | `model`, `safeout`, `parse`, `redact`, `collect/...`, `repo`, `catalog`, `analysis`, `census`, `report`, `export`, `sim` (it writes through an interface), `eval` |
+| `report` and `export` import `safeout` and may not call `fmt.Fprint*` on evidence without it | checked by a lint test that rejects `%s`/`%v` on `model.Text` values |
+| `model` imports nothing from `internal/` | — |
+
+**Refinement of the brief.** The brief said nothing imports `os/exec`
+anywhere. Production code never does. Test files may (`_test.go`), because
+the differential test of the redaction must run the shell and PowerShell
+twins. The import test checks `GoFiles`, not `TestGoFiles`, and a second test
+fails if any `_test.go` that imports `os/exec` is outside `internal/redact`
+and `scripts/`.
+
+## Determinism
+
+**Chosen.** Time comes from `clock.Clock` passed down from `cmd`; nothing
+calls `time.Now` outside `internal/clock`. Every map is iterated through
+sorted keys. Every list in an output is sorted by record ID, then by a stable
+secondary key. IDs follow `DESIGN.md`. Golden files in `testdata/golden/` are
+regenerated only by `go test ./... -update` and reviewed in the diff.
+
+## Fingerprints and the collection key
+
+**Chosen.**
+
+- A tenant has one **collection key**: 32 random bytes in
+  `tenants/<slug>/keys/collection.key` (mode 0600, directory 0700). Its key id
+  is the first 16 hex of `SHA-256("muster key id\0" ‖ key)`.
+- A secret's fingerprint is the first 12 hex of
+  `HMAC-SHA256(key, "muster-fp-v1\0" ‖ secret)`.
+- The key reaches customer machines inside a **collection kit** that the MSP
+  builds per tenant (`muster tenant kit`): the binary for each OS, the two
+  scripts, `collect.key`, and a README. Host IDs are **not** computed on the
+  customer machine: they are computed at ingest from the manifest, so they
+  need no key on the host.
+- Without a kit key, collection still runs. It draws a random **bundle salt**,
+  uses it for the fingerprints and throws it away, so fingerprints link places
+  inside one bundle only and are marked `b`. An unkeyed hash is never written,
+  because a plain hash of a short password can be guessed.
+
+**The twins.** `muster collect` (the binary) is the primary collector. The
+scripts are the readable fallback for customers who will not run a binary.
+They must produce byte-identical redacted files for the same input (tested).
+The HMAC in the scripts is built from SHA-256 and shell arithmetic, so the key
+is never on a command line where `ps` can see it:
+
+| Script | SHA-256 from | HMAC |
+|---|---|---|
+| `collect-unix.sh` (macOS, Linux, BSD; POSIX `sh`) | `sha256sum`, else `shasum -a 256`, else `openssl dgst -sha256 -r` | inner and outer pads built with `$(( 0x.. ^ 0x36 ))` and `printf` octal escapes; values passed through `printf '%s'` (a builtin) on a pipe |
+| `collect-windows.ps1` (Windows PowerShell 5.1 and PowerShell 7) | .NET | `System.Security.Cryptography.HMACSHA256` |
+
+If no SHA-256 tool exists, the script redacts the value, writes `none` as the
+fingerprint, and says so in `notes.txt`.
+
+**Trade-offs written down.**
+
+- The kit key sits on customer machines. It protects fingerprints in a bundle
+  that leaks on its own; it does not protect them from someone who also holds
+  the kit. The secrets themselves are on those machines anyway.
+- Rotating the key (`muster tenant rotate-key`) changes every fingerprint.
+  The diff compares credentials by place and key name, so a rotation shows
+  once as "fingerprint changed" on every credential, with a note that the
+  key rotated.
+
+## Two redaction passes
+
+**Chosen.** A **textual pass**, line by line, identical in Go, `sh` and
+PowerShell (the twins), runs on every file before it is written into a
+bundle. The binary then runs a **structural pass**: it parses the redacted
+text, and any string still found under a secret-like key or matching a token
+shape is replaced in the text too. Script bundles have only the textual pass;
+at ingest the structural check runs on them, and a secret found there is
+redacted in the stored copy and raises `MS-903` (a secret reached a bundle),
+so the customer knows that bundle is sensitive.
+
+**Why.** A shell script cannot parse JSON reliably, but the line pass catches
+token shapes and `key = value` forms anywhere. The structural pass catches
+what spans lines (YAML block scalars, split JSON).
+
+## Portable patterns
+
+**Chosen.** Token shapes and secret-key patterns use only the subset that
+POSIX ERE (`grep -E`, `sed -E` on GNU, BSD and BusyBox), .NET regex and Go
+`regexp` read the same way: literals, bracket classes of ASCII ranges, `*`,
+`+`, `?`, `{n,m}`, `|` between whole alternatives, and groups. No `\d`, `\w`,
+`\s`, no anchors inside a pattern, no backreferences, no lookaround, no case
+flags (case is spelled out in classes). Every pattern must match the same way
+under leftmost-first and leftmost-longest rules: a test compares Go's
+`regexp.Compile` and `regexp.CompilePOSIX` on the vectors and on fuzzed text.
+
+## Placeholders
+
+**Chosen.** A redacted value becomes `MUSTER-REDACTED-<len>-<fp>`, using only
+`A–Z a–z 0–9 -`, so it is a valid plain scalar or string in JSON, JSON5, YAML,
+TOML and `.env` files and never needs quoting. `<len>` is a length class
+(`l8`, `l16`, `l32`, `l64`, `l128`, `lx` for longer), not the exact length.
+`<fp>` is 12 hex, `b`-prefixed 11 hex for a bundle-salted fingerprint, or
+`none`. A placeholder never matches a token shape (tested).
+
+## Schema versions
+
+**Chosen.** Every file Muster writes starts with
+`"schema": "muster.<kind>/<major>.<minor>"`. A reader accepts its own major
+and any minor (unknown fields of a newer minor are ignored and listed), and
+refuses a newer major with: `this <kind> was written by a newer Muster
+(schema <major>.x); upgrade Muster to read it` (exit code 3). An older major
+is read through a migration if one exists, else refused the same way.
+
+## Records gain a context
+
+**Chosen.** A new record, **Context** (`ctx_`): one agent working in one
+place (the user scope, or one project). Claude Code, Codex and Gemini load
+different servers and permissions per project, so the trifecta is evaluated
+per context and an agent's verdict is its worst context's. `DESIGN.md` is
+updated.
+
+## Filesystem confinement
+
+**Chosen.** All tenant I/O goes through `os.Root` (Go 1.24 and later), opened
+on the tenant directory, so no path, link or `..` can reach outside it. The
+walker on a customer host opens each file with `O_NOFOLLOW` where the OS has
+it, then compares the open file with its `lstat` (`os.SameFile`); on Windows,
+where there is no `O_NOFOLLOW`, the comparison alone is used. Symlinks are
+recorded, never opened.
+
+## What runs where
+
+**Chosen.** Muster never needs network access and opens no listening port.
+v0.1 has no server. If a report server is ever added, it uses ports
+18120–18129 (see the product skill).

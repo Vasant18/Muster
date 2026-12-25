@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/snapshot.schema.json",
+  "title": "Muster snapshot",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant",
+    "taken_at",
+    "muster",
+    "versions",
+    "inputs",
+    "coverage",
+    "records",
+    "findings",
+    "scores"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.snapshot/1\\.[0-9]+$"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "taken_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "muster": {
+      "type": "string"
+    },
+    "versions": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "type": "string"
+        },
+        "collectors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "bundle",
+          "sha256",
+          "host",
+          "collected_at"
+        ],
+        "properties": {
+          "bundle": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "host": {
+            "type": "string",
+            "pattern": "^hst_[0-9a-f]{12}$"
+          },
+          "collected_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "hosts_expected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hosts_collected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_unparsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^hst_[0-9a-f]{12}$"
+          }
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "census.schema.json#/$defs/org"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/host"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/agent"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/context"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/mcp"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/skill"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/hook"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/credential"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/permission"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/capability"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/owner"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/location"
+          },
+          {
+            "$ref": "census.schema.json#/$defs/source"
+          }
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "census.schema.json#/$defs/finding"
+      }
+    },
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "subject",
+          "score",
+          "parts"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "pattern": "^agt_[0-9a-f]{12}$"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rule",
+                "points"
+              ],
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                },
+                "finding": {
+                  "type": "string",
+                  "pattern": "^fnd_[0-9a-f]{12}$"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "factor": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

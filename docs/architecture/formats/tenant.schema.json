@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/tenant.schema.json",
+  "title": "Muster tenant settings (tenant.toml, decoded)",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "slug",
+    "created"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.tenant/1\\.[0-9]+$"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "host_stale_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "default": 30
+    },
+    "registry_stale_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "default": 30
+    },
+    "accept_max_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 730,
+      "default": 365
+    },
+    "expected_hosts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "show_hostnames_in_msp_view": {
+      "type": "boolean",
+      "default": false
+    },
+    "skill_sources_allowed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

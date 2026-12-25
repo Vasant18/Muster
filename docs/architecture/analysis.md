@@ -1,0 +1,296 @@
+# Analysis
+
+`analysis.Run` is a pure function of the records, the catalogue, the weights
+and the accepted risks. Same input, same output, byte for byte
+(`TestAnalysisDeterministic`, run 20 times with shuffled input order).
+
+```
+Run(records, catalog, weights, accepted):
+  contexts  = build_contexts(records)                 # which servers, tools, rules apply where
+  for c in contexts:
+      caps[c] = capabilities(c, catalog)              # class × autonomy × evidence
+      legs[c] = trifecta_legs(c, caps[c])
+      verdict[c] = verdict_of(legs[c])
+  findings = all rules over (records, contexts, caps, legs)
+  owners   = attribute_owners(records)                 # feeds MS-100
+  findings = apply_accepted(findings, accepted)        # state open | accepted
+  scores   = score(findings, caps, weights)            # per agent
+  return contexts, caps, legs, findings, owners, scores
+```
+
+## Contexts
+
+A context is one agent in one place. Its parts:
+
+| Part | From |
+|---|---|
+| servers declared | every `McpServer` whose evidence is in a file that applies to the context (user files apply to every context of that agent; project files to their project) |
+| servers active | declared, minus disabled (per-project disable lists, `enabled = false`, managed deny list), minus project servers not approved (Claude Code: not in `enabledMcpjsonServers` and `enableAllProjectMcpServers` not set; `active = unknown` when no state file), plus managed-only filtering (`allowManagedMcpServersOnly`) |
+| tools | the agent product's built-in tools (catalogue) plus the active servers' tools |
+| permissions | rules from all scopes that apply, combined by the product's precedence ([collectors.md](collectors.md)) |
+| modes | permission mode, approval policy, sandbox, trust flags, after precedence |
+
+`active = unknown` servers are counted as active for the trifecta and marked
+"if enabled" in the explanation. Ambiguous records contribute every candidate
+value (riskier reading wins).
+
+## Capabilities
+
+### Built-in tools (catalogue `tools`)
+
+Marks as in [collectors.md](collectors.md); names are confirmed from fixtures
+before release.
+
+| Product | Tool | Classes | Asks by default |
+|---|---|---|---|
+| claude-code **[d]** | `Bash` | execute-code (implies all of P, X as `possible` unless sandboxed) | yes |
+| | `Read`, `Glob`, `Grep`, `LS` | read-private-data (reach: project and `additionalDirectories`; anything the user can read for absolute paths) | no |
+| | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | write-data | yes (no in `acceptEdits`) |
+| | `WebFetch` | ingest-untrusted, communicate-out (a URL can carry data) | yes, per domain |
+| | `WebSearch` | ingest-untrusted; communicate-out `possible` (the query) | yes |
+| | `Task` | inherits the classes of the tools the sub-agent may use | as its tools |
+| codex **[d]** | `shell` | execute-code | per approval policy |
+| | `apply_patch` | write-data | per approval policy |
+| | `web_search` (when enabled) | ingest-untrusted, communicate-out `possible` | per approval policy |
+| gemini **[d]** | `run_shell_command` | execute-code | yes |
+| | `read_file`, `read_many_files`, `glob`, `search_file_content`, `list_directory` | read-private-data | no |
+| | `write_file`, `replace` | write-data | yes |
+| | `web_fetch`, `google_web_search` | ingest-untrusted, communicate-out | yes |
+| claude-desktop, cursor, vscode | none beyond servers (built-in agent tools of the editors are listed when the fixtures show them) | — | — |
+| openclaw | per enabled channel and skill: chat channels → ingest-untrusted + communicate-out; provider keys → account reach | — | per config |
+
+### MCP servers (catalogue `servers`, initial entries)
+
+| Key | Matched by | Classes |
+|---|---|---|
+| filesystem | npm `@modelcontextprotocol/server-filesystem` | read-private-data, write-data; **narrowable** to the directories in its args |
+| fetch | pypi `mcp-server-fetch`, npm `@modelcontextprotocol/server-fetch`, `fetch` in command | ingest-untrusted, communicate-out |
+| github | npm `@modelcontextprotocol/server-github`, docker `ghcr.io/github/github-mcp-server`, url host `api.githubcopilot.com` | read-private-data, ingest-untrusted, communicate-out, write-data |
+| gitlab | npm `@modelcontextprotocol/server-gitlab` | same as github |
+| slack | npm `@modelcontextprotocol/server-slack`, url host `mcp.slack.com` | read-private-data, ingest-untrusted, communicate-out |
+| google-workspace, gmail, drive | known npm and pypi names in the catalogue file | read-private-data, ingest-untrusted, communicate-out, write-data |
+| postgres, sqlite, mysql | npm `@modelcontextprotocol/server-postgres`, `…-sqlite`, known names | read-private-data, write-data |
+| search | brave-search, tavily, exa, perplexity, firecrawl | ingest-untrusted, communicate-out (the query) |
+| browser | `@playwright/mcp`, puppeteer servers | ingest-untrusted, communicate-out, execute-code (page scripts) |
+| shell | desktop-commander and terminal servers | execute-code, read-private-data, write-data, communicate-out |
+| saas-remote | url hosts of Linear, Notion, Atlassian, Sentry, Stripe, Asana, HubSpot (list in data) | read-private-data, ingest-untrusted, communicate-out, write-data |
+| cloud | aws, gcp, azure, cloudflare, kubernetes, docker servers | read-private-data, write-data, manage-identity |
+| memory | `@modelcontextprotocol/server-memory` | persist |
+| docs | context7 and docs servers | ingest-untrusted |
+| harmless | time, sequential-thinking, everything (test server) | none |
+
+Rules for every server, catalogued or not:
+
+- any **remote** server (`http`, `sse`, `ws`) adds communicate-out (data goes
+  to a third party) and ingest-untrusted (its answers are third-party text);
+- an **unknown** server adds `unknown-tools`;
+- `tools_allow` / `includeTools` / `enabled_tools` narrow a known server's
+  classes to the listed tools' classes (`per_tool` in the catalogue); for an
+  unknown server they keep `unknown-tools`;
+- `tools_deny` removes classes only when every tool of that class is denied
+  by name.
+
+### Autonomy
+
+```
+autonomy(context, tool):
+  if a deny rule matches tool:                  return deny
+  if mode in {bypassPermissions, never-ask*, trust-flag(server)}: return autonomous
+  if an ask rule matches tool:                  return ask
+  if an allow rule matches tool:                return autonomous
+  if mode == acceptEdits and tool in write-data tools: return autonomous
+  if mode == dontAsk:                           return deny       # unlisted tools refused
+  if mode == plan and tool not read-only:       return deny
+  if mode == auto:                              return autonomous  # a classifier decides; treated as no human
+  return product default (table above): ask, or autonomous for read-only tools
+  # *never-ask: Codex approval_policy=never; Gemini trust=true for that server
+```
+
+A class's autonomy in a context is the **loosest** autonomy of any active tool
+in it (`autonomous` > `ask` > `deny`), recorded with the tool that set it.
+
+Permission-pattern matching follows each product's syntax (Claude Code:
+`Tool`, `Tool(specifier)`, `mcp__server`, `mcp__server__tool`; prefixes with
+`:*`), implemented as a small matcher per product with fixtures; an
+unparseable rule is kept as text and matches nothing (and is listed).
+
+## The trifecta
+
+```
+leg_P(c):
+  if any cap in c: class == read-private-data and autonomy != deny and not narrowed_to_public(cap):
+      return yes
+  if any cap: class in {execute-code, unknown-tools} and autonomy != deny and c.sandbox in {none, unknown}:
+      return possible
+  return no
+
+leg_U(c):
+  if any cap: class == ingest-untrusted and autonomy != deny:   return yes
+  if c reads a source that takes outside text                   # an inbox, a ticket queue, a public repo's
+     (from catalogue reach or a ci trigger)                     # issues, a shared channel
+     or c loads skills/plugins/instruction files from a source
+     not on the allow list:                                     return possible
+  if any cap: class == unknown-tools and autonomy != deny:      return possible
+  return no
+
+leg_X(c):
+  if c.sandbox in {read-only, workspace-write-no-network} and no remote server active:
+      consider only non-network outbound caps below
+  if any cap: class == communicate-out and autonomy != deny:    return yes
+  if any cap: class == execute-code and autonomy != deny and sandbox allows network: return yes
+  if any cap: class == write-data to a place others read        # issue comment, public repo, shared doc
+     and autonomy != deny:                                      return possible
+  if any cap: class == unknown-tools and autonomy != deny:      return possible
+  return no
+
+verdict(P, U, X):
+  if P == U == X == yes:                          trifecta           # MS-001
+  if all three in {yes, possible}:                trifecta-possible  # MS-002
+  if exactly two legs in {yes, possible}:         two-legs           # info, listed
+  else:                                           none
+```
+
+`narrowed_to_public(cap)`: the capability's reach is narrowed (filesystem
+server args, `Read(./docs/**)` allow with a deny on everything else) to paths
+that are the project checkout and the project has no secret-like files in its
+collected evidence. Muster never assumes a narrowing it cannot see.
+
+**Severity of MS-001**: critical when the X leg's supporting capability is
+`autonomous`; high when every X capability is `ask`. MS-002: high when two legs
+are `yes`, medium otherwise.
+
+### Worked examples (each is a simulator case with a golden explanation)
+
+| # | Context | P | U | X | Verdict |
+|---|---|---|---|---|---|
+| A | Claude Code, `bypassPermissions`, servers: gmail (npm, pinned), fetch | yes (gmail read, autonomous) | yes (fetch, inbound mail) | yes (gmail send, fetch, autonomous) | **trifecta, critical** |
+| B | same, `default` mode, no allow rules | yes (Read is autonomous; gmail read asks) | yes (fetch asks) | yes (fetch asks; nothing autonomous) | **trifecta, high** |
+| C | Codex, `workspace-write`, network off, no servers, no web search | possible (shell, but no network) | no | no (sandbox has no network, no remote server) | none (one leg) |
+| D | Cursor, filesystem server narrowed to `./docs`, time server | no (narrowed, project has no secret files) | no | no | none |
+| E | CI job: `claude-code-action` on `issue_comment`, job has `secrets.NPM_TOKEN`, `permissions: contents: write` | yes (repo, secrets in env) | yes (untrusted trigger) | yes (comments, push) | **trifecta, critical** + MS-070 |
+| F | Look-alike of E: same action on `pull_request` (no forks), `permissions: read-all`, no secrets | yes (repo) | possible (same-repo PR authors) | possible (comment only, read token cannot push; a comment others read) | trifecta-possible, medium |
+| G | Claude Desktop, unknown stdio server `acme-helper` from a local path | possible (unknown-tools) | possible | possible | trifecta-possible, medium + MS-021 |
+| H | OpenClaw, telegram channel, provider key literal, gateway on `0.0.0.0` | yes (workspace files) | yes (channel) | yes (channel replies) | trifecta, critical + MS-090, MS-091 |
+
+## Rules
+
+Inputs are model records only. Each rule names the evidence it must cite; a
+finding without evidence is a bug (`TestEveryFindingCitesEvidence`). The
+positive and negative fixtures named in the table are in
+`testdata/rules/MS-xxx/`.
+
+| Rule | Condition (on the model) | Severity | Cites | Negative case (must not fire) |
+|---|---|---|---|---|
+| MS-001 | context verdict `trifecta` | critical / high (above) | the capability for each leg and the line it came from | example D |
+| MS-002 | context verdict `trifecta-possible` | high / medium | same | example C |
+| MS-010 | `Credential` with `place` in {env-literal, header-literal, config-literal} on an agent, a server or a context | high | the placeholder's file and line | a reference `${OPENAI_API_KEY}` |
+| MS-011 | a credential file with mode granting group or other read (`mode & 0o044`), or `shared_folder` true (path under a known sync root: iCloud Drive, Dropbox, OneDrive, Google Drive) | high | manifest entry | mode 0600 in home |
+| MS-012 | `Credential(place=helper-command)` | medium | the command text | — |
+| MS-020 | stdio server with `pin` in {latest, range, none}: `npx -y name` without `@x.y.z`, `@latest`, `^`/`~` ranges, `uvx name` without `==`, `pipx run` without version, `docker` image without digest or with `:latest` | high (stdio, autonomous use) / medium | the command and args | `npx -y name@1.4.2`, image with `@sha256:` |
+| MS-021 | server package from a path outside the project and home, a `git+` URL, an unknown registry, or a name within edit distance 2 of a catalogue `typo_targets` entry and not equal to it | medium | the package text | the exact catalogue name |
+| MS-022 | remote server with `auth = none` (no header, no OAuth block, no helper) and host not loopback | high | the URL | `localhost`, OAuth block present |
+| MS-023 | remote server with scheme `http` and host not loopback, or host is an IP literal | high | the URL | `http://127.0.0.1:…` |
+| MS-024 | server `trust = true` (Gemini) or equivalent auto-approve-all-tools setting | medium | the key | — |
+| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap; Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
+| MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
+| MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
+| MS-033 | a project or local scope file sets a permissive mode, `enableAllProjectMcpServers = true`, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
+| MS-041 | agent with confidence `declared` or `observed` and registry status `unknown` (only after a registry comparison) | medium | the agent's first evidence | registry not loaded: rule does not run, report says "not compared" |
+| MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
+| MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |
+| MS-051 | hook defined in project or local scope | high | the hook and file | user-scope hook |
+| MS-060 | skill or plugin whose source is not on the allow list (`skill_sources_allowed` in tenant and catalogue), or unknown; +1 severity step when `has_scripts` | medium / high | the skill directory | allowed marketplace, no scripts |
+| MS-061 | skill or instruction file whose digest changed since the previous snapshot while its declared version (if any) did not | medium | old and new digests | first snapshot (no previous) |
+| MS-062 | instruction file with zero-width or bidi controls, an HTML comment containing an imperative from the list, a line over 4,000 bytes, or text after 50 blank lines | medium | line numbers | a normal long Markdown table line under 4,000 bytes |
+| MS-070 | ci-agent job: trigger set ∩ untrusted ≠ ∅, and (job references any `secrets.*` other than `GITHUB_TOKEN`, or effective token permission includes a write) | critical; high when a recognised guard (`author_association` check, `allowed_non_write_users` not `*`) is present | trigger, secret refs, permissions | trusted trigger only (`push`, `schedule`, `workflow_dispatch`) |
+| MS-071 | ci-agent job with effective `permissions` containing `write` or unset at both workflow and job level | high | permissions or "unset" | `permissions: read-all` |
+| MS-072 | agent action input in catalogue `open_values` (`allowed_non_write_users: "*"`, `allow-users: "*"`) | critical | the input | a user list |
+| MS-073 | ci-agent step `uses: owner/action@ref` where ref is not a 40-hex commit | medium | the `uses` line | `@<40 hex>` |
+| MS-090 | local assistant gateway bound to a non-loopback address (`0.0.0.0`, `::`, a LAN IP) or with auth absent | critical | the gateway keys | `127.0.0.1` with auth |
+| MS-091 | literal provider or channel key in a local assistant config | high | placeholder line | `env:NAME` |
+| MS-100 | agent whose owner attribution failed | medium | the agent | owner from owners.csv |
+| MS-110 | drift: a permission or mode became looser than in the previous snapshot (order below) | high | both snapshots' evidence | first snapshot |
+| MS-111 | drift: a server kept its name in a context but its package, command or URL changed | high | old and new | version bump of the same package with an exact pin (that is info in the diff) |
+| MS-112 | drift: a server's pin got weaker (`exact` → `range`/`latest`/`none`, `digest` → tag) | high | old and new | — |
+| MS-900 | a file could not be parsed or a limit stopped it | info | the file and the note | — |
+| MS-901 | a file's format version is newer than the collector knows, or it has top-level keys the collector does not know | low | the keys (names only) | known keys only |
+| MS-902 | evidence quality: a file skipped (too large, not UTF-8, link, unreadable) or a collection limit reached | low; medium when the skipped file is a config the allowlist names | the manifest entry | — |
+| MS-903 | the ingest structural pass found an unredacted secret in a script bundle (now redacted in the store) | critical | file and line (no value) | binary bundles (they were redacted at collection) |
+
+Network and SaaS rules (`MS-040`, `MS-080`, `MS-081`, `MS-082`) keep the
+conditions in `DESIGN.md` and are specified with their importers in a later
+release.
+
+**Looseness order** (MS-110): Claude Code modes `plan` < `default` <
+`acceptEdits` < `dontAsk` (stricter for unlisted, listed separately) < `auto`
+< `bypassPermissions`; Codex sandbox `read-only` < `workspace-write` (no
+network) < `workspace-write` (network) < `danger-full-access`; Codex approval
+`untrusted` < `on-request` < `on-failure` < `never`; rule decisions `deny` <
+`ask` < `allow`; a new allow rule that matches MS-031 counts as loosening.
+
+## Owners
+
+```
+owner(agent):
+  1. saas export sponsor / maker / owner field           -> saas-declared
+  2. OS user of the config file, mapped by owners.csv     -> file-owner
+     (account in owners.csv with shared=false; else the account name itself
+      when it looks like a person (not in SHARED = {root, admin, administrator,
+      ubuntu, ec2-user, runner, build, ci, jenkins, docker, nobody, www-data}))
+  3. repo agents: the most frequent author in --authors for the workflow file  -> commit-author
+  4. consent grantor (SaaS, later release)               -> consent
+  5. none -> MS-100
+```
+
+A shared account is never an owner (`TestSharedAccountNeverOwner`).
+
+## Scoring
+
+```
+score(agent) = min(100, round( Σ points(f) for open findings f on the agent
+                                or its contexts, credentials, servers, hooks, skills
+                               × Π modifiers ))
+modifiers: autonomous_outbound (1.2) when any context has X=yes with an autonomous cap;
+           sandboxed_no_network (0.6) when every context is sandboxed without network.
+```
+
+Default points (overridable in `weights.toml`):
+
+| Rule | Points |
+|---|---|
+| MS-001 | 40 critical, 30 high |
+| MS-002 | 20 high, 12 medium |
+| MS-070, MS-072, MS-090 | 35 |
+| MS-010, MS-011, MS-022, MS-023, MS-030 | 15 |
+| MS-020 | 12 stdio, 8 remote |
+| MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
+| MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |
+| MS-100, MS-041 | 10 |
+| info and low rules, MS-9xx | 0 |
+
+The report prints every part ("40 MS-001: P from `gmail` read …"). The score is
+a sorting aid; the report says so.
+
+## Standards labels
+
+| Rule | OWASP Agentic | OWASP MCP | MITRE ATLAS |
+|---|---|---|---|
+| MS-001, MS-002 | ASI01, ASI02 | — | AML.T0051, AML.T0086 |
+| MS-010, MS-011, MS-012 | ASI03 | — | — |
+| MS-020, MS-021, MS-060, MS-073, MS-112 | ASI04 | — | AML.T0010 |
+| MS-022, MS-023 | ASI03, ASI07 | — | — |
+| MS-024, MS-030, MS-031, MS-033, MS-110 | ASI02 (MS-030 also ASI03) | — | AML.T0053 |
+| MS-032 | ASI02 | — | — |
+| MS-040, MS-041, MS-042 | ASI10 | MCP09 | — |
+| MS-050, MS-051 | ASI05 | — | — |
+| MS-061 | ASI04, ASI06 | — | AML.T0080 |
+| MS-062 | ASI01 | — | AML.T0051 |
+| MS-070, MS-072 | ASI01, ASI03 | — | AML.T0051 |
+| MS-071 | ASI03 | — | — |
+| MS-090, MS-091 | ASI03, ASI10 | — | — |
+| MS-100 | ASI10 | — | — |
+| MS-111 | ASI04 | — | AML.T0110 |
+
+The table is data in `catalog/data/standards.json`; the IDs are re-checked
+against the published lists before each release (a release checklist item,
+see [build-plan.md](build-plan.md)).

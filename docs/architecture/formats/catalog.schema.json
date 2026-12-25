@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/catalog.schema.json",
+  "title": "Muster catalogue entries (built-in data and catalog.local.toml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.catalog/1\\.[0-9]+$"
+    },
+    "version": {
+      "type": "string"
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "match",
+          "classes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "match": {
+            "type": "object",
+            "properties": {
+              "npm": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pypi": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "docker": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "url_host": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "read-private-data",
+                "ingest-untrusted",
+                "communicate-out",
+                "execute-code",
+                "write-data",
+                "manage-identity",
+                "persist",
+                "unknown-tools"
+              ]
+            }
+          },
+          "reach": {
+            "enum": [
+              "local",
+              "project",
+              "account",
+              "internet"
+            ]
+          },
+          "per_tool": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "read-private-data",
+                  "ingest-untrusted",
+                  "communicate-out",
+                  "execute-code",
+                  "write-data",
+                  "manage-identity",
+                  "persist",
+                  "unknown-tools"
+                ]
+              }
+            }
+          },
+          "narrowable_by_args": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "description": "built-in tools of agent products",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool",
+          "name",
+          "classes"
+        ],
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "read-private-data",
+                "ingest-untrusted",
+                "communicate-out",
+                "execute-code",
+                "write-data",
+                "manage-identity",
+                "persist",
+                "unknown-tools"
+              ]
+            }
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "provider",
+          "scope",
+          "classes"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "read-private-data",
+                "ingest-untrusted",
+                "communicate-out",
+                "execute-code",
+                "write-data",
+                "manage-identity",
+                "persist",
+                "unknown-tools"
+              ]
+            }
+          },
+          "broad": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "ai_domains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "boolean"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "agent_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "uses"
+        ],
+        "properties": {
+          "uses": {
+            "type": "string"
+          },
+          "guard_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open_values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "agent_clis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "frameworks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pypi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "npm": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "skill_sources_allowed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "typo_targets": {
+      "type": "array",
+      "description": "package names whose near-misses raise MS-021",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

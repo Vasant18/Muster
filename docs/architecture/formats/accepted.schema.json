@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/accepted.schema.json",
+  "title": "Muster accepted risks (accepted.toml, decoded)",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.accepted/1\\.[0-9]+$"
+    },
+    "accept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "reason",
+          "by",
+          "created",
+          "expires"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "subject"
+            ]
+          },
+          {
+            "required": [
+              "match"
+            ]
+          }
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^MS-[0-9]{3}$"
+          },
+          "subject": {
+            "type": "string",
+            "pattern": "^[a-z]{3}_[0-9a-f]{12}$"
+          },
+          "match": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "tool": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "agent_name": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "server_package": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "rule_text": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "repo": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "workflow": {
+                "type": "string",
+                "maxLength": 512
+              }
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "created": {
+            "type": "string",
+            "format": "date"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+}

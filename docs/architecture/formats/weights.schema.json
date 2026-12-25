@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/weights.schema.json",
+  "title": "Muster scoring weights (weights.toml, decoded)",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.weights/1\\.[0-9]+$"
+    },
+    "points": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^MS-[0-9]{3}\\.(info|low|medium|high|critical|stdio|remote)$"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+      }
+    },
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "autonomous_outbound": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "sandboxed_no_network": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

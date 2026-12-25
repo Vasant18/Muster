@@ -1,0 +1,1682 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/census.schema.json",
+  "title": "Muster census export",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant",
+    "taken_at",
+    "records",
+    "findings",
+    "scores",
+    "coverage"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.census/1\\.[0-9]+$"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "taken_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "muster": {
+      "type": "string"
+    },
+    "versions": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "type": "string"
+        },
+        "collectors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "bundle",
+          "sha256",
+          "host",
+          "collected_at"
+        ],
+        "properties": {
+          "bundle": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "host": {
+            "type": "string",
+            "pattern": "^hst_[0-9a-f]{12}$"
+          },
+          "collected_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "hosts_expected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hosts_collected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_unparsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^hst_[0-9a-f]{12}$"
+          }
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/org"
+          },
+          {
+            "$ref": "#/$defs/host"
+          },
+          {
+            "$ref": "#/$defs/agent"
+          },
+          {
+            "$ref": "#/$defs/context"
+          },
+          {
+            "$ref": "#/$defs/mcp"
+          },
+          {
+            "$ref": "#/$defs/skill"
+          },
+          {
+            "$ref": "#/$defs/hook"
+          },
+          {
+            "$ref": "#/$defs/credential"
+          },
+          {
+            "$ref": "#/$defs/permission"
+          },
+          {
+            "$ref": "#/$defs/capability"
+          },
+          {
+            "$ref": "#/$defs/owner"
+          },
+          {
+            "$ref": "#/$defs/location"
+          },
+          {
+            "$ref": "#/$defs/source"
+          }
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "subject",
+          "score",
+          "parts"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "pattern": "^agt_[0-9a-f]{12}$"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rule",
+                "points"
+              ],
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                },
+                "finding": {
+                  "type": "string",
+                  "pattern": "^fnd_[0-9a-f]{12}$"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "factor": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "registry": {
+      "type": "object",
+      "properties": {
+        "compared_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "stale": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "standards": {
+      "type": "object",
+      "description": "label to finding IDs",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^fnd_[0-9a-f]{12}$"
+        }
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the honest-limits lines printed in the report"
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "required": [
+        "source",
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "pattern": "^src_[0-9a-f]{12}$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pointer": {
+          "type": "string"
+        }
+      }
+    },
+    "org": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^org_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "org"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^hst_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "host"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "hostname": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "os": {
+          "enum": [
+            "darwin",
+            "linux",
+            "windows",
+            "other"
+          ]
+        },
+        "arch": {
+          "type": "string"
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
+          }
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence",
+        "name",
+        "agent_kind",
+        "tool"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^agt_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "agent"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "agent_kind": {
+          "enum": [
+            "coding-agent",
+            "desktop-assistant",
+            "local-assistant",
+            "framework-app",
+            "ci-agent",
+            "saas-agent",
+            "workflow-agent",
+            "observed-client"
+          ]
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^hst_[0-9a-f]{12}$"
+        },
+        "os_user": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^own_[0-9a-f]{12}$"
+        },
+        "owner_source": {
+          "enum": [
+            "saas-declared",
+            "file-owner",
+            "commit-author",
+            "consent",
+            "none"
+          ]
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "seen_running": {
+          "type": "boolean"
+        },
+        "registry": {
+          "enum": [
+            "known",
+            "unknown",
+            "not-compared"
+          ]
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ctx_[0-9a-f]{12}$"
+          }
+        },
+        "verdict": {
+          "enum": [
+            "trifecta",
+            "trifecta-possible",
+            "two-legs",
+            "none"
+          ]
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence",
+        "agent",
+        "legs",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ctx_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "context"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "agent": {
+          "type": "string",
+          "pattern": "^agt_[0-9a-f]{12}$"
+        },
+        "project": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "servers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^mcp_[0-9a-f]{12}$"
+          }
+        },
+        "active_servers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^mcp_[0-9a-f]{12}$"
+          }
+        },
+        "sandbox": {
+          "enum": [
+            "none",
+            "read-only",
+            "workspace-write",
+            "workspace-write-no-network",
+            "unknown"
+          ]
+        },
+        "legs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "P",
+            "U",
+            "X"
+          ],
+          "properties": {
+            "P": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "yes",
+                    "possible",
+                    "no"
+                  ]
+                },
+                "because": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^cap_[0-9a-f]{12}$"
+                  }
+                }
+              }
+            },
+            "U": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "yes",
+                    "possible",
+                    "no"
+                  ]
+                },
+                "because": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^cap_[0-9a-f]{12}$"
+                  }
+                }
+              }
+            },
+            "X": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "yes",
+                    "possible",
+                    "no"
+                  ]
+                },
+                "because": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^cap_[0-9a-f]{12}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "verdict": {
+          "enum": [
+            "trifecta",
+            "trifecta-possible",
+            "two-legs",
+            "none"
+          ]
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence",
+        "transport"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^mcp_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "mcp-server"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "transport": {
+          "enum": [
+            "stdio",
+            "http",
+            "sse",
+            "ws",
+            "unknown"
+          ]
+        },
+        "package": {
+          "type": "string",
+          "description": "npm:name@version, pypi:, docker:, path:, url:, git:"
+        },
+        "pin": {
+          "enum": [
+            "exact",
+            "range",
+            "latest",
+            "none",
+            "digest",
+            "not-applicable"
+          ]
+        },
+        "remote_host": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "auth": {
+          "enum": [
+            "none",
+            "header",
+            "oauth",
+            "unknown"
+          ]
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
+          }
+        },
+        "tools_allow": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
+          }
+        },
+        "tools_deny": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
+          }
+        },
+        "trust": {
+          "type": "boolean"
+        },
+        "catalog_entry": {
+          "type": "string"
+        },
+        "used_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ctx_[0-9a-f]{12}$"
+          }
+        }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^skl_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "skill"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "source": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "has_scripts": {
+          "type": "boolean"
+        },
+        "declared_tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
+          }
+        },
+        "agent": {
+          "type": "string",
+          "pattern": "^agt_[0-9a-f]{12}$"
+        }
+      }
+    },
+    "hook": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^hok_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "hook"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "context": {
+          "type": "string",
+          "pattern": "^ctx_[0-9a-f]{12}$"
+        },
+        "event": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "matcher": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "handler": {
+          "enum": [
+            "command",
+            "http",
+            "prompt",
+            "agent",
+            "mcp",
+            "unknown"
+          ]
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "runs_shell": {
+          "type": "boolean"
+        },
+        "scope": {
+          "enum": [
+            "managed",
+            "user",
+            "project",
+            "local"
+          ]
+        }
+      }
+    },
+    "credential": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^crd_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "credential"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "agent": {
+          "type": "string",
+          "pattern": "^agt_[0-9a-f]{12}$"
+        },
+        "place": {
+          "enum": [
+            "env-literal",
+            "env-reference",
+            "header-literal",
+            "header-reference",
+            "file",
+            "keychain-presumed",
+            "helper-command",
+            "config-literal"
+          ]
+        },
+        "key_name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "kind_guess": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{12}|b[0-9a-f]{11}|none)$"
+        },
+        "length_class": {
+          "enum": [
+            "l8",
+            "l16",
+            "l32",
+            "l64",
+            "l128",
+            "lx"
+          ]
+        },
+        "file_mode": {
+          "type": "string"
+        },
+        "shared_folder": {
+          "type": "boolean"
+        }
+      }
+    },
+    "permission": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^prm_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "permission"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "context": {
+          "type": "string",
+          "pattern": "^ctx_[0-9a-f]{12}$"
+        },
+        "scope": {
+          "enum": [
+            "managed",
+            "flag",
+            "local",
+            "project",
+            "user"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "tool_pattern": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence",
+        "class",
+        "autonomy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^cap_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "capability"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "context": {
+          "type": "string",
+          "pattern": "^ctx_[0-9a-f]{12}$"
+        },
+        "class": {
+          "enum": [
+            "read-private-data",
+            "ingest-untrusted",
+            "communicate-out",
+            "execute-code",
+            "write-data",
+            "manage-identity",
+            "persist",
+            "unknown-tools"
+          ]
+        },
+        "autonomy": {
+          "enum": [
+            "deny",
+            "ask",
+            "autonomous",
+            "unknown"
+          ]
+        },
+        "reach": {
+          "enum": [
+            "local",
+            "project",
+            "account",
+            "internet",
+            "unknown"
+          ]
+        },
+        "derived_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "narrowed_to": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        }
+      }
+    },
+    "owner": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^own_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "owner"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "principal": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "team": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "shared": {
+          "type": "boolean"
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^loc_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "location"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^hst_[0-9a-f]{12}$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "mtime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "link_target": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^src_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "source"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "collector": {
+          "type": "string"
+        },
+        "collector_version": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "parse": {
+          "enum": [
+            "ok",
+            "notes",
+            "refused",
+            "too-large",
+            "binary",
+            "not-parsed"
+          ]
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "tenant",
+        "confidence",
+        "evidence",
+        "rule",
+        "subject",
+        "severity",
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^fnd_[0-9a-f]{12}$"
+        },
+        "kind": {
+          "const": "finding"
+        },
+        "tenant": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "declared",
+            "observed",
+            "inferred",
+            "presumed"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^MS-[0-9]{3}$"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
+        },
+        "points": {
+          "type": "number"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "accepted",
+            "fixed"
+          ]
+        },
+        "accepted": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "maxLength": 1048576,
+              "description": "hostile text from evidence; escaped by safeout on output"
+            },
+            "by": {
+              "type": "string",
+              "maxLength": 1048576,
+              "description": "hostile text from evidence; escaped by safeout on output"
+            },
+            "expires": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
+        "opened": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closed": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

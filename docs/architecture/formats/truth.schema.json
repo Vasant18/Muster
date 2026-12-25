@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/truth.schema.json",
+  "title": "Muster simulator ground truth (truth.json)",
+  "type": "object",
+  "required": [
+    "schema",
+    "world",
+    "seed",
+    "planted",
+    "clean_hosts"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^muster\\.truth/1\\.[0-9]+$"
+    },
+    "world": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "planted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "what",
+          "locator",
+          "expect"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "description": "shadow-agent, trifecta-agent, unpinned-server, risky-workflow, literal-credential, tampered-skill, look-alike, ..."
+          },
+          "locator": {
+            "type": "object",
+            "description": "tool, host, user, project, path: enough to compute the record ID"
+          },
+          "expect": {
+            "type": "object",
+            "properties": {
+              "records": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "no_findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "verdict": {
+                "enum": [
+                  "trifecta",
+                  "trifecta-possible",
+                  "two-legs",
+                  "none"
+                ]
+              },
+              "owner": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "clean_hosts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "secrets": {
+      "type": "array",
+      "description": "every planted secret value: none may appear in any output",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hostile_strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "changes": {
+      "type": "array",
+      "description": "for multi-week worlds: the changes the diff must report",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

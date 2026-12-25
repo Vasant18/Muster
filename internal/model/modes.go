@@ -1,0 +1,31 @@
+package model
+
+// Agent.Modes holds the settings that change what an agent may do. A key is
+// "<scope>.<name>", optionally followed by "@<context id>" when the setting
+// applies to one context only; a key without a scope is user scope. List
+// values hold one item per line.
+//
+//	"managed.disableBypassPermissionsMode" = "disable"
+//	"project.permission_mode@ctx_0123456789ab" = "acceptEdits"
+//	"ci_triggers" = "issue_comment\npush"
+const (
+	ModePermission          = "permission_mode"              // claude-code defaultMode; gemini approval mode (default, auto_edit, yolo)
+	ModeApproval            = "approval_policy"              // codex: untrusted, on-request, on-failure, never
+	ModeSandbox             = "sandbox_mode"                 // codex: read-only, workspace-write, danger-full-access
+	ModeNetwork             = "network_access"               // codex workspace-write network: true or false
+	ModeWebSearch           = "web_search"                   // codex web search tool enabled: true or false
+	ModeDisableBypass       = "disableBypassPermissionsMode" // "disable" or "true"
+	ModeManagedRulesOnly    = "allowManagedPermissionRulesOnly"
+	ModeDisableAllHooks     = "disableAllHooks"
+	ModeManagedMcpOnly      = "allowManagedMcpServersOnly"
+	ModeEnableAllProjectMcp = "enableAllProjectMcpServers"
+	ModeMcpState            = "mcp_state" // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
+	ModeGatewayBind         = "gateway_bind"
+	ModeGatewayAuth         = "gateway_auth"   // "present" or "absent"
+	ModeCITriggers          = "ci_triggers"    // event names, one per line
+	ModeCISecrets           = "ci_secrets"     // secret names referenced by the job, one per line
+	ModeCIPermissions       = "ci_permissions" // "read-all", "write-all", "unset", or "scope: level" lines
+	ModeCIUses              = "ci_uses"        // every "uses:" value in the job, one per line
+	ModeCIGuard             = "ci_guard"       // the job's if: condition when it checks the author
+	ModeCIInputPrefix       = "ci_input."      // ci_input.<name> = the agent action's input value
+)

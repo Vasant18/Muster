@@ -1,0 +1,34 @@
+{
+  "schema": "muster.redaction/1.0",
+  "version": "1",
+  "shapes": [
+    {"name": "anthropic", "kind": "whole", "pattern": "sk-ant-[A-Za-z0-9_-]{20,}"},
+    {"name": "openrouter", "kind": "whole", "pattern": "sk-or-v1-[a-f0-9]{64}"},
+    {"name": "openai-project", "kind": "whole", "pattern": "sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"},
+    {"name": "openai-legacy", "kind": "whole", "pattern": "sk-[A-Za-z0-9]{32,}"},
+    {"name": "github-classic", "kind": "whole", "pattern": "gh[pousr]_[A-Za-z0-9]{36,}"},
+    {"name": "github-fine", "kind": "whole", "pattern": "github_pat_[A-Za-z0-9_]{22,}"},
+    {"name": "gitlab", "kind": "whole", "pattern": "glpat-[A-Za-z0-9_-]{20,}"},
+    {"name": "aws-key-id", "kind": "whole", "pattern": "(AKIA|ASIA)[A-Z0-9]{16}"},
+    {"name": "google-api", "kind": "whole", "pattern": "AIza[A-Za-z0-9_-]{35}"},
+    {"name": "google-access", "kind": "whole", "pattern": "ya29[.][A-Za-z0-9_-]{20,}"},
+    {"name": "google-refresh", "kind": "whole", "pattern": "1//[A-Za-z0-9_-]{30,}"},
+    {"name": "slack-token", "kind": "whole", "pattern": "xox[abposr]-[A-Za-z0-9-]{10,}"},
+    {"name": "slack-webhook", "kind": "whole", "pattern": "https://hooks[.]slack[.]com/services/[A-Za-z0-9/]{20,}"},
+    {"name": "stripe", "kind": "whole", "pattern": "(sk|rk)_(live|test)_[A-Za-z0-9]{16,}"},
+    {"name": "huggingface", "kind": "whole", "pattern": "hf_[A-Za-z0-9]{30,}"},
+    {"name": "npm", "kind": "whole", "pattern": "npm_[A-Za-z0-9]{36}"},
+    {"name": "groq", "kind": "whole", "pattern": "gsk_[A-Za-z0-9]{40,}"},
+    {"name": "xai", "kind": "whole", "pattern": "xai-[A-Za-z0-9]{40,}"},
+    {"name": "jwt", "kind": "whole", "pattern": "eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]{10,}"},
+    {"name": "bearer", "kind": "after-space", "pattern": "[Bb]earer [A-Za-z0-9._~+/=-]{16,}"},
+    {"name": "url-userinfo", "kind": "userinfo", "pattern": "://[A-Za-z0-9._~%!$&*+;=-]{1,64}:[A-Za-z0-9._~%!$&*+;=-]{1,255}@"},
+    {"name": "query-secret", "kind": "after-eq", "pattern": "[?&]([Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss]_[Tt][Oo][Kk][Ee][Nn]|[Ss][Ii][Gg]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd])=[A-Za-z0-9._~%+/=-]{4,}"}
+  ],
+  "keys": {
+    "exact": ["apikey", "api_key", "auth", "key", "key_id", "secret", "client_secret", "token", "access_token", "refresh_token", "auth_token", "id_token", "bearer", "password", "passwd", "pwd", "passphrase", "private_key", "authorization", "x_api_key", "cookie", "session", "credentials", "connection_string", "dsn", "webhook", "webhook_url"],
+    "suffix": ["_key", "_token", "_secret", "_password", "_passwd", "_pat", "_apikey", "_credential", "_credentials", "_dsn", "_webhook"],
+    "never": ["public_key", "sort_key", "primary_key", "foreign_key", "keybindings", "max_tokens", "token_limit", "tokens_per_minute", "keychain", "keys"]
+  },
+  "keep": {"prefixes": ["${", "env:", "{env:", "{{", "op://", "keychain:", "vault:", "MUSTER-REDACTED-"], "dollar_letter": true, "exact": ["true", "false", "null", "none"], "only_chars": "*x"}
+}

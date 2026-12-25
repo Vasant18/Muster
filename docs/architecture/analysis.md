@@ -4,6 +4,37 @@
 and the accepted risks. Same input, same output, byte for byte
 (`TestAnalysisDeterministic`, run 20 times with shuffled input order).
 
+The weights are a Go value (`analysis.Weights`, built-in defaults in
+`DefaultWeights`); reading `weights.toml` into it is the command's job. The
+input also carries the collectors' notes, the previous snapshot's records (for
+drift), owners.csv rows, the `--authors` commits, the registry comparison and
+the snapshot time (accepted risks expire against it).
+
+### Input contract
+
+Settings with no field of their own travel in `Agent.modes`. A key is
+`<scope>.<name>`, optionally `@<context id>` when it applies to one context;
+a key without a scope is user scope. The names are constants in
+`internal/model/modes.go`:
+
+| Name | Values |
+|---|---|
+| `permission_mode` | Claude Code `defaultMode`; Gemini `default`, `auto_edit`, `yolo` |
+| `approval_policy`, `sandbox_mode`, `network_access`, `web_search` | Codex |
+| `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | Claude Code, as written |
+| `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
+| `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
+| `ci_triggers`, `ci_secrets`, `ci_uses` | one item per line |
+| `ci_permissions` | `read-all`, `write-all`, `unset`, or `scope: level` lines |
+| `ci_guard` | the job's `if:` when it checks the author |
+| `ci_input.<name>` | an agent action's input, for its catalogued guard inputs |
+
+Parsers apply the managed allow and deny lists for servers when they fill
+`active_servers`. `MS-062` and `MS-900` to `MS-903` come from `Note`s; a
+`Source` whose parse state is refused, not parsed, too large or binary and has
+no note raises `MS-900` itself. Two records with the same ID are merged:
+every candidate value counts and a setting keeps its looser value.
+
 ```
 Run(records, catalog, weights, accepted):
   contexts  = build_contexts(records)                 # which servers, tools, rules apply where
@@ -32,7 +63,12 @@ A context is one agent in one place. Its parts:
 
 `active = unknown` servers are counted as active for the trifecta and marked
 "if enabled" in the explanation. Ambiguous records contribute every candidate
-value (riskier reading wins).
+value (riskier reading wins). Servers, permission rules and capabilities of
+the user context apply to every context of the agent. An agent with no
+context gets one inferred context, so leaving the context out hides nothing.
+
+A server's classes are the union over every catalogue entry it matches by
+package, image, URL host or command; a benign match cannot hide another.
 
 ## Capabilities
 
@@ -107,7 +143,28 @@ autonomy(context, tool):
 ```
 
 A class's autonomy in a context is the **loosest** autonomy of any active tool
-in it (`autonomous` > `ask` > `deny`), recorded with the tool that set it.
+in it (`autonomous` > `unknown` > `ask` > `deny`), recorded with the tool that
+set it.
+
+Product defaults: Claude Code and Gemini ask, except read-only tools; Codex
+runs inside its sandbox without asking under `on-request` and `on-failure`
+(the default) and asks under `untrusted`; Claude Desktop and VS Code ask;
+Cursor is `unknown`; OpenClaw and CI agents run without a human.
+
+Deny and ask rules count only when they cover the whole tool (`WebFetch`,
+`Bash(*)`); a rule for one specifier restricts part of it. Allow rules count
+with any specifier, ignore case, and a rule for one tool of a server whose
+tools are not catalogued counts for the whole server. Loosening mode values
+are read without case; restricting values (`plan`, `dontAsk`) must be exact,
+because a product falls back to its default for a value it does not know.
+
+CI agents: the job reads the repository (and its secrets), comments where
+others read (`write-data`, shared), reads outside text when an untrusted
+event starts it, and sends data out when its token may write (a write scope,
+`write-all`, or unset) or it holds secrets. Untrusted events are every event
+except `push`, `schedule`, `workflow_dispatch`, `workflow_call`, `release`,
+`repository_dispatch` and the other write-access events; `pull_request` is
+semi-trusted (U `possible`).
 
 Permission-pattern matching follows each product's syntax (Claude Code:
 `Tool`, `Tool(specifier)`, `mcp__server`, `mcp__server__tool`; prefixes with
@@ -120,8 +177,8 @@ unparseable rule is kept as text and matches nothing (and is listed).
 leg_P(c):
   if any cap in c: class == read-private-data and autonomy != deny and not narrowed_to_public(cap):
       return yes
-  if any cap: class in {execute-code, unknown-tools} and autonomy != deny and c.sandbox in {none, unknown}:
-      return possible
+  if any cap: class in {execute-code, unknown-tools} and autonomy != deny:
+      return possible                                   # sandboxes limit writes and network, not reads
   return no
 
 leg_U(c):
@@ -134,10 +191,9 @@ leg_U(c):
   return no
 
 leg_X(c):
-  if c.sandbox in {read-only, workspace-write-no-network} and no remote server active:
-      consider only non-network outbound caps below
-  if any cap: class == communicate-out and autonomy != deny:    return yes
-  if any cap: class == execute-code and autonomy != deny and sandbox allows network: return yes
+  network_open = c.sandbox not in {read-only, workspace-write-no-network} or a remote server is active
+  if any cap: class == communicate-out and autonomy != deny:    return yes   # product and server tools run outside the sandbox
+  if any cap: class == execute-code and autonomy != deny and network_open: return yes
   if any cap: class == write-data to a place others read        # issue comment, public repo, shared doc
      and autonomy != deny:                                      return possible
   if any cap: class == unknown-tools and autonomy != deny:      return possible
@@ -151,9 +207,10 @@ verdict(P, U, X):
 ```
 
 `narrowed_to_public(cap)`: the capability's reach is narrowed (filesystem
-server args, `Read(./docs/**)` allow with a deny on everything else) to paths
-that are the project checkout and the project has no secret-like files in its
-collected evidence. Muster never assumes a narrowing it cannot see.
+server args) to relative paths inside a project checkout (no `..`, no
+absolute, home or variable paths) and the agent has no credential record at
+all. Muster never assumes a narrowing it cannot see; a `Read(./docs/**)`
+allow with a deny on everything else is not yet read as a narrowing.
 
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs
@@ -177,13 +234,13 @@ are `yes`, medium otherwise.
 Inputs are model records only. Each rule names the evidence it must cite; a
 finding without evidence is a bug (`TestEveryFindingCitesEvidence`). The
 positive and negative fixtures named in the table are in
-`testdata/rules/MS-xxx/`.
+`internal/analysis/testdata/rules/MS-xxx/`; the worked examples have golden explanations in `internal/analysis/testdata/examples/`.
 
 | Rule | Condition (on the model) | Severity | Cites | Negative case (must not fire) |
 |---|---|---|---|---|
 | MS-001 | context verdict `trifecta` | critical / high (above) | the capability for each leg and the line it came from | example D |
 | MS-002 | context verdict `trifecta-possible` | high / medium | same | example C |
-| MS-010 | `Credential` with `place` in {env-literal, header-literal, config-literal} on an agent, a server or a context | high | the placeholder's file and line | a reference `${OPENAI_API_KEY}` |
+| MS-010 | `Credential` with `place` in {env-literal, header-literal, config-literal} on an agent, a server or a context (local assistants raise MS-091 instead) | high | the placeholder's file and line | a reference `${OPENAI_API_KEY}` |
 | MS-011 | a credential file with mode granting group or other read (`mode & 0o044`), or `shared_folder` true (path under a known sync root: iCloud Drive, Dropbox, OneDrive, Google Drive) | high | manifest entry | mode 0600 in home |
 | MS-012 | `Credential(place=helper-command)` | medium | the command text | — |
 | MS-020 | stdio server with `pin` in {latest, range, none}: `npx -y name` without `@x.y.z`, `@latest`, `^`/`~` ranges, `uvx name` without `==`, `pipx run` without version, `docker` image without digest or with `:latest` | high (stdio, autonomous use) / medium | the command and args | `npx -y name@1.4.2`, image with `@sha256:` |
@@ -266,7 +323,11 @@ Default points (overridable in `weights.toml`):
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
 | MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |
 | MS-100, MS-041 | 10 |
+| other rules | 6 medium, 8 high, 10 critical |
 | info and low rules, MS-9xx | 0 |
+
+An accepted finding keeps its points in the record and is left out of the
+sum.
 
 The report prints every part ("40 MS-001: P from `gmail` read …"). The score is
 a sorting aid; the report says so.

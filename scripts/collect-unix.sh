@@ -8,6 +8,8 @@
 # used.
 #
 #   sh collect-unix.sh --redact-only FILE   print FILE redacted to stdout
+#   sh collect-unix.sh --list [--home DIR]... [--projects DIR]... [--os darwin|linux]
+#                                           print every path it would read; read nothing
 #
 # MUSTER_COLLECT_KEY names a file holding the collection key (32 raw bytes).
 # Without it a random salt is drawn for this run, so fingerprints link only
@@ -82,6 +84,80 @@ mu_keep_value() {
 	return 1
 }
 # END GENERATED: redaction data
+
+# BEGIN GENERATED: allowlist (go generate ./scripts)
+# Columns: OS list, root, path, kind, scope, format, size, read.
+mu_allow() {
+	cat <<'MUSTER_ALLOW'
+darwin,linux,windows	home	.claude/settings.json	claude-code/settings	user	json	config	content
+darwin,linux,windows	project	.claude/settings.json	claude-code/settings	project	json	config	content
+darwin,linux,windows	project	.claude/settings.local.json	claude-code/settings	local	json	config	content
+darwin	fixed	/Library/Application Support/ClaudeCode/managed-settings.json	claude-code/settings	managed	json	config	content
+darwin	fixed	/Library/Application Support/ClaudeCode/managed-mcp.json	claude-code/managed-mcp	managed	json	config	content
+linux	fixed	/etc/claude-code/managed-settings.json	claude-code/settings	managed	json	config	content
+linux	fixed	/etc/claude-code/managed-mcp.json	claude-code/managed-mcp	managed	json	config	content
+windows	fixed	C:/ProgramData/ClaudeCode/managed-settings.json	claude-code/settings	managed	json	config	content
+windows	fixed	C:/ProgramData/ClaudeCode/managed-mcp.json	claude-code/managed-mcp	managed	json	config	content
+darwin,linux,windows	home	.claude.json	claude-code/state	user	json	config	content
+darwin,linux,windows	project	.mcp.json	claude-code/mcp	project	json	config	content
+darwin,linux,windows	home	.claude/skills/*/SKILL.md	claude-code/skill	user	front-matter	instructions	content
+darwin,linux,windows	project	.claude/skills/*/SKILL.md	claude-code/skill	project	front-matter	instructions	content
+darwin,linux,windows	home	.claude/agents/*.md	claude-code/agent	user	front-matter	instructions	content
+darwin,linux,windows	project	.claude/agents/*.md	claude-code/agent	project	front-matter	instructions	content
+darwin,linux,windows	home	.claude/plugins/*/.claude-plugin/plugin.json	claude-code/plugin	user	json	config	content
+darwin,linux,windows	home	.claude/plugins/*/*/.claude-plugin/plugin.json	claude-code/plugin	user	json	config	content
+darwin,linux,windows	home	.claude/plugins/*/*/*/.claude-plugin/plugin.json	claude-code/plugin	user	json	config	content
+darwin,linux,windows	home	.claude/CLAUDE.md	claude-code/instructions	user	text	instructions	content
+darwin,linux,windows	project	CLAUDE.md	claude-code/instructions	project	text	instructions	content
+darwin,linux,windows	project	.claude/CLAUDE.md	claude-code/instructions	project	text	instructions	content
+darwin,linux,windows	home	.claude/.credentials.json	claude-code/credentials	user	json	config	metadata
+darwin	home	Library/Application Support/Claude/claude_desktop_config.json	claude-desktop/config	user	json	config	content
+windows	home	AppData/Roaming/Claude/claude_desktop_config.json	claude-desktop/config	user	json	config	content
+linux	home	.config/Claude/claude_desktop_config.json	claude-desktop/config	user	json	config	content
+darwin,linux,windows	home	.cursor/mcp.json	cursor/mcp	user	json	config	content
+darwin,linux,windows	project	.cursor/mcp.json	cursor/mcp	project	json	config	content
+darwin,linux,windows	project	.cursor/rules/*	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	.cursorrules	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	.vscode/mcp.json	vscode/mcp	project	json	config	content
+darwin	home	Library/Application Support/Code/User/mcp.json	vscode/mcp	user	json	config	content
+linux	home	.config/Code/User/mcp.json	vscode/mcp	user	json	config	content
+windows	home	AppData/Roaming/Code/User/mcp.json	vscode/mcp	user	json	config	content
+darwin,linux,windows	home	.copilot/mcp-config.json	copilot/mcp	user	json	config	content
+darwin,linux,windows	home	.copilot/config.json	copilot/config	user	json	config	content
+darwin,linux,windows	home	.config/github-copilot/hosts.json	copilot/credentials	user	json	config	metadata
+darwin,linux,windows	home	.config/github-copilot/apps.json	copilot/credentials	user	json	config	metadata
+darwin,linux,windows	project	.github/copilot-instructions.md	copilot/instructions	project	text	instructions	content
+darwin,linux,windows	project	.github/agents/*.md	copilot/instructions	project	front-matter	instructions	content
+darwin,linux,windows	home	.codex/config.toml	codex/config	user	toml	config	content
+darwin,linux,windows	project	.codex/config.toml	codex/config	project	toml	config	content
+darwin,linux,windows	home	.codex/AGENTS.md	codex/instructions	user	text	instructions	content
+darwin,linux,windows	home	.codex/AGENTS.override.md	codex/instructions	user	text	instructions	content
+darwin,linux,windows	project	AGENTS.md	codex/instructions	project	text	instructions	content
+darwin,linux,windows	project	AGENTS.override.md	codex/instructions	project	text	instructions	content
+darwin,linux,windows	home	.codex/skills/*/SKILL.md	codex/skill	user	front-matter	instructions	content
+darwin,linux,windows	home	.codex/auth.json	codex/credentials	user	json	config	metadata
+darwin,linux,windows	home	.gemini/settings.json	gemini/settings	user	json	config	content
+darwin,linux,windows	project	.gemini/settings.json	gemini/settings	project	json	config	content
+darwin,linux,windows	home	.gemini/GEMINI.md	gemini/instructions	user	text	instructions	content
+darwin,linux,windows	project	GEMINI.md	gemini/instructions	project	text	instructions	content
+darwin,linux,windows	home	.gemini/oauth_creds.json	gemini/credentials	user	json	config	metadata
+darwin,linux,windows	home	.gemini/gemini-credentials.json	gemini/credentials	user	json	config	metadata
+darwin,linux,windows	home	.gemini/.env	gemini/credentials	user	env	config	metadata
+darwin,linux,windows	project	.gemini/.env	gemini/credentials	project	env	config	metadata
+darwin,linux,windows	home	.openclaw/openclaw.json	openclaw/config	user	json5	config	content
+darwin,linux,windows	home	.openclaw/skills/*/SKILL.md	openclaw/skill	user	front-matter	instructions	content
+darwin,linux,windows	project	skills/*/SKILL.md	openclaw/skill	project	front-matter	instructions	content
+linux	fixed	/etc/systemd/system/*.service	services/systemd	system	text	config	content
+linux	home	.config/systemd/user/*.service	services/systemd	user	text	config	content
+darwin	home	Library/LaunchAgents/*.plist	services/launchd	user	text	config	content
+darwin	fixed	/Library/LaunchDaemons/*.plist	services/launchd	system	text	config	content
+darwin,linux,windows	project	docker-compose*.yml	services/compose	project	yaml	config	content
+darwin,linux,windows	project	docker-compose*.yaml	services/compose	project	yaml	config	content
+darwin,linux,windows	project	compose*.yml	services/compose	project	yaml	config	content
+darwin,linux,windows	project	compose*.yaml	services/compose	project	yaml	config	content
+MUSTER_ALLOW
+}
+# END GENERATED: allowlist
 
 mu_die() {
 	printf 'muster: %s\n' "$1" >&2
@@ -449,16 +525,92 @@ mu_redact_file() {
 	return 1
 }
 
+# mu_os_name sets mu_os: darwin, or linux for every other Unix.
+mu_os_name() {
+	case $(uname -s) in
+	Darwin) mu_os=darwin ;;
+	*) mu_os=linux ;;
+	esac
+}
+
+# mu_list_root prints a list line for each allowlist entry of root $1 under
+# directory $2, for the OS in mu_os.
+mu_list_root() {
+	mu_allow | while IFS="$mu_tab" read -r mu_aos mu_aroot mu_apath mu_akind mu_ascope mu_afmt mu_asize mu_aread; do
+		case ,$mu_aos, in
+		*",$mu_os,"*) ;;
+		*) continue ;;
+		esac
+		[ "$mu_aroot" = "$1" ] || continue
+		if [ "$1" = fixed ]; then
+			printf '%s\t%s\t%s\t%s\n' "$mu_akind" "$mu_ascope" "$mu_aread" "$mu_apath"
+		else
+			printf '%s\t%s\t%s\t%s/%s\n' "$mu_akind" "$mu_ascope" "$mu_aread" "${2%/}" "$mu_apath"
+		fi
+	done
+}
+
+# mu_homes_all prints every user home, for a run as root.
+mu_homes_all() {
+	for mu_d in /Users/* /home/*; do
+		[ -d "$mu_d" ] && [ ! -h "$mu_d" ] || continue
+		case ${mu_d##*/} in
+		Shared | Guest | .localized | lost+found) continue ;;
+		esac
+		printf '%s\n' "$mu_d"
+	done
+}
+
+mu_usage="usage: collect-unix.sh --redact-only FILE | --list [--home DIR]... [--projects DIR]... [--os darwin|linux]"
+
 case ${1:-} in
 --redact-only)
-	[ $# -eq 2 ] || mu_die "usage: collect-unix.sh --redact-only FILE"
+	[ $# -eq 2 ] || mu_die "$mu_usage"
 	[ -f "$2" ] && [ -r "$2" ] || mu_die "cannot read $2"
 	mu_init_key
 	mu_any=$(mu_shapes | cut -f3 | awk '{ printf "%s(%s)", (NR > 1 ? "|" : ""), $0 }')
 	mu_redact_file "$2" || mu_die "not copied: $2: $mu_why" 3
 	printf '%s' "$mu_t"
 	;;
+--list)
+	shift
+	mu_os_name
+	mu_homes=
+	mu_projects=
+	while [ $# -gt 0 ]; do
+		[ $# -ge 2 ] || mu_die "$mu_usage"
+		case $1 in
+		--home) mu_homes=$mu_homes$2$mu_nl ;;
+		--projects) mu_projects=$mu_projects$2$mu_nl ;;
+		--os)
+			case $2 in
+			darwin | linux) mu_os=$2 ;;
+			*) mu_die "$mu_usage" ;;
+			esac
+			;;
+		*) mu_die "$mu_usage" ;;
+		esac
+		shift 2
+	done
+	mu_root=0
+	[ "$(id -u)" = 0 ] && mu_root=1
+	if [ -z "$mu_homes" ]; then
+		if [ "$mu_root" = 1 ]; then
+			mu_homes=$(mu_homes_all)$mu_nl
+		else
+			mu_homes=$HOME$mu_nl
+		fi
+	fi
+	printf '%s' "$mu_homes" | while IFS= read -r mu_h; do
+		[ -n "$mu_h" ] && mu_list_root home "$mu_h"
+	done
+	printf '%s' "$mu_projects" | while IFS= read -r mu_h; do
+		[ -n "$mu_h" ] && mu_list_root project "$mu_h"
+	done
+	[ "$mu_root" = 1 ] && mu_list_root fixed ""
+	exit 0
+	;;
 *)
-	mu_die "usage: collect-unix.sh --redact-only FILE"
+	mu_die "$mu_usage"
 	;;
 esac

@@ -109,7 +109,7 @@ func (t Text) Raw() string              // for comparisons and catalogue lookups
                                         // archtest forbids Raw() in report and export
 
 type ID string                          // "agt_3f9a0c1d2e4b"
-type Kind string                        // "agent", "context", "mcp", "skill", ...
+type Kind string                        // "agent", "context", "mcp-server", "skill", ...
 type Confidence string                  // declared, observed, inferred, presumed
 type Severity int                       // Info, Low, Medium, High, Critical
 
@@ -117,14 +117,22 @@ type Evidence struct {
     Source  ID     // src_ record of the file
     Path    Text   // the file path as collected
     Line    int    // 1-based; 0 when the whole file
-    Pointer string // JSON-pointer-like path into the tree, e.g. /mcpServers/fetch/command
+    Pointer Text   // path into the tree, e.g. /mcpServers/fetch/command; keys come from the file
 }
 
-type Record interface {
+type Common struct {                    // embedded in every record: id, kind, tenant,
+    ID ID; Kind Kind; Tenant string     // confidence, evidence, hash, first_seen,
+    Confidence Confidence               // last_seen, ambiguous
+    Evidence []Evidence
+    // ...
+}
+
+type Record interface {                 // every record type, used by pointer
+    Rec() *Common
     RecordID() ID
     RecordKind() Kind
-    Evidence() []Evidence
     Conf() Confidence
+    Evidences() []Evidence              // not Evidence(): that is the field's name
 }
 
 // Records: Org, Host, Agent, Context, McpServer, Skill, Hook, Credential,

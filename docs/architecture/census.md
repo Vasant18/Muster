@@ -28,8 +28,11 @@ census.Take(tenant, bundles, previous *Snapshot, now) -> Snapshot:
   in which one laptop was off would read as "agents removed".
 - **Record hash.** SHA-256 of the record's canonical JSON (keys sorted,
   no insignificant whitespace, UTF-8, numbers as integers) without the
-  volatile fields `last_seen`, `collected_at`, `seen_running`, `evidence[].sha256`
-  of instruction files (their content change is MS-061, not a record change).
+  volatile fields `first_seen`, `last_seen`, `collected_at`, `seen_running`
+  and `evidence[].source`. A source ID is content-addressed, so one edit to a
+  shared config file would otherwise change every record learned from it; a
+  real change shows in the record's own fields, and an instruction file's
+  content change is MS-061, not a record change.
   `TestRecordHashIgnoresVolatile`, `TestRecordHashSeesEveryOtherField`
   (mutates each non-volatile field by reflection and expects a new hash).
 

@@ -277,7 +277,9 @@
           "minimum": 0
         },
         "pointer": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "path into the parsed tree; its keys come from the file, so hostile text; escaped by safeout on output"
         }
       }
     },
@@ -528,7 +530,9 @@
         "modes": {
           "type": "object",
           "additionalProperties": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1048576,
+            "description": "hostile text from evidence; escaped by safeout on output"
           }
         },
         "seen_running": {
@@ -802,7 +806,8 @@
         },
         "package": {
           "type": "string",
-          "description": "npm:name@version, pypi:, docker:, path:, url:, git:"
+          "maxLength": 1048576,
+          "description": "npm:name@version, pypi:, docker:, path:, url:, git:; hostile text from evidence; escaped by safeout on output"
         },
         "pin": {
           "enum": [
@@ -930,7 +935,9 @@
           "description": "hostile text from evidence; escaped by safeout on output"
         },
         "source": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1048576,
+          "description": "hostile text from evidence; escaped by safeout on output"
         },
         "dir": {
           "type": "string",

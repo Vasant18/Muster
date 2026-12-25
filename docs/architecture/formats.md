@@ -31,7 +31,7 @@ ID = prefix "_" lowercase-hex( SHA-256( tenant "\0" kind "\0" locator ) )[:12]
 | Record | Prefix | Locator (all parts joined with `\0`, every path in canonical form) |
 |---|---|---|
 | Org | `org_` | tenant slug |
-| Host | `hst_` | `HMAC(collection key, machine-id or else lowercase hostname)` as hex: the host ID is keyed so that the MSP view cannot be joined to other data |
+| Host | `hst_` | `HMAC-SHA256(collection key, "muster-host-v1\0" + machine-id or else lowercase hostname)` as hex: the host ID is keyed so that the MSP view cannot be joined to other data; the label keeps it apart from secret fingerprints made with the same key |
 | Agent | `agt_` | host ID, tool, OS user, scope root (`user` or the managed path) |
 | Context | `ctx_` | agent ID, project path (empty for the user context) |
 | McpServer | `mcp_` | transport, then for stdio: command and args with placeholders kept as is; for remote: scheme, host, port, path (no query, no fragment, no userinfo) |
@@ -44,6 +44,11 @@ ID = prefix "_" lowercase-hex( SHA-256( tenant "\0" kind "\0" locator ) )[:12]
 | Location | `loc_` | host ID, path |
 | Source | `src_` | SHA-256 of the file's redacted bytes |
 | Finding | `fnd_` | rule ID, subject record ID, sorted evidence IDs |
+
+A locator part that holds a NUL or a backslash (both can come from a file) is
+escaped first (`\` to `\\`, NUL to `\0`), so `["a\0b"]` and `["a", "b"]`
+cannot give the same ID. `model` has one constructor per row (`AgentID`,
+`ContextID`, `McpStdioID`, `McpRemoteID`, ...); nothing else calls `NewID`.
 
 **Canonical path.** Forward slashes; the user's home replaced by `~user/`
 where `user` is the OS account; no trailing slash; Windows drive letters
@@ -133,7 +138,8 @@ One file per `muster census` run:
 ```
 
 `hash` per record is the SHA-256 of the record's canonical JSON without the
-volatile fields (`last_seen`, `collected_at`, `seen_running`). The diff uses
+volatile fields (`first_seen`, `last_seen`, `collected_at`, `seen_running`,
+`evidence[].source`). The diff uses
 it (see [census.md](census.md)). Snapshots are written once, mode 0400, and
 never edited.
 

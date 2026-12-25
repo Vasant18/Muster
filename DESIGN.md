@@ -125,6 +125,16 @@ the store keeps snapshots, outputs render them. Nothing in the analysis reads
 the filesystem or the network. It works on the normalised model only, so it can
 be tested with synthetic input.
 
+The full architecture (packages and import rules, file formats with JSON
+Schemas, every collector's allowlist, the redaction twins, the rule conditions,
+the command line, tenants, tests and the build order) is in
+[docs/architecture/](docs/architecture/overview.md). The diagrams are in
+[docs/diagrams/](docs/diagrams/):
+
+![Where Muster sits at a customer and an MSP](docs/diagrams/muster-where.png)
+
+![The pipeline and its trust boundaries](docs/diagrams/muster-pipeline.png)
+
 ## The data model
 
 All records carry `tenant`, `source` (which evidence they came from) and
@@ -138,8 +148,9 @@ ID = prefix + "_" + first 12 hex of sha256(tenant | kind | canonical locator)
 | Record | Prefix | Canonical locator | Main fields |
 |---|---|---|---|
 | **Org / Tenant** | `org_` | the tenant slug | name, created, sources enabled |
-| **Host** | `hst_` | host id from the collector (hash of a machine id, salted per tenant) | hostname, os, user accounts seen, collected_at |
+| **Host** | `hst_` | computed at ingest, not on the host: HMAC of the machine id (else the lowercase hostname) with the tenant's collection key | hostname, os, user accounts seen, collected_at |
 | **Agent** | `agt_` | `tool` + scope + path or app id (for example `claude-code` + `user` + home of one user on one host) | name, kind (`coding-agent`, `desktop-assistant`, `local-assistant`, `framework-app`, `ci-agent`, `saas-agent`, `workflow-agent`), tool, version if known, host, owner, location, mode flags (permission mode, sandbox mode), first_seen, last_seen |
+| **Context** | `ctx_` | agent + project path (empty for the user context) | servers declared and active, tools, permissions and modes after precedence; the unit the trifecta is judged on |
 | **McpServer** | `mcp_` | `transport` + `command+args` or `url` (normalised, no secrets) | name as configured, transport (`stdio`, `http`, `sse`, `ws`), package (`npm:name@version`, `pypi:`, `docker:`, `path:`, `url:`), pin state (`exact`, `range`, `latest`, `none`), remote host, auth state (`none`, `header`, `oauth`, `unknown`), tools allow/deny lists, trust flag, used_by (agents) |
 | **Skill** | `skl_` | owner dir + skill dir name + content digest | name, source (`local`, `marketplace:<name>`, `git:<url>`, `unknown`), files, declared tools, has scripts |
 | **Hook** | `hok_` | agent + event + matcher + command string | event, matcher, handler kind (`command`, `http`, `prompt`, `agent`), command text (redacted), runs shell |
@@ -210,10 +221,13 @@ the formats, the confidence it produces, and what it cannot see.
    evaluation of `${...}`. A `headersHelper`, `apiKeyHelper`, hook or `command`
    is text. Muster records it and flags it.
 5. **Redact at collection.** Values under secret-like keys, and any string that
-   matches a token shape, are replaced by `«redacted:len=N:fp=XXXXXX»` before
-   they reach the bundle. `fp` is a keyed hash prefix (key per tenant) so the
-   same secret in two places can be linked, and not guessed. Only key names,
-   presence, length class and fingerprint remain.
+   matches a token shape, are replaced by
+   `MUSTER-REDACTED-<length class>-<fp>` before they reach the bundle. `fp` is
+   a keyed hash prefix (key per tenant, carried to the host in a collection
+   kit) so the same secret in two places can be linked, and not guessed. Only
+   key names, presence, length class and fingerprint remain. The textual pass
+   is byte-identical in Go, `sh` and PowerShell; the binary adds a structural
+   pass ([docs/architecture/redaction.md](docs/architecture/redaction.md)).
 6. **Strict parsing.** Parse as data. Duplicate keys, invalid UTF-8, huge
    numbers, BOMs and comments (JSON5) are handled and noted, never crash.
    A parse error is a finding `MS-900` for that file, not a failure of the run.
@@ -419,7 +433,16 @@ Applications (ASI) and MITRE ATLAS ids.
 | MS-090 | Local assistant exposed | OpenClaw or similar gateway bound to a non-loopback address, or auth absent | ASI03, ASI10 | critical |
 | MS-091 | Plaintext keys in assistant config | literal keys in a gateway config | ASI03 | high |
 | MS-100 | Agent without an owner | owner attribution failed | ASI10 | medium |
+| MS-110 | Permission loosened | a mode, sandbox, approval policy or rule moved to a looser value since the last snapshot | ASI02, AML.T0053 | high |
+| MS-111 | Server re-pointed | same server name in the same context, different package, command or URL | ASI04, AML.T0110 | high |
+| MS-112 | Pin weakened | exact version or digest became a range, `latest`, a tag or nothing | ASI04, AML.T0010 | high |
 | MS-900 | File could not be parsed | parse error or truncation | — | info |
+| MS-901 | Unrecognised file format | newer format version or unknown top-level keys | — | low |
+| MS-902 | Evidence quality | a file skipped (too large, not UTF-8, a link, unreadable) or a collection limit reached | — | low / medium |
+| MS-903 | Secret reached a bundle | the ingest structural pass found an unredacted secret in a script bundle | — | critical |
+
+Each rule's exact condition, inputs, evidence and test cases are in
+[docs/architecture/analysis.md](docs/architecture/analysis.md).
 
 Rules are data (a table plus small Go functions that read the model). A
 `muster rules` command lists them with their conditions. Each rule has a test
@@ -482,12 +505,15 @@ are re-checked against the published documents before each release (research §6
   `latest`; a mode loosened; a remote server appeared in a project file.
 - **Registry comparison**: `muster registry <agentshield-export>` loads the
   agents AgentShield knows (names, owners, roles). Each census agent is
-  `known` (matched by tool + owner + name, or by an explicit mapping the user
-  records), `unknown` (in the census, not in the registry: `MS-041`), or the
-  reverse, `stale` (in the registry, not seen: `MS-042`). Matching is by a
-  declared key (the agent's `muster_id` label set in its config or the mapping
-  file), because names change.
-- **Accepted risks**: a file `accepted.yaml` in the tenant directory holds
+  `known` (the registry entry carries the agent's `muster_id` attribute, or
+  `registry-map.toml` maps the two), `unknown` (in the census, not in the
+  registry: `MS-041`), or the reverse, `stale` (in the registry, not seen for
+  `registry_stale_days`: `MS-042`). Names alone never match, because names
+  change and two people's "helper" agents would merge. The export is a file;
+  Muster never calls AgentShield.
+- **Drift findings**: `MS-110` (loosened), `MS-111` (re-pointed), `MS-112`
+  (pin weakened), and `MS-061` for changed skill or instruction content.
+- **Accepted risks**: a file `accepted.toml` in the tenant directory holds
   accepted findings with a reason, an owner and an expiry date. Expired
   acceptances reopen.
 
@@ -500,7 +526,7 @@ are re-checked against the published documents before each release (research §6
 | `audit.csv` | auditors | one row per agent: id, name, kind, owner, host, capabilities, findings, score, first and last seen, standard labels |
 | `diff.md` | weekly mail | what changed |
 | `agentshield-plan.sh` | an admin | a list of `veilctl agent add ...` commands and role suggestions for agents that are `unknown`. **A plan, never applied by Muster.** Each line has the evidence as a comment |
-| `veil-seed-policy.cel.yaml` | an admin | a starting VEIL policy from what was observed: allowed servers by pinned package/URL, denied unpinned ones, outbound domain allow list per agent role. Marked draft |
+| `veil-seed-policy.draft.toml` | an admin | a starting VEIL policy in VEIL's own TOML policy format (`[[mcp.rules]]` with CEL conditions) from what was observed: allowed servers by pinned package/URL, denied unpinned ones, outbound domain allow list per agent role. Marked draft |
 | `bundle-manifest.json` | the collector | for `muster verify` |
 
 All text from evidence is escaped for the format it appears in (see threat
@@ -508,12 +534,17 @@ model). The HTML report can be printed to a PDF without anything else.
 
 ## Multi-tenant MSP mode
 
-- A **tenant** is a directory: `tenants/<slug>/` with `tenant.yaml`,
-  `bundles/`, `imports/`, `snapshots/`, `accepted.yaml`, `owners.csv`, `keys/`.
+- A **tenant** is a directory: `tenants/<slug>/` with `tenant.toml`,
+  `bundles/`, `repos/`, `snapshots/`, `reports/`, `accepted.toml`,
+  `owners.csv`, `keys/` and optional `weights.toml`, `catalog.local.toml`,
+  `registry.json`, `registry-map.toml`. Every file access goes through an
+  `os.Root` opened on the tenant directory.
   Nothing is shared between tenant directories.
-- The per-tenant **key** (used for secret fingerprints and host-id salts) lives
-  in the tenant directory with mode 0600. A fingerprint in one tenant cannot be
-  matched against another.
+- The per-tenant **collection key** (used for secret fingerprints and host
+  IDs) lives in the tenant directory with mode 0600. It reaches customer
+  machines in a per-tenant **collection kit** (`muster tenant kit`: the
+  binaries, the scripts, the key and a README). A fingerprint in one tenant
+  cannot be matched against another.
 - **Consolidated view**: `muster msp` reads *summaries* (counts, scores,
   finding ids, no evidence text, no hostnames unless the MSP enables it) from
   each tenant and renders a table: tenant, agents, unknown agents, critical
@@ -531,13 +562,15 @@ model). The HTML report can be printed to a PDF without anything else.
 Follows `PRODUCT-STANDARD.md`.
 
 - **CLI `muster`**: `collect` (local scan, same code as the script),
-  `scan`, `import`, `repo`, `net`, `census`, `diff`, `report`, `export`,
-  `registry`, `verify`, `tenant`, `msp`, `rules`, `sim`, `--version`.
-- **Collection script per OS** (`collect-macos.sh`, `collect-linux.sh`,
-  `collect-windows.ps1`): a short, readable script with no dependencies. It
-  copies only the files named in an allow list, applies the redaction function
-  (a small `sed`/PowerShell routine, also implemented in the binary and checked
-  against it in tests), records `lstat` metadata, writes the bundle and a
+  `scan`, `import`, `repo`, `census`, `diff`, `report`, `export`,
+  `registry`, `verify`, `accept`, `tenant` (`init`, `kit`, `rotate-key`),
+  `rules`, `sim`, `eval`, `version`; later `msp`, `import-saas`, `net`.
+- **Collection scripts** (`collect-unix.sh` in POSIX `sh` for macOS, Linux
+  and BSD; `collect-windows.ps1`): the readable fallback to `muster collect`,
+  with no dependencies. It copies only the files named in an allow list
+  (generated from the catalogue), applies the textual redaction pass (a small
+  `sed`/PowerShell routine, byte-identical to the binary's and checked against
+  it in tests), records `lstat` metadata, writes the bundle and a
   `notes.txt`. It prints what it will read before it reads and asks nothing
   else. It never uploads. The customer reads it first; it is under 300 lines.
 - **Docker image** (`muster:<version>`, distroless, non-root, read-only root
@@ -551,7 +584,10 @@ Follows `PRODUCT-STANDARD.md`.
   one machine; day 1 (collect from five machines, read the report); day 30
   (weekly diff, accepted risks, owners file); bad day (an unknown agent holds
   a trifecta: what to check, how to hand the plan to AgentShield); limits.
-- Go 1.27.4, standard library only, module `github.com/Vasant18/muster`.
+- Go 1.27.4, module `github.com/Vasant18/muster`: the standard library plus
+  two parsers, `go.yaml.in/yaml/v3` and `github.com/pelletier/go-toml/v2`
+  (reasons in [docs/architecture/decisions.md](docs/architecture/decisions.md)).
+  Muster's own settings files are TOML.
   Product modules are used at tagged versions only (no relative `replace`).
 
 ## Simulator and evaluation
@@ -647,7 +683,7 @@ a clean result, or turn the report into an attack on the reader.
 | An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; the bundle can be signed |
 | Cross-tenant leakage | tenant directory boundary, per-tenant keys, summary-only MSP view, path checks |
 | Collector script modified before use | script digests are published with the release; the script is short and printed in the docs |
-| Supply chain of Muster | standard library only; no downloads at run time; release tarballs with checksums and signed tags |
+| Supply chain of Muster | standard library plus two pinned parsers; no downloads at run time; release tarballs with checksums and signed tags |
 
 ## Honest limits
 
@@ -674,25 +710,29 @@ a clean result, or turn the report into an attack on the reader.
 
 ## Parts
 
-Each part is small enough for one builder session. Names, not numbers.
+Each part is small enough for one or two builder sessions. Names, not numbers.
+The order, what runs in parallel and each part's acceptance criteria are in
+[docs/architecture/build-plan.md](docs/architecture/build-plan.md).
 
 | Part | What it is | Status |
 |---|---|---|
-| Core model | records, stable IDs, confidence, snapshot file format, safe-output helpers (terminal, Markdown, HTML, CSV), tenant paths | planned |
-| Redaction | secret key and token-shape catalogue, keyed fingerprints, shell and PowerShell twins with a differential test | planned |
-| Host collectors | parsers for Claude Code, Claude Desktop, Cursor, VS Code and Copilot, Codex, Gemini CLI, OpenClaw; bounded file walker | planned |
-| Collection scripts and bundles | macOS, Linux, Windows scripts; bundle format; `verify` | planned |
-| Capability catalogue | tool and server catalogue, scope mapping, autonomy from permissions | planned |
-| Analysis | trifecta, rules MS-0xx, owner attribution, scoring, standards mapping, `rules` command | planned |
-| Repo and workflow scanner | framework detection, agent actions in workflows, trigger and permission analysis | planned |
-| Census store | snapshots, diff, drift, accepted risks, registry comparison | planned |
-| Reports | HTML, Markdown, JSON, CSV, weekly diff | planned |
-| Exports | AgentShield plan, VEIL seed policy | planned |
-| SaaS importers | Entra, Copilot Studio, Google, Slack, GitHub, Okta with header aliases | planned |
-| Network importers | Zeek, proxy CSV, VEIL audit, AI domain list | planned |
-| MSP mode | tenant commands, consolidated summary, isolation tests | planned |
-| Simulator and evaluation | worlds, ground truth, metrics, fuzzers | planned |
-| Packaging and docs | Makefile, Docker, tarballs, README, docs, changelog, security policy | planned |
+| Foundation | records and stable IDs (with Context), the hostile `Text` type, safe-output helpers (terminal, Markdown, HTML, CSV, shell), the catalogue loader, the injected clock, the import-rule tests | planned |
+| Parsers | one bounded tree from JSON, JSON5/JSONC, YAML, TOML, `.env`, CSV and front matter, with size, depth, alias and time limits | planned |
+| Redaction and scripts | token shapes and key names, the textual pass and its `sh` and PowerShell twins with a differential test, the structural pass, keyed fingerprints | planned |
+| Storage plumbing | bounded walker that never follows links, bundle write/read/verify, tenant layout with `os.Root`, keys and modes, snapshot store | planned |
+| Collectors: Claude family | Claude Code, Claude Desktop, instruction files | planned |
+| Collectors: editors and CLIs | Cursor, VS Code and Copilot, Codex, Gemini CLI, OpenClaw, agent services | planned |
+| Repo and workflow scanner | agent actions in workflows, triggers, permissions, secrets used, frameworks in code | planned |
+| Collect command and kit | `muster collect`, the collection kit, key rotation, scripts generated from the allowlist | planned |
+| Analysis | contexts, capability catalogue and autonomy, trifecta, rules, owners, scoring, standards labels, `rules` command | planned |
+| Census | snapshots, carry-forward, diff, drift, accepted risks, registry comparison from a file, coverage | planned |
+| Reports and exports | HTML, Markdown, JSON, CSV, weekly diff, AgentShield plan | planned |
+| Simulator and evaluation | worlds, ground truth, metrics, fuzz corpus | planned |
+| CLI integration | commands, exit codes, environment | planned |
+| Packaging and docs | Makefile, Docker, tarballs, reproducible build check, README, docs, changelog, security policy | planned |
+| SaaS importers (later) | Entra, Copilot Studio, Google, Slack, GitHub, Okta with header aliases | planned |
+| Network importers (later) | Zeek, proxy CSV, VEIL audit, AI domain list | planned |
+| MSP view and VEIL seed (later) | `muster msp` summaries; VEIL seed policy export | planned |
 
 ## What v0.1 covers, and what waits
 
@@ -703,8 +743,10 @@ Each part is small enough for one builder session. Names, not numbers.
 - collection scripts for macOS, Linux and Windows, bundles and `verify`;
 - repository and workflow scanner;
 - capability model, the trifecta, rules MS-001 to MS-091 that need no SaaS or
-  network input, scoring, standards labels;
-- snapshots, diff, accepted risks;
+  network input, MS-100, the drift rules MS-110 to MS-112 and the evidence
+  rules MS-900 to MS-903, scoring, standards labels;
+- snapshots, diff, accepted risks, registry comparison from an AgentShield
+  export file;
 - reports (HTML, Markdown, JSON, CSV);
 - AgentShield plan export;
 - a single tenant, plus the tenant directory layout;
@@ -712,9 +754,8 @@ Each part is small enough for one builder session. Names, not numbers.
 
 **Later:**
 
-- *v0.2*: SaaS importers (Entra and Google first), registry comparison against a
-  live AgentShield export, network importers, MSP consolidated view, VEIL seed
-  policy.
+- *v0.2*: SaaS importers (Entra and Google first), network importers, MSP
+  consolidated view, VEIL seed policy.
 - *v0.3*: remaining editor formats, process-list collection, signed bundles with
   KRYPT, a watch mode that re-collects on a schedule and mails the diff.
 - *Later still*: a hosted multi-tenant console, only if MSPs ask for it.

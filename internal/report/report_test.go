@@ -39,7 +39,7 @@ func outputs(t *testing.T, strs reportworld.Strings) map[string][]byte {
 		"report.html": report.HTML(s, &d, nil),
 		"census.json": js,
 		"audit.csv":   report.AuditCSV(s, nil),
-		"diff.md":     report.DiffMarkdown(s.Org, d),
+		"diff.md":     report.DiffMarkdown(s.Tenant, s.Org, d),
 	}
 }
 
@@ -459,7 +459,7 @@ func TestReportHasOneTenant(t *testing.T) {
 
 	// a diff of the other tenant is left out whole
 	wrong := db
-	for name, out := range map[string][]byte{"diff.md": report.DiffMarkdown(a.Org, report.Diff{Tenant: "acme", From: da.From, To: da.To, Added: db.Added})} {
+	for name, out := range map[string][]byte{"diff.md": report.DiffMarkdown(a.Tenant, a.Org, report.Diff{Tenant: "acme", From: da.From, To: da.To, Added: db.Added})} {
 		clean(name, out)
 		want(name, out)
 	}
@@ -468,7 +468,7 @@ func TestReportHasOneTenant(t *testing.T) {
 	} else {
 		want("report.html", out)
 	}
-	if out := report.DiffMarkdown(a.Org, report.Diff{Added: da.Added}); bytes.Contains(out, []byte("Claude")) {
+	if out := report.DiffMarkdown(a.Tenant, a.Org, report.Diff{Added: da.Added}); bytes.Contains(out, []byte("Claude")) {
 		t.Error("diff.md lists records when the diff names no tenant")
 	}
 }
@@ -479,7 +479,7 @@ func outputsFor(t *testing.T, s report.Snapshot, d report.Diff) map[string][]byt
 		"report.md":   report.Markdown(s, &d, nil),
 		"report.html": report.HTML(s, &d, nil),
 		"audit.csv":   report.AuditCSV(s, nil),
-		"diff.md":     report.DiffMarkdown(s.Org, d),
+		"diff.md":     report.DiffMarkdown(s.Tenant, s.Org, d),
 	}
 	if s.Foreign() == 0 {
 		js, err := report.CensusJSON(s, nil)
@@ -546,7 +546,7 @@ func TestDiffHasOneTenant(t *testing.T) {
 
 	notice := []byte(strconv.Itoa(extra) + " records of another tenant were left out")
 	for name, out := range map[string][]byte{
-		"diff.md":     report.DiffMarkdown(a.Org, mixed),
+		"diff.md":     report.DiffMarkdown(a.Tenant, a.Org, mixed),
 		"report.md":   report.Markdown(a, &mixed, nil),
 		"report.html": report.HTML(a, &mixed, nil),
 	} {
@@ -560,7 +560,7 @@ func TestDiffHasOneTenant(t *testing.T) {
 		}
 	}
 	// what belongs to the tenant is all there
-	own := string(report.DiffMarkdown(a.Org, mixed))
+	own := string(report.DiffMarkdown(a.Tenant, a.Org, mixed))
 	for _, want := range []string{"/modes/approval_policy", "@example/gmail-mcp", "windsurf", "MS-070"} {
 		if !strings.Contains(strings.ToLower(own), strings.ToLower(want)) {
 			t.Errorf("diff.md lost its own %q", want)
@@ -569,7 +569,7 @@ func TestDiffHasOneTenant(t *testing.T) {
 	// a diff that names no tenant at all is left out whole
 	whole := mixed
 	whole.Tenant = ""
-	out := report.DiffMarkdown(a.Org, whole)
+	out := report.DiffMarkdown(a.Tenant, a.Org, whole)
 	if bytes.Contains(out, []byte("/modes/approval_policy")) || !bytes.Contains(out, []byte("records of another tenant were left out")) {
 		t.Error("a diff with no tenant is not left out whole")
 	}
@@ -656,5 +656,42 @@ func TestOwnWordsAreChecked(t *testing.T) {
 				t.Errorf("%s does not mark the bad value (%q missing)", name, want)
 			}
 		}
+	}
+}
+
+// TestForeignScoreCounted: a score for an agent the tenant does not have is
+// counted on its own, with no foreign record beside it to give it away.
+func TestForeignScoreCounted(t *testing.T) {
+	a, d := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	b, _ := reportworld.SmallOfficeIn("beta", betaStrings())
+	a.Scores = append(slices.Clone(a.Scores), b.Scores[0])
+	if _, err := report.CensusJSON(a, nil); err == nil {
+		t.Error("census.json is written with another tenant's score")
+	}
+	if out := string(report.Markdown(a, &d, nil)); !strings.Contains(out, "1 records of another tenant were left out") {
+		t.Error("report.md does not count the foreign score")
+	}
+}
+
+// TestForeignDiffCounted: a diff of another tenant is counted and shows
+// nothing of its own, not even its coverage numbers.
+func TestForeignDiffCounted(t *testing.T) {
+	a, _ := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	foreign := report.Diff{Tenant: "beta", From: reportworld.TakenAt.AddDate(0, 0, -7), To: reportworld.TakenAt,
+		CoverageFrom: report.Coverage{FilesRead: 777}, CoverageTo: report.Coverage{FilesRead: 888}}
+	for name, out := range map[string][]byte{
+		"report.md":   report.Markdown(a, &foreign, nil),
+		"report.html": report.HTML(a, &foreign, nil),
+		"diff.md":     report.DiffMarkdown(a.Tenant, a.Org, foreign),
+	} {
+		if name != "diff.md" && !bytes.Contains(out, []byte("1 records of another tenant were left out")) {
+			t.Errorf("%s does not count the foreign diff", name)
+		}
+		if bytes.Contains(out, []byte("777")) || bytes.Contains(out, []byte("888")) {
+			t.Errorf("%s shows the foreign diff's coverage", name)
+		}
+	}
+	if out := report.DiffMarkdown(a.Tenant, a.Org, report.Diff{Tenant: "acme"}); bytes.Contains(out, []byte("another tenant")) {
+		t.Error("an empty diff of the tenant's own is called foreign")
 	}
 }

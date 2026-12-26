@@ -89,7 +89,7 @@ func (s Snapshot) Foreign() int {
 func (d Diff) OwnOnly(tenant string) (Diff, int) {
 	if d.Tenant != tenant || tenant == "" {
 		n := len(d.Added) + len(d.Removed) + len(d.Changed) + len(d.FindingsNew) + len(d.FindingsClosed)
-		return Diff{From: d.From, To: d.To, CoverageFrom: d.CoverageFrom, CoverageTo: d.CoverageTo, Tenant: tenant}, max(n, 1)
+		return Diff{Tenant: tenant}, max(n, 1)
 	}
 	out, dropped := d, 0
 	keep := func(rs []model.Record) []model.Record {

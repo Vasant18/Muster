@@ -311,3 +311,41 @@ func TestPlanHasOneTenant(t *testing.T) {
 		t.Error("plan does not say it left records out")
 	}
 }
+
+// TestPlanCommentsCannotBreakOut: a line break or control character in any
+// text a comment carries (name, tool, owner, evidence path, mode) must not
+// start a line that the shell would run.
+func TestPlanCommentsCannotBreakOut(t *testing.T) {
+	const evil = "x\nrm -rf /\r\nrm -rf ~\n\x1b[2J"
+	s, _ := reportworld.SmallOffice(reportworld.Plain)
+	s.Records = slices.Clone(s.Records)
+	for i, r := range s.Records {
+		switch x := r.(type) {
+		case *model.Agent:
+			c := *x
+			c.Name = model.T(evil)
+			c.Modes = map[string]model.Text{"permission_mode": model.T(evil)}
+			if c.Tool == "cursor" {
+				c.Tool = evil
+			}
+			s.Records[i] = &c
+		case *model.Owner:
+			if x.Principal.Equal(model.T("bob@example.com")) {
+				c := *x
+				c.Principal = model.T(evil + "@example.com")
+				s.Records[i] = &c
+			}
+		}
+	}
+	s.Findings = slices.Clone(s.Findings)
+	for i := range s.Findings {
+		s.Findings[i].Evidence = []model.Evidence{{Source: s.Findings[i].Evidence[0].Source, Path: model.T(evil), Line: 2}}
+	}
+	p := string(export.Plan(s, nil))
+	checkPlan(t, "break out", p)
+	for _, line := range strings.Split(p, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "rm ") || strings.Contains(line, "\x1b") {
+			t.Errorf("a payload became its own line: %q", line)
+		}
+	}
+}

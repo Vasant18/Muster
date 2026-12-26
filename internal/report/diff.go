@@ -9,10 +9,10 @@ import (
 
 // DiffMarkdown is diff.md, the weekly mail: new and removed agents, changed
 // servers, mode and permission changes, new and closed findings, changed
-// skills and instruction files, other changes, then coverage. org is the
-// tenant's display name.
-func DiffMarkdown(org model.Text, d Diff) []byte {
-	d, foreign := d.OwnOnly(d.Tenant)
+// skills and instruction files, other changes, then coverage. tenant is the
+// slug the diff must belong to and org the tenant's display name.
+func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
+	d, foreign := d.OwnOnly(tenant)
 	doc := []block{
 		heading{1, []seg{w("Changes since the last census")}},
 		para{w(notice)},

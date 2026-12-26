@@ -394,6 +394,16 @@ func (w *world) modeRules() {
 				case "acceptEdits", "yolo", "auto_edit":
 					w.emit("MS-033", subj, model.High, "", k+" sets "+v.Raw()+" from a project file", modeEvidence(a, name), k)
 				}
+			case name == model.ModeSubagentPermission:
+				switch permissive(v.Raw()) {
+				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
+					w.emit("MS-033", subj, model.High, "", k+" lets a subagent that can write or run code use "+v.Raw()+", from a project file", modeEvidence(a, name), k)
+				}
+			case name == model.ModeSubagentPermissionReadOnly:
+				switch permissive(v.Raw()) {
+				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
+					w.emit("MS-033", subj, model.Info, "", k+" sets "+v.Raw()+" for a subagent limited to read-only tools, from a project file", modeEvidence(a, name), k)
+				}
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):
 				w.emit("MS-033", subj, model.High, "", k+" approves every project server from a project file", modeEvidence(a, name), k)
 			}
@@ -421,6 +431,9 @@ func (w *world) modeRules() {
 		case (ca.pmode == "bypass" || ca.pmode == "auto" || ca.pmode == "yolo") && loose:
 			pm, _, _ := permissionMode(ca.a, c)
 			why, key = "permission mode "+pm.val+" lets tools that write or run code act without asking", pm.key
+			if _, n, _ := parseModeKey(pm.key); n == model.ModeSubagentPermission {
+				why = "a subagent's permission mode " + pm.val + " lets tools that write or run code act without asking"
+			}
 		case ca.product == "codex":
 			rank, sb := codexSandboxRank(ca.a, c)
 			if rank == 3 {

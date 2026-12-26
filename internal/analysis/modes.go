@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -126,6 +127,22 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 		keep = append(keep, e)
 	}
 	eff, ok = pick(keep)
+	// A subagent definition can only loosen: the agent can run as the subagent,
+	// so the effective mode is the loosest of the settings' mode and every
+	// subagent mode that applies. A subagent's mode takes no part in scope
+	// precedence, and the settings-only rule that a project file's bypass or
+	// auto is ignored does not apply to it. Managed settings that disable
+	// bypass mode still rule it out.
+	subs := modes(a, c, model.ModeSubagentPermission)
+	sort.Slice(subs, func(i, j int) bool { return subs[i].key < subs[j].key })
+	for _, e := range subs {
+		if norm(e.val) == "bypasspermissions" && disabled {
+			continue
+		}
+		if !ok || looserMode(model.ModePermission, e.val, eff.val) {
+			eff, ok = e, true
+		}
+	}
 	return eff, ok, attempted
 }
 

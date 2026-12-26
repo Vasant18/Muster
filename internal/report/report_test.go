@@ -664,7 +664,7 @@ func TestOwnWordsAreChecked(t *testing.T) {
 func TestForeignScoreCounted(t *testing.T) {
 	a, d := reportworld.SmallOfficeIn("acme", reportworld.Plain)
 	b, _ := reportworld.SmallOfficeIn("beta", betaStrings())
-	a.Scores = append(slices.Clone(a.Scores), b.Scores[0])
+	a.Scores = append(slices.Clone(a.Scores), analysis.Score{Agent: b.Scores[0].Agent, Value: 5})
 	if _, err := report.CensusJSON(a, nil); err == nil {
 		t.Error("census.json is written with another tenant's score")
 	}
@@ -693,5 +693,49 @@ func TestForeignDiffCounted(t *testing.T) {
 	}
 	if out := report.DiffMarkdown(a.Tenant, a.Org, report.Diff{Tenant: "acme"}); bytes.Contains(out, []byte("another tenant")) {
 		t.Error("an empty diff of the tenant's own is called foreign")
+	}
+}
+
+// TestCensusJSONKeepsRunesExactly: census.json is ASCII, and a rune outside
+// the first plane (an emoji, a tag character) is written as a surrogate pair
+// that reads back as the same text.
+func TestCensusJSONKeepsRunesExactly(t *testing.T) {
+	const name = "a\U0001F600b\u2028c\U000E0001d\u202Ee"
+	s, _ := reportworld.SmallOffice(reportworld.Plain)
+	s.Records = slices.Clone(s.Records)
+	for i, r := range s.Records {
+		if a, ok := r.(*model.Agent); ok {
+			c := *a
+			c.Name = model.T(name)
+			s.Records[i] = &c
+			break
+		}
+	}
+	js, err := report.CensusJSON(s, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range js {
+		if c >= 0x80 {
+			t.Fatalf("byte %#x at %d: census.json must be ASCII", c, i)
+		}
+	}
+	if !bytes.Contains(js, []byte(`\ud83d\ude00`)) || !bytes.Contains(js, []byte(`\udb40\udc01`)) {
+		t.Error("runes outside the first plane are not written as surrogate pairs")
+	}
+	var doc struct {
+		Records []struct {
+			Name string `json:"name"`
+		} `json:"records"`
+	}
+	if err := json.Unmarshal(js, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(doc.Records, func(r struct {
+		Name string `json:"name"`
+	}) bool {
+		return r.Name == name
+	}) {
+		t.Error("the name does not read back exactly")
 	}
 }

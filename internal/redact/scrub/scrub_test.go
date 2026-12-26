@@ -135,3 +135,24 @@ func TestRestOfACutValueIsRedacted(t *testing.T) {
 		}
 	}
 }
+
+func TestSchemeBeforeAVariableIsKept(t *testing.T) {
+	for _, value := range []string{"Bearer ${TOKEN}", "bearer $TOKEN", "Token ${env:TOKEN}", "Basic ${input:basic}"} {
+		for format, src := range map[string]string{
+			"json": `{"headers":{"Authorization":"` + value + `"}}`,
+			"yaml": "headers:\n  Authorization: " + value + "\n",
+			"toml": "[headers]\nAuthorization = \"" + value + "\"\n",
+		} {
+			if out := File(engine(t), []byte(src), format, key(t), parse.Limits{}); string(out.Text) != src {
+				t.Errorf("%s %q: %s", format, value, out.Text)
+			}
+		}
+	}
+	rest := strings.Repeat("q", 11)
+	for _, value := range []string{"Bearer ${TOKEN:-" + rest + "}", "Bearer ${TOKEN}" + rest, "Bearer ${TOKEN} " + rest, "Bearer " + rest + " ${TOKEN}", rest + " ${TOKEN}", rest + " Bearer ${TOKEN}"} {
+		src := `{"headers":{"Authorization":"` + value + `"}}`
+		if out := File(engine(t), []byte(src), "json", key(t), parse.Limits{}); strings.Contains(string(out.Text), rest) {
+			t.Errorf("%q kept: %s", value, out.Text)
+		}
+	}
+}

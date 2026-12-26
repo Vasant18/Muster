@@ -126,7 +126,10 @@ For each line, in this order, the first matching form wins:
 - **Kept, not redacted**: values that are references (start with `${`, `$`
   followed by a letter, `env:`, `{env:`, `{{`, `op://`, `keychain:`,
   `vault:`), placeholders, `true`, `false`, `null`, `none`, values made only
-  of `*` or `x`, and values shorter than 4 bytes.
+  of `*` or `x`, and values shorter than 4 bytes. A scheme word on its own
+  (`Bearer`, `Basic`, `Token`) is kept too, and the structural pass keeps a
+  scheme word followed by one variable and nothing else, as in
+  `Bearer ${TOKEN}`.
 
 Known gaps, written in the report's limits: a secret that contains a space or
 a quote is cut at that character (the rest is then caught only by the

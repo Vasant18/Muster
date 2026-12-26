@@ -6,6 +6,23 @@ previous one for diffs) and write files. They import no `os`, `net` or
 Every string from evidence is a `model.Text` and reaches output only through
 `safeout`.
 
+## Inputs
+
+The renderers take their own small value types, so they do not import
+`census`. `census` must give the command values of these shapes
+(`report.Snapshot` and `report.Diff`), and the command passes them in:
+
+| Type | Carries |
+|---|---|
+| `report.Snapshot` | tenant slug, display name, time taken, Muster and catalogue versions, collector versions, the bundles read, coverage counts, every record except findings, the findings, the scores (`analysis.Score`), and the registry comparison or nil |
+| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, and both coverages |
+
+The renderers read one tenant. A record, finding or score that does not carry
+the snapshot's tenant is left out of every output and counted, and the report,
+diff and plan say so in a line; `census.json` is not written and returns an
+error instead. A diff that names no tenant, or another one, is left out whole.
+`TestReportHasOneTenant` checks this in a two-tenant world.
+
 ## Files
 
 | File | For | Built from |

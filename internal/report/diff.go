@@ -1,0 +1,154 @@
+package report
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/Vasant18/muster/internal/model"
+)
+
+// DiffMarkdown is diff.md, the weekly mail: new and removed agents, changed
+// servers, mode and permission changes, new and closed findings, changed
+// skills and instruction files, other changes, then coverage. org is the
+// tenant's display name.
+func DiffMarkdown(org model.Text, d Diff) []byte {
+	d, foreign := d.OwnOnly(d.Tenant)
+	doc := []block{
+		heading{1, []seg{w("Changes since the last census")}},
+		para{w(notice)},
+		para{w("Tenant "), q(org), wf(". From %s to %s.", stamp(d.From), stamp(d.To))},
+	}
+	var newAgents, goneAgents, otherAdded, otherGone []model.Record
+	for _, r := range sortedRecords(d.Added) {
+		if r.RecordKind() == model.KindAgent {
+			newAgents = append(newAgents, r)
+		} else {
+			otherAdded = append(otherAdded, r)
+		}
+	}
+	for _, r := range sortedRecords(d.Removed) {
+		if r.RecordKind() == model.KindAgent {
+			goneAgents = append(goneAgents, r)
+		} else {
+			otherGone = append(otherGone, r)
+		}
+	}
+	doc = append(doc, section("New agents", records(newAgents))...)
+	doc = append(doc, section("Removed agents", records(goneAgents))...)
+
+	groups := map[string][]Change{}
+	for _, c := range d.Changed {
+		groups[changeGroup(c.Kind)] = append(groups[changeGroup(c.Kind)], c)
+	}
+	doc = append(doc, section("Changed servers", changes(groups["servers"]))...)
+	doc = append(doc, section("Mode and permission changes", changes(groups["modes"]))...)
+	doc = append(doc, section("New findings", findings(d.FindingsNew, nil))...)
+	closed := make([]model.Finding, len(d.FindingsClosed))
+	reasons := make([]string, len(d.FindingsClosed))
+	for i, c := range d.FindingsClosed {
+		closed[i], reasons[i] = c.Finding, c.Reason
+	}
+	doc = append(doc, section("Closed findings", findings(closed, reasons))...)
+	doc = append(doc, section("Skills and instruction files changed", changes(groups["skills"]))...)
+	other := changes(groups["other"])
+	for _, r := range otherAdded {
+		other = append(other, append([]seg{w("added: ")}, describe(r)...))
+	}
+	for _, r := range otherGone {
+		other = append(other, append([]seg{w("removed: ")}, describe(r)...))
+	}
+	doc = append(doc, section("Other changes", other)...)
+	if foreign > 0 {
+		doc = append(doc, para{wf("%d %s.", foreign, foreignNotice)})
+	}
+	f, t := d.CoverageFrom, d.CoverageTo
+	doc = append(doc, heading{2, []seg{w("Coverage")}},
+		list{items: [][]seg{
+			{wf("hosts collected: %d of %d, was %d of %d", t.HostsCollected, t.HostsExpected, f.HostsCollected, f.HostsExpected)},
+			{wf("files read: %d, was %d", t.FilesRead, f.FilesRead)},
+			{wf("files that could not be parsed: %d, was %d", t.FilesUnparsed, f.FilesUnparsed)},
+			{wf("hosts not seen recently: %d, was %d", len(t.StaleHosts), len(f.StaleHosts))},
+		}})
+	return writeMD(doc)
+}
+
+func section(name string, items [][]seg) []block {
+	if len(items) == 0 {
+		return []block{heading{2, []seg{w(name)}}, para{w("None.")}}
+	}
+	return []block{heading{2, []seg{w(name)}}, list{items: items}}
+}
+
+func changeGroup(k model.Kind) string {
+	switch k {
+	case model.KindMcpServer:
+		return "servers"
+	case model.KindAgent, model.KindContext, model.KindPermission, model.KindCapability, model.KindHook:
+		return "modes"
+	case model.KindSkill, model.KindSource:
+		return "skills"
+	}
+	return "other"
+}
+
+func records(rs []model.Record) [][]seg {
+	var out [][]seg
+	for _, r := range rs {
+		out = append(out, describe(r))
+	}
+	return out
+}
+
+// describe names a record from its own fields, without the snapshot: a
+// removed record is not in the newer one.
+func describe(r model.Record) []seg {
+	id := qid(r.RecordID())
+	switch x := r.(type) {
+	case *model.Agent:
+		out := []seg{id, w(" "), qs(x.Tool)}
+		if x.Host != "" {
+			out = append(out, w(" on "), qid(x.Host))
+		}
+		return append(out, w(", named "), q(x.Name))
+	case *model.McpServer:
+		return []seg{id, w(" server "), q(x.Name)}
+	case *model.Skill:
+		return []seg{id, w(" skill "), q(x.Name)}
+	case *model.Host:
+		return []seg{id, w(" host")}
+	}
+	return []seg{id, w(" " + kind(r.RecordKind()))}
+}
+
+func changes(cs []Change) [][]seg {
+	cs = slices.Clone(cs)
+	slices.SortFunc(cs, func(a, b Change) int { return cmp.Compare(a.ID, b.ID) })
+	var out [][]seg
+	for _, c := range cs {
+		for _, f := range c.Fields {
+			out = append(out, []seg{qid(c.ID), w(" "), q(f.Path), w(": "), q(f.Old), w(" to "), q(f.New)})
+		}
+	}
+	return out
+}
+
+func findings(fs []model.Finding, reasons []string) [][]seg {
+	idx := make([]int, len(fs))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortFunc(idx, func(a, b int) int { return compareFindings(fs[a], fs[b]) })
+	var out [][]seg
+	for _, i := range idx {
+		f := fs[i]
+		line := []seg{b(f.Severity.Name() + ", " + rule(f.Rule)), w(" "), qid(f.ID), w(" on "), qid(f.Subject)}
+		if reasons != nil {
+			line = append(line, w(", "), qs(reasons[i]))
+		}
+		if !f.Explanation.IsZero() {
+			line = append(line, w(": "), q(f.Explanation))
+		}
+		out = append(out, line)
+	}
+	return out
+}

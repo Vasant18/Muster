@@ -19,7 +19,8 @@ const (
 	ModeDisableAllHooks     = "disableAllHooks"
 	ModeManagedMcpOnly      = "allowManagedMcpServersOnly"
 	ModeEnableAllProjectMcp = "enableAllProjectMcpServers"
-	ModeMcpState            = "mcp_state" // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
+	ModeAdditionalDirs      = "additionalDirectories" // claude-code permissions.additionalDirectories, one path per line
+	ModeMcpState            = "mcp_state"             // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
 	ModeGatewayBind         = "gateway_bind"
 	ModeGatewayAuth         = "gateway_auth"   // "present" or "absent"
 	ModeCITriggers          = "ci_triggers"    // event names, one per line

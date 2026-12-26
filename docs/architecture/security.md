@@ -34,7 +34,7 @@ lives.
 
 1. `go vet ./...` and `staticcheck` when installed (not a dependency).
 2. `go test ./...` including the `archtest` package.
-3. `go test -run 'Secret|Hostile|NoExec|NoNet|Twins|Planted|Raw|Neutralise|Formula' ./...`
+3. `go test -run 'Secret|Hostile|NoExec|NoNet|Twins|Planted|Raw|Neutralise|Formula|OneTenant|CSP|Plan' ./...`
    again, verbose, so the safety tests are visible in the log.
 4. Each fuzz target for 30 seconds (`-fuzztime 30s`), with the committed
    corpus in `testdata/fuzz/`.

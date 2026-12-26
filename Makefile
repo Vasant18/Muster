@@ -20,7 +20,7 @@ test:
 
 # The safety tests again, verbose, so they are visible in the log.
 safety:
-	@$(GO) test -count=1 -v -run 'Secret|Hostile|NoExec|NoNet|Twins|Planted|Raw|Neutralise|Formula' ./... >.safety.log 2>&1; \
+	@$(GO) test -count=1 -v -run 'Secret|Hostile|NoExec|NoNet|Twins|Planted|Raw|Neutralise|Formula|OneTenant|CSP|Plan' ./... >.safety.log 2>&1; \
 		status=$$?; grep -E '^(--- |ok|FAIL)' .safety.log; rm -f .safety.log; exit $$status
 
 # Each fuzz target in turn (go test runs one fuzz target per invocation).

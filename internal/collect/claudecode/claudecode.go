@@ -35,6 +35,9 @@ const (
 	KindCredentials = "claude-code/credentials"
 )
 
+// maxUsers bounds the OS users one system file is attributed to.
+const maxUsers = 500
+
 // Collector reads Claude Code files.
 type Collector struct{}
 
@@ -106,6 +109,13 @@ func newBuilder(in collect.Input) *builder {
 			// A managed file with no user's files beside it: a managed install.
 			users, scopeRoot = []string{""}, in.File.Path.Raw()
 		}
+	}
+	if len(users) > maxUsers {
+		// A system file speaks for every user on the host; a host does not
+		// have this many, so the rest are cut and the file says so.
+		users = users[:maxUsers]
+		b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: b.src,
+			Path: in.File.Path})
 	}
 	for _, u := range users {
 		id := model.AgentID(in.Tenant, in.Host, Name, u, scopeRoot)

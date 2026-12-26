@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect/instructions"
@@ -169,6 +170,17 @@ func pluginSource(root *parse.Node, path string) string {
 	return ""
 }
 
+var modePattern = regexp.MustCompile(`^[0-7]{3,4}$`)
+
+// safeMode keeps a file mode only when it is octal digits: the mode comes
+// from a bundle and goes into a record as a plain string.
+func safeMode(m string) string {
+	if modePattern.MatchString(m) {
+		return m
+	}
+	return ""
+}
+
 // credentials records the credential file by its metadata: where it is, its
 // mode, the names of its keys. Its content never enters a bundle.
 func (b *builder) credentials() {
@@ -183,7 +195,7 @@ func (b *builder) credentials() {
 	}
 	for _, t := range b.targets {
 		cr := mcpconf.Cred(t.c, model.PlaceFile, "", strings.Join(keys, ","), mcpconf.Placeholder{}, 0)
-		cr.KindGuess, cr.FileMode, cr.SharedFolder = guess, f.Mode, f.SharedFolder
+		cr.KindGuess, cr.FileMode, cr.SharedFolder = guess, safeMode(f.Mode), f.SharedFolder
 		b.add(cr)
 	}
 	b.format = ""

@@ -37,13 +37,19 @@ type Entry struct {
 	Server *model.McpServer
 	Creds  []*model.Credential
 
-	// Capped is true when the entry had more readings than maxVariants and
-	// the rest were not kept; CapNotes reports it.
-	Capped bool
+	// Capped is true when the entry had more readings than maxVariants, or
+	// the file more servers than MaxServers, and the rest were not kept;
+	// CapNotes reports it with CapReason.
+	Capped    bool
+	CapReason string
 }
 
 // maxVariants bounds the records one hostile entry can make.
 const maxVariants = 8
+
+// MaxServers bounds the servers read from one map. No real configuration
+// comes near it.
+const MaxServers = 2000
 
 // Servers reads a map of name to server entry at pointer base. A name that
 // appears twice gives a record for each occurrence, all marked ambiguous.
@@ -52,7 +58,13 @@ func Servers(c Ctx, m *parse.Node, base string) []Entry {
 		return nil
 	}
 	var out []Entry
-	for _, e := range m.Entries {
+	for i, e := range m.Entries {
+		if i >= MaxServers {
+			if n := len(out); n > 0 {
+				out[n-1].Capped, out[n-1].CapReason = true, collect.ReasonServers
+			}
+			break
+		}
 		ptr := base + "/" + parse.EscapePointer(e.Key)
 		es := Server(c, e.Key, e.Value, ptr, e.Line)
 		if m.Ambiguous(e.Key) {
@@ -116,6 +128,9 @@ func Server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
 	for i := range out {
 		out[i].Server.Ambiguous = out[i].Server.Ambiguous || amb
 		out[i].Capped = capped
+		if capped {
+			out[i].CapReason = collect.ReasonVariants
+		}
 	}
 	return out
 }
@@ -130,11 +145,12 @@ func CapNotes(c Ctx, es []Entry) []model.Note {
 			continue
 		}
 		ev := e.Server.Evidence[0]
-		if seen[ev.Pointer.Raw()] {
+		k := e.CapReason + "\x00" + ev.Pointer.Raw()
+		if seen[k] {
 			continue
 		}
-		seen[ev.Pointer.Raw()] = true
-		out = append(out, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source, Path: c.Path,
+		seen[k] = true
+		out = append(out, model.Note{Rule: "MS-900", Reason: e.CapReason, Source: c.Source, Path: c.Path,
 			Line: ev.Line, Pointer: ev.Pointer})
 	}
 	return out

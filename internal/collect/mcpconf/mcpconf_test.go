@@ -359,6 +359,23 @@ func TestVariantsAreCappedAndReported(t *testing.T) {
 	}
 }
 
+func TestServerCountIsCappedAndReported(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{`)
+	for i := 0; i < mcpconf.MaxServers+500; i++ {
+		fmt.Fprintf(&b, `"s%d":{"command":"c"},`, i)
+	}
+	b.WriteString(`"last":{"command":"c"}}}`)
+	es := servers(t, b.String())
+	if len(es) != mcpconf.MaxServers {
+		t.Fatalf("the cap is %d servers, got %d", mcpconf.MaxServers, len(es))
+	}
+	notes := mcpconf.CapNotes(ctx(t), es)
+	if len(notes) != 1 || notes[0].Rule != "MS-900" || notes[0].Reason != "servers" {
+		t.Errorf("the cap reports itself once: %+v", notes)
+	}
+}
+
 func TestCatalogMatchIsNeverByName(t *testing.T) {
 	cat, err := catalog.Builtin()
 	if err != nil {

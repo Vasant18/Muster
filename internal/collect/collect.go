@@ -72,11 +72,22 @@ type Collector interface {
 
 // Note reasons a collector adds besides the parser's.
 const (
-	ReasonUnknownKeys = "unknown-keys" // keys the collector does not know; names in Keys
-	ReasonLimits      = "limits"       // something the tool decides that no file shows
-	ReasonVariants    = "variants"     // an entry had more readings than the collector keeps
-	ReasonInternal    = "internal"     // a collector failed on this file; see Run
+	ReasonUnknownKeys = "unknown-keys"     // keys the collector does not know; names in Keys
+	ReasonLimits      = "limits"           // something the tool decides that no file shows
+	ReasonVariants    = "variants"         // an entry had more readings than the collector keeps
+	ReasonServers     = "servers"          // a file listed more servers than the collector keeps
+	ReasonShape       = "unexpected-shape" // a key the collector reads holds the wrong kind of value
+	ReasonInternal    = "internal"         // a collector failed on this file; see Run
 )
+
+// ShapeNote makes the MS-901 note for a key whose value is not the kind the
+// collector reads (a string where a list belongs). The value is not read, so
+// what it would have meant is unknown: the note says so instead of dropping
+// it. want names the kind ("list", "map"); ptr and line say where.
+func ShapeNote(in Input, ptr string, line int, want string) model.Note {
+	return model.Note{Rule: "MS-901", Reason: ReasonShape, Source: SourceID(in), Path: in.File.Path, Line: line,
+		Pointer: model.T(ptr), Message: model.T("expected a " + want)}
+}
 
 // Run calls a collector and turns a panic into an MS-900 note and a refused
 // Source, so a bug in one parser lists its file instead of hiding every other

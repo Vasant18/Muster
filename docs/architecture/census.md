@@ -149,8 +149,14 @@ Drift is the subset of a diff that raises a finding in the newer snapshot:
 | skill or instruction file digest changed, version unchanged | MS-061 |
 | remote server added in a project-scope file | MS-033 (as today) plus the diff line |
 
-Drift findings carry both snapshots' evidence. They close when the next
-snapshot shows the stricter value again or the change is accepted.
+Drift findings carry both snapshots' evidence. A later snapshot keeps them
+while what they report is unchanged or has moved further the same way, and
+closes them when it changes back or the record is gone. A skill, instruction
+file, permission or server that changes at all gets a new ID, so the old
+finding closes, and a new one is raised only if the new value is looser than
+the last. An accepted drift finding stays listed as accepted
+(`TestDriftStaysOpenUntilTheValueChanges`, `TestDriftFindingsAreHeld`,
+`TestDriftAfterASecondMove`).
 
 ## Accepted risks
 

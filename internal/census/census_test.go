@@ -610,3 +610,36 @@ func TestHostileBundleCannotSetDerivedFields(t *testing.T) {
 		t.Error("the unregistered agent was not reported")
 	}
 }
+
+func TestDriftStaysOpenUntilTheValueChanges(t *testing.T) {
+	drift := func(s *Snapshot) []string {
+		var out []string
+		for _, f := range s.Findings {
+			if slices.Contains([]string{"MS-061", "MS-110", "MS-111", "MS-112"}, f.Rule) {
+				out = append(out, f.Rule+" "+string(f.ID)+" "+f.Opened.Format(time.RFC3339))
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	t1 := t0.Add(7 * 24 * time.Hour)
+	t2, t3 := t1.Add(24*time.Hour), t1.Add(48*time.Hour)
+	s1 := take(t, opts(t0), week(t0, "", nil), nil)
+	s2 := take(t, opts(t1), week(t1, "w2", planted()), s1)
+	s3 := take(t, opts(t2), week(t2, "w3", planted()), s2)
+	s4 := take(t, opts(t3), week(t3, "w4", planted()), s3)
+	if len(drift(s2)) < 4 {
+		t.Fatalf("drift findings: %v", drift(s2))
+	}
+	for i, s := range []*Snapshot{s3, s4} {
+		if !slices.Equal(drift(s), drift(s2)) {
+			t.Errorf("census %d after the change:\n got %v\nwant %v", i+1, drift(s), drift(s2))
+		}
+	}
+	back := take(t, opts(t3), week(t3, "back", nil), s3)
+	for _, f := range drift(back) {
+		if slices.Contains(drift(s2), f) {
+			t.Errorf("still open after the change was undone: %s", f)
+		}
+	}
+}

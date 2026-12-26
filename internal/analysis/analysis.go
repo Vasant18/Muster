@@ -16,8 +16,9 @@ import (
 // Input is everything one analysis run reads.
 type Input struct {
 	Records  []model.Record
-	Notes    []model.Note   // parse, limit and instruction-file notes from the collectors and parsers
-	Previous []model.Record // the previous snapshot's records; empty on the first snapshot
+	Notes    []model.Note    // parse, limit and instruction-file notes from the collectors and parsers
+	Previous []model.Record  // the previous snapshot's records; empty on the first snapshot
+	Open     []model.Finding // the previous snapshot's findings
 	Catalog  *catalog.Catalog
 	Weights  Weights
 	Accepted []Accepted

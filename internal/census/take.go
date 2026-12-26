@@ -173,7 +173,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 
 	var prevIdx map[model.ID]model.Record
 	var prevCollected []model.Record
+	var open []model.Finding
 	if previous != nil {
+		open = previous.Findings
 		prevIdx = previous.index()
 		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, groups, now, set.HostStaleDays)...)
 		prevCollected = collected(previous, prevIdx)
@@ -225,7 +227,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	for _, id := range slices.Sorted(maps.Keys(merged)) {
 		records = append(records, merged[id])
 	}
-	in := analysis.Input{Records: records, Previous: prevCollected, Catalog: opt.Catalog, Weights: opt.Weights,
+	in := analysis.Input{Records: records, Previous: prevCollected, Open: open, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources}
 	for _, x := range snap.Inputs {

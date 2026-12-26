@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -15,6 +16,93 @@ func (w *world) drift(prev *world) {
 	w.driftModes(prev)
 	w.driftRules(prev)
 	w.driftServers(prev)
+	w.holdDrift(prev)
+}
+
+// The comparisons above see only the last step, so a change that stays in
+// place is carried from the findings that were open.
+func (w *world) holdDrift(prev *world) {
+	for _, f := range w.in.Open {
+		if !w.stillDrifted(prev, f) || slices.ContainsFunc(w.findings, func(x model.Finding) bool { return x.ID == f.ID }) {
+			continue
+		}
+		w.findings = append(w.findings, model.Finding{Common: model.Common{ID: f.ID, Kind: model.KindFinding,
+			Tenant: w.tenant, Confidence: f.Confidence, Evidence: f.Evidence}, Rule: f.Rule, Subject: f.Subject,
+			Severity: f.Severity, Labels: w.cat.Labels(f.Rule).All(), Explanation: f.Explanation,
+			Points: w.in.Weights.points(f.Rule, f.Severity, ""), State: model.StateOpen, Opened: f.Opened})
+	}
+}
+
+// stillDrifted reports that a finding's subject is as it was in the last
+// snapshot, or has moved further the same way.
+func (w *world) stillDrifted(prev *world, f model.Finding) bool {
+	switch f.Rule {
+	// These IDs cover the content, the decision, or the command and URL.
+	case "MS-061", "MS-111":
+		return w.present(f.Subject)
+	case "MS-110":
+		if f.Subject.Kind() == model.KindPermission {
+			return w.present(f.Subject)
+		}
+		return w.noStricter(prev, f.Subject)
+	case "MS-112":
+		now, was := w.server(f.Subject), prev.server(f.Subject)
+		return now != nil && was != nil && pinRank(now.Pin) >= pinRank(was.Pin)
+	}
+	return false
+}
+
+func (w *world) present(id model.ID) bool {
+	return w.server(id) != nil ||
+		slices.ContainsFunc(w.skills, func(x *model.Skill) bool { return x.ID == id }) ||
+		slices.ContainsFunc(w.sources, func(x *model.Source) bool { return x.ID == id }) ||
+		slices.ContainsFunc(w.perms, func(x *model.Permission) bool { return x.ID == id })
+}
+
+func (w *world) server(id model.ID) *model.McpServer {
+	for _, s := range w.servers {
+		if s.ID == id {
+			return s
+		}
+	}
+	return nil
+}
+
+func (w *world) noStricter(prev *world, id model.ID) bool {
+	c, pc := w.ctxBy[id], prev.ctxBy[id]
+	if c == nil || pc == nil {
+		return false
+	}
+	a, pa := w.agentBy[c.Agent], prev.agentBy[pc.Agent]
+	if a == nil || pa == nil {
+		return false
+	}
+	for _, name := range driftModeNames {
+		now, was := effectiveMode(a, c, name), effectiveMode(pa, pc, name)
+		if now != was && !looser(name, was, now) {
+			return false
+		}
+	}
+	if a.Tool == "codex" {
+		now, nv := codexSandboxRank(a, c)
+		was, wv := codexSandboxRank(pa, pc)
+		return nv == wv || now > was
+	}
+	return true
+}
+
+var driftModeNames = []string{model.ModePermission, model.ModeApproval}
+
+func effectiveMode(a *model.Agent, c *model.Context, name string) string {
+	e, _ := mode(a, c, name)
+	if name == model.ModePermission {
+		e, _, _ = permissionMode(a, c)
+	}
+	return defaulted(name, e.val)
+}
+
+func looser(name, was, now string) bool {
+	return modeRank(name, now) > modeRank(name, was) || modeRank(name, now) == -1 && modeRank(name, was) != -1
 }
 
 func (w *world) driftSkills(prev *world) {
@@ -62,15 +150,9 @@ func (w *world) driftModes(prev *world) {
 			if pc == nil {
 				continue
 			}
-			for _, name := range []string{model.ModePermission, model.ModeApproval} {
-				now, _ := mode(a, c, name)
-				was, _ := mode(pa, pc, name)
-				if name == model.ModePermission {
-					now, _, _ = permissionMode(a, c)
-					was, _, _ = permissionMode(pa, pc)
-				}
-				nv, wv := defaulted(name, now.val), defaulted(name, was.val)
-				if modeRank(name, nv) > modeRank(name, wv) || (modeRank(name, nv) == -1 && modeRank(name, wv) != -1) {
+			for _, name := range driftModeNames {
+				nv, wv := effectiveMode(a, c, name), effectiveMode(pa, pc, name)
+				if looser(name, wv, nv) {
 					w.emit("MS-110", c.ID, model.High, "", fmt.Sprintf("%s became looser: %s to %s", name, wv, nv),
 						append(modeEvidence(pa, name), modeEvidence(a, name)...), name, wv, nv)
 				}

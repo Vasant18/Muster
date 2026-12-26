@@ -2,6 +2,7 @@ package walk
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -212,6 +213,25 @@ func TestWalkForeignOwnerRefused(t *testing.T) {
 	}
 	if _, _, err := w.ReadFile("f", 0); reason(err) != ReasonForeignOwner {
 		t.Errorf("foreign owner: %v", err)
+	}
+}
+
+func TestWalkAbsentPathIsNotARefusal(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "d", "f"), "x")
+	w := open(t, dir, Limits{})
+	for _, rel := range []string{"gone-abc123", "d/gone-abc123", "gone-abc123/f", "d/gone-abc123/f"} {
+		_, lerr := w.Lstat(rel)
+		_, _, rerr := w.ReadFile(rel, 0)
+		werr := w.Walk(rel, func(Entry) error { return nil })
+		for _, err := range []error{lerr, rerr, werr} {
+			if !errors.Is(err, fs.ErrNotExist) || errors.Is(err, ErrRefused) || strings.Contains(err.Error(), "abc123") {
+				t.Errorf("%q: error = %v", rel, err)
+			}
+		}
+	}
+	if n := w.Notes(); len(n) != 0 {
+		t.Errorf("notes: %+v", n)
 	}
 }
 

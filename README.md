@@ -28,10 +28,10 @@ wired up, so there is nothing to run end to end today.
 | Analysis: capabilities, the three-way risk check, rules, owners, scores | built |
 | Repository and workflow scanner | built |
 | Collectors for Claude Code, Claude Desktop, Cursor, VS Code, GitHub Copilot, Codex | built |
+| Collector for background agent services (systemd, launchd, Compose) | built |
 | Census, week-to-week diffs, accepted risks, registry comparison | built |
 | Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
 | Collect and import commands, collection kit | built, not merged |
-| Collector for background agent services | in progress |
 | Collectors for Gemini CLI and OpenClaw | planned for the next release |
 | Simulator and evaluation | not started |
 | The command-line program that ties the parts together | not started |

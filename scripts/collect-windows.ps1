@@ -6,6 +6,8 @@
 # checks. Runs on Windows PowerShell 5.1 and PowerShell 7.
 #
 #   collect-windows.ps1 --redact-only FILE   print FILE redacted to stdout
+#   collect-windows.ps1 --list [--home DIR]... [--projects DIR]...
+#                                            print every path it would read; read nothing
 #
 # MUSTER_COLLECT_KEY names a file holding the collection key (32 raw bytes).
 # Without it a random salt is drawn for this run, so fingerprints link only
@@ -51,9 +53,87 @@ $MuKeepExact = @('true', 'false', 'null', 'none')
 $MuKeepOnlyChars = '*x'
 # END GENERATED: redaction data
 
+# BEGIN GENERATED: allowlist (go generate ./scripts)
+# Columns: OS list, root, path, kind, scope, format, size, read.
+$MuAllow = @(
+    ,@('darwin,linux,windows', 'home', '.claude/settings.json', 'claude-code/settings', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.claude/settings.json', 'claude-code/settings', 'project', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.claude/settings.local.json', 'claude-code/settings', 'local', 'json', 'config', 'content')
+    ,@('darwin', 'fixed', '/Library/Application Support/ClaudeCode/managed-settings.json', 'claude-code/settings', 'managed', 'json', 'config', 'content')
+    ,@('darwin', 'fixed', '/Library/Application Support/ClaudeCode/managed-mcp.json', 'claude-code/managed-mcp', 'managed', 'json', 'config', 'content')
+    ,@('linux', 'fixed', '/etc/claude-code/managed-settings.json', 'claude-code/settings', 'managed', 'json', 'config', 'content')
+    ,@('linux', 'fixed', '/etc/claude-code/managed-mcp.json', 'claude-code/managed-mcp', 'managed', 'json', 'config', 'content')
+    ,@('windows', 'fixed', 'C:/ProgramData/ClaudeCode/managed-settings.json', 'claude-code/settings', 'managed', 'json', 'config', 'content')
+    ,@('windows', 'fixed', 'C:/ProgramData/ClaudeCode/managed-mcp.json', 'claude-code/managed-mcp', 'managed', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude.json', 'claude-code/state', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.mcp.json', 'claude-code/mcp', 'project', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/skills/*/SKILL.md', 'claude-code/skill', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.claude/skills/*/SKILL.md', 'claude-code/skill', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/agents/*.md', 'claude-code/agent', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.claude/agents/*.md', 'claude-code/agent', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/plugins/*/.claude-plugin/plugin.json', 'claude-code/plugin', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/plugins/*/*/.claude-plugin/plugin.json', 'claude-code/plugin', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/plugins/*/*/*/.claude-plugin/plugin.json', 'claude-code/plugin', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/CLAUDE.md', 'claude-code/instructions', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', 'CLAUDE.md', 'claude-code/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.claude/CLAUDE.md', 'claude-code/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.claude/.credentials.json', 'claude-code/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin', 'home', 'Library/Application Support/Claude/claude_desktop_config.json', 'claude-desktop/config', 'user', 'json', 'config', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Claude/claude_desktop_config.json', 'claude-desktop/config', 'user', 'json', 'config', 'content')
+    ,@('linux', 'home', '.config/Claude/claude_desktop_config.json', 'claude-desktop/config', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.cursor/mcp.json', 'cursor/mcp', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursor/mcp.json', 'cursor/mcp', 'project', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursorrules', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.vscode/mcp.json', 'vscode/mcp', 'project', 'json', 'config', 'content')
+    ,@('darwin', 'home', 'Library/Application Support/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
+    ,@('linux', 'home', '.config/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.vscode/settings.json', 'vscode/settings', 'project', 'json', 'config', 'content')
+    ,@('darwin', 'home', 'Library/Application Support/Code/User/settings.json', 'vscode/settings', 'user', 'json', 'config', 'content')
+    ,@('linux', 'home', '.config/Code/User/settings.json', 'vscode/settings', 'user', 'json', 'config', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Code/User/settings.json', 'vscode/settings', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.copilot/mcp-config.json', 'copilot/mcp', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.copilot/config.json', 'copilot/config', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.config/github-copilot/hosts.json', 'copilot/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'home', '.config/github-copilot/apps.json', 'copilot/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'project', '.github/copilot-instructions.md', 'copilot/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.github/agents/*.md', 'copilot/instructions', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.codex/config.toml', 'codex/config', 'user', 'toml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.codex/config.toml', 'codex/config', 'project', 'toml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.codex/AGENTS.md', 'codex/instructions', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.codex/AGENTS.override.md', 'codex/instructions', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', 'AGENTS.md', 'codex/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', 'AGENTS.override.md', 'codex/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.codex/skills/*/SKILL.md', 'codex/skill', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.codex/auth.json', 'codex/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'home', '.gemini/settings.json', 'gemini/settings', 'user', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.gemini/settings.json', 'gemini/settings', 'project', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.gemini/GEMINI.md', 'gemini/instructions', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', 'GEMINI.md', 'gemini/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.gemini/oauth_creds.json', 'gemini/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'home', '.gemini/gemini-credentials.json', 'gemini/credentials', 'user', 'json', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'home', '.gemini/.env', 'gemini/credentials', 'user', 'env', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'project', '.gemini/.env', 'gemini/credentials', 'project', 'env', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'home', '.openclaw/openclaw.json', 'openclaw/config', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.openclaw/skills/*/SKILL.md', 'openclaw/skill', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', 'skills/*/SKILL.md', 'openclaw/skill', 'project', 'front-matter', 'instructions', 'content')
+    ,@('linux', 'fixed', '/etc/systemd/system/*.service', 'services/systemd', 'system', 'systemd', 'config', 'content')
+    ,@('linux', 'home', '.config/systemd/user/*.service', 'services/systemd', 'user', 'systemd', 'config', 'content')
+    ,@('darwin', 'home', 'Library/LaunchAgents/*.plist', 'services/launchd', 'user', 'plist', 'config', 'content')
+    ,@('darwin', 'fixed', '/Library/LaunchDaemons/*.plist', 'services/launchd', 'system', 'plist', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', 'docker-compose*.yml', 'services/compose', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', 'docker-compose*.yaml', 'services/compose', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', 'compose*.yml', 'services/compose', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', 'compose*.yaml', 'services/compose', 'project', 'yaml', 'config', 'content')
+)
+# END GENERATED: allowlist
+
 $Ordinal = [StringComparison]::Ordinal
 $Utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 $Label = [byte[]](0x6d, 0x75, 0x73, 0x74, 0x65, 0x72, 0x2d, 0x66, 0x70, 0x2d, 0x76, 0x31, 0x00) # muster-fp-v1 NUL
+
+$Usage = 'usage: collect-windows.ps1 --redact-only FILE | --list [--home DIR]... [--projects DIR]...'
 
 function Stop-Muster([string]$Message, [int]$Code = 2) {
     [Console]::Error.WriteLine("muster: $Message")
@@ -238,8 +318,54 @@ function Test-Utf8([byte[]]$Bytes) {
     try { [void]$Utf8.GetString($Bytes); return $true } catch { return $false }
 }
 
+function Write-ListRoot([string]$Root, [string]$Dir) {
+    foreach ($a in $MuAllow) {
+        if (-not (',' + $a[0] + ',').Contains(',windows,') -or $a[1] -ne $Root) { continue }
+        $p = $a[2]
+        if ($Root -ne 'fixed') {
+            if ($Dir.EndsWith('/')) { $Dir = $Dir.Substring(0, $Dir.Length - 1) }
+            $p = $Dir + '/' + $a[2]
+        }
+        [Console]::Out.Write($a[3] + "`t" + $a[4] + "`t" + $a[7] + "`t" + $p + "`n")
+    }
+}
+
+function Test-Admin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+if ($args.Count -ge 1 -and $args[0] -eq '--list') {
+    $homes = @()
+    $projects = @()
+    for ($i = 1; $i -lt $args.Count; $i += 2) {
+        if ($i + 1 -ge $args.Count) { Stop-Muster $Usage }
+        switch -CaseSensitive ($args[$i]) {
+            '--home' { $homes += $args[$i + 1].Replace('\', '/') }
+            '--projects' { $projects += $args[$i + 1].Replace('\', '/') }
+            default { Stop-Muster $Usage }
+        }
+    }
+    $admin = Test-Admin
+    if ($homes.Count -eq 0) {
+        if ($admin) {
+            foreach ($d in (Get-ChildItem -LiteralPath 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue)) {
+                if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                if (@('Public', 'Default', 'Default User', 'All Users') -contains $d.Name) { continue }
+                $homes += $d.FullName.Replace('\', '/')
+            }
+        } else {
+            $homes = @($env:USERPROFILE.Replace('\', '/'))
+        }
+    }
+    foreach ($h in $homes) { Write-ListRoot 'home' $h }
+    foreach ($p in $projects) { Write-ListRoot 'project' $p }
+    if ($admin) { Write-ListRoot 'fixed' '' }
+    exit 0
+}
+
 if ($args.Count -ge 1 -and $args[0] -eq '--redact-only') {
-    if ($args.Count -ne 2) { Stop-Muster 'usage: collect-windows.ps1 --redact-only FILE' }
+    if ($args.Count -ne 2) { Stop-Muster $Usage }
     try { $bytes = [IO.File]::ReadAllBytes($args[1]) } catch { Stop-Muster "cannot read $($args[1])" }
     Initialize-Key
     if (-not (Test-Utf8 $bytes)) { Stop-Muster "not copied: $($args[1]): not UTF-8 text" 3 }
@@ -258,4 +384,4 @@ if ($args.Count -ge 1 -and $args[0] -eq '--redact-only') {
     $stdout.Flush()
     exit 0
 }
-Stop-Muster 'usage: collect-windows.ps1 --redact-only FILE'
+Stop-Muster $Usage

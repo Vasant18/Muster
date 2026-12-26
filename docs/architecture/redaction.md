@@ -134,6 +134,26 @@ the structural pass); a value on the next line (a YAML block scalar) is left
 to the structural pass; a secret under an unrecognised key and not matching a
 shape passes. Bundles are therefore treated as sensitive regardless.
 
+## The structural pass
+
+The binary parses the textually redacted file by the format its allowlist
+entry names (`json`, `json5`, `toml`, `yaml`, `env`, `front-matter`, `plist`,
+`systemd`; a `text` file has the textual pass only) and replaces, wherever it
+is written:
+
+- a value under a secret-like key, and any string or key holding a token, a
+  `key = value` pair or a key block, also when escaped or in base64;
+- the word after a secret-like flag (`--api-key VALUE`): in any list of
+  arguments, and in a command line under `command`, `cmd`, `args`,
+  `entrypoint` or `Program`, including a command quoted inside it;
+- in a unit file, the value of each `Environment=` variable with a secret-like
+  name, the same flags on `Exec*=` lines, and `SetCredential=`;
+- in a property list, the value beside a secret-like `<key>`.
+
+A secret that cannot be found as written drops the file. So does a property
+list that cannot be read, because nothing else sees the names in it. Script
+bundles carry only the textual pass, so import is where these are caught.
+
 ## The twins
 
 ```

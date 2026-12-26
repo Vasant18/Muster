@@ -54,7 +54,7 @@ func layerOf(rel string) layer {
 		return baseLayer
 	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval":
 		return coreLayer
-	case "walk", "bundle", "tenant", "store":
+	case "walk", "bundle", "tenant", "store", "ingest":
 		if strings.Contains(strings.TrimPrefix(rel, "internal/"), "/") {
 			return unknownLayer
 		}

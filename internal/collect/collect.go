@@ -54,6 +54,8 @@ type Input struct {
 	// but makes records only for File. Nil when the caller does not group
 	// files; the collector then reports less as known, never less as present.
 	Related []Input
+
+	Trees *Trees // shared by the inputs of one bundle; nil parses every time
 }
 
 // Result is what a collector returns. Notes become MS-062 and MS-900 to
@@ -123,7 +125,7 @@ func TreeOf(in Input, f parse.Format, lim parse.Limits) (*parse.Tree, *model.Not
 	if in.File.Metadata || in.Text == nil {
 		return nil, nil
 	}
-	res := parse.Parse(f, in.Text, lim)
+	res := in.Trees.parse(in, f, lim)
 	if res.Refusal != nil {
 		n := *res.Refusal
 		n.Source = SourceID(in)
@@ -221,3 +223,29 @@ func ProjectRoot(f File) string {
 
 // FileProject is ProjectRoot written the way context IDs use it.
 func FileProject(f File, user string) string { return ProjectKey(ProjectRoot(f), user) }
+
+// Trees keeps what parsing made of each file, so that files which read each
+// other do not parse one another again and again.
+type Trees struct{ m map[treeKey]parse.Result }
+
+type treeKey struct {
+	sha    string
+	format parse.Format
+	max    int64
+}
+
+// NewTrees makes an empty cache; it is not safe for concurrent use.
+func NewTrees() *Trees { return &Trees{m: map[treeKey]parse.Result{}} }
+
+func (t *Trees) parse(in Input, f parse.Format, lim parse.Limits) parse.Result {
+	if t == nil || in.File.SHA256 == "" {
+		return parse.Parse(f, in.Text, lim)
+	}
+	k := treeKey{in.File.SHA256, f, int64(lim.MaxBytes)}
+	res, ok := t.m[k]
+	if !ok {
+		res = parse.Parse(f, in.Text, lim)
+		t.m[k] = res
+	}
+	return res
+}

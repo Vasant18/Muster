@@ -1,0 +1,886 @@
+{
+  "schema": "muster.allowlist/1.0",
+  "version": "2026.12.2",
+  "entries": [
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/settings.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/settings.local.json",
+      "scope": "local",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/ClaudeCode/managed-settings.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/managed-mcp",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/ClaudeCode/managed-mcp.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/claude-code/managed-settings.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/managed-mcp",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/claude-code/managed-mcp.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/ClaudeCode/managed-settings.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/managed-mcp",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/ClaudeCode/managed-mcp.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/state",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".mcp.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/agents/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/agents/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/*/.claude-plugin/plugin.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/*/*/.claude-plugin/plugin.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/*/*/*/.claude-plugin/plugin.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/CLAUDE.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "CLAUDE.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/CLAUDE.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/.credentials.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "claude-desktop/config",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Claude/claude_desktop_config.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-desktop/config",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Claude/claude_desktop_config.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-desktop/config",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Claude/claude_desktop_config.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "cursor/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cursor/mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "cursor/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cursor/mcp.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cursor/rules/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cursorrules",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "vscode/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".vscode/mcp.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/mcp",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Code/User/mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/mcp",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Code/User/mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/mcp",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Code/User/mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".vscode/settings.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "copilot/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".copilot/mcp-config.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "copilot/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".copilot/config.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "copilot/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".config/github-copilot/hosts.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "copilot/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".config/github-copilot/apps.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "copilot/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".github/copilot-instructions.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "copilot/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".github/agents/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codex/config.toml",
+      "scope": "user",
+      "format": "toml",
+      "size": "config"
+    },
+    {
+      "kind": "codex/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".codex/config.toml",
+      "scope": "project",
+      "format": "toml",
+      "size": "config"
+    },
+    {
+      "kind": "codex/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codex/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codex/AGENTS.override.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "AGENTS.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "AGENTS.override.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codex/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "codex/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codex/auth.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "gemini/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".gemini/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "gemini/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".gemini/settings.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "gemini/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".gemini/GEMINI.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "gemini/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "GEMINI.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "gemini/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".gemini/oauth_creds.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "gemini/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".gemini/gemini-credentials.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "gemini/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".gemini/.env",
+      "scope": "user",
+      "format": "env",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "gemini/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".gemini/.env",
+      "scope": "project",
+      "format": "env",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "openclaw/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".openclaw/openclaw.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "openclaw/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".openclaw/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "openclaw/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "services/systemd",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/systemd/system/*.service",
+      "scope": "system",
+      "format": "systemd",
+      "size": "config"
+    },
+    {
+      "kind": "services/systemd",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/systemd/user/*.service",
+      "scope": "user",
+      "format": "systemd",
+      "size": "config"
+    },
+    {
+      "kind": "services/launchd",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/LaunchAgents/*.plist",
+      "scope": "user",
+      "format": "plist",
+      "size": "config"
+    },
+    {
+      "kind": "services/launchd",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/LaunchDaemons/*.plist",
+      "scope": "system",
+      "format": "plist",
+      "size": "config"
+    },
+    {
+      "kind": "services/compose",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "docker-compose*.yml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "services/compose",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "docker-compose*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "services/compose",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "compose*.yml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "services/compose",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "compose*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    }
+  ]
+}

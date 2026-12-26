@@ -260,28 +260,27 @@ func TestTwinsAgree(t *testing.T) {
 	} else {
 		t.Log("pwsh is not installed: the PowerShell twin is not checked here")
 	}
+	// One limit for every shell: the three shells run side by side and share
+	// the machine, so no shell waits for the slowest case of the one before.
+	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	for _, tw := range tws {
 		t.Run(tw.name, func(t *testing.T) {
+			t.Parallel()
 			dir := t.TempDir()
-			work := make(chan twinCase)
 			var mu sync.Mutex
 			var errs []error
 			var wg sync.WaitGroup
-			for range runtime.NumCPU() {
+			for _, c := range cases {
+				sem <- struct{}{}
 				wg.Go(func() {
-					for c := range work {
-						if err := compare(e, k, tw, keyPath, dir, c); err != nil {
-							mu.Lock()
-							errs = append(errs, err)
-							mu.Unlock()
-						}
+					defer func() { <-sem }()
+					if err := compare(e, k, tw, keyPath, dir, c); err != nil {
+						mu.Lock()
+						errs = append(errs, err)
+						mu.Unlock()
 					}
 				})
 			}
-			for _, c := range cases {
-				work <- c
-			}
-			close(work)
 			wg.Wait()
 			for i, err := range errs {
 				if i == 5 {

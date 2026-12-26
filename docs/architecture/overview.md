@@ -65,6 +65,7 @@ internal/walk              bounded lstat walker; open without following links
 internal/bundle            bundle write, read (bounded tar), verify
 internal/tenant            tenant layout, keys, os.Root confinement, the collection kit
 internal/store             snapshots on disk, append-only
+internal/ingest            one stored bundle -> the records and notes a census takes
 internal/collect           registry of collectors, shared helpers
 internal/collect/claudecode, claudedesktop, cursor, vscode, codex, gemini, openclaw,
                  services, instructions
@@ -84,7 +85,8 @@ Rules (enforced by `internal/archtest`, see [decisions.md](decisions.md)):
 
 1. **No network, no process execution** in any package built into the binary.
 2. **Only the edge touches files**: `cmd/muster`, `walk`, `bundle`, `tenant`,
-   `store`. Everything else works on values, so every analysis can be tested
+   `store`. `ingest` sits with them to join a read bundle to the collectors and
+   the census; it opens nothing. Everything else works on values, so every analysis can be tested
    with synthetic input.
 3. **One way down**: `cmd` → edge → core → base. A base package (`model`,
    `safeout`, `catalog`, `clock`) imports no other `internal/` package except

@@ -1,5 +1,6 @@
-// Command gen writes the redaction data from the catalogue into the
-// collection scripts. Run it with go generate ./scripts.
+// Command gen writes the redaction data and the allowlist from the
+// catalogue into the collection scripts, and copies the scripts to where the
+// binary embeds them for the kit. Run it with go generate ./scripts.
 package main
 
 import (
@@ -24,27 +25,97 @@ const (
 	windowsScript = "collect-windows.ps1"
 )
 
-// splice replaces the generated part of a script with fresh data.
-func splice(name, script string, r *catalog.Redaction) (string, error) {
-	var data string
+// The allowlist part sits between these.
+const (
+	allowBegin = "# BEGIN GENERATED: allowlist (go generate ./scripts)"
+	allowEnd   = "# END GENERATED: allowlist"
+)
+
+// kitDir holds the copies of the scripts the binary embeds for the kit,
+// relative to the scripts directory.
+const kitDir = "../cmd/muster/kit"
+
+// splice replaces the generated parts of a script with fresh data.
+func splice(name, script string, r *catalog.Redaction, a *catalog.Allowlist) (string, error) {
+	var data, allowData string
 	var err error
 	switch name {
 	case unixScript:
 		data, err = shellData(r)
+		if err == nil {
+			allowData, err = shellAllow(a)
+		}
 	case windowsScript:
 		data, err = powershellData(r)
+		if err == nil {
+			allowData, err = powershellAllow(a)
+		}
 	default:
 		return "", fmt.Errorf("unknown script %s", name)
 	}
 	if err != nil {
 		return "", err
 	}
-	i := strings.Index(script, beginMarker+"\n")
-	j := strings.Index(script, endMarker+"\n")
-	if i < 0 || j < i || strings.Count(script, beginMarker) != 1 || strings.Count(script, endMarker) != 1 {
+	script, err = section(name, script, beginMarker, endMarker, data)
+	if err != nil {
+		return "", err
+	}
+	return section(name, script, allowBegin, allowEnd, allowData)
+}
+
+func section(name, script, begin, end, data string) (string, error) {
+	i := strings.Index(script, begin+"\n")
+	j := strings.Index(script, end+"\n")
+	if i < 0 || j < i || strings.Count(script, begin) != 1 || strings.Count(script, end) != 1 {
 		return "", fmt.Errorf("%s: generated markers missing or repeated", name)
 	}
-	return script[:i+len(beginMarker)+1] + data + script[j:], nil
+	return script[:i+len(begin)+1] + data + script[j:], nil
+}
+
+// allowFields are the columns the scripts read, in order.
+func allowFields(e catalog.AllowEntry) []string {
+	cred := "content"
+	if e.Credential {
+		cred = "metadata"
+	}
+	return []string{strings.Join(e.OS, ","), e.Root, e.Path, e.Kind, e.Scope, e.Format, e.Size, cred}
+}
+
+func checkAllow(a *catalog.Allowlist) error {
+	for _, e := range a.Entries {
+		for _, f := range allowFields(e) {
+			if strings.ContainsAny(f, "\t\n\r'\"$`\\") {
+				return fmt.Errorf("allowlist %s: %q cannot sit in a script", e.Path, f)
+			}
+		}
+	}
+	return nil
+}
+
+func shellAllow(a *catalog.Allowlist) (string, error) {
+	if err := checkAllow(a); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# Columns: OS list, root, path, kind, scope, format, size, read.\nmu_allow() {\n\tcat <<'MUSTER_ALLOW'\n")
+	for _, e := range a.Entries {
+		b.WriteString(strings.Join(allowFields(e), "\t") + "\n")
+	}
+	b.WriteString("MUSTER_ALLOW\n}\n")
+	return b.String(), nil
+}
+
+func powershellAllow(a *catalog.Allowlist) (string, error) {
+	if err := checkAllow(a); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# Columns: OS list, root, path, kind, scope, format, size, read.\n$MuAllow = @(\n")
+	for _, e := range a.Entries {
+		b.WriteString("    ,@(" + strings.TrimPrefix(psList(allowFields(e)), "@(") + "\n")
+	}
+	b.WriteString(")\n")
+	return b.String(), nil
 }
 
 // checkData refuses data the scripts could not carry safely.
@@ -180,17 +251,27 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	a, err := catalog.AllowlistRules()
+	if err != nil {
+		return err
+	}
 	for _, name := range []string{unixScript, windowsScript} {
 		b, err := os.ReadFile(filepath.Clean(name))
 		if err != nil {
 			return err
 		}
-		out, err := splice(name, string(b), r)
+		out, err := splice(name, string(b), r, a)
 		if err != nil {
 			return err
 		}
 		if out != string(b) {
 			if err := os.WriteFile(name, []byte(out), 0o644); err != nil {
+				return err
+			}
+		}
+		kit := filepath.Join(kitDir, name)
+		if old, err := os.ReadFile(kit); err != nil || string(old) != out {
+			if err := os.WriteFile(kit, []byte(out), 0o644); err != nil {
 				return err
 			}
 		}

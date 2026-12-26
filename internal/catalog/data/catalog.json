@@ -121,17 +121,40 @@
     {"pattern": "gemini", "tool": "gemini"},
     {"pattern": "aider", "tool": "aider"},
     {"pattern": "goose", "tool": "goose"},
-    {"pattern": "opencode", "tool": "opencode"}
+    {"pattern": "opencode", "tool": "opencode"},
+    {"pattern": "@anthropic-ai/claude-code", "tool": "claude-code"},
+    {"pattern": "@openai/codex", "tool": "codex"},
+    {"pattern": "@google/gemini-cli", "tool": "gemini"},
+    {"pattern": "aider-chat", "tool": "aider"},
+    {"pattern": "opencode-ai", "tool": "opencode"}
+  ],
+  "agent_images": [
+    {"image": "ghcr.io/openclaw/openclaw", "tool": "openclaw", "kind": "local-assistant"},
+    {"image": "docker.all-hands.dev/all-hands-ai/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "docker.openhands.dev/openhands/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "ghcr.io/all-hands-ai/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "paulgauthier/aider", "tool": "aider", "kind": "local-assistant"},
+    {"image": "paulgauthier/aider-full", "tool": "aider", "kind": "local-assistant"},
+    {"image": "ghcr.io/block/goose", "tool": "goose", "kind": "local-assistant"},
+    {"image": "ghcr.io/anomalyco/opencode", "tool": "opencode", "kind": "local-assistant"},
+    {"image": "ghcr.io/sst/opencode", "tool": "opencode", "kind": "local-assistant"},
+    {"image": "flowiseai/flowise", "tool": "flowise", "kind": "framework-app"},
+    {"image": "langgenius/dify-api", "tool": "dify", "kind": "framework-app"}
   ],
   "frameworks": [
-    {"name": "langchain", "pypi": ["langchain", "langgraph"], "npm": ["langchain", "@langchain/langgraph"], "imports": ["langchain", "langgraph"]},
+    {"name": "langchain", "pypi": ["langchain", "langchain-core", "langchain-community", "langgraph"], "npm": ["langchain", "@langchain/core", "@langchain/langgraph"], "imports": ["langchain", "langchain_core", "langchain_community", "langgraph", "github.com/tmc/langchaingo"]},
     {"name": "crewai", "pypi": ["crewai"], "imports": ["crewai"]},
     {"name": "autogen", "pypi": ["autogen-agentchat", "pyautogen"], "imports": ["autogen_agentchat", "autogen"]},
     {"name": "openai-agents", "pypi": ["openai-agents"], "npm": ["@openai/agents"], "imports": ["agents"]},
     {"name": "claude-agent-sdk", "pypi": ["claude-agent-sdk"], "npm": ["@anthropic-ai/claude-agent-sdk"], "imports": ["claude_agent_sdk"]},
     {"name": "llamaindex", "pypi": ["llama-index"], "npm": ["llamaindex"], "imports": ["llama_index"]},
     {"name": "pydantic-ai", "pypi": ["pydantic-ai"], "imports": ["pydantic_ai"]},
-    {"name": "mastra", "npm": ["@mastra/core"]}
+    {"name": "mastra", "npm": ["@mastra/core"]},
+    {"name": "google-adk", "pypi": ["google-adk"], "npm": ["@google/adk"], "imports": ["google.adk", "google.golang.org/adk"]},
+    {"name": "smolagents", "pypi": ["smolagents"], "imports": ["smolagents"]},
+    {"name": "strands-agents", "pypi": ["strands-agents"], "imports": ["strands"]},
+    {"name": "semantic-kernel", "pypi": ["semantic-kernel"], "imports": ["semantic_kernel"]},
+    {"name": "agno", "pypi": ["agno"], "imports": ["agno"]}
   ],
   "skill_sources_allowed": ["github.com/anthropics/skills"],
   "typo_targets": [

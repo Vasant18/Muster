@@ -7,7 +7,7 @@ written into a bundle**, in two passes (why: [decisions.md](decisions.md)).
 | Pass | Where | What |
 |---|---|---|
 | textual | binary and both scripts (the **twins**), identical output | token shapes anywhere; `key: value` forms; private-key blocks; URL credentials; secret query parameters |
-| structural | binary at collection; analyst side at ingest of a script bundle | parse the redacted text; any string under a secret-like key or matching a token shape that survived is replaced too |
+| structural | binary at collection; analyst side at ingest of a script bundle | parse the redacted text; any string under a secret-like key or matching a token shape that survived is replaced too, map keys included |
 
 Credential files (`auth.json`, `.credentials.json`, `oauth_creds.json`,
 `hosts.json`, `*.env` outside projects) are **never copied**: only metadata

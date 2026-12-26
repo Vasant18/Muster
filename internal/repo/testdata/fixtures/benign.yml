@@ -1,0 +1,15 @@
+name: Agent on push
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+      - uses: anthropics/claude-code-action@89abcdef0123456789abcdef0123456789abcdef
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: "Summarise the change"

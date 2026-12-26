@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "corp-search": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@corp-example/search-mcp@1.4.2"
+      ]
+    }
+  }
+}

@@ -6,6 +6,37 @@ previous one for diffs) and write files. They import no `os`, `net` or
 Every string from evidence is a `model.Text` and reaches output only through
 `safeout`.
 
+## Inputs
+
+The renderers take their own small value types, so they do not import
+`census`. `census` must give the command values of these shapes
+(`report.Snapshot` and `report.Diff`), and the command passes them in:
+
+| Type | Carries |
+|---|---|
+| `report.Snapshot` | tenant slug, display name, time taken, Muster and catalogue versions, collector versions, the bundles read, coverage counts, every record except findings, the findings, the scores (`analysis.Score`), and the registry comparison or nil |
+| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, and both coverages |
+
+The renderers read one tenant. Anything that does not belong to the
+snapshot's tenant is left out of every output and counted, and the report,
+diff and plan say so in a line; `census.json` is not written and returns an
+error instead. What counts as foreign:
+
+- a record, finding or score whose tenant differs, and a score part that cites
+  a finding the tenant does not have;
+- a bundle whose manifest names another tenant, and a registry export that
+  names another tenant (the report then says the registry was not compared);
+- a stale host that is not one of the tenant's host records;
+- in a diff: added and removed records, changed records (`Change.Tenant`), new
+  and closed findings with another tenant; a diff that names no tenant, or
+  another one, is left out whole.
+
+The counts of stale hosts inside a diff's two coverages are not checked: they
+are only counted, never shown by ID. `census` sets every `Tenant` field from
+the record's own tenant, so a missing one counts as foreign and shows at once.
+`TestReportHasOneTenant`, `TestDiffHasOneTenant` and
+`TestSnapshotFieldsHaveOneTenant` check this in a two-tenant world.
+
 ## Files
 
 | File | For | Built from |

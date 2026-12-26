@@ -256,6 +256,31 @@
         }
       }
     },
+    "agent_images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "image",
+          "tool",
+          "kind"
+        ],
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "local-assistant",
+              "framework-app"
+            ]
+          }
+        }
+      }
+    },
     "frameworks": {
       "type": "array",
       "items": {

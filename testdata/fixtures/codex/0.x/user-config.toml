@@ -1,0 +1,76 @@
+model = "example-model"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+profile = "fast"
+cli_auth_credentials_store = "file"
+notify = ["/Users/fixture/bin/notify.sh", "--quiet"]
+experimental_resume = "on"
+future_knob = 3
+
+[sandbox_workspace_write]
+network_access = false
+
+[tools]
+web_search = true
+
+[mcp_servers.docs]
+command = "npx"
+args = ["-y", "@example/docs-mcp@1.4.2"]
+env = { DOCS_TOKEN = "MUSTER-REDACTED-l32-a1a1a1a1a1a1" }
+
+[mcp_servers.fetch]
+command = "uvx"
+args = ["mcp-server-fetch"]
+enabled = false
+
+[mcp_servers.tickets]
+url = "https://tickets.example.com/mcp"
+bearer_token_env_var = "TICKETS_TOKEN"
+default_tools_approval_mode = "approve"
+enabled_tools = ["list_tickets", "get_ticket"]
+disabled_tools = ["delete_ticket"]
+
+[mcp_servers.wiki]
+url = "https://wiki.example.com/mcp"
+
+[mcp_servers.wiki.http_headers]
+X-Api-Key = "MUSTER-REDACTED-l32-b2b2b2b2b2b2"
+
+[mcp_servers.team]
+url = "https://team.example.com/mcp"
+
+[mcp_servers.team.env_http_headers]
+X-Team = "TEAM_TOKEN"
+
+[plugins."calendar@example-market".mcp_servers.calendar]
+command = "node"
+args = ["/Users/fixture/.codex/plugins/calendar/server.js"]
+
+[model_providers.corp]
+name = "corp"
+base_url = "https://llm.example.com/v1"
+env_key = "CORP_API_KEY"
+
+[model_providers.corp.http_headers]
+X-Org = "MUSTER-REDACTED-l16-c3c3c3c3c3c3"
+
+[profiles.fast]
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+
+[profiles.careful]
+approval_policy = "untrusted"
+sandbox_mode = "read-only"
+
+[projects."/Users/fixture/src/shop"]
+trust_level = "trusted"
+
+[projects."/Users/fixture/src/scratch"]
+trust_level = "untrusted"
+
+[[hooks.PostToolUse]]
+matcher = "shell"
+hooks = [{ type = "command", command = "/Users/fixture/bin/log-tool.sh" }]
+
+[hooks.state]
+"x:post_tool_use:0:0" = { trusted_hash = "sha256:0000" }

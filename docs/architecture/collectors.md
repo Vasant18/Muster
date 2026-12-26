@@ -98,6 +98,66 @@ projects (one with an enabled `.mcp.json` server, one disabled, one with no
 decision); a hook of each type; a plugin directory; skills with and without
 scripts; both env literals and references.
 
+### Claude Code: as built
+
+**Server filters.** `deniedMcpServers` merges from every settings file that
+applies to the context (managed, the user's, the project's or local file for
+that project). `allowedMcpServers` merges the same way, unless a managed file
+sets `allowManagedMcpServersOnly`: then only managed lists count. A list that
+is present and empty allows nothing. An item is readable only when it is a map
+naming a server by a non-empty `serverName`, a non-empty `serverUrl`, or a
+non-empty `serverCommand` list of scalars, and no one of those keys holds
+anything else. If any list that applies cannot be read in full (not a list, an
+unreadable item, a settings file that does not parse) no allow list filters,
+the servers stay active, the context is not marked `mcp_state=known`, and the
+file reports the item (MS-901, `unexpected-shape`).
+
+**Subagents.** A `.claude/agents/*.md` definition adds, for the agent: its
+`permissionMode` under `subagent_permission_mode` when it can write or run
+code (no `tools` list, a tool the catalogue says writes or runs code, an
+unknown tool, or a `tools` value that yields no name at all) and under
+`subagent_permission_mode_readonly` when its tools are all read-only; its
+tools as a `subagent_tools` line; the `hooks` and `mcpServers` in its front
+matter (inline servers are active while it runs; a list of names refers to
+servers defined elsewhere). Analysis treats a subagent mode as an extra
+candidate that can only loosen (see [analysis.md](analysis.md)). A value that
+is not a documented mode is noted (MS-901, `unknown-value`).
+
+**Plugins.** `mcpServers` and `hooks` in `plugin.json` may be inline, a path, or
+a list of both. A path is matched against the files of the bundle (nothing is
+opened): it must stay inside the plugin's directory, be relative, and name a
+file of the same user and scope. A reference that escapes is named, not
+resolved (MS-902, `reference-outside-plugin`); one that was not collected is
+named (MS-902, `referenced-file-not-read`). A plugin always carries a limits
+note: it also loads files from its own directory (such as `.mcp.json`) that the
+bundle does not hold.
+
+**Also read.** The `statusLine` command is a hook that runs shell;
+`awsAuthRefresh` is a credential helper like `awsCredentialExport`;
+`permissions.additionalDirectories` is kept as a mode (evidence). A hook
+handler written beside a `hooks` value that is null or of the wrong kind is
+still read.
+
+**Projects.** The project of a project or local file is the root the bundle
+gave; else the directory that holds the nearest `.claude` directory above the
+file; else the file's own directory (`.mcp.json`, `CLAUDE.md`). Every file kind
+uses the same derivation (`collect.ProjectRoot`), so a state file's project
+entry, its `.mcp.json` and its settings meet in one context.
+
+**What is never silent.** A value of the wrong kind in a key the collector
+reads is reported at its place (MS-901, `unexpected-shape`, with a JSON
+Pointer) and never dropped without a note. Every cap reports itself (MS-900):
+readings of one server entry (8), servers per file (2,000, with how many were
+not read), OS users per system file (500), the instruction file read limit
+(MS-902, `truncated`). Entries of a servers map that are not maps are counted
+in one note and do not use up the server cap.
+
+**Secrets as keys.** A secret written as a map key is a `config-literal`
+credential at that key, and the key is left out of any mode text.
+
+**Not modelled.** `sandbox`, `autoMode` and `skillOverrides` are known keys the
+collector does not read; a plugin's own commands and agents are not collected.
+
 ## Claude Desktop
 
 | Kind | Path | Notes |
@@ -143,25 +203,49 @@ the same scope, the record is `ambiguous`.
 | Kind | Path | Scope |
 |---|---|---|
 | `codex/config` | `~/.codex/config.toml` **[v]**; `<project>/.codex/config.toml` (used by Codex only for trusted projects) **[d]** | user, project |
-| `codex/instructions` | `~/.codex/AGENTS.md`, `<project>/AGENTS.md`, `AGENTS.override.md` | |
-| `codex/skill` | `~/.codex/skills/*/SKILL.md` **[v]** | |
-| credential (metadata only) | `~/.codex/auth.json` **[t]** | |
+| `codex/credentials` (metadata only) | `~/.codex/auth.json` **[t]** | |
+
+Not read yet: `~/.codex/AGENTS.md`, `<project>/AGENTS.md`,
+`AGENTS.override.md`, `~/.codex/skills/*/SKILL.md` **[v]** and
+`~/.codex/hooks.json`.
 
 Fields: `approval_policy` (`untrusted`, `on-request`, `on-failure`, `never`),
 `sandbox_mode` (`read-only`, `workspace-write`, `danger-full-access`),
-`[sandbox_workspace_write] network_access`, `[mcp_servers.<name>]`
-(`command,args,env,url,enabled,enabled_tools,disabled_tools,
-default_tools_approval_mode`), `[projects."<path>"] trust_level`,
-`cli_auth_credentials_store` **[d]**. Profiles (`[profiles.<name>]`) are
-contexts with their own modes; the worst profile is used for the agent verdict,
-and the default profile is shown first.
+`[sandbox_workspace_write] network_access`, `web_search` (also under `tools`
+and `features`), `[mcp_servers.<name>]` (`command,args,env,url,http_headers,
+env_http_headers,bearer_token_env_var,enabled,enabled_tools,disabled_tools,
+default_tools_approval_mode,tools.<tool>.approval_mode`),
+`[plugins.<name>.mcp_servers]`, `[model_providers.<name>]` (credentials only),
+`[projects."<path>"] trust_level`, `[[hooks.<Event>]]`, `notify` **[d]**.
+
+**Contexts.** The user context is the config with the default profile applied.
+Each profile is a `profile:<name>` context over the top-level settings (it does
+not inherit the default profile); the default profile is shown first and the
+worst one gives the agent verdict. Each project the user config lists is a
+context with its `trust_level`; a profile declared in a project file is
+`<project>#profile:<name>`. A profile's values win over a project file's.
+
+**Trust.** The nearest `[projects]` entry, the project itself or a parent,
+decides. A project file of an untrusted or unlisted project is not applied,
+and a note counts the servers left out; its secrets are still reported. When
+trust cannot be read, the file is applied.
+
+A value that cannot be read takes the riskier reading, with a note: network
+and web search on, tools approved, a server left enabled, sandbox `unknown`. A
+server with any tool in `approval_mode = "approve"` counts as trusted.
 
 Sandbox mapping for the trifecta: `read-only` → `sandbox=read-only`;
 `workspace-write` with `network_access` absent or false →
 `workspace-write-no-network`; with network → `workspace-write`;
-`danger-full-access` → `none`.
+`danger-full-access` → `none`; anything else → `unknown`.
+
+**Not modelled.** Codex may take a git worktree's trust from its main
+checkout, and a project file that only switches off a user server does not
+change the user's server.
 
 ## Gemini CLI
+
+Deferred to v0.2.
 
 | Kind | Path |
 |---|---|
@@ -176,6 +260,8 @@ autonomy are **to confirm** from fixtures; until then autonomy is `ask` with a
 note. The successor product's state database is not read (limits).
 
 ## OpenClaw
+
+Deferred to v0.2.
 
 | Kind | Path |
 |---|---|
@@ -194,13 +280,31 @@ auth, `MS-091` for literal keys.
 
 | Kind | Path | Read as |
 |---|---|---|
-| `services/systemd` | `/etc/systemd/system/*.service`, `~/.config/systemd/user/*.service` | text; `ExecStart=` matched against the agent CLI catalogue |
-| `services/launchd` | `~/Library/LaunchAgents/*.plist`, `/Library/LaunchDaemons/*.plist` (XML plists only; binary plists listed, not parsed) | `ProgramArguments` |
-| `services/compose` | `docker-compose*.yml`, `compose*.yml` in collected projects | `image:` matched against agent images; `environment:` secret names |
+| `services/systemd` | `/etc/systemd/system/*.service`, `~/.config/systemd/user/*.service` | text; every `Exec*=` line, `Environment=`, `User=` |
+| `services/launchd` | `~/Library/LaunchAgents/*.plist`, `/Library/LaunchDaemons/*.plist` (XML plists only; binary plists listed, not parsed) | `Program`, `ProgramArguments`, `EnvironmentVariables`, `UserName` |
+| `services/compose` | `docker-compose*.yml`, `compose*.yml` in collected projects | `image`, `entrypoint`, `command`, `environment` |
 
-A match produces `Agent(kind=local-assistant or framework-app,
-confidence=declared)` with `seen_running=false` (a unit file is not a
-process).
+Each agent a file runs produces `Agent(kind=local-assistant or
+framework-app, confidence=declared)` with `seen_running=false` (a unit file
+is not a process): one per tool in a unit or plist, one per tool in a compose
+service. A file that runs no known agent produces only its `Source`.
+
+A command is matched by the program's name against the catalogue's agent
+CLIs, also through shells (`sh -c`), wrappers (`env`, `sudo`, `flock`),
+package runners (`npx`, `uvx`, `pipx`), installed `node_modules` scripts and
+container runners. An image is matched against `agent_images` by its full
+name without tag or digest. A program or image held in a variable is noted as
+unknown. A CLI name given to a container that runs some other image is not
+matched.
+
+Permission switches on the command line (`--dangerously-skip-permissions`,
+`--permission-mode`, `--yolo`, Codex's sandbox and approval switches) become
+modes; the riskier value wins when a file gives several. Secrets are recorded
+by name, place and fingerprint only, and only those of the service that runs
+the agent. Environment files, `env_file`, `extends` and `include` are not
+followed, and each is noted. Agents, variables, secrets, commands, long
+command lines and nested shells are capped, and a note gives the number not
+read.
 
 ## Instruction files
 
@@ -265,8 +369,8 @@ show a setting the tool ignores, never miss one the tool uses.
 | cursor | user and project `mcp.json`, `envFile`, rules |
 | vscode / copilot | legacy `mcp.json` with `inputs`, new `mcp-config.json`, both present at once |
 | codex | config with profiles, sandbox settings, MCP tables, trusted projects |
-| gemini | settings with `trust`, `includeTools`, `httpUrl` |
-| openclaw | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
+| gemini (v0.2) | settings with `trust`, `includeTools`, `httpUrl` |
+| openclaw (v0.2) | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
 | services | a systemd unit and a plist that run an agent; a compose file with an agent image |
 | repo | the workflows in [testing.md](testing.md); Python and TypeScript projects for each framework in the research table |
 

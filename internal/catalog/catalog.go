@@ -105,6 +105,14 @@ type AgentCLI struct {
 	Tool    string `json:"tool,omitempty"`
 }
 
+// AgentImage is a container image that runs an agent, written without a tag
+// and, for Docker Hub, without the registry.
+type AgentImage struct {
+	Image string          `json:"image"`
+	Tool  string          `json:"tool"`
+	Kind  model.AgentKind `json:"kind"`
+}
+
 // Framework is an agent framework found through dependencies or imports.
 type Framework struct {
 	Name    string   `json:"name"`
@@ -145,6 +153,7 @@ type Catalog struct {
 	AIDomains           []AIDomain    `json:"ai_domains,omitempty"`
 	AgentActions        []AgentAction `json:"agent_actions,omitempty"`
 	AgentCLIs           []AgentCLI    `json:"agent_clis,omitempty"`
+	AgentImages         []AgentImage  `json:"agent_images,omitempty"`
 	Frameworks          []Framework   `json:"frameworks,omitempty"`
 	SkillSourcesAllowed []string      `json:"skill_sources_allowed,omitempty"`
 	TypoTargets         []string      `json:"typo_targets,omitempty"`
@@ -325,6 +334,16 @@ func (c *Catalog) check() error {
 	for _, d := range c.AIDomains {
 		if d.Domain == "" || d.Domain != strings.ToLower(d.Domain) || strings.HasPrefix(d.Domain, ".") {
 			return invalid("AI domain %q", d.Domain)
+		}
+	}
+	images := map[string]bool{}
+	for _, i := range c.AgentImages {
+		if i.Image == "" || i.Image != imageName(i.Image) || images[i.Image] {
+			return invalid("agent image %q has a tag, a default registry or capitals, or is repeated", i.Image)
+		}
+		images[i.Image] = true
+		if i.Tool == "" || (i.Kind != model.LocalAssistant && i.Kind != model.FrameworkApp) {
+			return invalid("agent image %s: tool or kind", i.Image)
 		}
 	}
 	return nil

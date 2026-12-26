@@ -10,7 +10,8 @@ import (
 
 // StringValue is one string a parser found in a file: the nearest key above
 // it (empty for an array item or a top-level string), the decoded value, and
-// the value exactly as written in the file, quotes and escapes included.
+// the value exactly as written in the file, quotes and escapes included. A key
+// whose value is not a string is passed with an empty Value.
 type StringValue struct {
 	Key   string
 	Value string
@@ -34,25 +35,29 @@ type StructuralResult struct {
 // inside an escaped string; and the same wrapped in base64. Each such value is replaced where it is
 // written, by its raw form first and its decoded form if the raw form is
 // absent; the placeholder carries the decoded value's fingerprint, so it
-// links with the textual pass. Values are handled longest first.
+// links with the textual pass. A key that holds a secret is replaced the same
+// way. Values are handled longest first.
 func (e *Engine) Structural(text []byte, values []StringValue, k Key) StructuralResult {
 	r := StructuralResult{Text: bytes.Clone(text)}
 	type hit struct{ raw, value string }
 	var hits []hit
 	seen := map[string]bool{}
-	for _, v := range values {
-		if !e.secretValue(v, k) {
-			continue
-		}
-		raw := v.Raw
+	add := func(raw, value string) {
 		if raw == "" || !bytes.Contains(r.Text, []byte(raw)) {
-			raw = v.Value
+			raw = value
 		}
-		if seen[raw] {
-			continue
+		if !seen[raw] {
+			seen[raw] = true
+			hits = append(hits, hit{raw, value})
 		}
-		seen[raw] = true
-		hits = append(hits, hit{raw, v.Value})
+	}
+	for _, v := range values {
+		if v.Key != "" && !strings.HasPrefix(v.Key, PlaceholderPrefix) && e.carriesSecret(v.Key, k) {
+			add("", v.Key)
+		}
+		if e.secretValue(v, k) {
+			add(v.Raw, v.Value)
+		}
 	}
 	slices.SortStableFunc(hits, func(a, b hit) int { return len(b.raw) - len(a.raw) })
 	for _, h := range hits {
@@ -77,14 +82,17 @@ func (e *Engine) secretValue(v StringValue, k Key) bool {
 	if v.Key != "" && e.IsSecretKey(v.Key) && !e.KeepValue(v.Value) {
 		return true
 	}
-	if e.holdsSecret([]byte(v.Value), k) {
+	return e.carriesSecret(v.Value, k)
+}
+
+// carriesSecret reports a secret in a string, plain or wrapped in base64 as
+// Docker's "auth" is.
+func (e *Engine) carriesSecret(s string, k Key) bool {
+	if e.holdsSecret([]byte(s), k) {
 		return true
 	}
-	// A base64 value may wrap a secret, as Docker's "auth" does.
-	if dec, ok := decodeBase64(v.Value); ok && e.holdsSecret(dec, k) {
-		return true
-	}
-	return false
+	dec, ok := decodeBase64(s)
+	return ok && e.holdsSecret(dec, k)
 }
 
 // holdsSecret runs the textual pass over a decoded value, which catches a

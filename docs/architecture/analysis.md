@@ -21,7 +21,11 @@ a key without a scope is user scope. The names are constants in
 |---|---|
 | `permission_mode` | Claude Code `defaultMode`; Gemini `default`, `auto_edit`, `yolo` |
 | `approval_policy`, `sandbox_mode`, `network_access`, `web_search` | Codex |
+| `trust_level` | Codex `[projects."<path>"]`, per context; evidence only |
 | `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | Claude Code, as written |
+| `subagent_permission_mode`, `subagent_permission_mode_readonly` | Claude Code subagent definitions: the `permissionMode` of one that can write or run code (its `tools` list is absent or names such a tool), or of one limited to read-only tools. Keyed per scope and context like the others. They are extra candidates that can only loosen, never overridden by scope precedence |
+| `subagent_tools` | one `name: tools` line per subagent definition; evidence only |
+| `additionalDirectories` | Claude Code `permissions.additionalDirectories`, one path per line; evidence only |
 | `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
 | `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
 | `ci_triggers`, `ci_secrets`, `ci_uses` | one item per line |
@@ -30,7 +34,7 @@ a key without a scope is user scope. The names are constants in
 | `ci_input.<name>` | an agent action's input, for its catalogued guard inputs |
 
 Parsers apply the managed allow and deny lists for servers when they fill
-`active_servers`. `MS-062` and `MS-900` to `MS-903` come from `Note`s; a
+`active_servers`. `MS-062` and `MS-900` to `MS-904` come from `Note`s; a
 `Source` whose parse state is refused, not parsed, too large or binary and has
 no note raises `MS-900` itself. Two records with the same ID are merged:
 every candidate value counts and a setting keeps its looser value.
@@ -248,10 +252,10 @@ positive and negative fixtures named in the table are in
 | MS-022 | remote server with `auth = none` (no header, no OAuth block, no helper) and host not loopback | high | the URL | `localhost`, OAuth block present |
 | MS-023 | remote server with scheme `http` and host not loopback, or host is an IP literal | high | the URL | `http://127.0.0.1:…` |
 | MS-024 | server `trust = true` (Gemini) or equivalent auto-approve-all-tools setting | medium | the key | — |
-| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap; Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
+| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
-| MS-033 | a project or local scope file sets a permissive mode, `enableAllProjectMcpServers = true`, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
+| MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
 | MS-041 | agent with confidence `declared` or `observed` and registry status `unknown` (only after a registry comparison) | medium | the agent's first evidence | registry not loaded: rule does not run, report says "not compared" |
 | MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
 | MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |
@@ -273,6 +277,7 @@ positive and negative fixtures named in the table are in
 | MS-901 | a file's format version is newer than the collector knows, or it has top-level keys the collector does not know | low | the keys (names only) | known keys only |
 | MS-902 | evidence quality: a file skipped (too large, not UTF-8, link, unreadable) or a collection limit reached | low; medium when the skipped file is a config the allowlist names | the manifest entry | — |
 | MS-903 | the ingest structural pass found an unredacted secret in a script bundle (now redacted in the store) | critical | file and line (no value) | binary bundles (they were redacted at collection) |
+| MS-904 | two hosts gave the same record ID with different fields, and neither could prove the ID from its own fields (a shared server read differently on two hosts, or an ID two hosts both claim): the census keeps the riskier reading | high | the record's evidence | hosts that agree |
 
 Network and SaaS rules (`MS-040`, `MS-080`, `MS-081`, `MS-082`) keep the
 conditions in `DESIGN.md` and are specified with their importers in a later

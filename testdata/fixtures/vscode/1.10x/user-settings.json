@@ -1,0 +1,10 @@
+// VS Code user settings (JSONC): only the chat settings matter here
+{
+  "editor.fontSize": 14,
+  "chat.tools.global.autoApprove": true,
+  "chat.tools.terminal.autoApprove": { "git status": true, "rm": false, "/^npm (test|run lint)$/": { "approve": true, "matchCommandLine": true } },
+  "chat.tools.edits.autoApprove": { "**/*": true, "**/.vscode/*.json": false },
+  "chat.tools.urls.autoApprove": { "https://example.com/*": true },
+  "chat.mcp.access": "all",
+  "chat.mcp.autostart": "newAndOutdated",
+}

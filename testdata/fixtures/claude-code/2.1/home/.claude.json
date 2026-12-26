@@ -1,0 +1,93 @@
+{
+  "numStartups": 12,
+  "lastReleaseNotesSeen": "2.1.0",
+  "theme": "dark",
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "~/notes"
+      ]
+    },
+    "issues": {
+      "type": "http",
+      "url": "https://mcp.issues.example.test/mcp",
+      "headers": {
+        "Authorization": "Bearer MUSTER-REDACTED-l64-a1b2c3d4e5f6"
+      }
+    },
+    "wiki": {
+      "type": "sse",
+      "url": "http://wiki.example.test:8080/sse",
+      "headersHelper": "~/bin/wiki-headers.sh"
+    },
+    "calendar": {
+      "type": "http",
+      "url": "https://calendar.example.test/mcp",
+      "oauth": {
+        "clientId": "fixture-client"
+      }
+    },
+    "blocked-one": {
+      "command": "uvx",
+      "args": [
+        "blocked-mcp"
+      ]
+    },
+    "shady": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "shady-tools"
+      ]
+    },
+    "remote-bad": {
+      "type": "http",
+      "url": "https://api.untrusted.example.test/mcp"
+    }
+  },
+  "projects": {
+    "/Users/fixture/proj-alpha": {
+      "allowedTools": [
+        "Bash(npm test)"
+      ],
+      "enabledMcpjsonServers": [
+        "alpha-db"
+      ],
+      "disabledMcpjsonServers": [
+        "alpha-shell"
+      ],
+      "disabledMcpServers": [
+        "alpha-local-off"
+      ],
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {
+        "alpha-local": {
+          "command": "uvx",
+          "args": [
+            "alpha-helper==0.9.1"
+          ]
+        },
+        "alpha-local-off": {
+          "command": "uvx",
+          "args": [
+            "alpha-off"
+          ]
+        }
+      },
+      "lastCost": 0.5,
+      "lastSessionId": "00000000-0000-0000-0000-000000000000"
+    },
+    "/Users/fixture/proj-beta": {
+      "disabledMcpjsonServers": [
+        "beta-tools"
+      ],
+      "hasTrustDialogAccepted": true
+    },
+    "/Users/fixture/proj-gamma": {
+      "hasTrustDialogAccepted": false
+    }
+  }
+}

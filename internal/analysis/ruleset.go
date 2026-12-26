@@ -52,6 +52,7 @@ var Rules = []RuleInfo{
 	{"MS-901", "low", "A file's format is newer than the collector knows"},
 	{"MS-902", "low / medium", "A file was skipped"},
 	{"MS-903", "critical", "A secret was found in a script bundle and redacted"},
+	{"MS-904", "high", "Two hosts gave different fields for one record; the riskier reading is used"},
 }
 
 // RulesText is the text `muster rules` prints: each rule, its severity, its

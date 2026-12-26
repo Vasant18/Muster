@@ -1,0 +1,28 @@
+{
+  "name": "lint",
+  "version": "1.2.0",
+  "description": "Lint on save.",
+  "mcpServers": {
+    "lint-server": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server.js"
+      ]
+    }
+  },
+  "hooks": {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "matcher": "Edit",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "${CLAUDE_PLUGIN_ROOT}/lint.sh"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

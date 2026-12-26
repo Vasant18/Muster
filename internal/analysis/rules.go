@@ -394,6 +394,16 @@ func (w *world) modeRules() {
 				case "acceptEdits", "yolo", "auto_edit":
 					w.emit("MS-033", subj, model.High, "", k+" sets "+v.Raw()+" from a project file", modeEvidence(a, name), k)
 				}
+			case name == model.ModeSubagentPermission:
+				switch permissive(v.Raw()) {
+				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
+					w.emit("MS-033", subj, model.High, "", k+" lets a subagent that can write or run code use "+v.Raw()+", from a project file", modeEvidence(a, name), k)
+				}
+			case name == model.ModeSubagentPermissionReadOnly:
+				switch permissive(v.Raw()) {
+				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
+					w.emit("MS-033", subj, model.Info, "", k+" sets "+v.Raw()+" for a subagent limited to read-only tools, from a project file", modeEvidence(a, name), k)
+				}
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):
 				w.emit("MS-033", subj, model.High, "", k+" approves every project server from a project file", modeEvidence(a, name), k)
 			}
@@ -421,6 +431,9 @@ func (w *world) modeRules() {
 		case (ca.pmode == "bypass" || ca.pmode == "auto" || ca.pmode == "yolo") && loose:
 			pm, _, _ := permissionMode(ca.a, c)
 			why, key = "permission mode "+pm.val+" lets tools that write or run code act without asking", pm.key
+			if _, n, _ := parseModeKey(pm.key); n == model.ModeSubagentPermission {
+				why = "a subagent's permission mode " + pm.val + " lets tools that write or run code act without asking"
+			}
 		case ca.product == "codex":
 			rank, sb := codexSandboxRank(ca.a, c)
 			if rank == 3 {
@@ -602,7 +615,7 @@ func splitHostPort(s string) (string, string, error) {
 	return s, "", fmt.Errorf("no port")
 }
 
-// MS-062, MS-900 to MS-903 come from the collectors' and parsers' notes.
+// MS-062, MS-900 to MS-904 come from the collectors', parsers' and census' notes.
 func (w *world) noteRules() {
 	noted := map[model.ID]bool{}
 	srcBy := map[model.ID]*model.Source{}
@@ -611,6 +624,9 @@ func (w *world) noteRules() {
 	}
 	for _, n := range w.in.Notes {
 		subj := n.Source
+		if n.Rule == "MS-904" {
+			subj = n.Subject
+		}
 		if subj == "" {
 			subj = model.NewID(w.tenant, model.KindSource, "path", n.Path.Raw())
 		}
@@ -640,6 +656,8 @@ func (w *world) noteRules() {
 			w.emit("MS-902", subj, sev, "", "file skipped: "+msg, ev, key)
 		case "MS-903":
 			w.emit("MS-903", subj, model.Critical, "", "a secret was found in a script bundle and redacted", ev, key)
+		case "MS-904":
+			w.emit("MS-904", subj, model.High, "", "hosts disagree about this record; the riskier reading is used: "+msg, ev, key)
 		}
 	}
 	for _, s := range w.sources {

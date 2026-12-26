@@ -282,6 +282,26 @@ any of them, opens with `O_NOFOLLOW|O_NONBLOCK` (a FIFO then opens without
 blocking), and requires the open handle to be the same regular file as the
 final `lstat`. A link swapped in between the two is refused as "changed".
 
+## The collector contract
+
+**Chosen.** `internal/collect` holds the contract: `Input` (one file with its
+tree or bytes and the other files of the bundle as `Related`), `Result`
+(records and notes) and `Collector` (`Name`, `Version`, `Claims`, `Collect`).
+Collectors are pure and never fail on bad input; callers run them through
+`collect.Run`, which turns a panic into an MS-900 note (`internal`) and a
+refused Source so one bug cannot hide the other files. `collect.ProjectRoot`
+derives a project file's project; `collect.ShapeNote` reports a value of the
+wrong kind (MS-901, `unexpected-shape`). `internal/collect/mcpconf` reads MCP
+server entries for every tool that writes them: `Read` (a map of servers) and
+`ReadOne` (a single entry) always return the notes about what they capped or
+could not read, so a limit cannot be forgotten by a caller.
+
+**Rules every collector keeps.** A cap reports itself; a value of the wrong kind
+in a key that is read is reported, never dropped; anything a file wrote that
+goes into a record is a `model.Text` (plain string fields hold constants:
+`testkit/collecttest.Check` fails a test when one holds file text); an
+ambiguous or unreadable setting resolves to the riskier reading.
+
 ## What runs where
 
 **Chosen.** Muster never needs network access and opens no listening port.

@@ -134,3 +134,28 @@ func (c *Catalog) SkillSourceAllowed(source string) bool {
 	}
 	return false
 }
+
+// MatchImage finds the agent an image reference runs. The tag and digest are
+// ignored; another registry's image of the same name is not a match.
+func (c *Catalog) MatchImage(ref string) (AgentImage, bool) {
+	name := imageName(ref)
+	for _, i := range c.AgentImages {
+		if i.Image == name {
+			return i, true
+		}
+	}
+	return AgentImage{}, false
+}
+
+// imageName is a reference without tag, digest or Docker Hub's prefixes.
+func imageName(ref string) string {
+	ref = strings.ToLower(ref)
+	ref, _, _ = strings.Cut(ref, "@")
+	if i := strings.LastIndexByte(ref, ':'); i > strings.LastIndexByte(ref, '/') {
+		ref = ref[:i]
+	}
+	for _, p := range []string{"docker.io/", "index.docker.io/", "library/"} {
+		ref = strings.TrimPrefix(ref, p)
+	}
+	return ref
+}

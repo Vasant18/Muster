@@ -1,0 +1,6 @@
+{
+  "banner": "never",
+  "logged_in_users": [{ "host": "https://github.com", "login": "example-dev" }],
+  "github_token": "MUSTER-REDACTED-l64-9f8e7d6c5b4a",
+  "trusted_folders": ["/Users/fixture/shop"]
+}

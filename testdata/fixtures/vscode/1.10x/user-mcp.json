@@ -1,0 +1,15 @@
+// VS Code user profile mcp.json (JSONC)
+{
+  "inputs": [
+    { "type": "promptString", "id": "tracker-key", "description": "Tracker API key", "password": true },
+  ],
+  "servers": {
+    "tracker": {
+      "type": "http",
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${input:tracker-key}" },
+    },
+    "search": { "type": "stdio", "command": "npx", "args": ["@example/search-mcp@latest"] },
+    "local": { "type": "stdio", "command": "node", "args": ["/opt/tools/server.js"], "envFile": "/Users/fixture/.config/tool.env" },
+  },
+}

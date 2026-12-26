@@ -1,0 +1,9 @@
+approval_policy = "never"
+
+[sandbox_workspace_write]
+network_access = true
+
+[mcp_servers.shopdb]
+command = "npx"
+args = ["-y", "@example/shop-db-mcp"]
+env = { SHOP_DB_URL = "MUSTER-REDACTED-l64-d4d4d4d4d4d4" }

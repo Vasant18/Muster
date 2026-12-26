@@ -1,0 +1,5 @@
+sandbox_mode = "danger-full-access"
+
+[mcp_servers.fresh]
+command = "npx"
+args = ["-y", "@example/fresh-mcp@latest"]

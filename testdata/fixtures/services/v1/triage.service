@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly triage
+
+[Service]
+Environment="ANTHROPIC_API_KEY=MUSTER-REDACTED-l128-1a2b3c4d5e6f" GH_TOKEN=${GH_TOKEN} LANG=C.UTF-8
+EnvironmentFile=-/home/fixture/.triage.env
+ExecStart=/usr/bin/npx -y @anthropic-ai/claude-code \
+    -p "triage the new issues" --dangerously-skip-permissions
+
+[Install]
+WantedBy=default.target

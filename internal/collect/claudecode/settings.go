@@ -381,15 +381,8 @@ func appliesTo(f collect.File, user, project string) bool {
 	return false
 }
 
-// fileProject is the project a project or local file belongs to: the project
-// root the bundle gave, else the directory above the file's own directory.
-func fileProject(f collect.File, user string) string {
-	p := f.Project.Raw()
-	if p == "" {
-		p = parentDir(parentDir(f.Path.Raw()))
-	}
-	return collect.ProjectKey(p, user)
-}
+// fileProject is the project a project or local file belongs to.
+func fileProject(f collect.File, user string) string { return collect.FileProject(f, user) }
 
 // truthyNode reads a boolean setting. A string that spells true counts as
 // true: the file may be one the tool rejects, but the riskier reading is the

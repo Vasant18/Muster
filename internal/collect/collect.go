@@ -183,3 +183,27 @@ func ProjectKey(p, user string) string {
 	}
 	return p
 }
+
+// ProjectRoot is the project a project or local file belongs to: the root
+// the bundle gave, else worked out from the path the same way for every kind
+// of file. Files under a ".claude" directory (settings, skills, subagents,
+// CLAUDE.md) belong to the directory that holds it; any other file (.mcp.json,
+// CLAUDE.md) belongs to its own directory.
+func ProjectRoot(f File) string {
+	if p := f.Project.Raw(); p != "" {
+		return p
+	}
+	segs := strings.Split(strings.ReplaceAll(f.Path.Raw(), `\`, "/"), "/")
+	for i := len(segs) - 2; i >= 0; i-- { // the last segment is the file name
+		if segs[i] == ".claude" {
+			return strings.Join(segs[:i], "/")
+		}
+	}
+	if len(segs) < 2 {
+		return ""
+	}
+	return strings.Join(segs[:len(segs)-1], "/")
+}
+
+// FileProject is ProjectRoot written the way context IDs use it.
+func FileProject(f File, user string) string { return ProjectKey(ProjectRoot(f), user) }

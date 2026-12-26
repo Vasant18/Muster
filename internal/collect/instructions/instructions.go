@@ -57,7 +57,7 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	agent := model.AgentID(in.Tenant, in.Host, "claude-code", user, "user")
 	project := ""
 	if in.File.Scope == "project" || in.File.Scope == "local" {
-		project = collect.ProjectKey(in.File.Project.Raw(), user)
+		project = collect.FileProject(in.File, user)
 	}
 	c := &model.Context{Agent: agent, Project: model.T(project)}
 	c.Common = model.Common{ID: model.ContextID(in.Tenant, agent, project), Kind: model.KindContext,

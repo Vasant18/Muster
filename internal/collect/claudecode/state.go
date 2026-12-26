@@ -157,7 +157,7 @@ func names(ns []*parse.Node) []string {
 
 func hasProjectMCP(in collect.Input, project, user string) bool {
 	for _, r := range in.Related {
-		if r.File.Kind == KindMCP && collect.ProjectKey(r.File.Project.Raw(), user) == project {
+		if r.File.Kind == KindMCP && fileProject(r.File, user) == project {
 			return true
 		}
 	}

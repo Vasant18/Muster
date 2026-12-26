@@ -129,8 +129,10 @@ For each line, in this order, the first matching form wins:
   of `*` or `x`, and values shorter than 4 bytes.
 
 Known gaps, written in the report's limits: a secret that contains a space or
-a quote is cut at that character (the rest of the line is then caught only by
-the structural pass); a value on the next line (a YAML block scalar) is left
+a quote is cut at that character (the rest is then caught only by the
+structural pass, which redacts the whole value when it sits under a secret-like
+key and anything follows the placeholder; a bundle made by the collect scripts
+keeps the rest until it is imported); a value on the next line (a YAML block scalar) is left
 to the structural pass; a secret under an unrecognised key and not matching a
 shape passes. Bundles are therefore treated as sensitive regardless.
 

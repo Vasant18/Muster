@@ -114,3 +114,24 @@ func TestSecretNoteCarriesNoValue(t *testing.T) {
 		t.Fatalf("%+v", n)
 	}
 }
+
+// The line pass replaces a value only up to a space, comma or quote.
+func TestRestOfACutValueIsRedacted(t *testing.T) {
+	rest := strings.Repeat("q", 11)
+	for _, value := range []string{"Basic " + rest, "Bearer " + rest, "token " + rest + rest, "abcdef " + rest, "abcdef," + rest, "abcdef}" + rest} {
+		for format, src := range map[string]string{
+			"json": `{"headers":{"Authorization":"` + value + `"}}`,
+			"yaml": "headers:\n  Authorization: \"" + value + "\"\n",
+			"toml": "[headers]\nAuthorization = \"" + value + "\"\n",
+		} {
+			out := File(engine(t), []byte(src), format, key(t), parse.Limits{})
+			if out.Drop != "" || strings.Contains(string(out.Text), rest) {
+				t.Errorf("%s %q: drop %q, text %s", format, value, out.Drop, out.Text)
+			}
+			again := File(engine(t), out.Text, format, key(t), parse.Limits{})
+			if !bytes.Equal(again.Text, out.Text) {
+				t.Errorf("%s %q: changed again to %s", format, value, again.Text)
+			}
+		}
+	}
+}

@@ -3,6 +3,7 @@ package redact
 import (
 	"bytes"
 	"encoding/base64"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -75,11 +76,16 @@ func (e *Engine) Structural(text []byte, values []StringValue, k Key) Structural
 	return r
 }
 
+var wholePlaceholder = regexp.MustCompile(`^` + PlaceholderPrefix + `l(8|16|32|64|128|x)-(b[0-9a-f]{11}|[0-9a-f]{12}|none)$`)
+
 func (e *Engine) secretValue(v StringValue, k Key) bool {
-	if strings.HasPrefix(v.Value, PlaceholderPrefix) {
+	if wholePlaceholder.MatchString(v.Value) {
 		return false
 	}
-	if v.Key != "" && e.IsSecretKey(v.Key) && !e.KeepValue(v.Value) {
+	// The line pass stops at a space or a comma, so what follows its
+	// placeholder is still the secret.
+	cut := strings.HasPrefix(v.Value, PlaceholderPrefix)
+	if v.Key != "" && e.IsSecretKey(v.Key) && (cut || !e.KeepValue(v.Value)) {
 		return true
 	}
 	return e.carriesSecret(v.Value, k)

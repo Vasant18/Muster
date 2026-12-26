@@ -21,6 +21,7 @@ a key without a scope is user scope. The names are constants in
 |---|---|
 | `permission_mode` | Claude Code `defaultMode`; Gemini `default`, `auto_edit`, `yolo` |
 | `approval_policy`, `sandbox_mode`, `network_access`, `web_search` | Codex |
+| `trust_level` | Codex `[projects."<path>"]`, per context; evidence only |
 | `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | Claude Code, as written |
 | `subagent_permission_mode`, `subagent_permission_mode_readonly` | Claude Code subagent definitions: the `permissionMode` of one that can write or run code (its `tools` list is absent or names such a tool), or of one limited to read-only tools. Keyed per scope and context like the others. They are extra candidates that can only loosen, never overridden by scope precedence |
 | `subagent_tools` | one `name: tools` line per subagent definition; evidence only |

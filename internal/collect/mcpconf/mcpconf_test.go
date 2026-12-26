@@ -610,3 +610,77 @@ func FuzzLauncher(f *testing.F) {
 		_ = mcpconf.BasePackage(l.Package)
 	})
 }
+
+func TestAuthObjectIsOAuth(t *testing.T) {
+	es := servers(t, `{"mcpServers":{
+		"obj":{"url":"https://a.example.com/mcp","auth":{"CLIENT_ID":"x","scopes":["read"]}},
+		"word":{"url":"https://b.example.com/mcp","auth":"oauth"},
+		"empty":{"url":"https://c.example.com/mcp","auth":{}},
+		"other":{"url":"https://d.example.com/mcp","auth":"basic"}}}`)
+	want := map[string]model.Auth{"obj": model.AuthOAuth, "word": model.AuthOAuth, "empty": model.AuthUnknown, "other": model.AuthUnknown}
+	for _, e := range es {
+		if got := e.Server.Auth; got != want[e.Name] {
+			t.Errorf("%s: auth %s, want %s", e.Name, got, want[e.Name])
+		}
+	}
+}
+
+func TestCodexRemoteHeaders(t *testing.T) {
+	es := servers(t, `{"mcpServers":{
+		"lit":{"url":"https://a.example.com/mcp","http_headers":{"X-Api-Key":"`+ph+`","Accept":"text/plain"}},
+		"envh":{"url":"https://b.example.com/mcp","env_http_headers":{"X-Team":"TEAM_TOKEN"}},
+		"bearer":{"url":"https://c.example.com/mcp","bearer_token_env_var":"TICKETS_TOKEN"},
+		"none":{"url":"https://d.example.com/mcp"}}}`)
+	got := map[string][]string{}
+	auth := map[string]model.Auth{}
+	for _, e := range es {
+		auth[e.Name] = e.Server.Auth
+		for _, c := range e.Creds {
+			got[e.Name] = append(got[e.Name], string(c.Place)+":"+c.KeyName.Raw())
+		}
+	}
+	for name, want := range map[string][]string{
+		"lit":    {"header-literal:X-Api-Key"},
+		"envh":   {"header-reference:X-Team"},
+		"bearer": {"header-reference:bearer_token_env_var"},
+		"none":   nil,
+	} {
+		if !slices.Equal(got[name], want) {
+			t.Errorf("%s: credentials %v, want %v", name, got[name], want)
+		}
+	}
+	for _, name := range []string{"lit", "envh", "bearer"} {
+		if auth[name] != model.AuthHeader {
+			t.Errorf("%s: auth %s, want header", name, auth[name])
+		}
+	}
+	if auth["none"] != model.AuthUnknown {
+		t.Errorf("none: auth %s, want unknown", auth["none"])
+	}
+}
+
+func TestCodexHeaderKeysOfTheWrongKindAreReported(t *testing.T) {
+	res := parse.Parse(parse.JSON, []byte(`{"mcpServers":{"a":{"url":"https://a.example.com/mcp","http_headers":["x"],"env_http_headers":"y","bearer_token_env_var":["z"]}}}`), parse.ConfigLimits(nil))
+	_, notes := mcpconf.Read(ctx(t), res.Tree.Root.Get("mcpServers"), "/mcpServers")
+	ptrs := map[string]bool{}
+	for _, n := range notes {
+		if n.Reason == collect.ReasonShape {
+			ptrs[n.Pointer.Raw()] = true
+		}
+	}
+	for _, p := range []string{"/mcpServers/a/http_headers", "/mcpServers/a/env_http_headers", "/mcpServers/a/bearer_token_env_var"} {
+		if !ptrs[p] {
+			t.Errorf("no shape note at %s (have %v)", p, ptrs)
+		}
+	}
+}
+
+func TestSecretWrittenWhereAVariableNameBelongs(t *testing.T) {
+	for _, field := range []string{`"bearer_token_env_var": "` + ph + `"`, `"env_http_headers": {"X-Key": "` + ph + `"}`} {
+		es := servers(t, `{"mcpServers": {"a": {"url": "https://example.com/mcp", `+field+`}}}`)
+		c := es[0].Creds
+		if len(c) != 1 || c[0].Place != model.PlaceConfigLiteral || c[0].Fingerprint != "0123456789ab" {
+			t.Errorf("%s: %+v", field, c)
+		}
+	}
+}

@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "notes": { "command": "npx", "args": ["-y", "@example/notes-mcp@3.1.0"] },
+    "board": { "type": "sse", "url": "https://board.example.org/sse", "headers": { "X-Api-Key": "${BOARD_KEY}" } }
+  }
+}

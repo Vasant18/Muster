@@ -358,3 +358,14 @@ func TestDesktopConfigShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestASecretWrittenAsAKeyIsACredential(t *testing.T) {
+	res := collectOne(t, configSpec, []byte(`{"mcpServers":{"x":{"command":"a","note":{"MUSTER-REDACTED-l16-0123456789ab":true}}}}`))
+	found := false
+	for _, c := range of[*model.Credential](res) {
+		found = found || c.Place == model.PlaceConfigLiteral && c.Fingerprint == "0123456789ab"
+	}
+	if !found {
+		t.Error("the secret used as a key was lost")
+	}
+}

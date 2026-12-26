@@ -196,3 +196,14 @@ func TestASkillsAllowedToolsOfTheWrongKindIsReported(t *testing.T) {
 		t.Error("allowed-tools as a map is reported")
 	}
 }
+
+func TestASecretWrittenAsAKeyIsACredential(t *testing.T) {
+	c := settingsBundle(t, `{"pluginConfigs":{"MUSTER-REDACTED-l32-0123456789ab":{"on":true}}}`)
+	found := false
+	for _, cr := range of[*model.Credential](c) {
+		found = found || cr.Place == model.PlaceConfigLiteral && cr.Fingerprint == "0123456789ab"
+	}
+	if !found {
+		t.Error("the secret used as a key was lost")
+	}
+}

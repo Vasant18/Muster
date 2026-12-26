@@ -299,6 +299,11 @@ func (b *builder) sweep(root *parse.Node) {
 		}
 	}
 	root.Walk(func(ptr string, n *parse.Node) bool {
+		for _, t := range b.targets {
+			for _, cr := range mcpconf.KeyCreds(t.c, ptr, n) {
+				b.add(cr)
+			}
+		}
 		if n.Kind != parse.String || covered[ptr] {
 			return true
 		}

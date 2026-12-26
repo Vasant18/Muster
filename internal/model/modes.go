@@ -23,6 +23,12 @@ const (
 	ModeSubagentPermissionReadOnly = "subagent_permission_mode_readonly" // permissionMode of a claude-code subagent limited to read-only tools
 	ModeSubagentTools              = "subagent_tools"                    // claude-code subagent tools list, one "name: tools" line per definition
 	ModeAdditionalDirs             = "additionalDirectories"             // claude-code permissions.additionalDirectories, one path per line
+	ModeTerminalAutoApprove        = "terminal_auto_approve"             // vscode chat.tools.terminal.autoApprove: the patterns approved without asking, one per line (evidence)
+	ModeEditsAutoApprove           = "edits_auto_approve"                // vscode chat.tools.edits.autoApprove: the file globs approved (evidence)
+	ModeURLsAutoApprove            = "urls_auto_approve"                 // vscode chat.tools.urls.autoApprove: the URL patterns approved (evidence)
+	ModeTrustLevel                 = "trust_level"                       // codex [projects."<path>"] trust_level: trusted or untrusted (evidence; decides whether a project's config file applies)
+	ModeTrustedFolders             = "trusted_folders"                   // copilot config trusted_folders, one path per line (evidence)
+	ModeMcpAccess                  = "mcp_access"                        // vscode chat.mcp.access: all, registry or none (evidence)
 	ModeMcpState                   = "mcp_state"                         // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
 	ModeGatewayBind                = "gateway_bind"
 	ModeGatewayAuth                = "gateway_auth"   // "present" or "absent"

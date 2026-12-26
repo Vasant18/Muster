@@ -3,7 +3,7 @@
 `internal/census` turns one run into a snapshot and compares snapshots. It
 imports `model`, `analysis`, `catalog`, `parse` and `clock`; the store does the
 file I/O. The entry points are `Take(Options, []Bundle, previous *Snapshot)`,
-`Compare(old, new *Snapshot) Diff`, `ParseAccepted`, `LoadRegistry`, and
+`Compare(old, new *Snapshot) (Diff, error)`, `ParseAccepted`, `LoadRegistry`, and
 `Snapshot.Encode` and `Decode`.
 
 ## Snapshot
@@ -20,22 +20,61 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
                   scores sorted by (score desc, subject)}
 ```
 
-- **What a bundle may say.** A bundle is one host's claim. Take refuses a
-  bundle that is given twice, has no host ID or collection time, holds a
-  record of another tenant, or holds a finding (findings come only from the
-  analysis). It also refuses a bundle collected more than a day ahead of the
-  clock (it would stay fresh for ever) and one older than the snapshot's data
-  for the same host (replaying an old bundle would roll the host back and
-  hide what changed). The analysis fields a collector cannot know (an agent's
-  score, verdict and registry status, a context's legs) are cleared on every
-  incoming record and recomputed. A note raises a finding only for the rules
-  that notes may raise. `TestTakeRefusesForeignInput`,
+- **What a bundle may say.** A bundle is one host's claim about itself, and a
+  host that lies must not be able to change what belongs to another host.
+  Take refuses a bundle that is given twice, has no host ID or collection
+  time, holds a record of another tenant, or holds a finding (findings come
+  only from the analysis). It refuses a bundle collected more than a day
+  ahead of the clock (it would stay fresh for ever) and one older than the
+  snapshot's data for the same host (replaying an old bundle would roll the
+  host back and hide what changed). Then every record is bound to the
+  bundle's host, and one that cannot be is not merged but counted, by reason,
+  in the snapshot's `notices` and in the input's `refused`:
+  - a host record whose ID is not the bundle's host, and an agent or location
+    whose `host` names another host;
+  - an agent, location, skill or stdio server whose ID does not follow from
+    its own fields (and, for an agent, the bundle's host);
+  - a record whose parent (an agent's contexts, a context's agent, the agent
+    or context of a skill, credential, permission, hook or capability, the
+    users of a server) is not a record of the same host, in this run or in the
+    previous snapshot; a refused parent takes its children with it;
+  - a record whose ID belongs to another host. An ID is a host's when it can
+    prove it: the ID follows from the record's fields and parent (a
+    permission's from its context, rule and decision, a hook's, a credential's,
+    a capability's, a context's likewise). Failing that it is the host that
+    held it in the previous snapshot. A proven claim beats an unproven or
+    earlier one, so a host that grabs an ID before its owner first reports
+    loses it when the owner does;
+  - a note that names a file that is not the host's, or is for MS-904, which
+    only the census raises.
+
+  The analysis fields a collector cannot know (an agent's score, verdict and
+  registry status, a context's legs) are cleared on every incoming record and
+  recomputed. A note raises a finding only for the rules that notes may raise.
+  `TestBundleCannotCarryAnotherHostsRecords`, `TestForgedIDsAreRefused`,
+  `TestDanglingReferencesAreRefused`, `TestChildIDsAreProvenByTheirParentAndFields`,
+  `TestEveryChildKindIsProvenByItsParentAndFields`,
+  `TestAnIDTakenBeforeItsOwnerReportedIsGivenBack`,
+  `TestBundleNotesAreBoundToTheirHost`, `TestTakeRefusesForeignInput`,
   `TestOlderBundleRefused`, `TestFutureBundleRefused`,
   `TestHostileBundleCannotSetDerivedFields`.
-- **Merge.** The same ID from two bundles (a user's settings copied to two
-  machines produce different host IDs, so this is rare: it happens for repo
-  records scanned twice) keeps the record from the newest bundle and adds the
-  other's evidence. Evidence lists are sorted and de-duplicated.
+- **Merge.** Every reading of one ID is gathered, and bundle order never
+  decides which one the snapshot keeps. One host's several bundles: its newest
+  reading gives the fields, and the evidence of all is kept. Several hosts
+  (also a host not collected this run, by its last reading): if the fields
+  other than evidence and users are equal, the fields are shared and the
+  evidence and users of all are kept. A source file is always one record. If
+  they differ, the riskier reading's fields are kept (a server: the weaker pin,
+  trust, no auth, fewer denied and more allowed tools; a permission: allow over
+  ask over deny; a hook that runs a shell; a credential in a shared folder), a
+  tie goes to the smaller content hash, the evidence and users of every
+  reading are kept, and `MS-904` is raised on the record, with a notice that
+  counts the conflicts. A time a host wrote is compared only between that
+  host's own bundles. `TestSharedRecordsMergeEvidenceAndConflictsAreNotDecidedByOrder`,
+  `TestUnprovableChildCollisionIsAConflictNotASuppression`,
+  `TestCarriedHostsReadingsStillCountAgainstARunHost`,
+  `TestDisagreementTiesAreSettledByTheContentHashAlone`,
+  `TestOnlyTrustDiffersIsStillRiskier`, `TestMergeSharedRecords`.
 - **Carry forward.** A host collected before but not in this run keeps its
   records from the previous snapshot with `last_seen` unchanged. When
   `now - last_seen > host_stale_days` the host is listed in
@@ -58,7 +97,8 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
 ## Diff
 
 ```
-census.Diff(old, new) -> Diff:
+census.Compare(old, new) -> Diff, error:     # an error when the tenants differ
+
   added    = ids(new) - ids(old)
   removed  = ids(old) - ids(new)               # a stale host's records count as removed
   changed  = { id : field_changes(old[id], new[id]) for id in both if hash differs }

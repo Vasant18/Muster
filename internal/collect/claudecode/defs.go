@@ -58,6 +58,9 @@ func (b *builder) skill() {
 			scripts = true
 		}
 	}
+	if n := root.Get("allowed-tools"); n != nil && n.Kind != parse.List && n.Kind != parse.String && len(b.targets) > 0 {
+		b.shape(b.targets[0], n, "/allowed-tools", "list or string")
+	}
 	tools := toolList(root.Get("allowed-tools"))
 	for _, t := range b.targets {
 		s := &model.Skill{Name: model.T(name), Dir: model.T(dir), Digest: b.in.File.SHA256, HasScripts: scripts,

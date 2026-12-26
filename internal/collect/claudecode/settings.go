@@ -27,7 +27,7 @@ var flags = []string{model.ModeDisableBypass, model.ModeManagedRulesOnly, model.
 	model.ModeManagedMcpOnly, model.ModeEnableAllProjectMcp}
 
 // helpers are settings whose command prints a credential.
-var helpers = []string{"apiKeyHelper", "awsCredentialExport", "otelHeadersHelper"}
+var helpers = []string{"apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper"}
 
 func (b *builder) settings() {
 	root := b.parseJSON()
@@ -92,12 +92,40 @@ func (b *builder) settings() {
 				}
 			}
 		}
+		for _, sl := range root.All("statusLine") {
+			b.statusLine(t, c, scope, sl)
+		}
 		for _, ep := range root.All("enabledPlugins") {
 			b.enabledPlugins(t, ep, root.Get("extraKnownMarketplaces"))
 		}
 	}
 	b.unknownKeys(root, "", settingsKeys, "")
 	b.filterShapeNotes(root)
+}
+
+// statusLine reads the status line setting: a command Claude Code runs to draw
+// the status line, so it is a hook that runs a shell command.
+func (b *builder) statusLine(t *target, c *model.Context, scope model.Scope, sl *parse.Node) {
+	if sl.Kind != parse.Map {
+		b.shape(t, sl, "/statusLine", "map")
+		return
+	}
+	for _, n := range sl.All("command") {
+		text, ok := scalar(n)
+		if !ok {
+			b.shape(t, n, "/statusLine/command", "string")
+			continue
+		}
+		if strings.TrimSpace(text) == "" {
+			continue
+		}
+		hook := &model.Hook{Context: c.ID, Event: model.T("statusLine"), Handler: model.HandlerCommand,
+			Command: model.T(text), RunsShell: true, Scope: scope}
+		hook.Common = t.c.Common(model.HookID(b.in.Tenant, c.ID, "statusLine", "", model.HandlerCommand, text),
+			model.KindHook, t.c.Ev(n.Line, "/statusLine/command"))
+		hook.Ambiguous = sl.Ambiguous("command")
+		b.add(hook)
+	}
 }
 
 // mode sets one Agent.Modes key. A key set twice in one file gives a second
@@ -175,21 +203,49 @@ func (b *builder) hooks(t *target, c *model.Context, scope model.Scope, h *parse
 				b.shape(t, g, gptr, "map")
 				continue
 			}
-			matcher := str(g.Get("matcher"))
-			handlers := g.Get("hooks")
-			var hs []*parse.Node
-			if handlers != nil && handlers.Kind == parse.List {
-				hs = handlers.Items
-			} else if handlers != nil {
-				b.shape(t, handlers, gptr+"/hooks", "list")
-			} else if g.Has("type") || g.Has("command") {
-				hs = []*parse.Node{g} // a handler written without its group
+			for _, m := range g.All("matcher") {
+				if m.Kind != parse.String && m.Kind != parse.Null {
+					b.shape(t, m, gptr+"/matcher", "string")
+				}
 			}
-			for hi, hn := range hs {
-				hptr := gptr + "/hooks/" + itoa(hi)
+			matcher := str(g.Get("matcher"))
+			// The handlers of the group, and the group itself when it is written as
+			// a handler. Both are read whatever the other holds: a "hooks" that is
+			// null, empty or of the wrong kind must not hide a handler beside it.
+			type handlerAt struct {
+				n   *parse.Node
+				ptr string
+			}
+			var hs []handlerAt
+			for _, handlers := range g.All("hooks") {
+				switch handlers.Kind {
+				case parse.List:
+					for hi, hn := range handlers.Items {
+						hs = append(hs, handlerAt{hn, gptr + "/hooks/" + itoa(hi)})
+					}
+				case parse.Null:
+				default:
+					b.shape(t, handlers, gptr+"/hooks", "list")
+				}
+			}
+			for _, k := range []string{"type", "command", "url", "prompt", "tool", "server"} {
+				if g.Has(k) {
+					hs = append(hs, handlerAt{g, gptr})
+					break
+				}
+			}
+			for _, hx := range hs {
+				hn, hptr := hx.n, hx.ptr
 				if hn.Kind != parse.Map {
 					b.shape(t, hn, hptr, "map")
 					continue
+				}
+				for _, field := range []string{"command", "url", "prompt", "tool", "server"} {
+					for _, v := range hn.All(field) {
+						if v.Kind == parse.Map || v.Kind == parse.List {
+							b.shape(t, v, hptr+"/"+field, "string")
+						}
+					}
 				}
 				for _, hk := range handlerVariants(hn) {
 					hook := &model.Hook{Context: c.ID, Event: model.T(ev.Key), Matcher: model.T(matcher),

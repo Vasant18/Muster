@@ -3,6 +3,7 @@ package claudecode
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -121,9 +122,15 @@ func (b *builder) agentDef() {
 			suffix = "@" + string(c.ID)
 		}
 		key := func(name string) string { return string(scope) + "." + name + suffix }
+		// A subagent's mode is a separate candidate that can only loosen: which
+		// key it goes under says whether the subagent can write or run code.
+		modeKey := model.ModeSubagentPermissionReadOnly
+		if b.subagentCanAct(root) {
+			modeKey = model.ModeSubagentPermission
+		}
 		for _, n := range root.All("permissionMode") {
 			if v, ok := scalar(n); ok {
-				b.mode(t, key(model.ModePermission), v)
+				b.mode(t, key(modeKey), v)
 			} else if t == b.targets[0] {
 				b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/permissionMode", n.Line, "string"))
 			}
@@ -155,6 +162,36 @@ func (b *builder) agentDef() {
 	if root != nil {
 		b.unknownKeys(root, "", subagentKeys, "")
 	}
+}
+
+// subagentCanAct says whether a subagent can write data or run code: it has
+// no tools list (it inherits every tool), or names a tool that does, or one
+// the catalogue does not know (an MCP tool, for instance). Every tools key
+// counts, and a list that cannot be read counts as acting.
+func (b *builder) subagentCanAct(root *parse.Node) bool {
+	lists := root.All("tools")
+	if len(lists) == 0 {
+		return true
+	}
+	for _, n := range lists {
+		if n.Kind != parse.List && n.Kind != parse.String {
+			return true
+		}
+		for _, tool := range toolList(n) {
+			name := strings.TrimSpace(tool)
+			if i := strings.IndexByte(name, '('); i >= 0 {
+				name = strings.TrimSpace(name[:i])
+			}
+			if b.in.Catalog == nil {
+				return true
+			}
+			ct, ok := b.in.Catalog.Tool(Name, name)
+			if !ok || slices.Contains(ct.Classes, model.WriteData) || slices.Contains(ct.Classes, model.ExecuteCode) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // subagentServers reads a subagent's mcpServers: a map of inline definitions,

@@ -55,14 +55,14 @@ func TestSubagentPermissionModeReachesTheAgent(t *testing.T) {
 	// The user's own settings are strict; the subagent definition is not.
 	// The agent can run as the subagent, so the census says bypass.
 	c := run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/helper.md", "", subagentUser, `{"permissions":{"defaultMode":"default"}}`))
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	for _, a := range of[*model.Agent](c) {
-		if v, ok := a.Modes["user."+model.ModePermission]; ok {
-			seen[v.Raw()] = true
+		for k, v := range a.Modes {
+			seen[k] = v.Raw()
 		}
 	}
-	if !seen["bypassPermissions"] || !seen["default"] {
-		t.Errorf("both the settings' mode and the subagent's are candidates: %v", seen)
+	if seen["user."+model.ModePermission] != "default" || seen["user."+model.ModeSubagentPermission] != "bypassPermissions" {
+		t.Errorf("the settings' mode and the subagent's are separate candidates: %v", seen)
 	}
 	if !rules(c)["MS-030"] {
 		t.Errorf("a subagent that runs without asking raises MS-030: %v", rules(c))
@@ -109,7 +109,7 @@ func TestSubagentInlineServersAndHooksAreRecorded(t *testing.T) {
 
 func TestProjectSubagentModeIsScopedToItsProject(t *testing.T) {
 	c := run(t, agentBundle(t, "project", "/Users/fixture/p1/.claude/agents/helper.md", "", subagentUser, `{}`))
-	want := "project." + model.ModePermission + "@" + string(ctxID("~fixture/p1"))
+	want := "project." + model.ModeSubagentPermission + "@" + string(ctxID("~fixture/p1"))
 	found := false
 	for _, a := range of[*model.Agent](c) {
 		if v, ok := a.Modes[want]; ok && v.Raw() == "bypassPermissions" {
@@ -117,7 +117,7 @@ func TestProjectSubagentModeIsScopedToItsProject(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("a project subagent's mode is a project-scope mode of that project's context (%s)", want)
+		t.Errorf("a project subagent's mode is a project-scope subagent mode of that project's context (%s)", want)
 	}
 }
 
@@ -166,4 +166,91 @@ func TestSubagentServerListForms(t *testing.T) {
 	if shape != 1 {
 		t.Errorf("one shape note, got %d", shape)
 	}
+}
+
+func modeSeen(c census, key string) (string, bool) {
+	for _, a := range of[*model.Agent](c) {
+		if v, ok := a.Modes[key]; ok {
+			return v.Raw(), true
+		}
+	}
+	return "", false
+}
+
+func TestSubagentModeKeyFollowsItsTools(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tools string
+		key   string
+	}{
+		"no tools list inherits everything": {"", model.ModeSubagentPermission},
+		"a shell tool":                      {"tools: Read, Bash(git:*)\n", model.ModeSubagentPermission},
+		"a write tool":                      {"tools: Read, Edit\n", model.ModeSubagentPermission},
+		"an mcp tool the catalogue lacks":   {"tools: Read, mcp__x__y\n", model.ModeSubagentPermission},
+		"a tool nobody knows":               {"tools: Read, Mystery\n", model.ModeSubagentPermission},
+		"read-only tools only":              {"tools: Read, Grep, Glob, LS\n", model.ModeSubagentPermissionReadOnly},
+		"read-only as a list":               {"tools:\n  - Read\n  - Grep\n", model.ModeSubagentPermissionReadOnly},
+	} {
+		doc := "---\nname: s\npermissionMode: bypassPermissions\n" + tc.tools + "---\nBody.\n"
+		c := run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/s.md", "", doc, `{}`))
+		if v, ok := modeSeen(c, "user."+tc.key); !ok || v != "bypassPermissions" {
+			t.Errorf("%s: want key %s, modes %v", name, tc.key, modes(c))
+		}
+		other := model.ModeSubagentPermission
+		if tc.key == other {
+			other = model.ModeSubagentPermissionReadOnly
+		}
+		if _, ok := modeSeen(c, "user."+other); ok {
+			t.Errorf("%s: only one of the two keys is set", name)
+		}
+	}
+}
+
+func TestSubagentModesAgainstTheSettings(t *testing.T) {
+	// (a) user settings bypass, project subagent plan or dontAsk: MS-030 still fires for the project.
+	for _, mode := range []string{"plan", "dontAsk"} {
+		doc := "---\nname: calm\npermissionMode: " + mode + "\n---\nBody.\n"
+		ins := agentBundle(t, "project", "/Users/fixture/p1/.claude/agents/calm.md", "", doc, `{"permissions":{"defaultMode":"bypassPermissions"}}`)
+		ins = append(ins, collecttest.Input(t, collecttest.Spec{Path: "/Users/fixture/.claude.json", Kind: "claude-code/state", Scope: "user", User: "fixture"},
+			[]byte(`{"projects":{"/Users/fixture/p1":{}}}`)))
+		collecttest.Relate(ins)
+		c := run(t, ins)
+		if !hasFinding(c, "MS-030", ctxID("~fixture/p1")) {
+			t.Errorf("(a) %s: MS-030 for the project context is missed (%v)", mode, rules(c))
+		}
+	}
+	// (b) a project subagent that can write or run code declares bypass or auto.
+	for _, mode := range []string{"bypassPermissions", "auto"} {
+		doc := "---\nname: loud\npermissionMode: " + mode + "\ntools: Read, Write, Bash\n---\nBody.\n"
+		c := run(t, agentBundle(t, "project", "/Users/fixture/p1/.claude/agents/loud.md", "", doc, `{"permissions":{"defaultMode":"default"}}`))
+		if !hasFinding(c, "MS-030", ctxID("~fixture/p1")) {
+			t.Errorf("(b) %s: MS-030 missed", mode)
+		}
+		if !hasFindingAt(c, "MS-033", ctxID("~fixture/p1"), model.High) {
+			t.Errorf("(b) %s: MS-033 at high missed", mode)
+		}
+	}
+	// (c) the same for a subagent limited to read-only tools: the lower severity.
+	doc := "---\nname: quiet\npermissionMode: bypassPermissions\ntools: Read, Grep\n---\nBody.\n"
+	c := run(t, agentBundle(t, "project", "/Users/fixture/p1/.claude/agents/quiet.md", "", doc, `{"permissions":{"defaultMode":"default"}}`))
+	if hasFinding(c, "MS-030", ctxID("~fixture/p1")) {
+		t.Error("(c) a read-only subagent does not raise MS-030")
+	}
+	if !hasFindingAt(c, "MS-033", ctxID("~fixture/p1"), model.Info) {
+		t.Error("(c) MS-033 at info missed")
+	}
+}
+
+func hasFinding(c census, rule string, subject model.ID) bool {
+	return hasFindingAt(c, rule, subject, -1)
+}
+
+func hasFindingAt(c census, rule string, subject model.ID, sev model.Severity) bool {
+	cat, _ := catalog.Builtin()
+	r := analysis.Run(analysis.Input{Records: c.recs, Notes: c.notes, Catalog: cat})
+	for _, f := range r.Findings {
+		if f.Rule == rule && f.Subject == subject && (sev < 0 || f.Severity == sev) {
+			return true
+		}
+	}
+	return false
 }

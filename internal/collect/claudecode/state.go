@@ -43,8 +43,11 @@ func (b *builder) state() {
 			b.addServers(t, uc, es, f.allows)
 			b.serverKeyNotes(t, m, "/mcpServers", newer)
 		}
-		// Every user-scope server is in this file: what it lists is all there is.
-		t.agent.Modes[model.ModeMcpState+"@"+string(uc.ID)] = model.T("known")
+		// Every user-scope server is in this file: what it lists is all there is,
+		// unless a filter that applies could not be read.
+		if !f.malformed {
+			t.agent.Modes[model.ModeMcpState+"@"+string(uc.ID)] = model.T("known")
+		}
 
 		for _, projects := range root.All("projects") {
 			if projects.Kind != parse.Map {
@@ -100,7 +103,7 @@ func (b *builder) stateProject(t *target, projects *parse.Node, pe parse.Entry, 
 	}
 	// With the related files given, a project with no .mcp.json among them has
 	// only the servers above; one with a .mcp.json is decided there.
-	if b.in.Related != nil && !hasProjectMCP(b.in, key, t.user) {
+	if b.in.Related != nil && !f.malformed && !hasProjectMCP(b.in, key, t.user) {
 		t.agent.Modes[model.ModeMcpState+"@"+string(c.ID)] = model.T("known")
 	}
 }
@@ -188,7 +191,7 @@ func (b *builder) projectMCP() {
 			b.addServers(t, c, es, func(e mcpconf.Entry) bool { on, _ := d.of(e.Name); return on && f.allows(e) })
 			b.serverKeyNotes(t, m, "/mcpServers", false)
 		}
-		if d.seen && decided {
+		if d.seen && decided && !f.malformed {
 			t.agent.Modes[model.ModeMcpState+"@"+string(c.ID)] = model.T("known")
 		}
 	}

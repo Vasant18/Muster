@@ -178,3 +178,80 @@ func TestNoPanicOnTruncatedFiles(t *testing.T) {
 		}
 	}
 }
+
+func stateKnown(c census, ctx model.ID) bool {
+	return modes(c)[model.ModeMcpState+"@"+string(ctx)] == "known"
+}
+
+func shapeNotes(c census, path string) []model.Note {
+	var out []model.Note
+	for _, n := range c.notes {
+		if n.Reason == collect.ReasonShape && n.Path.Raw() == path {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func TestMalformedAllowListIsNotALockdownAndIsNotKnown(t *testing.T) {
+	const managedPath = "/Library/Application Support/ClaudeCode/managed-settings.json"
+	for name, repl := range map[string]string{
+		"a string":      `"allowedMcpServers":"corp-search",`,
+		"a map":         `"allowedMcpServers":{"serverName":"corp-search"},`,
+		"a bool":        `"allowedMcpServers":true,`,
+		"string items":  `"allowedMcpServers":["corp-search"],`,
+		"junk items":    `"allowedMcpServers":[1,null,{"nothing":"here"}],`,
+		"no known keys": `"allowedMcpServers":[{}],`,
+	} {
+		c := run(t, load(t, patch(managed, managedOn, managedOn+repl)))
+		got := active(c, ctxID(""))
+		if !slices.Contains(got, "calendar") || !slices.Contains(got, "wiki") {
+			t.Errorf("%s: a list the collector cannot read must not lock every server out: %v", name, got)
+		}
+		if stateKnown(c, ctxID("")) {
+			t.Errorf("%s: the user context must not be marked known when a filter list is malformed", name)
+		}
+		if len(shapeNotes(c, managedPath)) == 0 {
+			t.Errorf("%s: the malformed list is reported", name)
+		}
+	}
+}
+
+func TestMalformedDenyListIsReportedAndNotKnown(t *testing.T) {
+	c := run(t, load(t, patch(userSet, `"enableAllProjectMcpServers": false,`,
+		`"enableAllProjectMcpServers": false, "deniedMcpServers":["wiki"],`)))
+	if !slices.Contains(active(c, ctxID("")), "wiki") {
+		t.Error("a deny list the collector cannot read is not applied: the server stays active")
+	}
+	if stateKnown(c, ctxID("")) {
+		t.Error("not known with an unreadable deny list")
+	}
+	ns := shapeNotes(c, "/Users/fixture/.claude/settings.json")
+	if len(ns) != 1 || ns[0].Pointer.Raw() != "/deniedMcpServers/0" || ns[0].Rule != "MS-901" {
+		t.Errorf("the item that is not a map is reported at its place: %+v", ns)
+	}
+}
+
+func TestAWellFormedFilterKeepsTheContextKnown(t *testing.T) {
+	c := run(t, load(t, patch(managed, managedOn, managedOn+`"allowedMcpServers":[{"serverName":"corp-search"},{"serverUrl":"https://x.example.test/*"}],`)))
+	if !stateKnown(c, ctxID("")) {
+		t.Error("a readable filter does not stop the state file from being the whole truth")
+	}
+	if n := shapeNotes(c, "/Library/Application Support/ClaudeCode/managed-settings.json"); len(n) != 0 {
+		t.Errorf("no shape note for a good list: %+v", n)
+	}
+}
+
+func TestUnreadableSettingsFileMakesTheFilterUnknown(t *testing.T) {
+	// The managed settings file does not parse: its deny list is lost, so the
+	// census cannot say which servers run.
+	c := run(t, load(t, func(name string, b []byte) []byte {
+		if name == managed {
+			return []byte("{broken")
+		}
+		return b
+	}))
+	if stateKnown(c, ctxID("")) {
+		t.Error("an unreadable managed file means the server set is not known")
+	}
+}

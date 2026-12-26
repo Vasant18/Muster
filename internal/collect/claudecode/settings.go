@@ -80,6 +80,7 @@ func (b *builder) settings() {
 		}
 	}
 	b.unknownKeys(root, "", settingsKeys, "")
+	b.filterShapeNotes(root)
 }
 
 // mode sets one Agent.Modes key. A key set twice in one file gives a second
@@ -316,6 +317,10 @@ func marketSource(market string, markets *parse.Node) string {
 type filter struct {
 	allow, deny []matcher
 	hasAllow    bool
+	// malformed is true when a list that applies could not be read in full, or a
+	// settings file that applies did not parse. Nothing is filtered by what
+	// could not be read, and the server set is not known.
+	malformed bool
 }
 
 type matcher struct {
@@ -350,17 +355,27 @@ func (b *builder) filterFor(t *target, project string) filter {
 	for _, r := range applying {
 		tree := b.treeOf(r)
 		if tree == nil {
+			f.malformed = true // an unreadable file may hold a deny list
 			continue
 		}
 		for _, l := range tree.Root.All("deniedMcpServers") {
-			f.deny = append(f.deny, matchers(l)...)
+			ms, ok := readList(l)
+			f.deny = append(f.deny, ms...)
+			f.malformed = f.malformed || !ok
 		}
 		if managedOnly && r.File.Scope != string(model.ScopeManaged) {
 			continue
 		}
 		for _, l := range tree.Root.All("allowedMcpServers") {
+			ms, ok := readList(l)
+			if !ok {
+				// An allow list that cannot be read in full is not applied:
+				// the servers stay active, the riskier reading.
+				f.malformed = true
+				continue
+			}
 			f.hasAllow = true
-			f.allow = append(f.allow, matchers(l)...)
+			f.allow = append(f.allow, ms...)
 		}
 	}
 	return f
@@ -400,16 +415,47 @@ func truthyNode(n *parse.Node) bool {
 	return false
 }
 
-func matchers(l *parse.Node) []matcher {
+// readList reads an allow or deny list. ok is false when the value is not a
+// list, or an item is not a map that names a server by serverName, serverUrl
+// or serverCommand: the tool would reject or read it in a way this collector
+// cannot tell, so the caller does not apply it.
+func readList(l *parse.Node) (ms []matcher, ok bool) {
 	if l == nil || l.Kind != parse.List {
-		return nil
+		return nil, false
 	}
-	var out []matcher
+	ok = true
 	for _, it := range l.Items {
-		out = append(out, matcher{name: str(it.Get("serverName")), url: str(it.Get("serverUrl")),
+		if it == nil || it.Kind != parse.Map || !(it.Has("serverName") || it.Has("serverUrl") || it.Has("serverCommand")) {
+			ok = false
+			continue
+		}
+		ms = append(ms, matcher{name: str(it.Get("serverName")), url: str(it.Get("serverUrl")),
 			command: mcpconf.StrList(it.Get("serverCommand"))})
 	}
-	return out
+	return ms, ok
+}
+
+// filterShapeNotes reports the allow and deny lists of a settings file that
+// cannot be read, at the place of the value or item.
+func (b *builder) filterShapeNotes(root *parse.Node) {
+	for _, key := range []string{"allowedMcpServers", "deniedMcpServers"} {
+		for _, l := range root.All(key) {
+			if l.Kind != parse.List {
+				b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/"+key, l.Line, "list"))
+				continue
+			}
+			for i, it := range l.Items {
+				if it == nil || it.Kind != parse.Map || !(it.Has("serverName") || it.Has("serverUrl") || it.Has("serverCommand")) {
+					line := l.Line
+					if it != nil {
+						line = it.Line
+					}
+					b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/"+key+"/"+itoa(i), line,
+						"map with serverName, serverUrl or serverCommand"))
+				}
+			}
+		}
+	}
 }
 
 // allows says whether the managed lists let a server run: a deny match wins;

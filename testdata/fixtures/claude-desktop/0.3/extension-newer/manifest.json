@@ -1,0 +1,15 @@
+{
+  "manifest_version": "0.9",
+  "name": "future-ext",
+  "version": "1.0.0",
+  "server": {
+    "type": "binary",
+    "entry_point": "bin/future",
+    "mcp_config": {
+      "command": "${__dirname}/bin/future"
+    }
+  },
+  "sandbox_profile": {
+    "network": "all"
+  }
+}

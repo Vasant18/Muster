@@ -6,6 +6,7 @@
 package collect
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/catalog"
@@ -192,18 +193,23 @@ func ProjectKey(p, user string) string {
 	return p
 }
 
+// ToolDirs are the per-tool directories a project keeps its settings in: a file
+// under one of them belongs to the directory that holds it.
+var ToolDirs = []string{".claude", ".cursor", ".vscode", ".codex", ".github"}
+
 // ProjectRoot is the project a project or local file belongs to: the root
 // the bundle gave, else worked out from the path the same way for every kind
-// of file. Files under a ".claude" directory (settings, skills, subagents,
-// CLAUDE.md) belong to the directory that holds it; any other file (.mcp.json,
-// CLAUDE.md) belongs to its own directory.
+// of file. Files under a tool directory (".claude", ".cursor", ".vscode",
+// ".codex", ".github": settings, skills, rules, subagents) belong to the
+// directory that holds it; any other file (.mcp.json, CLAUDE.md, AGENTS.md)
+// belongs to its own directory.
 func ProjectRoot(f File) string {
 	if p := f.Project.Raw(); p != "" {
 		return p
 	}
 	segs := strings.Split(strings.ReplaceAll(f.Path.Raw(), `\`, "/"), "/")
 	for i := len(segs) - 2; i >= 0; i-- { // the last segment is the file name
-		if segs[i] == ".claude" {
+		if slices.Contains(ToolDirs, segs[i]) {
 			return strings.Join(segs[:i], "/")
 		}
 	}

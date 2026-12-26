@@ -143,3 +143,27 @@ func TestProjectKey(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectRootOfToolDirectories(t *testing.T) {
+	for path, want := range map[string]string{
+		"/Users/u/shop/.claude/settings.json":           "/Users/u/shop",
+		"/Users/u/shop/.cursor/mcp.json":                "/Users/u/shop",
+		"/Users/u/shop/.cursor/rules/style.mdc":         "/Users/u/shop",
+		"/Users/u/shop/.vscode/mcp.json":                "/Users/u/shop",
+		"/Users/u/shop/.codex/config.toml":              "/Users/u/shop",
+		"/Users/u/shop/.github/copilot-instructions.md": "/Users/u/shop",
+		"/Users/u/shop/.github/agents/review.md":        "/Users/u/shop",
+		"/Users/u/shop/.mcp.json":                       "/Users/u/shop",
+		"/Users/u/shop/AGENTS.md":                       "/Users/u/shop",
+		`C:\Users\u\shop\.vscode\settings.json`:         "C:/Users/u/shop",
+		"/Users/u/shop/sub/.cursor/mcp.json":            "/Users/u/shop/sub",
+		"settings.json":                                 "",
+	} {
+		if got := collect.ProjectRoot(collect.File{Path: model.T(path)}); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	if got := collect.ProjectRoot(collect.File{Path: model.T("/x/.cursor/mcp.json"), Project: model.T("/given")}); got != "/given" {
+		t.Errorf("a root the bundle gave must win: %q", got)
+	}
+}

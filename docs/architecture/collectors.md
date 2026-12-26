@@ -220,6 +220,8 @@ Sandbox mapping for the trifecta: `read-only` → `sandbox=read-only`;
 
 ## Gemini CLI
 
+Deferred to v0.2.
+
 | Kind | Path |
 |---|---|
 | `gemini/settings` | `~/.gemini/settings.json`, `<project>/.gemini/settings.json` **[d]** |
@@ -233,6 +235,8 @@ autonomy are **to confirm** from fixtures; until then autonomy is `ask` with a
 note. The successor product's state database is not read (limits).
 
 ## OpenClaw
+
+Deferred to v0.2.
 
 | Kind | Path |
 |---|---|
@@ -322,8 +326,8 @@ show a setting the tool ignores, never miss one the tool uses.
 | cursor | user and project `mcp.json`, `envFile`, rules |
 | vscode / copilot | legacy `mcp.json` with `inputs`, new `mcp-config.json`, both present at once |
 | codex | config with profiles, sandbox settings, MCP tables, trusted projects |
-| gemini | settings with `trust`, `includeTools`, `httpUrl` |
-| openclaw | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
+| gemini (v0.2) | settings with `trust`, `includeTools`, `httpUrl` |
+| openclaw (v0.2) | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
 | services | a systemd unit and a plist that run an agent; a compose file with an agent image |
 | repo | the workflows in [testing.md](testing.md); Python and TypeScript projects for each framework in the research table |
 

@@ -21,7 +21,7 @@ Foundation
                           │
    ┌──────────────────────┴───────────────────────────────┐
    ├── Collectors: Claude family (Code, Desktop) + instructions
-   ├── Collectors: editors and CLIs (Cursor, VS Code, Codex, Gemini, OpenClaw, services)
+   ├── Collectors: editors and CLIs (Cursor, VS Code, Codex, services)
    ├── Repo and workflow scanner
    ├── Collect command, kit and script generation
    └── Analysis (built against synthetic records, not collectors)
@@ -42,7 +42,7 @@ Foundation
 | **Redaction and scripts** | `redact` (textual pass, structural pass, fingerprints, placeholders); token shapes and key names in the catalogue; `collect-unix.sh` and `collect-windows.ps1` redaction functions; `go generate ./scripts` | all redaction tests in [redaction.md](redaction.md); twin test green on `sh` and `pwsh`; no full token in the repo | Foundation | 2 |
 | **Storage plumbing** | `walk`, `bundle` (write, bounded read, verify), `tenant` (layout, keys, `os.Root`, modes), `store` (snapshots) | link and race tests; zip-bomb and limit refusals; isolation tests that need no analysis | Foundation | 1–2 |
 | **Collectors: Claude family** | `collect/claudecode`, `collect/claudedesktop`, `collect/instructions` | fixtures per supported version; scope precedence tests; MS-062 signals; unknown keys give MS-901 | Parsers, Redaction | 1–2 |
-| **Collectors: editors and CLIs** | `collect/cursor`, `vscode`, `codex`, `gemini`, `openclaw`, `services` | fixtures per version; Codex sandbox and approval mapping; OpenClaw gateway fields | Parsers, Redaction | 2 |
+| **Collectors: editors and CLIs** | `collect/cursor`, `vscode`, `codex`, `services` | fixtures per version; Codex sandbox and approval mapping | Parsers, Redaction | 2 |
 | **Repo and workflow scanner** | `repo`: workflows (triggers, effective permissions, secrets used, agent actions, `uses` pins), dependency manifests, framework imports, repo-local agent configs; `--authors` | the risky workflow and its look-alike; permissions inheritance table; no `.git` read | Parsers, Redaction | 1–2 |
 | **Collect command and kit** | `muster collect`, `--list`, bundle naming; `muster tenant init/kit/rotate-key`; script generation from the allowlist | a bundle from a fixture home verifies; kit member test; scripts match the allowlist | Storage, Redaction | 1 |
 | **Analysis** | contexts, capability mapping, autonomy, trifecta, every v0.1 rule, owners, scoring, standards labels, `rules` text | every rule's positive and negative fixture; the eight worked examples in [analysis.md](analysis.md); determinism test | Foundation (uses synthetic records) | 2–3 |
@@ -72,5 +72,5 @@ the middle groups, about 14–18 sessions of elapsed work.
 
 | Release | Parts |
 |---|---|
-| v0.2 | SaaS importers (Entra and Google first, then Copilot Studio, Slack, GitHub, Okta) with header aliases; network importers (Zeek, proxy CSV, VEIL audit, AI domain list) and MS-040, MS-080 to MS-082; `muster msp` summary view; VEIL seed policy export |
+| v0.2 | Gemini CLI and OpenClaw collectors; SaaS importers (Entra and Google first, then Copilot Studio, Slack, GitHub, Okta) with header aliases; network importers (Zeek, proxy CSV, VEIL audit, AI domain list) and MS-040, MS-080 to MS-082; `muster msp` summary view; VEIL seed policy export |
 | v0.3 | remaining editor formats; process list as an optional collector input; bundles signed and encrypted with KRYPT; a watch mode that re-collects on a schedule and writes the diff |

@@ -82,7 +82,9 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		res.Notes = append(res.Notes, model.Note{Reason: collect.ReasonLimits, Source: src, Path: in.File.Path,
 			Message: model.T("tools approved with \"allow always\" are kept by the app, not in a file: autonomy is read as ask")})
 	case KindExtension:
-		entries, res.Records = extension(c, root, res.Records)
+		var shape []model.Note
+		entries, res.Records, shape = extension(in, c, root, res.Records)
+		res.Notes = append(res.Notes, shape...)
 		if root != nil {
 			rule := ""
 			if newerManifest(manifestVersion(root)) {
@@ -112,39 +114,54 @@ func (Collector) Collect(in collect.Input) collect.Result {
 
 // extension reads a .mcpb or .dxt manifest: the server it starts, pinned to
 // the installed version, and the names of its settings; the ones marked
-// sensitive are kept in the OS keychain.
-func extension(c mcpconf.Ctx, root *parse.Node, recs []model.Record) ([]mcpconf.Entry, []model.Record) {
+// sensitive are kept in the OS keychain. A manifest with no server block still
+// has settings, so they are read whatever the server block holds.
+func extension(in collect.Input, c mcpconf.Ctx, root *parse.Node, recs []model.Record) ([]mcpconf.Entry, []model.Record, []model.Note) {
 	if root == nil || root.Kind != parse.Map {
-		return nil, recs
+		return nil, recs, nil
 	}
+	var notes []model.Note
 	name := str(root.Get("name"))
-	srv := root.Get("server")
-	cfg := srv.Get("mcp_config")
-	if cfg == nil {
-		cfg = &parse.Node{Kind: parse.Map, Line: srv.Line, Entries: []parse.Entry{
-			{Key: "command", Value: &parse.Node{Kind: parse.String, Value: str(srv.Get("entry_point"))}}}}
-	}
-	entries := mcpconf.Server(c, name, cfg, "/server/mcp_config", srv.Line)
-	ver := str(root.Get("version"))
-	for _, e := range entries {
-		if e.Server.Transport == model.TransportStdio && name != "" {
-			e.Server.Package = model.T("extension:" + name + "@" + ver)
-			e.Server.Pin = model.PinNone
-			if ver != "" {
-				// An installed extension runs the files it was installed with.
-				e.Server.Pin = model.PinExact
+	var entries []mcpconf.Entry
+	if srv := root.Get("server"); srv != nil {
+		if srv.Kind != parse.Map {
+			notes = append(notes, collect.ShapeNote(in, "/server", srv.Line, "map"))
+		} else {
+			cfg := srv.Get("mcp_config")
+			if cfg != nil && cfg.Kind != parse.Map {
+				notes = append(notes, collect.ShapeNote(in, "/server/mcp_config", cfg.Line, "map"))
+				cfg = nil
+			}
+			if cfg == nil {
+				cfg = &parse.Node{Kind: parse.Map, Line: srv.Line, Entries: []parse.Entry{
+					{Key: "command", Value: &parse.Node{Kind: parse.String, Value: str(srv.Get("entry_point"))}}}}
+			}
+			entries = mcpconf.Server(c, name, cfg, "/server/mcp_config", srv.Line)
+			ver := str(root.Get("version"))
+			for _, e := range entries {
+				if e.Server.Transport == model.TransportStdio && name != "" {
+					e.Server.Package = model.T("extension:" + name + "@" + ver)
+					e.Server.Pin = model.PinNone
+					if ver != "" {
+						// An installed extension runs the files it was installed with.
+						e.Server.Pin = model.PinExact
+					}
+				}
 			}
 		}
 	}
-	uc := root.Get("user_config")
-	if uc != nil && uc.Kind == parse.Map {
-		for _, k := range uc.Entries {
-			if on, _ := k.Value.Get("sensitive").Truth(); on {
-				recs = append(recs, mcpconf.Cred(c, model.PlaceKeychainPresumed, "/user_config/"+parse.EscapePointer(k.Key), k.Key, mcpconf.Placeholder{}, k.Line))
+	if uc := root.Get("user_config"); uc != nil {
+		if uc.Kind != parse.Map {
+			notes = append(notes, collect.ShapeNote(in, "/user_config", uc.Line, "map"))
+		} else {
+			for _, k := range uc.Entries {
+				if on, _ := k.Value.Get("sensitive").Truth(); on {
+					recs = append(recs, mcpconf.Cred(c, model.PlaceKeychainPresumed, "/user_config/"+parse.EscapePointer(k.Key), k.Key, mcpconf.Placeholder{}, k.Line))
+				}
 			}
 		}
 	}
-	return entries, recs
+	return entries, recs, notes
 }
 
 func manifestVersion(root *parse.Node) string {

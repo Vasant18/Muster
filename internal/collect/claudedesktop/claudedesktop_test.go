@@ -252,3 +252,61 @@ func TestClaimsOnlyItsKinds(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensionWithNoServerStillListsItsSecrets(t *testing.T) {
+	// A manifest with no server block must not refuse the file: its sensitive
+	// settings are still credentials the person gave the extension.
+	res := collectOne(t, extSpec, []byte(`{"manifest_version":"0.3","name":"no-server","version":"1.0.0",
+	  "user_config":{"api_key":{"type":"string","sensitive":true}}}`))
+	if n := len(of[*model.McpServer](res)); n != 0 {
+		t.Errorf("no server block, no server: %d", n)
+	}
+	found := false
+	for _, c := range of[*model.Credential](res) {
+		found = found || (c.Place == model.PlaceKeychainPresumed && c.KeyName.Raw() == "api_key")
+	}
+	if !found {
+		t.Error("the sensitive setting is a credential even with no server")
+	}
+	for _, s := range of[*model.Source](res) {
+		if s.Parse == model.ParseRefused {
+			t.Error("the file must not be refused")
+		}
+	}
+	for _, n := range res.Notes {
+		if n.Reason == collect.ReasonInternal {
+			t.Errorf("the collector failed on a manifest with no server: %+v", n)
+		}
+	}
+}
+
+func TestExtensionShapes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		body  string
+		shape string // the pointer the shape note must name, or ""
+	}{
+		"server is a string":      {`{"name":"x","version":"1","server":"node index.js"}`, "/server"},
+		"server is a list":        {`{"name":"x","version":"1","server":[1,2]}`, "/server"},
+		"mcp_config is a string":  {`{"name":"x","version":"1","server":{"mcp_config":"node"}}`, "/server/mcp_config"},
+		"user_config is a list":   {`{"name":"x","version":"1","user_config":[{"sensitive":true}]}`, "/user_config"},
+		"user_config values junk": {`{"name":"x","version":"1","user_config":{"a":5,"b":"str","c":null}}`, ""},
+		"name is a number":        {`{"name":5,"version":[1],"server":{"entry_point":"x"}}`, ""},
+	} {
+		res := collectOne(t, extSpec, []byte(tc.body))
+		shape := ""
+		for _, n := range res.Notes {
+			if n.Reason == collect.ReasonInternal {
+				t.Errorf("%s: the collector failed", name)
+			}
+			if n.Reason == collect.ReasonShape {
+				if n.Rule != "MS-901" {
+					t.Errorf("%s: shape notes are MS-901, got %s", name, n.Rule)
+				}
+				shape = n.Pointer.Raw()
+			}
+		}
+		if shape != tc.shape {
+			t.Errorf("%s: shape note at %q, want %q", name, shape, tc.shape)
+		}
+	}
+}

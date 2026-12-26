@@ -130,7 +130,7 @@ func entryShapeNotes(c Ctx, n *parse.Node, ptr string) []model.Note {
 			out = append(out, collect.ShapeNoteAt(c.Source, c.Path, at, v.Line, want))
 		}
 	}
-	for _, key := range []string{"command", "url", "serverUrl", "type", "headersHelper", "cwd"} {
+	for _, key := range []string{"command", "url", "serverUrl", "type", "headersHelper", "cwd", "bearer_token_env_var"} {
 		for _, v := range n.All(key) {
 			if v.Kind != parse.String && v.Kind != parse.Null {
 				note(v, ptr+"/"+key, "string")
@@ -148,7 +148,7 @@ func entryShapeNotes(c Ctx, n *parse.Node, ptr string) []model.Note {
 			}
 		}
 	}
-	for _, key := range []string{"env", "headers"} {
+	for _, key := range []string{"env", "headers", "http_headers", "env_http_headers"} {
 		for _, v := range n.All(key) {
 			if v.Kind != parse.Map {
 				note(v, ptr+"/"+key, "map")
@@ -260,6 +260,14 @@ func remote(c Ctx, name string, n *parse.Node, ptr string, line int, raw string)
 	s.CatalogEntry = match(c.Catalog, Launch{}, "", u.Host)
 	e := Entry{Name: name, URL: raw, Server: s}
 	hdr := mapCreds(c, n.Get("headers"), ptr+"/headers", model.PlaceHeaderLiteral, model.PlaceHeaderReference)
+	// Codex writes headers as http_headers, headers read from the environment
+	// as env_http_headers (header name to variable name: always a reference),
+	// and a bearer token's variable as bearer_token_env_var.
+	hdr = append(hdr, mapCreds(c, n.Get("http_headers"), ptr+"/http_headers", model.PlaceHeaderLiteral, model.PlaceHeaderReference)...)
+	hdr = append(hdr, refCreds(c, n.Get("env_http_headers"), ptr+"/env_http_headers")...)
+	if v, ok := n.Get("bearer_token_env_var").Str(); ok && strings.TrimSpace(v) != "" {
+		hdr = append(hdr, cred(c, model.PlaceHeaderReference, ptr+"/bearer_token_env_var", "bearer_token_env_var", Placeholder{}, line))
+	}
 	e.Creds = append(e.Creds, hdr...)
 	if p, ok := FindPlaceholder(raw); ok {
 		e.Creds = append(e.Creds, cred(c, model.PlaceConfigLiteral, ptr+"/url", "url", p, line))
@@ -270,15 +278,27 @@ func remote(c Ctx, name string, n *parse.Node, ptr string, line int, raw string)
 		e.Creds = append(e.Creds, cr)
 	}
 	switch {
-	case n.Has("oauth") || n.Has("auth") && strings.EqualFold(strOf(n.Get("auth")), "oauth"):
+	case n.Has("oauth") || oauthAuth(n.Get("auth")):
 		s.Auth = model.AuthOAuth
-	case helper != nil || len(hdr) > 0 || hasAuthHeader(n.Get("headers")):
+	case helper != nil || len(hdr) > 0 || hasAuthHeader(n.Get("headers")) || hasAuthHeader(n.Get("http_headers")):
 		s.Auth = model.AuthHeader
 	default:
 		// The tool may still negotiate OAuth when the server asks for it.
 		s.Auth = model.AuthUnknown
 	}
 	return e
+}
+
+// oauthAuth reads an "auth" key: the word oauth, or Cursor's object that holds
+// a static OAuth client (its id, secret and scopes).
+func oauthAuth(a *parse.Node) bool {
+	if a == nil {
+		return false
+	}
+	if a.Kind == parse.Map {
+		return len(a.Entries) > 0
+	}
+	return strings.EqualFold(strOf(a), "oauth")
 }
 
 func transportOf(n *parse.Node, scheme string) model.Transport {
@@ -334,6 +354,24 @@ func mapCreds(c Ctx, m *parse.Node, base string, lit, ref model.Place) []*model.
 			place = ref
 		}
 		cr := cred(c, place, base+"/"+parse.EscapePointer(e.Key), e.Key, p, e.Line)
+		cr.Ambiguous = m.Ambiguous(e.Key)
+		out = append(out, cr)
+	}
+	return out
+}
+
+// refCreds reads a map whose values name environment variables: every entry is
+// a reference to a secret, never a literal.
+func refCreds(c Ctx, m *parse.Node, base string) []*model.Credential {
+	if m == nil || m.Kind != parse.Map {
+		return nil
+	}
+	var out []*model.Credential
+	for _, e := range m.Entries {
+		if e.Value == nil || e.Value.Kind != parse.String {
+			continue
+		}
+		cr := cred(c, model.PlaceHeaderReference, base+"/"+parse.EscapePointer(e.Key), e.Key, Placeholder{}, e.Line)
 		cr.Ambiguous = m.Ambiguous(e.Key)
 		out = append(out, cr)
 	}

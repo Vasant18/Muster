@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "notes": { "type": "stdio", "command": "npx", "args": ["-y", "@example/notes-mcp@2.0.1"] }
+  }
+}

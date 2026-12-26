@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "docs": { "type": "http", "url": "https://docs.example.com/mcp", "headers": { "Authorization": "MUSTER-REDACTED-l32-c0ffee123456" } }
+  }
+}

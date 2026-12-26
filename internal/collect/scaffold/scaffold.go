@@ -160,12 +160,17 @@ func (s *Sink) Unknown(m *parse.Node, ptr string, known []string, rule string) {
 func (s *Sink) Servers(c *model.Context, root *parse.Node, key string, active func(mcpconf.Entry) bool) []mcpconf.Entry {
 	var all []mcpconf.Entry
 	for _, m := range root.All(key) {
-		es, notes := mcpconf.Read(s.Ctx, m, "/"+key)
-		s.res.Notes = append(s.res.Notes, notes...)
-		s.AddServers(c, es, active)
-		all = append(all, es...)
+		all = append(all, s.ServersAt(c, m, "/"+key, active)...)
 	}
 	return all
+}
+
+// ServersAt reads one servers map found at the JSON Pointer base.
+func (s *Sink) ServersAt(c *model.Context, m *parse.Node, base string, active func(mcpconf.Entry) bool) []mcpconf.Entry {
+	es, notes := mcpconf.Read(s.Ctx, m, base)
+	s.res.Notes = append(s.res.Notes, notes...)
+	s.AddServers(c, es, active)
+	return es
 }
 
 // AddServers adds entries to a context.

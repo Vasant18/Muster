@@ -1,0 +1,9 @@
+[
+  {"file": "user-mcp.json", "path": "/Users/fixture/Library/Application Support/Code/User/mcp.json", "kind": "vscode/mcp", "scope": "user", "user": "fixture"},
+  {"file": "user-settings.json", "path": "/Users/fixture/Library/Application Support/Code/User/settings.json", "kind": "vscode/settings", "scope": "user", "user": "fixture"},
+  {"file": "project-vscode-mcp.json", "path": "/Users/fixture/shop/.vscode/mcp.json", "kind": "vscode/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "project-settings.json", "path": "/Users/fixture/shop/.vscode/settings.json", "kind": "vscode/settings", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "project-copilot-mcp.json", "path": "/Users/fixture/shop/.mcp.json", "kind": "copilot/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "copilot-user-mcp.json", "path": "/Users/fixture/.copilot/mcp-config.json", "kind": "copilot/mcp", "scope": "user", "user": "fixture"},
+  {"file": "copilot-config.json", "path": "/Users/fixture/.copilot/config.json", "kind": "copilot/config", "scope": "user", "user": "fixture"}
+]

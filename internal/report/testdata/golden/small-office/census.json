@@ -1,0 +1,1207 @@
+{
+  "schema": "muster.census/1.0",
+  "tenant": "acme",
+  "taken_at": "2027-01-08T10:00:00Z",
+  "muster": "0.1.0",
+  "versions": {
+    "catalog": "1",
+    "collectors": {
+      "unix": "1"
+    }
+  },
+  "inputs": [
+    {
+      "bundle": "alice-mbp-2027-01-08.tar.gz",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "host": "hst_59e040fea34b",
+      "collected_at": "2027-01-08T10:00:00Z"
+    }
+  ],
+  "coverage": {
+    "hosts_expected": 3,
+    "hosts_collected": 3,
+    "files_read": 214,
+    "files_skipped": 6,
+    "files_unparsed": 1,
+    "stale_hosts": [
+      "hst_87e279189d99"
+    ]
+  },
+  "records": [
+    {
+      "id": "agt_2165fcd26305",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "codex",
+      "agent_kind": "coding-agent",
+      "tool": "codex",
+      "host": "hst_7a303ea1d1bd",
+      "os_user": "bob",
+      "owner": "own_c57c6d75685d",
+      "owner_source": "file-owner",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_8d33343c777e"
+      ],
+      "verdict": "trifecta",
+      "score": 85
+    },
+    {
+      "id": "agt_7b9d0ba446ba",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "openclaw",
+      "agent_kind": "local-assistant",
+      "tool": "openclaw",
+      "host": "hst_42b1e40a8385",
+      "os_user": "carol",
+      "owner": "own_9898b875c7df",
+      "owner_source": "file-owner",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_e10a863d78c7"
+      ],
+      "verdict": "two-legs",
+      "score": 70
+    },
+    {
+      "id": "agt_98ff8452ab15",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "claude-desktop",
+      "agent_kind": "desktop-assistant",
+      "tool": "claude-desktop",
+      "host": "hst_7a303ea1d1bd",
+      "os_user": "bob",
+      "owner": "own_c57c6d75685d",
+      "owner_source": "file-owner",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_8967e5f13d77"
+      ],
+      "verdict": "none",
+      "score": 12
+    },
+    {
+      "id": "agt_9aa5deb22867",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "Claude Code",
+      "agent_kind": "coding-agent",
+      "tool": "claude-code",
+      "host": "hst_59e040fea34b",
+      "os_user": "alice",
+      "owner": "own_ff927cb3e8f5",
+      "owner_source": "file-owner",
+      "modes": {
+        "permission_mode": "bypassPermissions"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_a97ba777fbea"
+      ],
+      "verdict": "trifecta",
+      "score": 92
+    },
+    {
+      "id": "agt_a86e6a97f211",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "gemini-cli",
+      "agent_kind": "coding-agent",
+      "tool": "gemini-cli",
+      "host": "hst_7a303ea1d1bd",
+      "os_user": "bob",
+      "owner_source": "none",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_0932550b877b"
+      ],
+      "verdict": "none",
+      "score": 6
+    },
+    {
+      "id": "agt_c67d598b616b",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": ".github/workflows/triage.yml",
+      "agent_kind": "ci-agent",
+      "tool": "claude-code-action",
+      "owner": "own_9898b875c7df",
+      "owner_source": "commit-author",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_1843013daf1f"
+      ],
+      "verdict": "two-legs",
+      "score": 80
+    },
+    {
+      "id": "agt_f042320877d6",
+      "kind": "agent",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "cursor",
+      "agent_kind": "coding-agent",
+      "tool": "cursor",
+      "host": "hst_59e040fea34b",
+      "os_user": "alice",
+      "owner": "own_ff927cb3e8f5",
+      "owner_source": "file-owner",
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_81d39ad14904"
+      ],
+      "verdict": "two-legs",
+      "score": 41
+    },
+    {
+      "id": "cap_1893fd2ce5fb",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_8d33343c777e",
+      "class": "communicate-out",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_1a3aa6952426",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_8967e5f13d77",
+      "class": "read-private-data",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_1b70f0fbeb29",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_e10a863d78c7",
+      "class": "communicate-out",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_2eaf0e980d21",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_81d39ad14904",
+      "class": "ingest-untrusted",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_31a8d4c12d19",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_0932550b877b",
+      "class": "ingest-untrusted",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_3e3b18627fa4",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_81d39ad14904",
+      "class": "execute-code",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_569b52fc3feb",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_a97ba777fbea",
+      "class": "ingest-untrusted",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_59062e64285b",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_a97ba777fbea",
+      "class": "read-private-data",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_7ec641691ac3",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_8d33343c777e",
+      "class": "read-private-data",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_84c69066190c",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_a97ba777fbea",
+      "class": "communicate-out",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_bdd030a2ad82",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_a97ba777fbea",
+      "class": "execute-code",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_d3884a0cdc57",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_1843013daf1f",
+      "class": "ingest-untrusted",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_da68661b7d0a",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_e10a863d78c7",
+      "class": "read-private-data",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_df40ac8b0c93",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_1843013daf1f",
+      "class": "write-data",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_f83a0d7db308",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_8d33343c777e",
+      "class": "execute-code",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "cap_ff2cfb76628b",
+      "kind": "capability",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "context": "ctx_8d33343c777e",
+      "class": "ingest-untrusted",
+      "autonomy": "autonomous",
+      "reach": "internet"
+    },
+    {
+      "id": "ctx_0932550b877b",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_a86e6a97f211",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "no"
+        },
+        "U": {
+          "state": "yes"
+        },
+        "X": {
+          "state": "no"
+        }
+      },
+      "verdict": "none"
+    },
+    {
+      "id": "ctx_1843013daf1f",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_c67d598b616b",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "no"
+        },
+        "U": {
+          "state": "yes"
+        },
+        "X": {
+          "state": "no"
+        }
+      },
+      "verdict": "two-legs"
+    },
+    {
+      "id": "ctx_81d39ad14904",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_f042320877d6",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "no"
+        },
+        "U": {
+          "state": "yes"
+        },
+        "X": {
+          "state": "no"
+        }
+      },
+      "verdict": "two-legs"
+    },
+    {
+      "id": "ctx_8967e5f13d77",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_98ff8452ab15",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "yes"
+        },
+        "U": {
+          "state": "no"
+        },
+        "X": {
+          "state": "no"
+        }
+      },
+      "verdict": "none"
+    },
+    {
+      "id": "ctx_8d33343c777e",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_2165fcd26305",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "yes"
+        },
+        "U": {
+          "state": "yes"
+        },
+        "X": {
+          "state": "yes"
+        }
+      },
+      "verdict": "trifecta"
+    },
+    {
+      "id": "ctx_a97ba777fbea",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_9aa5deb22867",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "yes"
+        },
+        "U": {
+          "state": "yes"
+        },
+        "X": {
+          "state": "yes"
+        }
+      },
+      "verdict": "trifecta"
+    },
+    {
+      "id": "ctx_e10a863d78c7",
+      "kind": "context",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "agent": "agt_7b9d0ba446ba",
+      "project": "~/src/shop",
+      "sandbox": "none",
+      "legs": {
+        "P": {
+          "state": "yes"
+        },
+        "U": {
+          "state": "no"
+        },
+        "X": {
+          "state": "yes"
+        }
+      },
+      "verdict": "two-legs"
+    },
+    {
+      "id": "hst_42b1e40a8385",
+      "kind": "host",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_a5dfacf1b451",
+          "path": "host.json"
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "hostname": "carol-win",
+      "os": "windows",
+      "collected_at": "2027-01-08T10:00:00Z"
+    },
+    {
+      "id": "hst_59e040fea34b",
+      "kind": "host",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_a5dfacf1b451",
+          "path": "host.json"
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "hostname": "alice-mbp",
+      "os": "darwin",
+      "collected_at": "2027-01-08T10:00:00Z"
+    },
+    {
+      "id": "hst_7a303ea1d1bd",
+      "kind": "host",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_a5dfacf1b451",
+          "path": "host.json"
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "hostname": "bob-xps",
+      "os": "linux",
+      "collected_at": "2027-01-08T10:00:00Z"
+    },
+    {
+      "id": "hst_87e279189d99",
+      "kind": "host",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_a5dfacf1b451",
+          "path": "host.json"
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "hostname": "dave-old-laptop",
+      "os": "linux",
+      "collected_at": "2026-11-01T10:00:00Z",
+      "stale": true
+    },
+    {
+      "id": "mcp_dca6c2ecbf22",
+      "kind": "mcp-server",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 9
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "gmail",
+      "transport": "stdio",
+      "package": "@example/gmail-mcp@1.4.2",
+      "pin": "exact",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/gmail-mcp@1.4.2"
+      ]
+    },
+    {
+      "id": "org_65fa6baae0a1",
+      "kind": "org",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_b86ff31601bd",
+          "path": "tenant.toml",
+          "line": 2
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "Acme Ltd",
+      "slug": "acme"
+    },
+    {
+      "id": "own_9898b875c7df",
+      "kind": "owner",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ba1bc296214c",
+          "path": ".github/workflows/triage.yml",
+          "line": 1
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "principal": "carol@example.com"
+    },
+    {
+      "id": "own_c57c6d75685d",
+      "kind": "owner",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_257ade1b7c5b",
+          "path": "~/.codex/config.toml",
+          "line": 1
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "principal": "bob@example.com"
+    },
+    {
+      "id": "own_ff927cb3e8f5",
+      "kind": "owner",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "principal": "alice@example.com"
+    },
+    {
+      "id": "skl_1a6c95a94965",
+      "kind": "skill",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_2ef095fd6dff",
+          "path": "~/.openclaw/skills/release-notes/SKILL.md",
+          "line": 1
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "name": "release-notes",
+      "agent": "agt_7b9d0ba446ba"
+    },
+    {
+      "id": "src_cb7eb4f12632",
+      "kind": "source",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_cb7eb4f12632",
+          "path": "~/.cursor/mcp.json"
+        }
+      ],
+      "first_seen": "2027-01-08T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "path": "~/.cursor/mcp.json",
+      "collector": "unix",
+      "format": "json",
+      "parse": "not-parsed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "fnd_3cc1db609aa0",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1a8509bddc05",
+          "path": "~/.claude/settings.json",
+          "line": 3,
+          "pointer": "/permissions/defaultMode"
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-001",
+      "subject": "agt_9aa5deb22867",
+      "severity": "critical",
+      "labels": [
+        "AML.T0051",
+        "AML.T0086",
+        "ASI01",
+        "ASI02"
+      ],
+      "explanation": "reads mail (gmail, autonomous), reads web pages (fetch), can send (gmail)",
+      "points": 40,
+      "state": "open",
+      "opened": "2027-01-01T10:00:00Z"
+    },
+    {
+      "id": "fnd_1cda6b2841eb",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ba1bc296214c",
+          "path": ".github/workflows/triage.yml",
+          "line": 12
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-070",
+      "subject": "agt_c67d598b616b",
+      "severity": "critical",
+      "labels": [
+        "AML.T0051",
+        "ASI01",
+        "ASI03"
+      ],
+      "explanation": "agent runs on issue_comment with secrets.NPM_TOKEN and contents: write",
+      "points": 40,
+      "state": "open",
+      "opened": "2027-01-01T10:00:00Z"
+    },
+    {
+      "id": "fnd_8059db02e209",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_38b566cc7457",
+          "path": "~/.openclaw/openclaw.json",
+          "line": 4
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-090",
+      "subject": "agt_7b9d0ba446ba",
+      "severity": "critical",
+      "labels": [
+        "ASI03",
+        "ASI10"
+      ],
+      "explanation": "openclaw gateway on 0.0.0.0:18789 without auth",
+      "points": 40,
+      "state": "open",
+      "opened": "2027-01-01T10:00:00Z"
+    },
+    {
+      "id": "fnd_e5f1f75bda71",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_257ade1b7c5b",
+          "path": "~/.codex/config.toml",
+          "line": 7
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-020",
+      "subject": "agt_2165fcd26305",
+      "severity": "high",
+      "labels": [
+        "AML.T0010",
+        "ASI04"
+      ],
+      "explanation": "runs shell commands without asking (approval_policy never)",
+      "points": 30,
+      "state": "open",
+      "opened": "2027-01-01T10:00:00Z"
+    },
+    {
+      "id": "fnd_7f7fe4002ef3",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_d7d00599b2ab",
+          "path": "~/.cursor/cli.json",
+          "line": 5
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-031",
+      "subject": "ctx_81d39ad14904",
+      "severity": "medium",
+      "labels": [
+        "AML.T0053",
+        "ASI02"
+      ],
+      "explanation": "allow rule Bash(*) matches every command",
+      "points": 10,
+      "state": "open",
+      "opened": "2027-01-01T10:00:00Z"
+    },
+    {
+      "id": "fnd_e7abba8507a4",
+      "kind": "finding",
+      "tenant": "acme",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_2ef095fd6dff",
+          "path": "~/.openclaw/skills/release-notes/SKILL.md",
+          "line": 1
+        }
+      ],
+      "first_seen": "2027-01-01T10:00:00Z",
+      "last_seen": "2027-01-08T10:00:00Z",
+      "rule": "MS-060",
+      "subject": "skl_1a6c95a94965",
+      "severity": "low",
+      "labels": [
+        "AML.T0010",
+        "ASI04"
+      ],
+      "explanation": "skill from a source not on the allow list",
+      "points": 0,
+      "state": "accepted",
+      "accepted": {
+        "reason": "Internal skill, reviewed",
+        "by": "carol@example.com",
+        "expires": "2027-04-08"
+      }
+    }
+  ],
+  "scores": [
+    {
+      "subject": "agt_9aa5deb22867",
+      "score": 92,
+      "parts": [
+        {
+          "rule": "MS-001",
+          "points": 40,
+          "finding": "fnd_3cc1db609aa0"
+        }
+      ]
+    },
+    {
+      "subject": "agt_2165fcd26305",
+      "score": 85,
+      "parts": [
+        {
+          "rule": "MS-020",
+          "points": 30,
+          "finding": "fnd_e5f1f75bda71"
+        }
+      ]
+    },
+    {
+      "subject": "agt_c67d598b616b",
+      "score": 80,
+      "parts": [
+        {
+          "rule": "MS-070",
+          "points": 40,
+          "finding": "fnd_1cda6b2841eb"
+        }
+      ]
+    },
+    {
+      "subject": "agt_7b9d0ba446ba",
+      "score": 70,
+      "parts": [
+        {
+          "rule": "MS-090",
+          "points": 40,
+          "finding": "fnd_8059db02e209"
+        }
+      ]
+    },
+    {
+      "subject": "agt_f042320877d6",
+      "score": 41,
+      "parts": [
+        {
+          "rule": "MS-031",
+          "points": 10,
+          "finding": "fnd_7f7fe4002ef3"
+        }
+      ]
+    },
+    {
+      "subject": "agt_98ff8452ab15",
+      "score": 12,
+      "parts": []
+    },
+    {
+      "subject": "agt_a86e6a97f211",
+      "score": 6,
+      "parts": []
+    }
+  ],
+  "standards": {
+    "AML.T0010": [
+      "fnd_e5f1f75bda71"
+    ],
+    "AML.T0051": [
+      "fnd_1cda6b2841eb",
+      "fnd_3cc1db609aa0"
+    ],
+    "AML.T0053": [
+      "fnd_7f7fe4002ef3"
+    ],
+    "AML.T0086": [
+      "fnd_3cc1db609aa0"
+    ],
+    "ASI01": [
+      "fnd_1cda6b2841eb",
+      "fnd_3cc1db609aa0"
+    ],
+    "ASI02": [
+      "fnd_3cc1db609aa0",
+      "fnd_7f7fe4002ef3"
+    ],
+    "ASI03": [
+      "fnd_1cda6b2841eb",
+      "fnd_8059db02e209"
+    ],
+    "ASI04": [
+      "fnd_e5f1f75bda71"
+    ],
+    "ASI10": [
+      "fnd_8059db02e209"
+    ]
+  },
+  "limits": [
+    "Muster reads configuration and metadata; it does not see what an agent did or will do.",
+    "Agents on hosts that were not collected are not counted.",
+    "A server's tools come from the catalogue or its configuration, not from running it.",
+    "Secret values are never read: a credential is listed by place, name and fingerprint."
+  ]
+}

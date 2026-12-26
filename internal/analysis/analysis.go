@@ -30,6 +30,8 @@ type Input struct {
 	// SkillSourcesAllowed adds the tenant's skill sources to the catalogue's.
 	SkillSourcesAllowed []string
 	Now                 time.Time // the snapshot time; accepted risks expire against it
+	// HostSources lists each host's source files, when the records span hosts.
+	HostSources map[model.ID]map[model.ID]bool
 }
 
 // Accepted is one accepted risk. It matches a finding by ID, or by rule and

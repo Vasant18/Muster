@@ -216,7 +216,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	}
 	in := analysis.Input{Records: records, Previous: prevCollected, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
-		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now}
+		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources}
 	for _, x := range snap.Inputs {
 		if !x.Stale {
 			in.Notes = append(in.Notes, x.Notes...)

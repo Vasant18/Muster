@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(curl:*)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "disableBypassPermissionsMode": "disable",
+  "allowManagedPermissionRulesOnly": false,
+  "deniedMcpServers": [
+    {
+      "serverName": "blocked-one"
+    },
+    {
+      "serverCommand": [
+        "npx",
+        "-y",
+        "shady-tools"
+      ]
+    },
+    {
+      "serverUrl": "https://*.untrusted.example.test/*"
+    }
+  ]
+}

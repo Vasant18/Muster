@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "alpha-db": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "DB_URL",
+        "ghcr.io/example/db-mcp@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "env": {
+        "DB_URL": "${DB_URL}"
+      }
+    },
+    "alpha-shell": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "shell-mcp@latest"
+      ]
+    }
+  }
+}

@@ -6,3 +6,6 @@ go.work
 go.work.sum
 !examples/sample/*.log
 .safety.log
+
+# test fixtures are written on purpose; a global ignore for local settings must not drop them
+!/testdata/**

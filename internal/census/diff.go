@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -90,8 +91,17 @@ func refOrder(a, b Ref) int {
 }
 
 // Compare lists what changed from old to new. A host carried forward is not
-// a change; a stale host's records are removed.
-func Compare(old, new *Snapshot) Diff {
+// a change; a stale host's records are removed. It refuses snapshots of two
+// tenants, so a caller that mixes them up gets an error and not a diff of one
+// customer against another.
+func Compare(old, new *Snapshot) (Diff, error) {
+	if old == nil || new == nil || old.Tenant != new.Tenant {
+		return Diff{}, fmt.Errorf("%w: the snapshots belong to different tenants", ErrInput)
+	}
+	return compare(old, new), nil
+}
+
+func compare(old, new *Snapshot) Diff {
 	d := Diff{Added: []Ref{}, Removed: []Ref{}, Changed: []Change{}, FindingsNew: []Ref{}, FindingsClosed: []Closed{}}
 	oi, ni := old.index(), new.index()
 	for id, r := range ni {

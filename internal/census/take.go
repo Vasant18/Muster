@@ -109,24 +109,43 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		Versions: Versions{Catalog: opt.CatalogVersion}}
 	merged := map[model.ID]model.Record{}
 	runHosts := map[model.ID]bool{}
-	for _, b := range bs {
+	entries := bind(opt.Tenant, bs, previous)
+	refused := make([]map[string]int, len(bs))
+	groups := map[model.ID][]variant{}
+	var inputs []int // index into snap.Inputs of each bundle
+	ownSources := ownedSources(entries, previous)
+	for i, b := range bs {
 		runHosts[b.Host] = true
+		refused[i] = map[string]int{}
+		notes := make([]model.Note, 0, len(b.Notes))
+		for _, n := range b.Notes {
+			if !noteBelongsTo(n, ownSources[b.Host]) {
+				refused[i][refNote]++
+				continue
+			}
+			notes = append(notes, n)
+		}
 		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, CollectedAt: b.CollectedAt.UTC(),
-			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: b.Notes}
-		for _, r := range b.Records {
-			c := clone(r)
+			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
+		for _, e := range entries {
+			if e.b != i {
+				continue
+			}
+			if !e.alive() {
+				refused[i][e.reason]++
+				continue
+			}
+			c := clone(e.rec)
 			c.Rec().LastSeen = b.CollectedAt.UTC()
 			stripDerived(c)
-			if old, ok := merged[c.RecordID()]; ok {
-				c.Rec().Evidence = append(c.Rec().Evidence, old.Rec().Evidence...)
-			}
-			c.Rec().Evidence = sortEvidence(c.Rec().Evidence)
-			merged[c.RecordID()] = c
-			in.Records = append(in.Records, c.RecordID())
+			id := c.RecordID()
+			groups[id] = append(groups[id], variant{host: b.Host, at: b.CollectedAt, name: b.Name, sha: b.SHA256, rec: c})
+			in.Records = append(in.Records, id)
 		}
 		slices.Sort(in.Records)
 		in.Records = slices.Compact(in.Records)
 		snap.Inputs = append(snap.Inputs, in)
+		inputs = append(inputs, len(snap.Inputs)-1)
 		for k, v := range b.Collectors {
 			if snap.Versions.Collectors == nil {
 				snap.Versions.Collectors = map[string]string{}
@@ -135,12 +154,38 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		}
 	}
 
+	notes, totals := refusals(bs, refused)
+	snap.Notices = append(snap.Notices, notes...)
+	for i, n := range inputs {
+		snap.Inputs[n].Refused = totals[i]
+	}
+
 	var prevIdx map[model.ID]model.Record
 	var prevCollected []model.Record
 	if previous != nil {
 		prevIdx = previous.index()
-		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, merged, now, set.HostStaleDays)...)
+		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, groups, now, set.HostStaleDays)...)
 		prevCollected = collected(previous, prevIdx)
+	}
+
+	var conflictNotes []model.Note
+	conflicts := 0
+	for _, id := range slices.Sorted(maps.Keys(groups)) {
+		rec, conflict, hosts := resolve(groups[id])
+		merged[id] = rec
+		if conflict {
+			conflicts++
+			n := model.Note{Rule: "MS-904", Reason: "hosts-disagree", Subject: id,
+				Message: model.T(fmt.Sprintf("%d hosts gave different fields", hosts))}
+			if ev := rec.Rec().Evidence; len(ev) > 0 {
+				n.Source, n.Path, n.Line, n.Pointer = ev[0].Source, ev[0].Path, ev[0].Line, ev[0].Pointer
+			}
+			conflictNotes = append(conflictNotes, n)
+		}
+	}
+	if conflicts > 0 {
+		snap.Notices = append(snap.Notices, Notice{Reason: NoticeRecordConflict, Count: conflicts,
+			Message: fmt.Sprintf("%d records were given with different fields by more than one host; the riskier reading is used", conflicts)})
 	}
 
 	agents := []*model.Agent{}
@@ -177,6 +222,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			in.Notes = append(in.Notes, x.Notes...)
 		}
 	}
+	in.Notes = append(in.Notes, conflictNotes...)
 	res := analysis.Run(in)
 	if len(opt.Accepted) > 0 {
 		accepted, notes := resolveAccepted(opt.Accepted, res.Findings, newRecordIndex(records), today, set.AcceptMaxDays)
@@ -305,10 +351,13 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 }
 
 // carryForward keeps the previous inputs of hosts not collected in this run.
-// Their records keep last_seen; a host older than staleDays is kept only as
-// a stale input, without records.
+// Their records keep last_seen and join the groups the merge resolves, so an
+// offline host's last reading of a shared record still counts against what a
+// host in this run says. A host-scoped record that a host in this run holds
+// stays with that host. A host older than staleDays is kept only as a stale
+// input, without records.
 func carryForward(prev *Snapshot, prevIdx map[model.ID]model.Record, runHosts map[model.ID]bool,
-	merged map[model.ID]model.Record, now time.Time, staleDays int) []Input {
+	groups map[model.ID][]variant, now time.Time, staleDays int) []Input {
 	var out []Input
 	for _, in := range prev.Inputs {
 		if runHosts[in.Host] {
@@ -327,12 +376,12 @@ func carryForward(prev *Snapshot, prevIdx map[model.ID]model.Record, runHosts ma
 				continue
 			}
 			kept = append(kept, id)
-			if _, ok := merged[id]; ok {
+			if hostScoped[r.RecordKind()] && len(groups[id]) > 0 {
 				continue
 			}
 			c := clone(r)
 			stripDerived(c)
-			merged[id] = c
+			groups[id] = append(groups[id], variant{host: in.Host, at: in.CollectedAt, name: in.Bundle, sha: in.SHA256, rec: c})
 		}
 		in.Records = kept
 		out = append(out, in)

@@ -264,7 +264,7 @@ func TestCoverageSumsFilesOfLiveHosts(t *testing.T) {
 	if c.FilesRead != 24 || c.HostsCollected != 6 || len(c.StaleHosts) != 1 || c.Line() != "6 of 7 expected hosts collected" {
 		t.Errorf("coverage with a stale host %+v (%s)", c, c.Line())
 	}
-	if d := Compare(s1, s2); d.Coverage == nil {
+	if d := mustCompare(s1, s2); d.Coverage == nil {
 		t.Error("a coverage change is not in the diff")
 	}
 }
@@ -286,7 +286,7 @@ func FuzzDecodeSnapshot(f *testing.F) {
 		if _, err := got.Encode(); err != nil {
 			t.Errorf("a snapshot that decodes must encode: %v", err)
 		}
-		_ = Compare(got, got)
+		_ = compare(got, got)
 	})
 }
 

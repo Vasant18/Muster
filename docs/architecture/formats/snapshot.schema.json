@@ -104,6 +104,11 @@
               "type": "object"
             },
             "description": "The bundle's parse and limit notes."
+          },
+          "refused": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Records and notes of the bundle that were not merged: they name another host, have an ID that does not follow from their fields, point at a record that is not the host's, or have an ID another host owns."
           }
         }
       }
@@ -296,7 +301,9 @@
               "registry-map-missing",
               "registry-map-disabled",
               "registry-map-invalid",
-              "registry-entry-invalid"
+              "registry-entry-invalid",
+              "bundle-record-refused",
+              "bundle-record-conflict"
             ]
           },
           "entry": {
@@ -317,6 +324,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       },

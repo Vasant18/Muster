@@ -81,12 +81,12 @@ func TestAcceptanceExpiresReopens(t *testing.T) {
 	if len(ns) != 1 || ns[0].Message != "acceptance expired 2026-12-17" || ns[0].Finding != f.ID {
 		t.Errorf("expired notice: %+v", ns)
 	}
-	d := Compare(s, s2)
+	d := mustCompare(s, s2)
 	if len(d.FindingsNew) != 1 || d.FindingsNew[0].ID != f.ID {
 		t.Errorf("the reopened finding is not new in the diff: %+v", d.FindingsNew)
 	}
 	// And the other way: accepting an open finding closes it as accepted.
-	d = Compare(take(t, opts(t0), oneLaptop(), nil), s)
+	d = mustCompare(take(t, opts(t0), oneLaptop(), nil), s)
 	if len(d.FindingsClosed) != 1 || d.FindingsClosed[0].Reason != ClosedAccepted {
 		t.Errorf("closed by acceptance: %+v", d.FindingsClosed)
 	}

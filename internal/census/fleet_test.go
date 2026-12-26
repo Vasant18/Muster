@@ -125,3 +125,19 @@ func noticesOf(s *Snapshot, reason string) []Notice {
 	}
 	return out
 }
+
+func mustCompare(old, new *Snapshot) Diff {
+	d, err := Compare(old, new)
+	if err != nil {
+		panic(err)
+	}
+	return d
+}
+
+// addSource gives a bundle a source file record and returns its ID.
+func addSource(b *Bundle, path, content string) model.ID {
+	id := model.SourceID(tn, sha(content))
+	b.Records = append(b.Records, &model.Source{Common: model.Common{ID: id, Kind: model.KindSource, Tenant: tn, Confidence: model.Declared,
+		Evidence: []model.Evidence{{Source: id, Path: model.T(path)}}}, Path: model.T(path), SHA256: sha(content), Parse: model.ParseOK})
+	return id
+}

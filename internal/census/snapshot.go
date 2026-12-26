@@ -55,6 +55,7 @@ type Input struct {
 	FilesRead     int          `json:"files_read,omitempty"`
 	FilesSkipped  int          `json:"files_skipped,omitempty"`
 	FilesUnparsed int          `json:"files_unparsed,omitempty"`
+	Refused       int          `json:"refused,omitempty"` // records of the bundle that were not merged
 	Records       []model.ID   `json:"records,omitempty"`
 	Notes         []model.Note `json:"notes,omitempty"`
 }
@@ -118,6 +119,7 @@ type Notice struct {
 	Subject model.ID   `json:"subject,omitempty"`
 	Finding model.ID   `json:"finding,omitempty"`
 	Name    model.Text `json:"name,omitzero"`
+	Count   int        `json:"count,omitempty"`
 	Message string     `json:"message"`
 }
 
@@ -131,6 +133,8 @@ const (
 	NoticeMapDisabled     = "registry-map-disabled"
 	NoticeMapInvalid      = "registry-map-invalid"
 	NoticeRegistryInvalid = "registry-entry-invalid"
+	NoticeRecordRefused   = "bundle-record-refused"
+	NoticeRecordConflict  = "bundle-record-conflict"
 )
 
 type wire struct {

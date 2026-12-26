@@ -116,14 +116,14 @@ func TestSnapshotDeterministic(t *testing.T) {
 
 func TestDiffIdentity(t *testing.T) {
 	s1 := take(t, opts(t0), week(t0, "", nil), nil)
-	if d := Compare(s1, s1); !d.Empty() {
+	if d := mustCompare(s1, s1); !d.Empty() {
 		t.Errorf("a snapshot differs from itself: %+v", d)
 	}
 	// A week later every file is collected again unchanged: new bundles,
 	// new evidence sources, new collection times. Nothing has changed.
 	t1 := t0.Add(7 * 24 * time.Hour)
 	s2 := take(t, opts(t1), week(t1, "again", nil), s1)
-	if d := Compare(s1, s2); !d.Empty() {
+	if d := mustCompare(s1, s2); !d.Empty() {
 		j, _ := json.MarshalIndent(d, "", " ")
 		t.Errorf("unchanged fleet gives a diff:\n%s", j)
 	}
@@ -161,7 +161,7 @@ func TestDiffPlantedChanges(t *testing.T) {
 	s1 := take(t, opts(t0), week(t0, "", nil), nil)
 	t1 := t0.Add(7 * 24 * time.Hour)
 	s2 := take(t, opts(t1), week(t1, "w2", planted()), s1)
-	d := Compare(s1, s2)
+	d := mustCompare(s1, s2)
 
 	b, c, dd, f, g := idsOf("b", base()), idsOf("c", base()), idsOf("d", base()), idsOf("f", base()), idsOf("g", base())
 	a := idsOf("a", base())
@@ -285,7 +285,7 @@ func TestDiffSymmetry(t *testing.T) {
 	s1 := take(t, opts(t0), week(t0, "", nil), nil)
 	t1 := t0.Add(7 * 24 * time.Hour)
 	s2 := take(t, opts(t1), week(t1, "w2", planted()), s1)
-	fw, bw := Compare(s1, s2), Compare(s2, s1)
+	fw, bw := mustCompare(s1, s2), mustCompare(s2, s1)
 	if !slices.Equal(fw.Added, bw.Removed) || !slices.Equal(fw.Removed, bw.Added) {
 		t.Error("swapping old and new does not swap added and removed")
 	}
@@ -343,7 +343,7 @@ func TestCarryForwardAndStale(t *testing.T) {
 	if r := s2.index()[e.agent]; r == nil || !r.Rec().LastSeen.Equal(t0) {
 		t.Error("a carried record must keep its last_seen")
 	}
-	if d := Compare(s1, s2); len(d.Removed)+len(d.Added)+len(d.Changed) != 0 {
+	if d := mustCompare(s1, s2); len(d.Removed)+len(d.Added)+len(d.Changed) != 0 {
 		t.Errorf("a host that was off reads as a change: %+v", d)
 	}
 
@@ -355,7 +355,7 @@ func TestCarryForwardAndStale(t *testing.T) {
 	if s3.index()[e.agent] != nil {
 		t.Error("a stale host's records must leave the analysis")
 	}
-	d := Compare(s2, s3)
+	d := mustCompare(s2, s3)
 	if !slices.ContainsFunc(d.Removed, func(r Ref) bool { return r.ID == e.agent }) || d.Coverage == nil {
 		t.Errorf("a stale host's records count as removed: %+v", d)
 	}
@@ -376,32 +376,48 @@ func TestCarryForwardAndStale(t *testing.T) {
 	}
 }
 
-func TestMergeNewestWinsAndEvidence(t *testing.T) {
-	older := machine("a", base(), t0, "")
-	newer := machine("a2", base(), t0.Add(time.Hour), "")
-	// A repository record scanned from two bundles: same ID.
-	loc := func(line int, mode string) *model.Permission {
-		return &model.Permission{Common: model.Common{ID: model.PermissionID(tn, "ctx_00000000abcd", "project", model.DecisionAllow, "Read"),
-			Kind: model.KindPermission, Tenant: tn, Confidence: model.Declared,
-			Evidence: []model.Evidence{{Path: model.T("repo/.claude/settings.json"), Line: line}, {Path: model.T("repo/.claude/settings.json"), Line: 1}}},
-			Scope: model.ScopeProject, Decision: model.DecisionAllow, Rule: model.T("Read"), ToolPattern: model.T(mode)}
+func TestMergeSharedRecords(t *testing.T) {
+	// A remote server that two bundles both report: same ID, evidence read
+	// from different lines.
+	srv := func(line int, name string) *model.McpServer {
+		return &model.McpServer{Common: model.Common{ID: model.McpRemoteID(tn, model.TransportHTTP, "https", "mcp.example.com", "", "/v1"),
+			Kind: model.KindMcpServer, Tenant: tn, Confidence: model.Declared,
+			Evidence: []model.Evidence{{Path: model.T("repo/.mcp.json"), Line: line}, {Path: model.T("repo/.mcp.json"), Line: 1}}},
+			Transport: model.TransportHTTP, Scheme: "https", RemoteHost: model.T("mcp.example.com"), Name: model.T(name)}
 	}
-	older.Records = append(older.Records, loc(7, "old"))
-	newer.Records = append(newer.Records, loc(9, "new"))
-	s := take(t, opts(t0.Add(2*time.Hour)), []Bundle{newer, older}, nil)
-	p := s.index()[loc(0, "").ID].(*model.Permission)
-	if p.ToolPattern.Raw() != "new" {
-		t.Errorf("merge kept %q, want the newest bundle's", p.ToolPattern.Raw())
+	get := func(s *Snapshot) *model.McpServer { return s.index()[srv(0, "").ID].(*model.McpServer) }
+	lines := func(p *model.McpServer) []int {
+		var out []int
+		for _, e := range p.Evidence {
+			out = append(out, e.Line)
+		}
+		return out
 	}
-	var lines []int
-	for _, e := range p.Evidence {
-		lines = append(lines, e.Line)
+
+	// Two hosts with the same fields: the fields stay, the evidence is both.
+	a := machine("a", base(), t0, "")
+	b := machine("b", base(), t0.Add(time.Hour), "")
+	a.Records = append(a.Records, srv(7, "files"))
+	b.Records = append(b.Records, srv(9, "files"))
+	s := take(t, opts(t0.Add(2*time.Hour)), []Bundle{b, a}, nil)
+	if got := lines(get(s)); !slices.Equal(got, []int{1, 7, 9}) {
+		t.Errorf("evidence lines %v, want sorted and de-duplicated", got)
 	}
-	if !slices.Equal(lines, []int{1, 7, 9}) {
-		t.Errorf("evidence lines %v, want sorted and de-duplicated", lines)
-	}
-	if older.Records[len(older.Records)-1].Rec().LastSeen != (time.Time{}) {
+	if a.Records[len(a.Records)-1].Rec().LastSeen != (time.Time{}) {
 		t.Error("Take changed the caller's records")
+	}
+
+	// One host reporting twice: its newer reading replaces the older.
+	older := machine("a", base(), t0, "")
+	newer := machine("a", base(), t0.Add(time.Hour), "n")
+	older.Records = append(older.Records, srv(7, "old"))
+	newer.Records = append(newer.Records, srv(9, "new"))
+	s = take(t, opts(t0.Add(2*time.Hour)), []Bundle{newer, older}, nil)
+	if got := get(s).Name.Raw(); got != "new" {
+		t.Errorf("merge kept %q, want the newest bundle of the same host", got)
+	}
+	if got := lines(get(s)); !slices.Equal(got, []int{1, 7, 9}) {
+		t.Errorf("evidence lines %v", got)
 	}
 }
 
@@ -468,7 +484,7 @@ func TestDiffIgnoresVolatileFields(t *testing.T) {
 	s1 := take(t, opts(t0), week(t0, "", nil), nil)
 	t1 := t0.Add(7 * 24 * time.Hour)
 	s2 := take(t, opts(t1), week(t1, "later", nil), nil)
-	if d := Compare(s1, s2); !d.Empty() {
+	if d := mustCompare(s1, s2); !d.Empty() {
 		t.Errorf("volatile fields read as changes: %+v", d)
 	}
 }
@@ -493,7 +509,8 @@ func TestCarriedNotesKeepFindingsAndStaleHostsKeepNone(t *testing.T) {
 	e := idsOf("e", base())
 	for i := range bs {
 		if bs[i].Host == e.host {
-			bs[i].Notes = []model.Note{{Rule: "MS-902", Reason: "too-large", Source: model.SourceID(tn, sha("e")), Path: model.T("/home/sam/.claude.json")}}
+			src := addSource(&bs[i], "/home/sam/.claude.json", "e")
+			bs[i].Notes = []model.Note{{Rule: "MS-902", Reason: "too-large", Source: src, Path: model.T("/home/sam/.claude.json")}}
 		}
 	}
 	s1 := take(t, opts(t0), bs, nil)
@@ -542,9 +559,10 @@ func TestDecodeChecksEachRecordsTenant(t *testing.T) {
 
 func TestHostileBundleCannotSetDerivedFields(t *testing.T) {
 	b := machine("a", base(), t0, "")
+	src := addSource(&b, "/home/sam/.claude.json", "a")
 	b.Notes = []model.Note{
-		{Rule: "MS-001", Reason: "x", Source: model.SourceID(tn, sha("a"))},
-		{Rule: "MS-999", Source: model.SourceID(tn, sha("a"))},
+		{Rule: "MS-001", Reason: "x", Source: src},
+		{Rule: "MS-999", Source: src},
 	}
 	for _, r := range b.Records {
 		if a, ok := r.(*model.Agent); ok {

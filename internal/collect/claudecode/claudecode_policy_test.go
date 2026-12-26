@@ -255,3 +255,77 @@ func TestUnreadableSettingsFileMakesTheFilterUnknown(t *testing.T) {
 		t.Error("an unreadable managed file means the server set is not known")
 	}
 }
+
+func TestAnItemIsReadableOnlyByTheTypeOfItsValue(t *testing.T) {
+	const managedPath = "/Library/Application Support/ClaudeCode/managed-settings.json"
+	for name, item := range map[string]string{
+		"name is a number":        `{"serverName":5}`,
+		"name is empty":           `{"serverName":""}`,
+		"name is a list":          `{"serverName":["a"]}`,
+		"url is a map":            `{"serverUrl":{"x":1}}`,
+		"url is empty":            `{"serverUrl":""}`,
+		"command is a string":     `{"serverCommand":"npx"}`,
+		"command is empty":        `{"serverCommand":[]}`,
+		"command holds a map":     `{"serverCommand":["npx",{"a":1}]}`,
+		"command holds a list":    `{"serverCommand":[["npx"]]}`,
+		"only a null name":        `{"serverName":null}`,
+		"name ok but url is junk": `{"serverName":"x","serverUrl":5}`,
+	} {
+		c := run(t, load(t, patch(managed, managedOn, managedOn+`"allowedMcpServers":[`+item+`],`)))
+		got := active(c, ctxID(""))
+		if !slices.Contains(got, "calendar") {
+			t.Errorf("%s: an item the collector cannot read must not lock the servers out: %v", name, got)
+		}
+		if stateKnown(c, ctxID("")) {
+			t.Errorf("%s: not known", name)
+		}
+		if len(shapeNotes(c, managedPath)) == 0 {
+			t.Errorf("%s: reported", name)
+		}
+	}
+	// What is readable stays readable: each of the three forms.
+	for name, item := range map[string]string{
+		"name":    `{"serverName":"calendar"}`,
+		"url":     `{"serverUrl":"https://calendar.example.test/*"}`,
+		"command": `{"serverCommand":["npx","-y","x"]}`,
+	} {
+		c := run(t, load(t, patch(managed, managedOn, managedOn+`"allowedMcpServers":[`+item+`],`)))
+		if n := shapeNotes(c, managedPath); len(n) != 0 {
+			t.Errorf("%s: a good item raises no shape note: %+v", name, n)
+		}
+		if !stateKnown(c, ctxID("")) {
+			t.Errorf("%s: a readable filter keeps the context known", name)
+		}
+	}
+}
+
+func TestOneMalformedItemAmongValidOnesDisablesAllowFiltering(t *testing.T) {
+	got := userActive(t, patch(managed, managedOn, managedOn+`"allowedMcpServers":[{"serverName":"corp-search"},{"serverName":5}],`))
+	if !slices.Contains(got, "calendar") || !slices.Contains(got, "wiki") {
+		t.Errorf("the allow set may be smaller than the tool's: the census must not filter by it: %v", got)
+	}
+	c := run(t, load(t, patch(managed, managedOn, managedOn+`"allowedMcpServers":[{"serverName":"corp-search"},{"serverName":5}],`)))
+	if stateKnown(c, ctxID("")) {
+		t.Error("not known")
+	}
+}
+
+func TestValidManagedListWithMalformedUserListDisablesAllowFiltering(t *testing.T) {
+	edit := chain(
+		patch(managed, managedOn, managedOn+`"allowedMcpServers":[{"serverName":"corp-search"}],`),
+		patch(userSet, `"enableAllProjectMcpServers": false,`, `"enableAllProjectMcpServers": false, "allowedMcpServers":"filesystem",`),
+	)
+	got := userActive(t, edit)
+	if !slices.Contains(got, "calendar") || !slices.Contains(got, "filesystem") {
+		t.Errorf("a malformed list among the lists that apply: the valid one must not hide servers: %v", got)
+	}
+	if stateKnown(run(t, load(t, edit)), ctxID("")) {
+		t.Error("not known")
+	}
+	// The managed-only flag makes the user's list not apply at all, so it is
+	// not read, and the managed list filters.
+	only := chain(edit, patch(managed, managedOn, managedOn+`"allowManagedMcpServersOnly": true,`))
+	if got := userActive(t, only); !slices.Equal(got, []string{"corp-search"}) {
+		t.Errorf("managed-only ignores the user's list, malformed or not: %v", got)
+	}
+}

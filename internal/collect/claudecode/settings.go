@@ -336,7 +336,7 @@ type matcher struct {
 func (b *builder) filterFor(t *target, project string) filter {
 	var f filter
 	var applying []collect.Input
-	managedOnly := false
+	managedOnly, allowUnreadable := false, false
 	for _, r := range append([]collect.Input{b.in}, b.in.Related...) {
 		if r.File.Kind != KindSettings || !appliesTo(r.File, t.user, project) {
 			continue
@@ -369,14 +369,18 @@ func (b *builder) filterFor(t *target, project string) filter {
 		for _, l := range tree.Root.All("allowedMcpServers") {
 			ms, ok := readList(l)
 			if !ok {
-				// An allow list that cannot be read in full is not applied:
-				// the servers stay active, the riskier reading.
-				f.malformed = true
+				// An allow list that cannot be read in full may allow more than
+				// the readable part says, so no allow list filters: the servers
+				// stay active, the riskier reading.
+				f.malformed, allowUnreadable = true, true
 				continue
 			}
 			f.hasAllow = true
 			f.allow = append(f.allow, ms...)
 		}
+	}
+	if allowUnreadable {
+		f.hasAllow, f.allow = false, nil
 	}
 	return f
 }
@@ -416,23 +420,62 @@ func truthyNode(n *parse.Node) bool {
 }
 
 // readList reads an allow or deny list. ok is false when the value is not a
-// list, or an item is not a map that names a server by serverName, serverUrl
-// or serverCommand: the tool would reject or read it in a way this collector
-// cannot tell, so the caller does not apply it.
+// list, or an item cannot be read: the tool would reject or read it in a way
+// this collector cannot tell, so the caller does not rely on the list.
 func readList(l *parse.Node) (ms []matcher, ok bool) {
 	if l == nil || l.Kind != parse.List {
 		return nil, false
 	}
 	ok = true
 	for _, it := range l.Items {
-		if it == nil || it.Kind != parse.Map || !(it.Has("serverName") || it.Has("serverUrl") || it.Has("serverCommand")) {
+		m, good := readItem(it)
+		if !good {
 			ok = false
 			continue
 		}
-		ms = append(ms, matcher{name: str(it.Get("serverName")), url: str(it.Get("serverUrl")),
-			command: mcpconf.StrList(it.Get("serverCommand"))})
+		ms = append(ms, m)
 	}
 	return ms, ok
+}
+
+// readItem reads one item of an allow or deny list. It is readable when it
+// names a server by a non-empty serverName, a non-empty serverUrl, or a
+// non-empty serverCommand list of scalars, and no key of those three holds
+// anything else. This one function decides for both the filter and the notes.
+func readItem(it *parse.Node) (m matcher, ok bool) {
+	if it == nil || it.Kind != parse.Map {
+		return m, false
+	}
+	named := false
+	for _, n := range it.All("serverName") {
+		s, isStr := n.Str()
+		if !isStr || strings.TrimSpace(s) == "" {
+			return matcher{}, false
+		}
+		m.name, named = s, true
+	}
+	for _, n := range it.All("serverUrl") {
+		s, isStr := n.Str()
+		if !isStr || strings.TrimSpace(s) == "" {
+			return matcher{}, false
+		}
+		m.url, named = s, true
+	}
+	for _, n := range it.All("serverCommand") {
+		if n == nil || n.Kind != parse.List || len(n.Items) == 0 {
+			return matcher{}, false
+		}
+		var cmd []string
+		for _, e := range n.Items {
+			v, isScalar := scalar(e)
+			if !isScalar {
+				return matcher{}, false
+			}
+			cmd = append(cmd, v)
+		}
+		m.command, named = cmd, true
+	}
+	return m, named
 }
 
 // filterShapeNotes reports the allow and deny lists of a settings file that
@@ -445,7 +488,7 @@ func (b *builder) filterShapeNotes(root *parse.Node) {
 				continue
 			}
 			for i, it := range l.Items {
-				if it == nil || it.Kind != parse.Map || !(it.Has("serverName") || it.Has("serverUrl") || it.Has("serverCommand")) {
+				if _, ok := readItem(it); !ok {
 					line := l.Line
 					if it != nil {
 						line = it.Line

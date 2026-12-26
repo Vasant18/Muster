@@ -168,8 +168,9 @@ and `scripts/`.
 **Chosen.** Time comes from `clock.Clock` passed down from `cmd`; nothing
 calls `time.Now` outside `internal/clock`. Every map is iterated through
 sorted keys. Every list in an output is sorted by record ID, then by a stable
-secondary key. IDs follow `DESIGN.md`. Golden files in `testdata/golden/` are
-regenerated only by `go test ./... -update` and reviewed in the diff.
+secondary key. IDs follow `DESIGN.md`. Golden files are
+regenerated only with the `-update` flag of the package that owns them, and
+reviewed in the diff.
 
 ## Fingerprints and the collection key
 

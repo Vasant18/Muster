@@ -89,6 +89,13 @@
         "type": "string"
       }
     },
+    "gaps": {
+      "type": "array",
+      "description": "pieces of a split secret that redaction cannot recognise: a bundle may hold one as a whole value, no other output may",
+      "items": {
+        "type": "string"
+      }
+    },
     "hostile_strings": {
       "type": "array",
       "items": {

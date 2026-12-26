@@ -201,8 +201,9 @@ and requires byte-identical output. When `pwsh` is missing, the test says so
 and the CI matrix runs it on a Windows runner. A twin that disagrees fails the
 build.
 
-**Secret-safety gate** (`TestNoPlantedSecretAnywhere`, see
+**Secret-safety gate** (`TestNoWorldSecretAnywhere`, see
 [security.md](security.md)): every planted secret value in every simulator
-world is searched for, as bytes and as base64, in every bundle, snapshot,
-report, export, log line and error message produced by a full run. One hit
-fails the build.
+world is searched for, as bytes, base64, hex and percent-encoded, in every
+bundle, snapshot, report, export and terminal message produced by a full run.
+The one exception is a secret a world splits in two to show a known gap: each
+half is allowed as a whole value inside a bundle. One hit fails the test.

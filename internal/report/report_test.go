@@ -623,3 +623,38 @@ func TestSnapshotFieldsHaveOneTenant(t *testing.T) {
 		t.Error("a registry export of another tenant counts as compared")
 	}
 }
+
+// TestOwnWordsAreChecked: the report writes a rule number, a finding ID and a
+// record kind as its own words, outside quoting. A census file edited by hand
+// could put anything there, so each is checked first.
+func TestOwnWordsAreChecked(t *testing.T) {
+	s, d := reportworld.SmallOffice(reportworld.Plain)
+	s.Findings = slices.Clone(s.Findings)
+	s.Findings[0].Rule = "MS-001`](http://evil.example)"
+	s.Findings[1].ID = model.ID("fnd_\n## Injected heading")
+	var host model.ID
+	for i, r := range s.Records {
+		if h, ok := r.(*model.Host); ok && host == "" {
+			c := *h
+			c.Kind = "bad`kind\n## Injected kind"
+			s.Records = slices.Clone(s.Records)
+			s.Records[i], host = &c, c.ID
+		}
+	}
+	s.Findings[2].Subject = host
+	for name, out := range map[string]string{
+		"report.md":   string(report.Markdown(s, &d, nil)),
+		"report.html": string(report.HTML(s, &d, nil)),
+	} {
+		for _, bad := range []string{"evil.example", "Injected"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s writes %q as its own words", name, bad)
+			}
+		}
+		for _, want := range []string{"invalid rule", "invalid ID", "record "} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s does not mark the bad value (%q missing)", name, want)
+			}
+		}
+	}
+}

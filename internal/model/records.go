@@ -240,9 +240,10 @@ type Finding struct {
 // Note is a problem a parser or collector met with a file. Notes never stop a
 // census: the analysis turns them into MS-9xx findings.
 type Note struct {
-	Rule    string `json:"rule"`             // MS-900 parse or limit, MS-901 unknown format, MS-902 skipped, MS-903 secret in a bundle
+	Rule    string `json:"rule"`             // MS-900 parse or limit, MS-901 unknown format, MS-902 skipped, MS-903 secret in a bundle, MS-904 hosts disagree
 	Reason  string `json:"reason,omitempty"` // short code: depth, budget, aliases, time, too-large, binary, not-utf8, link, unreadable, internal
 	Source  ID     `json:"source,omitempty"`
+	Subject ID     `json:"subject,omitempty"` // the record the note is about, when it is not a file (MS-904)
 	Path    Text   `json:"path,omitzero"`
 	Line    int    `json:"line,omitempty"`
 	Pointer Text   `json:"pointer,omitzero"`

@@ -408,6 +408,7 @@ var ruleCases = map[string][2]func() *bld{
 	"MS-901": {note("MS-901"), nothing},
 	"MS-902": {note("MS-902"), nothing},
 	"MS-903": {note("MS-903"), nothing},
+	"MS-904": {note("MS-904"), nothing},
 }
 
 // TestRuleFixtures runs every rule's positive fixture (the rule fires) and

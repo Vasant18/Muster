@@ -156,3 +156,52 @@ func TestSchemeBeforeAVariableIsKept(t *testing.T) {
 		}
 	}
 }
+
+// A file that no longer parses is lost to the census with everything in it.
+func TestRedactedFileStillParses(t *testing.T) {
+	first, second := strings.Repeat("q", 11), strings.Repeat("w", 11)
+	value := first + " " + second
+	for name, c := range map[string]struct {
+		f        parse.Format
+		src, val string
+	}{
+		"json":               {parse.JSON5, `{"password": "` + value + `", "keep": "", "name": "x"}`, value},
+		"json escaped":       {parse.JSON5, `{"password": "` + first + `\n` + second + `", "keep": ""}`, first},
+		"json5 single":       {parse.JSON5, `{password: '` + value + `', keep: ''}`, value},
+		"toml":               {parse.TOML, "password = \"" + value + "\"\nkeep = \"\"\n", value},
+		"toml literal":       {parse.TOML, "password = '" + value + "'\nkeep = ''\n", value},
+		"toml triple":        {parse.TOML, "password = \"\"\"" + value + "\"\"\"\nkeep = \"\"\n", value},
+		"toml triple single": {parse.TOML, "password = '''" + value + "'''\nkeep = ''\n", value},
+		"toml triple lines":  {parse.TOML, "password = \"\"\"\n" + value + "\"\"\"\nkeep = \"\"\n", value},
+		"yaml":               {parse.YAML, "password: \"" + value + "\"\nkeep: \"\"\n", value},
+		"yaml single":        {parse.YAML, "password: '" + value + "'\nkeep: ''\n", value},
+		"yaml plain":         {parse.YAML, "password: " + value + "\nkeep: \"\"\n", value},
+		"env":                {parse.Env, "PASSWORD=\"" + value + "\"\nKEEP=\"\"\n", value},
+	} {
+		format := string(c.f)
+		if c.f == parse.JSON5 {
+			format = "json"
+		}
+		out := File(engine(t), []byte(c.src), format, key(t), parse.Limits{})
+		if out.Drop == DropUnresolved {
+			continue // nothing is kept, so nothing leaks
+		}
+		text := string(out.Text)
+		if out.Drop != "" || strings.Contains(text, c.val) || strings.Contains(text, second) {
+			t.Errorf("%s: drop %q, text %q", name, out.Drop, text)
+			continue
+		}
+		res := parse.Parse(c.f, out.Text, parse.Limits{})
+		if res.Tree == nil {
+			t.Errorf("%s: no longer parses: %q", name, text)
+			continue
+		}
+		var empty bool
+		for _, v := range Values(res.Tree, out.Text) {
+			empty = empty || strings.EqualFold(v.Key, "keep") && v.Value == ""
+		}
+		if !empty {
+			t.Errorf("%s: another value changed: %q", name, text)
+		}
+	}
+}

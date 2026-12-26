@@ -411,7 +411,7 @@ func TestStructural(t *testing.T) {
 		{Key: "token", Value: "gone-from-text", Raw: `"gone-from-text"`},
 	}
 	r := e.Structural([]byte(text), values, k)
-	want := `{"auth": {"password": ` + string(k.Placeholder([]byte("has space 1234"))) + `, "note": ` + string(k.Placeholder([]byte(tok))) + `, "name": "box", "pwd": "abc"}, "list": ["MUSTER-REDACTED-l8-0123456789ab"]}`
+	want := `{"auth": {"password": "` + string(k.Placeholder([]byte("has space 1234"))) + `", "note": "` + string(k.Placeholder([]byte(tok))) + `", "name": "box", "pwd": "abc"}, "list": ["MUSTER-REDACTED-l8-0123456789ab"]}`
 	if string(r.Text) != want {
 		t.Errorf("got  %s\nwant %s", r.Text, want)
 	}

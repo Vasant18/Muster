@@ -155,9 +155,11 @@ is written:
   name, the same flags on `Exec*=` lines, and `SetCredential=`;
 - in a property list, the value beside a secret-like `<key>`.
 
-A secret that cannot be found as written drops the file. So does a property
-list that cannot be read, because nothing else sees the names in it. Script
-bundles carry only the textual pass, so import is where these are caught.
+A quoted value keeps its quotes around the placeholder, so the stored file
+still parses (`TestRedactedFileStillParses`). A secret that cannot be found as
+written drops the file. So does a property list that cannot be read, because
+nothing else sees the names in it. Script bundles carry only the textual pass,
+so import is where these are caught.
 
 ## The twins
 

@@ -72,13 +72,14 @@ type Collector interface {
 
 // Note reasons a collector adds besides the parser's.
 const (
-	ReasonUnknownKeys = "unknown-keys"     // keys the collector does not know; names in Keys
-	ReasonLimits      = "limits"           // something the tool decides that no file shows
-	ReasonVariants    = "variants"         // an entry had more readings than the collector keeps
-	ReasonServers     = "servers"          // a file listed more servers than the collector keeps
-	ReasonUsers       = "users"            // a system file was attributed to more users than the collector keeps
-	ReasonShape       = "unexpected-shape" // a key the collector reads holds the wrong kind of value
-	ReasonInternal    = "internal"         // a collector failed on this file; see Run
+	ReasonUnknownKeys  = "unknown-keys"     // keys the collector does not know; names in Keys
+	ReasonLimits       = "limits"           // something the tool decides that no file shows
+	ReasonVariants     = "variants"         // an entry had more readings than the collector keeps
+	ReasonServers      = "servers"          // a file listed more servers than the collector keeps
+	ReasonUsers        = "users"            // a system file was attributed to more users than the collector keeps
+	ReasonUnknownValue = "unknown-value"    // a setting holds a value the collector does not know
+	ReasonShape        = "unexpected-shape" // a key the collector reads holds the wrong kind of value
+	ReasonInternal     = "internal"         // a collector failed on this file; see Run
 )
 
 // ShapeNote makes the MS-901 note for a key whose value is not the kind the

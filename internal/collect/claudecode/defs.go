@@ -131,6 +131,11 @@ func (b *builder) agentDef() {
 		for _, n := range root.All("permissionMode") {
 			if v, ok := scalar(n); ok {
 				b.mode(t, key(modeKey), v)
+				if !knownSubagentMode(v) && t == b.targets[0] {
+					// Analysis does not let a value it does not know change the mode.
+					b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-901", Reason: collect.ReasonUnknownValue,
+						Source: b.src, Path: b.in.File.Path, Line: n.Line, Pointer: model.T("/permissionMode"), Message: model.T(v)})
+				}
 			} else if t == b.targets[0] {
 				b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/permissionMode", n.Line, "string"))
 			}
@@ -167,28 +172,61 @@ func (b *builder) agentDef() {
 // subagentCanAct says whether a subagent can write data or run code: it has
 // no tools list (it inherits every tool), or names a tool that does, or one
 // the catalogue does not know (an MCP tool, for instance). Every tools key
-// counts, and a list that cannot be read counts as acting.
+// counts. A key that yields no tool name at all (an empty string or list, a
+// map, nothing but blanks), or a list item that is not a name, is read as
+// every tool: what could not be read must not make the subagent look safe.
 func (b *builder) subagentCanAct(root *parse.Node) bool {
 	lists := root.All("tools")
-	if len(lists) == 0 {
+	if len(lists) == 0 || b.in.Catalog == nil {
 		return true
 	}
+	var names []string
 	for _, n := range lists {
-		if n.Kind != parse.List && n.Kind != parse.String {
+		switch n.Kind {
+		case parse.String:
+			names = append(names, toolList(n)...)
+		case parse.List:
+			for _, it := range n.Items {
+				v, ok := scalar(it)
+				if !ok {
+					return true
+				}
+				names = append(names, v)
+			}
+		default:
 			return true
 		}
-		for _, tool := range toolList(n) {
-			name := strings.TrimSpace(tool)
-			if i := strings.IndexByte(name, '('); i >= 0 {
-				name = strings.TrimSpace(name[:i])
-			}
-			if b.in.Catalog == nil {
-				return true
-			}
-			ct, ok := b.in.Catalog.Tool(Name, name)
-			if !ok || slices.Contains(ct.Classes, model.WriteData) || slices.Contains(ct.Classes, model.ExecuteCode) {
-				return true
-			}
+	}
+	read := 0
+	for _, tool := range names {
+		name := strings.TrimSpace(tool)
+		if i := strings.IndexByte(name, '('); i >= 0 {
+			name = strings.TrimSpace(name[:i])
+		}
+		if name == "" {
+			continue
+		}
+		read++
+		ct, ok := b.in.Catalog.Tool(Name, name)
+		if !ok || slices.Contains(ct.Classes, model.WriteData) || slices.Contains(ct.Classes, model.ExecuteCode) {
+			return true
+		}
+	}
+	return read == 0
+}
+
+// subagentModes are the permissionMode values Claude Code documents. A
+// loosening value is read without case by analysis; a restricting one must be
+// exact, because a product falls back to its default for a value it does not know.
+var subagentModes = []string{"default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", "auto"}
+
+func knownSubagentMode(v string) bool {
+	if slices.Contains(subagentModes, v) {
+		return true
+	}
+	for _, loosening := range []string{"acceptEdits", "bypassPermissions", "auto"} {
+		if strings.EqualFold(v, loosening) {
+			return true
 		}
 	}
 	return false

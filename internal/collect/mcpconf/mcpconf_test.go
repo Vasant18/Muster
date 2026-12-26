@@ -549,3 +549,64 @@ func TestANumberUnderASecretKeyIsStillACredential(t *testing.T) {
 		t.Errorf("a number under a secret-like key is a literal: %+v", es[0].Creds)
 	}
 }
+
+// FuzzServers reads arbitrary JSON as an mcpServers value: well formed
+// records, no file text in a plain field, no panic.
+func FuzzServers(f *testing.F) {
+	f.Add(`{"a":{"command":"npx","args":["-y","p@1"],"env":{"K":"MUSTER-REDACTED-l16-0123456789ab"}}}`)
+	f.Add(`{"a":{"type":"http","url":"https://h.test/m","headers":{"Authorization":"Bearer x"},"headersHelper":"h"}}`)
+	f.Add(`{"a":{"command":"x","command":"y","url":"https://z.test"},"a":5,"b":{"args":"s","env":[1]}}`)
+	f.Add(`[1,2]`)
+	f.Fuzz(func(t *testing.T, doc string) {
+		res := parse.Parse(parse.JSON, []byte(doc), parse.ConfigLimits(nil))
+		if res.Tree == nil {
+			return
+		}
+		es, notes := mcpconf.Read(ctx(t), res.Tree.Root, "/mcpServers")
+		var recs []model.Record
+		for _, e := range es {
+			recs = append(recs, e.Server)
+			for _, c := range e.Creds {
+				recs = append(recs, c)
+			}
+		}
+		collecttest.Check(t, recs, notes)
+	})
+}
+
+// FuzzLauncher reads an arbitrary command line: no panic, and the package
+// text always comes from the arguments.
+func FuzzLauncher(f *testing.F) {
+	f.Add("npx", "-y\x00@a/b@1.2.3")
+	f.Add("docker", "run\x00-e\x00K\x00img:1")
+	f.Add("uvx", "--from\x00p==1\x00t")
+	f.Fuzz(func(t *testing.T, cmd, args string) {
+		var as []string
+		start := 0
+		for i := 0; i <= len(args); i++ {
+			if i == len(args) || args[i] == 0 {
+				as = append(as, args[start:i])
+				start = i + 1
+			}
+		}
+		l := mcpconf.Launcher(cmd, as)
+		if l.Package != "" {
+			found := false
+			for _, a := range as {
+				found = found || a == l.Package
+			}
+			if !found {
+				// A package named by --package=NAME comes from inside one argument.
+				for _, a := range as {
+					if len(a) >= len(l.Package) && strings.Contains(a, l.Package) {
+						found = true
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("package %q is not in the arguments", l.Package)
+			}
+		}
+		_ = mcpconf.BasePackage(l.Package)
+	})
+}

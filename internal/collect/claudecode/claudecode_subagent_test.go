@@ -254,3 +254,55 @@ func hasFindingAt(c census, rule string, subject model.ID, sev model.Severity) b
 	}
 	return false
 }
+
+func TestSubagentToolsThatCannotBeReadMeanEveryTool(t *testing.T) {
+	for name, tools := range map[string]string{
+		"empty string":     "tools: \"\"\n",
+		"blank string":     "tools: \"   \"\n",
+		"empty list":       "tools: []\n",
+		"empty map":        "tools: {}\n",
+		"null":             "tools: null\n",
+		"a map in a list":  "tools: [1, {}]\n",
+		"a null in a list": "tools:\n  - Read\n  - null\n",
+		"a list in a list": "tools: [Read, [Bash]]\n",
+		"only blanks":      "tools: [\"\", \" \"]\n",
+	} {
+		doc := "---\nname: s\npermissionMode: bypassPermissions\n" + tools + "---\nBody.\n"
+		c := run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/s.md", "", doc, `{}`))
+		if v, ok := modeSeen(c, "user."+model.ModeSubagentPermission); !ok || v != "bypassPermissions" {
+			t.Errorf("%s: a tools key with nothing readable means every tool, so the acting key: %v", name, modes(c))
+		}
+	}
+	// Tools that are read and read-only stay read-only, whatever else is written beside them.
+	doc := "---\nname: s\npermissionMode: bypassPermissions\ntools: [Read, Grep]\ntools: [Glob]\n---\nBody.\n"
+	c := run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/s.md", "", doc, `{}`))
+	if _, ok := modeSeen(c, "user."+model.ModeSubagentPermissionReadOnly); !ok {
+		t.Errorf("two tools keys with read-only tools only: %v", modes(c))
+	}
+	// A second tools key that can act makes the subagent acting.
+	doc = "---\nname: s\npermissionMode: bypassPermissions\ntools: [Read]\ntools: [Bash]\n---\nBody.\n"
+	c = run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/s.md", "", doc, `{}`))
+	if _, ok := modeSeen(c, "user."+model.ModeSubagentPermission); !ok {
+		t.Errorf("every tools key counts: %v", modes(c))
+	}
+}
+
+func TestAnUnknownSubagentPermissionModeIsNoted(t *testing.T) {
+	for mode, want := range map[string]bool{
+		"default": false, "acceptEdits": false, "plan": false, "dontAsk": false, "bypassPermissions": false, "auto": false,
+		"BYPASSPERMISSIONS": false, // analysis reads a loosening value without case
+		"totallyNew":        true, "DONTASK": true, "": true,
+	} {
+		doc := "---\nname: s\npermissionMode: \"" + mode + "\"\n---\nBody.\n"
+		c := run(t, agentBundle(t, "user", "/Users/fixture/.claude/agents/s.md", "", doc, `{}`))
+		got := false
+		for _, n := range c.notes {
+			if n.Reason == collect.ReasonUnknownValue && n.Pointer.Raw() == "/permissionMode" && n.Rule == "MS-901" {
+				got = true
+			}
+		}
+		if got != want {
+			t.Errorf("mode %q: unknown-value note %v, want %v", mode, got, want)
+		}
+	}
+}

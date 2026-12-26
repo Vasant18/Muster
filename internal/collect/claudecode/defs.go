@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/model"
@@ -96,15 +97,89 @@ func toolList(n *parse.Node) []string {
 	return out
 }
 
-// agentDef reads a subagent definition: its body is scanned like an
-// instruction file; its front matter keys are kept as evidence only.
+// subagentKeys are the front matter keys of a subagent definition this
+// collector reads or knows to be of no consequence here.
+var subagentKeys = []string{"name", "description", "tools", "model", "color", "permissionMode", "hooks", "mcpServers"}
+
+// agentDef reads a subagent definition. Its body is scanned like an
+// instruction file. What it sets about itself counts for the agent: a
+// permissionMode is a candidate for the agent's mode in the definition's
+// scope (the looser value wins, so a stricter subagent hides nothing), its
+// tools are kept by name, and the servers and hooks it declares are the
+// context's.
 func (b *builder) agentDef() {
 	root := b.frontMatter()
+	scope := b.scope()
 	for _, t := range b.targets {
-		b.ctx(t, b.defProject(t))
+		c := b.ctx(t, b.defProject(t))
+		if root == nil || root.Kind != parse.Map {
+			continue
+		}
+		suffix := ""
+		if scope == model.ScopeProject || scope == model.ScopeLocal {
+			suffix = "@" + string(c.ID)
+		}
+		key := func(name string) string { return string(scope) + "." + name + suffix }
+		for _, n := range root.All("permissionMode") {
+			if v, ok := scalar(n); ok {
+				b.mode(t, key(model.ModePermission), v)
+			} else if t == b.targets[0] {
+				b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/permissionMode", n.Line, "string"))
+			}
+		}
+		for _, n := range root.All("tools") {
+			if n.Kind != parse.List && n.Kind != parse.String {
+				if t == b.targets[0] {
+					b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/tools", n.Line, "list or string"))
+				}
+				continue
+			}
+			if tools := toolList(n); len(tools) > 0 {
+				b.mode(t, key(model.ModeSubagentTools), str(root.Get("name"))+": "+strings.Join(tools, ", "))
+			}
+		}
+		for _, h := range root.All("hooks") {
+			if h.Kind != parse.Map {
+				if t == b.targets[0] {
+					b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/hooks", h.Line, "map"))
+				}
+				continue
+			}
+			b.hooks(t, c, scope, h, "/hooks")
+		}
+		for _, m := range root.All("mcpServers") {
+			b.subagentServers(t, c, m)
+		}
 	}
 	if root != nil {
-		b.unknownKeys(root, "", []string{"name", "description", "tools", "model", "color", "permissionMode"}, "")
+		b.unknownKeys(root, "", subagentKeys, "")
+	}
+}
+
+// subagentServers reads a subagent's mcpServers: a map of inline definitions,
+// or a list whose strings name servers defined elsewhere (nothing to read) and
+// whose maps are inline definitions. Inline servers are active while the
+// subagent runs, which is the riskier reading.
+func (b *builder) subagentServers(t *target, c *model.Context, m *parse.Node) {
+	switch m.Kind {
+	case parse.Map:
+		b.addServers(t, c, b.read(t, m, "/mcpServers"), func(mcpconf.Entry) bool { return true })
+	case parse.List:
+		for i, it := range m.Items {
+			switch it.Kind {
+			case parse.String:
+			case parse.Map:
+				b.addServers(t, c, b.read(t, it, "/mcpServers/"+itoa(i)), func(mcpconf.Entry) bool { return true })
+			default:
+				if t == b.targets[0] {
+					b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/mcpServers/"+itoa(i), it.Line, "name or map"))
+				}
+			}
+		}
+	default:
+		if t == b.targets[0] {
+			b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "/mcpServers", m.Line, "map or list"))
+		}
 	}
 }
 

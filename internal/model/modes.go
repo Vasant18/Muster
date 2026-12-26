@@ -19,6 +19,7 @@ const (
 	ModeDisableAllHooks     = "disableAllHooks"
 	ModeManagedMcpOnly      = "allowManagedMcpServersOnly"
 	ModeEnableAllProjectMcp = "enableAllProjectMcpServers"
+	ModeSubagentTools       = "subagent_tools"        // claude-code subagent tools list, one "name: tools" line per definition
 	ModeAdditionalDirs      = "additionalDirectories" // claude-code permissions.additionalDirectories, one path per line
 	ModeMcpState            = "mcp_state"             // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
 	ModeGatewayBind         = "gateway_bind"

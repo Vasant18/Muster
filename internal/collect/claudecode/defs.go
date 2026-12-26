@@ -317,15 +317,32 @@ func (b *builder) pluginHookFile(t *target, uc *model.Context, n *parse.Node, di
 }
 
 // referenced finds the file a plugin names by path among the files of the
-// bundle and parses it. When it was not collected, or does not parse, the
+// bundle and parses it. The path is only data matched against the bundle's
+// entries; nothing is opened. A reference that is absolute, or climbs out of
+// the plugin's directory, is named and not resolved; so is a file of another
+// user or scope. When the file was not collected, or does not parse, the
 // plugin is reported (once, whatever the number of users): what the file holds
 // is not known.
 func (b *builder) referenced(t *target, n *parse.Node, dir, ptr string) (*collect.Input, *parse.Tree, string) {
-	full := joinPath(dir, str(n))
+	ref := str(n)
+	outside := func() (*collect.Input, *parse.Tree, string) {
+		if t == b.targets[0] {
+			b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-902", Reason: "reference-outside-plugin", Source: b.src,
+				Path: b.in.File.Path, Line: n.Line, Pointer: model.T(ptr), Message: model.T(ref)})
+		}
+		return nil, nil, ""
+	}
+	full, inside := joinInside(dir, ref)
+	if !inside {
+		return outside()
+	}
 	for i := range b.in.Related {
 		r := &b.in.Related[i]
 		if cleanPath(r.File.Path.Raw()) != full {
 			continue
+		}
+		if r.File.User.Raw() != b.in.File.User.Raw() || r.File.Scope != b.in.File.Scope {
+			return outside() // another user's or another scope's entry is not this plugin's file
 		}
 		if tree := b.treeOf(*r); tree != nil && tree.Root != nil && tree.Root.Kind == parse.Map {
 			return r, tree, full
@@ -348,13 +365,22 @@ func (b *builder) shapeOnce(t *target, n model.Note) {
 
 func cleanPath(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }
 
-// joinPath resolves a path a plugin names against the plugin's directory.
-func joinPath(dir, ref string) string {
+var drivePath = regexp.MustCompile(`^[A-Za-z]:`)
+
+// joinInside resolves a path a plugin names against the plugin's directory.
+// It reports false for a reference that is absolute (or names a home or
+// drive) or that leaves the directory once cleaned.
+func joinInside(dir, ref string) (string, bool) {
 	ref = strings.ReplaceAll(ref, `\`, "/")
-	if strings.HasPrefix(ref, "/") {
-		return path.Clean(ref)
+	if strings.TrimSpace(ref) == "" || strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~") || drivePath.MatchString(ref) {
+		return "", false
 	}
-	return path.Clean(strings.ReplaceAll(dir, `\`, "/") + "/" + ref)
+	dir = cleanPath(dir)
+	full := path.Clean(dir + "/" + ref)
+	if full != dir && !strings.HasPrefix(full, dir+"/") {
+		return "", false
+	}
+	return full, true
 }
 
 // pluginSource is the plugin's repository, or its marketplace from the path

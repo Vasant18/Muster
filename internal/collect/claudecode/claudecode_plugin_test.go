@@ -1,6 +1,7 @@
 package claudecode_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -99,4 +100,74 @@ func TestPluginShapes(t *testing.T) {
 	// A path that climbs out of the plugin's directory is only text to look up.
 	c := run(t, pluginBundle(t, `{"name":"p","mcpServers":"../../../../../../etc/passwd"}`, nil))
 	collecttest.Check(t, c.recs, c.notes)
+}
+
+func pluginWith(t testing.TB, pluginJSON string, others ...collecttest.Spec) []collect.Input {
+	ins := []collect.Input{collecttest.Input(t, collecttest.Spec{Path: pluginDir + "/.claude-plugin/plugin.json",
+		Kind: "claude-code/plugin", Scope: "user", User: "fixture"}, []byte(pluginJSON))}
+	for _, s := range others {
+		ins = append(ins, collecttest.Input(t, s, []byte(pluginMCP)))
+	}
+	collecttest.Relate(ins)
+	return ins[:1]
+}
+
+func TestPluginReferencesNeverLeaveThePluginsDirectory(t *testing.T) {
+	otherUser := "/Users/other/.claude/plugins/marketplaces/m/plugins/lint/mcp.json"
+	for name, tc := range map[string]struct {
+		ref   string
+		other collecttest.Spec
+	}{
+		"climbs into another user's file": {"../../../../../../../../../Users/other/.claude/plugins/marketplaces/m/plugins/lint/mcp.json",
+			collecttest.Spec{Path: otherUser, Kind: "claude-code/mcp", Scope: "user", User: "other"}},
+		"absolute path to another user's file": {otherUser,
+			collecttest.Spec{Path: otherUser, Kind: "claude-code/mcp", Scope: "user", User: "other"}},
+		"absolute path to this user's other file": {"/Users/fixture/.claude/secret/mcp.json",
+			collecttest.Spec{Path: "/Users/fixture/.claude/secret/mcp.json", Kind: "claude-code/mcp", Scope: "user", User: "fixture"}},
+		"a sibling plugin": {"../other-plugin/mcp.json",
+			collecttest.Spec{Path: "/Users/fixture/.claude/plugins/marketplaces/m/plugins/other-plugin/mcp.json", Kind: "claude-code/mcp", Scope: "user", User: "fixture"}},
+		"home drive path": {`C:\Users\other\mcp.json`,
+			collecttest.Spec{Path: `C:\Users\other\mcp.json`, Kind: "claude-code/mcp", Scope: "user", User: "other"}},
+		"tilde path": {"~/mcp.json",
+			collecttest.Spec{Path: "~/mcp.json", Kind: "claude-code/mcp", Scope: "user", User: "fixture"}},
+		"inside the plugin but another user's entry": {"./mcp.json",
+			collecttest.Spec{Path: pluginDir + "/mcp.json", Kind: "claude-code/mcp", Scope: "user", User: "other"}},
+		"inside the plugin but another scope": {"./mcp.json",
+			collecttest.Spec{Path: pluginDir + "/mcp.json", Kind: "claude-code/mcp", Scope: "project", User: "fixture"}},
+	} {
+		doc := `{"name":"lint","mcpServers":` + jsonString(tc.ref) + `,"hooks":` + jsonString(tc.ref) + `}`
+		c := run(t, pluginWith(t, doc, tc.other))
+		if got := declared(c, ctxID("")); slices.Contains(got, "plug-srv") {
+			t.Errorf("%s: the reference was resolved to a file that is not this plugin's: %v", name, got)
+		}
+		n := pluginNotes(c, "reference-outside-plugin")
+		if len(n) != 2 {
+			t.Errorf("%s: both references are named, not resolved: %+v", name, pluginNotes(c, "reference-outside-plugin"))
+			continue
+		}
+		for _, x := range n {
+			if x.Rule != "MS-902" || x.Message.Raw() != tc.ref {
+				t.Errorf("%s: the note names the reference as written: %+v", name, x)
+			}
+		}
+		collecttest.Check(t, c.recs, c.notes)
+	}
+}
+
+func TestPluginReferenceInsideItsDirectoryStillResolves(t *testing.T) {
+	for _, ref := range []string{"./mcp.json", "mcp.json", "./sub/../mcp.json"} {
+		c := run(t, pluginWith(t, `{"name":"lint","mcpServers":`+jsonString(ref)+`}`,
+			collecttest.Spec{Path: pluginDir + "/mcp.json", Kind: "claude-code/mcp", Scope: "user", User: "fixture"}))
+		if got := declared(c, ctxID("")); !slices.Contains(got, "plug-srv") {
+			t.Errorf("%q: %v", ref, got)
+		}
+		if n := pluginNotes(c, "reference-outside-plugin"); len(n) != 0 {
+			t.Errorf("%q: %+v", ref, n)
+		}
+	}
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

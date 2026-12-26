@@ -466,6 +466,25 @@ func FuzzRedactLine(f *testing.F) {
 	})
 }
 
+func TestStructuralKeepsOnlyASchemeAndOneVariable(t *testing.T) {
+	e := mustEngine(t)
+	k := testKey(t)
+	rest := strings.Repeat("q", 11)
+	for value, kept := range map[string]bool{
+		"Bearer ${TOKEN}":                true,
+		rest + " Bearer ${TOKEN}":        false,
+		"Bearer ${TOKEN} " + rest:        false,
+		"Bearer ${NAME:-" + rest + "}":   false,
+		"Bearer ${TOKEN}${OTHER}" + rest: false,
+	} {
+		text := `{"Authorization": "` + value + `"}`
+		r := e.Structural([]byte(text), []StringValue{{Key: "Authorization", Value: value, Raw: `"` + value + `"`}}, k)
+		if (string(r.Text) == text) != kept {
+			t.Errorf("%q: %s", value, r.Text)
+		}
+	}
+}
+
 func TestStructuralChecksKeys(t *testing.T) {
 	e := mustEngine(t)
 	k := testKey(t)

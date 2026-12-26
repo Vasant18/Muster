@@ -638,6 +638,10 @@ func TestStaleHostKnownByItsBundle(t *testing.T) {
 	if md := string(report.Markdown(a, nil, nil)); !strings.Contains(md, string(gone)) {
 		t.Error("the stale host is not listed")
 	}
+	a.Inputs[len(a.Inputs)-1].Tenant = "beta"
+	if n := a.Foreign(); n != 2 {
+		t.Errorf("another tenant's bundle vouched for a stale host: %d left out, want it and the host", n)
+	}
 }
 
 // TestOwnWordsAreChecked: the report writes a rule number, a finding ID and a

@@ -280,13 +280,31 @@ auth, `MS-091` for literal keys.
 
 | Kind | Path | Read as |
 |---|---|---|
-| `services/systemd` | `/etc/systemd/system/*.service`, `~/.config/systemd/user/*.service` | text; `ExecStart=` matched against the agent CLI catalogue |
-| `services/launchd` | `~/Library/LaunchAgents/*.plist`, `/Library/LaunchDaemons/*.plist` (XML plists only; binary plists listed, not parsed) | `ProgramArguments` |
-| `services/compose` | `docker-compose*.yml`, `compose*.yml` in collected projects | `image:` matched against agent images; `environment:` secret names |
+| `services/systemd` | `/etc/systemd/system/*.service`, `~/.config/systemd/user/*.service` | text; every `Exec*=` line, `Environment=`, `User=` |
+| `services/launchd` | `~/Library/LaunchAgents/*.plist`, `/Library/LaunchDaemons/*.plist` (XML plists only; binary plists listed, not parsed) | `Program`, `ProgramArguments`, `EnvironmentVariables`, `UserName` |
+| `services/compose` | `docker-compose*.yml`, `compose*.yml` in collected projects | `image`, `entrypoint`, `command`, `environment` |
 
-A match produces `Agent(kind=local-assistant or framework-app,
-confidence=declared)` with `seen_running=false` (a unit file is not a
-process).
+Each agent a file runs produces `Agent(kind=local-assistant or
+framework-app, confidence=declared)` with `seen_running=false` (a unit file
+is not a process): one per tool in a unit or plist, one per tool in a compose
+service. A file that runs no known agent produces only its `Source`.
+
+A command is matched by the program's name against the catalogue's agent
+CLIs, also through shells (`sh -c`), wrappers (`env`, `sudo`, `flock`),
+package runners (`npx`, `uvx`, `pipx`), installed `node_modules` scripts and
+container runners. An image is matched against `agent_images` by its full
+name without tag or digest. A program or image held in a variable is noted as
+unknown. A CLI name given to a container that runs some other image is not
+matched.
+
+Permission switches on the command line (`--dangerously-skip-permissions`,
+`--permission-mode`, `--yolo`, Codex's sandbox and approval switches) become
+modes; the riskier value wins when a file gives several. Secrets are recorded
+by name, place and fingerprint only, and only those of the service that runs
+the agent. Environment files, `env_file`, `extends` and `include` are not
+followed, and each is noted. Agents, variables, secrets, commands, long
+command lines and nested shells are capped, and a note gives the number not
+read.
 
 ## Instruction files
 

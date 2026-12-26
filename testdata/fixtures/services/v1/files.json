@@ -1,0 +1,7 @@
+[
+  {"file": "triage.service", "path": "/home/fixture/.config/systemd/user/triage.service", "kind": "services/systemd", "scope": "user", "user": "fixture"},
+  {"file": "openhands.service", "path": "/etc/systemd/system/openhands.service", "kind": "services/systemd", "scope": "system"},
+  {"file": "postgres.service", "path": "/etc/systemd/system/postgres.service", "kind": "services/systemd", "scope": "system"},
+  {"file": "watch.plist", "path": "/Users/fixture/Library/LaunchAgents/com.fixture.watch.plist", "kind": "services/launchd", "scope": "user", "user": "fixture"},
+  {"file": "compose.yml", "path": "/Users/fixture/shop/compose.yml", "kind": "services/compose", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"}
+]

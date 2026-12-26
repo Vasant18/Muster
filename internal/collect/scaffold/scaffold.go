@@ -1,5 +1,5 @@
 // Package scaffold is the plumbing the single-agent collectors share (Cursor,
-// VS Code, Copilot, Codex, services): one Agent per host, OS user and root, its
+// VS Code, Copilot, Codex): one Agent per host, OS user and root, its
 // contexts, mode settings, hooks, a sweep that turns any placeholder no field
 // claimed into a credential, and the notes every collector must raise (a value
 // of the wrong kind, a key it does not know, a limit). Server entries are read

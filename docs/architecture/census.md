@@ -58,6 +58,12 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   `TestBundleNotesAreBoundToTheirHost`, `TestTakeRefusesForeignInput`,
   `TestOlderBundleRefused`, `TestFutureBundleRefused`,
   `TestHostileBundleCannotSetDerivedFields`.
+- **Files of one bundle.** Several files can describe one agent, context or
+  server, and each gives part of the story. Their readings are combined before
+  hosts are compared: lists are united and the riskier value stands (the looser
+  mode, sandbox and pin; a server is restricted to tools only if every reading
+  restricts it). Files with the same content share a source record, and its
+  least read state stands. `TestReadingsFromOneBundleCombine`.
 - **Merge.** Every reading of one ID is gathered, and bundle order never
   decides which one the snapshot keeps. One host's several bundles: its newest
   reading gives the fields, and the evidence of all is kept. Several hosts

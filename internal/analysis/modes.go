@@ -192,6 +192,22 @@ func modeRank(name, v string) int {
 	return -1
 }
 
+// LooserModes adds the settings of o to m, keeping the looser value of one that
+// both set.
+func LooserModes(m, o map[string]model.Text) map[string]model.Text {
+	for k, v := range o {
+		old, ok := m[k]
+		_, name, _ := parseModeKey(k)
+		if !ok || looserMode(name, v.Raw(), old.Raw()) {
+			if m == nil {
+				m = map[string]model.Text{}
+			}
+			m[k] = v
+		}
+	}
+	return m
+}
+
 // looserMode reports whether a is looser than b for the named setting. An
 // unknown value counts as looser than a known one (riskier reading).
 func looserMode(name, a, b string) bool {

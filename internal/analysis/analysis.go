@@ -222,13 +222,7 @@ func mergeAgent(a, b *model.Agent) {
 	a.Ambiguous = true
 	a.Evidence = append(a.Evidence, b.Evidence...)
 	a.Contexts = append(a.Contexts, b.Contexts...)
-	for k, v := range b.Modes {
-		old, ok := a.Modes[k]
-		_, name, _ := parseModeKey(k)
-		if !ok || looserMode(name, v.Raw(), old.Raw()) {
-			a.Modes[k] = v
-		}
-	}
+	a.Modes = LooserModes(a.Modes, b.Modes)
 	a.SeenRunning = a.SeenRunning || b.SeenRunning
 }
 
@@ -237,13 +231,13 @@ func mergeContext(a, b *model.Context) {
 	a.Evidence = append(a.Evidence, b.Evidence...)
 	a.Servers = append(a.Servers, b.Servers...)
 	a.ActiveServers = append(a.ActiveServers, b.ActiveServers...)
-	if sandboxRank(b.Sandbox) > sandboxRank(a.Sandbox) {
+	if SandboxRank(b.Sandbox) > SandboxRank(a.Sandbox) {
 		a.Sandbox = b.Sandbox
 	}
 }
 
-// sandboxRank orders sandboxes from strictest to loosest.
-func sandboxRank(s model.Sandbox) int {
+// SandboxRank orders sandboxes from strictest to loosest.
+func SandboxRank(s model.Sandbox) int {
 	switch s {
 	case model.SandboxReadOnly:
 		return 0

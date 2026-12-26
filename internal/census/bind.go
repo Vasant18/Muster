@@ -329,11 +329,14 @@ func resolve(vs []variant) (rec model.Record, conflict bool, hosts int) {
 	var perHost []model.Record
 	for _, h := range slices.Sorted(maps.Keys(byHost)) {
 		own := byHost[h]
-		slices.SortFunc(own, func(a, b variant) int {
+		slices.SortStableFunc(own, func(a, b variant) int {
 			return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.name, b.name), cmp.Compare(a.sha, b.sha))
 		})
 		newest := clone(own[len(own)-1].rec)
 		for _, v := range own[:len(own)-1] {
+			if v.sha == own[len(own)-1].sha {
+				combine(newest, v.rec)
+			}
 			absorb(newest, v.rec)
 		}
 		perHost = append(perHost, newest)

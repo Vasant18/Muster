@@ -26,6 +26,7 @@ const (
 	ModeTerminalAutoApprove        = "terminal_auto_approve"             // vscode chat.tools.terminal.autoApprove: the patterns approved without asking, one per line (evidence)
 	ModeEditsAutoApprove           = "edits_auto_approve"                // vscode chat.tools.edits.autoApprove: the file globs approved (evidence)
 	ModeURLsAutoApprove            = "urls_auto_approve"                 // vscode chat.tools.urls.autoApprove: the URL patterns approved (evidence)
+	ModeTrustLevel                 = "trust_level"                       // codex [projects."<path>"] trust_level: trusted or untrusted (evidence; decides whether a project's config file applies)
 	ModeTrustedFolders             = "trusted_folders"                   // copilot config trusted_folders, one path per line (evidence)
 	ModeMcpAccess                  = "mcp_access"                        // vscode chat.mcp.access: all, registry or none (evidence)
 	ModeMcpState                   = "mcp_state"                         // "known" when the collector saw which servers are enabled; otherwise every declared server may be active

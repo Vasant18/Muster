@@ -266,7 +266,7 @@ func remote(c Ctx, name string, n *parse.Node, ptr string, line int, raw string)
 	hdr = append(hdr, mapCreds(c, n.Get("http_headers"), ptr+"/http_headers", model.PlaceHeaderLiteral, model.PlaceHeaderReference)...)
 	hdr = append(hdr, refCreds(c, n.Get("env_http_headers"), ptr+"/env_http_headers")...)
 	if v, ok := n.Get("bearer_token_env_var").Str(); ok && strings.TrimSpace(v) != "" {
-		hdr = append(hdr, cred(c, model.PlaceHeaderReference, ptr+"/bearer_token_env_var", "bearer_token_env_var", Placeholder{}, line))
+		hdr = append(hdr, variableCred(c, ptr+"/bearer_token_env_var", "bearer_token_env_var", v, line))
 	}
 	e.Creds = append(e.Creds, hdr...)
 	if p, ok := FindPlaceholder(raw); ok {
@@ -371,11 +371,38 @@ func refCreds(c Ctx, m *parse.Node, base string) []*model.Credential {
 		if e.Value == nil || e.Value.Kind != parse.String {
 			continue
 		}
-		cr := cred(c, model.PlaceHeaderReference, base+"/"+parse.EscapePointer(e.Key), e.Key, Placeholder{}, e.Line)
+		cr := variableCred(c, base+"/"+parse.EscapePointer(e.Key), e.Key, e.Value.Value, e.Line)
 		cr.Ambiguous = m.Ambiguous(e.Key)
 		out = append(out, cr)
 	}
 	return out
+}
+
+// KeyCreds are the secrets written as keys of the map m.
+func KeyCreds(c Ctx, ptr string, m *parse.Node) []*model.Credential {
+	if m.Kind != parse.Map {
+		return nil
+	}
+	name := "the top level"
+	if i := strings.LastIndexByte(ptr, '/'); i >= 0 {
+		name = ptr[i+1:]
+	}
+	var out []*model.Credential
+	for _, e := range m.Entries {
+		if p, ok := FindPlaceholder(e.Key); ok {
+			out = append(out, cred(c, model.PlaceConfigLiteral, ptr+"/"+parse.EscapePointer(e.Key), "key in "+name, p, e.Line))
+		}
+	}
+	return out
+}
+
+// variableCred is a setting that names an environment variable, or a literal
+// when a secret was written in its place.
+func variableCred(c Ctx, ptr, key, value string, line int) *model.Credential {
+	if p, ok := FindPlaceholder(value); ok {
+		return cred(c, model.PlaceConfigLiteral, ptr, key, p, line)
+	}
+	return cred(c, model.PlaceHeaderReference, ptr, key, Placeholder{}, line)
 }
 
 // Cred makes one credential record. The value is never kept: only the

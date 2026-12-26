@@ -345,3 +345,19 @@ func TestRefusedFileIsListed(t *testing.T) {
 		t.Errorf("source %v notes %v", src, res.Notes)
 	}
 }
+
+func TestSecretUsedAsAnAutoApprovePattern(t *testing.T) {
+	ph := "MUSTER-REDACTED-l32-" + strings.Repeat("e", 12)
+	res := runBytes(t, vscode.KindSettings, "user",
+		`{"chat.tools.terminal.autoApprove":{"ls":true,"curl `+ph+`":true}}`)
+	if got := modes(res)["user.terminal_auto_approve"]; got != "ls" {
+		t.Errorf("patterns %q", got)
+	}
+	cs := collecttest.Kinds[*model.Credential](res.Records)
+	if len(cs) != 1 || cs[0].Place != model.PlaceConfigLiteral || cs[0].Fingerprint != strings.Repeat("e", 12) {
+		t.Fatalf("%+v", cs)
+	}
+	if cs[0].KeyName.Raw() != "key in chat.tools.terminal.autoApprove" {
+		t.Errorf("key name %q", cs[0].KeyName.Raw())
+	}
+}

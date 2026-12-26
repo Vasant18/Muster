@@ -54,6 +54,11 @@ func (s *Sink) Add(r model.Record) { s.res.Records = append(s.res.Records, r) }
 // Note adds a note to the result.
 func (s *Sink) Note(n model.Note) { s.res.Notes = append(s.res.Notes, n) }
 
+// NoteCount is how many notes the result has so far: a caller compares it
+// before and after reading a part of the file to know whether that part was
+// read cleanly.
+func (s *Sink) NoteCount() int { return len(s.res.Notes) }
+
 // Parse reads the file in the given format. A refusal is a note and nil; a
 // top level that is not a map is a shape note and is still returned, so that
 // nothing readable is dropped.
@@ -274,6 +279,9 @@ func (s *Sink) sweep(root *parse.Node) {
 		}
 	}
 	root.Walk(func(ptr string, n *parse.Node) bool {
+		for _, cr := range mcpconf.KeyCreds(s.Ctx, ptr, n) {
+			s.Add(cr)
+		}
 		if n.Kind != parse.String || covered[ptr] {
 			return true
 		}

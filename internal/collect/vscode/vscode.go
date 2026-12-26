@@ -222,17 +222,23 @@ func approvedPatterns(s *scaffold.Sink, m *parse.Node, ptr string) []string {
 		return nil
 	}
 	var out []string
+	allow := func(pattern string) {
+		// A pattern that held a secret is left to the sweep, not quoted.
+		if _, secret := mcpconf.FindPlaceholder(pattern); !secret {
+			out = append(out, pattern)
+		}
+	}
 	for _, e := range m.Entries {
 		at := ptr + "/" + parse.EscapePointer(e.Key)
 		switch e.Value.Kind {
 		case parse.Bool:
 			if e.Value.Value == "true" {
-				out = append(out, e.Key)
+				allow(e.Key)
 			}
 		case parse.Map:
 			on, ok := e.Value.Get("approve").Truth()
 			if ok && on {
-				out = append(out, e.Key)
+				allow(e.Key)
 			} else if !ok {
 				s.Shape(e.Value.Get("approve"), at+"/approve", "boolean")
 			}

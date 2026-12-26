@@ -465,3 +465,25 @@ func FuzzRedactLine(f *testing.F) {
 		checkNoShape(t, e, in, r.Text)
 	})
 }
+
+func TestStructuralChecksKeys(t *testing.T) {
+	e := mustEngine(t)
+	k := testKey(t)
+	tok := vectors["github-classic"].Good(3)
+	b64 := base64.StdEncoding.EncodeToString([]byte("user:" + tok))
+	escaped := strings.Replace(tok, "_", "\x5cu005f", 1)
+	text := `{"` + b64 + `": true, "` + escaped + `": 1, "token": ""}`
+	values := []StringValue{
+		{Key: b64},
+		{Key: tok},
+		{Key: "token", Value: "", Raw: `""`},
+	}
+	r := e.Structural([]byte(text), values, k)
+	want := `{"` + string(k.Placeholder([]byte(b64))) + `": true, "` + escaped + `": 1, "token": ""}`
+	if string(r.Text) != want {
+		t.Errorf("got  %s\nwant %s", r.Text, want)
+	}
+	if r.Redactions != 1 || r.Unresolved != 1 {
+		t.Errorf("redactions %d unresolved %d", r.Redactions, r.Unresolved)
+	}
+}

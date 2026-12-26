@@ -222,6 +222,9 @@ func sweep(c mcpconf.Ctx, root *parse.Node, recs []model.Record) []model.Record 
 	}
 	var out []model.Record
 	root.Walk(func(ptr string, n *parse.Node) bool {
+		for _, cr := range mcpconf.KeyCreds(c, ptr, n) {
+			out = append(out, cr)
+		}
 		if n.Kind == parse.String && !covered[ptr] {
 			if p, ok := mcpconf.FindPlaceholder(n.Value); ok {
 				key := ptr[strings.LastIndexByte(ptr, '/')+1:]

@@ -152,6 +152,9 @@ not read), OS users per system file (500), the instruction file read limit
 (MS-902, `truncated`). Entries of a servers map that are not maps are counted
 in one note and do not use up the server cap.
 
+**Secrets as keys.** A secret written as a map key is a `config-literal`
+credential at that key, and the key is left out of any mode text.
+
 **Not modelled.** `sandbox`, `autoMode` and `skillOverrides` are known keys the
 collector does not read; a plugin's own commands and agents are not collected.
 
@@ -200,23 +203,45 @@ the same scope, the record is `ambiguous`.
 | Kind | Path | Scope |
 |---|---|---|
 | `codex/config` | `~/.codex/config.toml` **[v]**; `<project>/.codex/config.toml` (used by Codex only for trusted projects) **[d]** | user, project |
-| `codex/instructions` | `~/.codex/AGENTS.md`, `<project>/AGENTS.md`, `AGENTS.override.md` | |
-| `codex/skill` | `~/.codex/skills/*/SKILL.md` **[v]** | |
-| credential (metadata only) | `~/.codex/auth.json` **[t]** | |
+| `codex/credentials` (metadata only) | `~/.codex/auth.json` **[t]** | |
+
+Not read yet: `~/.codex/AGENTS.md`, `<project>/AGENTS.md`,
+`AGENTS.override.md`, `~/.codex/skills/*/SKILL.md` **[v]** and
+`~/.codex/hooks.json`.
 
 Fields: `approval_policy` (`untrusted`, `on-request`, `on-failure`, `never`),
 `sandbox_mode` (`read-only`, `workspace-write`, `danger-full-access`),
-`[sandbox_workspace_write] network_access`, `[mcp_servers.<name>]`
-(`command,args,env,url,enabled,enabled_tools,disabled_tools,
-default_tools_approval_mode`), `[projects."<path>"] trust_level`,
-`cli_auth_credentials_store` **[d]**. Profiles (`[profiles.<name>]`) are
-contexts with their own modes; the worst profile is used for the agent verdict,
-and the default profile is shown first.
+`[sandbox_workspace_write] network_access`, `web_search` (also under `tools`
+and `features`), `[mcp_servers.<name>]` (`command,args,env,url,http_headers,
+env_http_headers,bearer_token_env_var,enabled,enabled_tools,disabled_tools,
+default_tools_approval_mode,tools.<tool>.approval_mode`),
+`[plugins.<name>.mcp_servers]`, `[model_providers.<name>]` (credentials only),
+`[projects."<path>"] trust_level`, `[[hooks.<Event>]]`, `notify` **[d]**.
+
+**Contexts.** The user context is the config with the default profile applied.
+Each profile is a `profile:<name>` context over the top-level settings (it does
+not inherit the default profile); the default profile is shown first and the
+worst one gives the agent verdict. Each project the user config lists is a
+context with its `trust_level`; a profile declared in a project file is
+`<project>#profile:<name>`. A profile's values win over a project file's.
+
+**Trust.** The nearest `[projects]` entry, the project itself or a parent,
+decides. A project file of an untrusted or unlisted project is not applied,
+and a note counts the servers left out; its secrets are still reported. When
+trust cannot be read, the file is applied.
+
+A value that cannot be read takes the riskier reading, with a note: network
+and web search on, tools approved, a server left enabled, sandbox `unknown`. A
+server with any tool in `approval_mode = "approve"` counts as trusted.
 
 Sandbox mapping for the trifecta: `read-only` → `sandbox=read-only`;
 `workspace-write` with `network_access` absent or false →
 `workspace-write-no-network`; with network → `workspace-write`;
-`danger-full-access` → `none`.
+`danger-full-access` → `none`; anything else → `unknown`.
+
+**Not modelled.** Codex may take a git worktree's trust from its main
+checkout, and a project file that only switches off a user server does not
+change the user's server.
 
 ## Gemini CLI
 

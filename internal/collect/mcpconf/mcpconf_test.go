@@ -674,3 +674,13 @@ func TestCodexHeaderKeysOfTheWrongKindAreReported(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretWrittenWhereAVariableNameBelongs(t *testing.T) {
+	for _, field := range []string{`"bearer_token_env_var": "` + ph + `"`, `"env_http_headers": {"X-Key": "` + ph + `"}`} {
+		es := servers(t, `{"mcpServers": {"a": {"url": "https://example.com/mcp", `+field+`}}}`)
+		c := es[0].Creds
+		if len(c) != 1 || c[0].Place != model.PlaceConfigLiteral || c[0].Fingerprint != "0123456789ab" {
+			t.Errorf("%s: %+v", field, c)
+		}
+	}
+}

@@ -12,8 +12,8 @@ func ownRecord(tenant string, r model.Record) bool { return r.Rec().Tenant == te
 // OwnOnly returns the snapshot without what belongs to another tenant, and
 // counts what it left out: records, findings and scores that do not carry the
 // snapshot's tenant; bundles and a registry export that name another one;
-// stale hosts that are not this tenant's host records; and score parts that
-// cite a finding this tenant does not have. The slices of s are not changed.
+// stale hosts with neither a host record nor a bundle of this tenant; and score
+// parts that cite a finding this tenant does not have. The slices of s are not changed.
 func (s Snapshot) OwnOnly() (Snapshot, int) {
 	out, dropped := s, 0
 	out.Records, out.Findings, out.Scores, out.Inputs = nil, nil, nil, nil
@@ -45,6 +45,7 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 			continue
 		}
 		out.Inputs = append(out.Inputs, in)
+		hosts[in.Host] = true
 	}
 	out.Coverage.StaleHosts = nil
 	for _, h := range s.Coverage.StaleHosts {

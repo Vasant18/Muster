@@ -72,10 +72,10 @@ type Options struct {
 // a snapshot.
 var ErrInput = errors.New("census: bad input")
 
-// maxClockSkew is how far ahead of the snapshot clock a bundle's collection
+// MaxClockSkew is how far ahead of the snapshot clock a bundle's collection
 // time may be: a host's clock runs a little fast, but a bundle from the
 // future would stay fresh forever.
-const maxClockSkew = 24 * time.Hour
+const MaxClockSkew = 24 * time.Hour
 
 var hexDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -329,7 +329,7 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 			return nil, fmt.Errorf("%w: bundle %d is given twice", ErrInput, i)
 		case b.CollectedAt.IsZero():
 			return nil, fmt.Errorf("%w: bundle %d has no collection time", ErrInput, i)
-		case b.CollectedAt.After(now.Add(maxClockSkew)):
+		case b.CollectedAt.After(now.Add(MaxClockSkew)):
 			return nil, fmt.Errorf("%w: bundle %d was collected in the future", ErrInput, i)
 		case b.CollectedAt.Before(newest[b.Host]):
 			return nil, fmt.Errorf("%w: bundle %d is older than the snapshot's data for its host", ErrInput, i)

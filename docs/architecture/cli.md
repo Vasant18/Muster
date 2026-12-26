@@ -14,7 +14,7 @@ the program reads flags, the environment or the clock.
 | `muster repo PATH [--authors FILE]` | scan a checkout for agent workflows and frameworks | files under PATH (no `.git` internals) | a repo bundle in the tenant |
 | `muster verify BUNDLE` | check digests and limits; print the manifest summary | the bundle and its `.sha256` | nothing |
 | `muster import BUNDLE…` | verify, run the structural pass, copy into the tenant | bundles | `bundles/<host>/` |
-| `muster census` | ingest every bundle, analyse, write a snapshot | tenant | `snapshots/` |
+| `muster census` | read the newest bundle of each host, analyse, write a snapshot | `bundles/`, `accepted.toml`, latest snapshot | `snapshots/` |
 | `muster diff [OLD] [NEW]` | compare two snapshots (default: the last two) | snapshots | stdout or `--out` |
 | `muster report [--format html,md,json,csv]` | render the latest snapshot | snapshot, previous snapshot | `reports/<time>/` |
 | `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
@@ -33,6 +33,20 @@ Later releases add `muster msp`, `muster import-saas KIND FILE` and
 
 Every command except `collect`, `verify`, `rules`, `sim` and `version` needs a
 tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant only, it is used.
+
+## Census, in detail
+
+`census` takes the newest stored bundle of each host that it can use. A bundle is named on
+stderr and left out when its digest is not the one recorded at import, when it
+was collected more than a day ahead of the clock, or when it is older than what
+the last snapshot holds for that host. The snapshot is still written and the
+exit code is 3. With no usable bundle nothing is written.
+
+Each file goes to the collector that claims its kind; a file none claims is
+reported as not parsed (MS-900). Skipped entries and the collector's remarks
+become MS-902, at most 1000 of each per bundle plus one note with the count of
+the rest. A secret that import removed becomes MS-903. `registry.json`,
+`weights.toml`, `owners.csv` and repo bundles are not read yet.
 
 ## Collect, in detail
 

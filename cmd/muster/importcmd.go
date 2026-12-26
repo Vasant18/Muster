@@ -18,6 +18,7 @@ import (
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 	"github.com/Vasant18/muster/internal/redact"
@@ -134,7 +135,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 		notes := b.Notes.Raw()
 		notes += "imported from a bundle with sha256 " + b.SHA256 + "\n"
 		for _, n := range found {
-			notes += fmt.Sprintf("%s %s line %d: %s\n", n.Rule, n.Path.Raw(), n.Line, n.Message.Raw())
+			notes += ingest.SecretLine(n)
 			a.say("%s critical: a secret reached this bundle and is redacted in the stored copy: %s line %d", n.Rule, term(n.Path.Raw()), n.Line)
 		}
 		var buf bytes.Buffer

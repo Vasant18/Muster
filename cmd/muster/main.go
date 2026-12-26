@@ -75,6 +75,7 @@ type command struct {
 
 func commands() []command {
 	return []command{
+		{"census", "census [--tenant SLUG]", (*app).censusCmd},
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},

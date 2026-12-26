@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/Vasant18/muster/internal/analysis"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/report"
 	"github.com/Vasant18/muster/internal/safeout"
@@ -504,4 +506,120 @@ func foreignIDs(s report.Snapshot, d report.Diff) []string {
 		ids = append(ids, string(r.RecordID()))
 	}
 	return ids
+}
+
+func betaStrings() reportworld.Strings {
+	o := reportworld.Plain
+	o.Org, o.AliceMail, o.Hostname, o.BundleName = "Beta Corp", "zed@beta.example", "beta-mbp", "beta.tar.gz"
+	o.DiffPath, o.DiffOld, o.DiffNew, o.ServerPkg = "/modes/beta_only_field", "beta-old", "beta-new", "@beta/secret-pkg@9.9.9"
+	return o
+}
+
+// TestDiffHasOneTenant: every kind of entry in a diff (added, removed,
+// changed, new and closed findings) that belongs to another tenant is left
+// out and counted, and the entries of the diff's own tenant are not.
+func TestDiffHasOneTenant(t *testing.T) {
+	a, da := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	_, db := reportworld.SmallOfficeIn("beta", betaStrings())
+	mixed := da
+	mixed.Added = append(slices.Clone(da.Added), db.Added...)
+	mixed.Removed = append(slices.Clone(da.Removed), db.Removed...)
+	mixed.Changed = append(slices.Clone(da.Changed), db.Changed...)
+	mixed.FindingsNew = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
+	mixed.FindingsClosed = append(slices.Clone(da.FindingsClosed), db.FindingsClosed...)
+	extra := len(db.Added) + len(db.Removed) + len(db.Changed) + len(db.FindingsNew) + len(db.FindingsClosed)
+
+	var foreign []string
+	for _, r := range slices.Concat(db.Added, db.Removed) {
+		foreign = append(foreign, string(r.RecordID()))
+	}
+	for _, c := range db.Changed {
+		foreign = append(foreign, string(c.ID))
+	}
+	for _, f := range db.FindingsNew {
+		foreign = append(foreign, string(f.ID))
+	}
+	for _, c := range db.FindingsClosed {
+		foreign = append(foreign, string(c.Finding.ID))
+	}
+	foreign = append(foreign, "/modes/beta_only_field", "beta-new", "@beta/secret-pkg@9.9.9")
+
+	notice := []byte(strconv.Itoa(extra) + " records of another tenant were left out")
+	for name, out := range map[string][]byte{
+		"diff.md":     report.DiffMarkdown(a.Org, mixed),
+		"report.md":   report.Markdown(a, &mixed, nil),
+		"report.html": report.HTML(a, &mixed, nil),
+	} {
+		for _, f := range foreign {
+			if bytes.Contains(out, []byte(f)) {
+				t.Errorf("%s holds the other tenant's %q", name, f)
+			}
+		}
+		if !bytes.Contains(out, notice) {
+			t.Errorf("%s does not count the %d entries it left out", name, extra)
+		}
+	}
+	// what belongs to the tenant is all there
+	own := string(report.DiffMarkdown(a.Org, mixed))
+	for _, want := range []string{"/modes/approval_policy", "@example/gmail-mcp", "windsurf", "MS-070"} {
+		if !strings.Contains(strings.ToLower(own), strings.ToLower(want)) {
+			t.Errorf("diff.md lost its own %q", want)
+		}
+	}
+	// a diff that names no tenant at all is left out whole
+	whole := mixed
+	whole.Tenant = ""
+	out := report.DiffMarkdown(a.Org, whole)
+	if bytes.Contains(out, []byte("/modes/approval_policy")) || !bytes.Contains(out, []byte("records of another tenant were left out")) {
+		t.Error("a diff with no tenant is not left out whole")
+	}
+}
+
+// TestSnapshotFieldsHaveOneTenant: the bundles read, the registry export,
+// the stale hosts and the parts of a score also carry the tenant's name, or
+// IDs only that tenant has.
+func TestSnapshotFieldsHaveOneTenant(t *testing.T) {
+	a, _ := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	b, _ := reportworld.SmallOfficeIn("beta", betaStrings())
+	b.Inputs[0].SHA256 = strings.Repeat("2", 64)
+
+	mixed := a
+	mixed.Inputs = append(slices.Clone(a.Inputs), b.Inputs...)
+	mixed.Registry = &report.Registry{Tenant: "beta", Stale: []model.Text{model.T("beta-secret-agent")}}
+	var betaHost model.ID
+	for _, r := range b.Records {
+		if r.RecordKind() == model.KindHost {
+			betaHost = r.RecordID()
+		}
+	}
+	mixed.Coverage.StaleHosts = append(slices.Clone(a.Coverage.StaleHosts), betaHost)
+	mixed.Scores = slices.Clone(a.Scores)
+	mixed.Scores[0].Parts = append(slices.Clone(mixed.Scores[0].Parts),
+		analysis.Part{Finding: b.Findings[0].ID, Rule: "MS-001", Points: 9})
+	const dropped = 4 // the bundle, the registry, the stale host and the score part
+
+	if _, err := report.CensusJSON(mixed, nil); err == nil {
+		t.Error("census.json is written for a snapshot with another tenant's fields")
+	}
+	notice := []byte(strconv.Itoa(dropped) + " records of another tenant were left out")
+	foreign := []string{"2222222222222222222222222222222222222222222222222222222222222222", "beta.tar.gz",
+		"beta-secret-agent", string(betaHost), string(b.Findings[0].ID)}
+	for name, out := range map[string][]byte{
+		"report.md":   report.Markdown(mixed, nil, nil),
+		"report.html": report.HTML(mixed, nil, nil),
+		"audit.csv":   report.AuditCSV(mixed, nil),
+	} {
+		for _, f := range foreign {
+			if bytes.Contains(out, []byte(f)) {
+				t.Errorf("%s holds the other tenant's %q", name, f)
+			}
+		}
+		if name != "audit.csv" && !bytes.Contains(out, notice) {
+			t.Errorf("%s does not count the %d fields it left out", name, dropped)
+		}
+	}
+	// the registry is the other tenant's, so the report cannot say it compared one
+	if md := string(report.Markdown(mixed, nil, nil)); !strings.Contains(md, "registry not compared") {
+		t.Error("a registry export of another tenant counts as compared")
+	}
 }

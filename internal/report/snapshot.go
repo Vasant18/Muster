@@ -36,6 +36,7 @@ type Snapshot struct {
 
 // Registry is the AgentShield registry export the census compared against.
 type Registry struct {
+	Tenant       string // slug of the tenant whose registry export this is
 	ComparedAt   time.Time
 	SourceSHA256 string
 	Stale        []model.Text // registered names not seen in the census
@@ -52,6 +53,7 @@ var Limits = []string{
 
 // Bundle is one collection bundle read into the census.
 type Bundle struct {
+	Tenant      string // slug the bundle's manifest names
 	Name        model.Text
 	SHA256      string
 	Host        model.ID
@@ -84,6 +86,7 @@ type Diff struct {
 
 // Change is one record whose fields changed.
 type Change struct {
+	Tenant string // slug of the record's tenant
 	ID     model.ID
 	Kind   model.Kind
 	Fields []FieldChange

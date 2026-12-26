@@ -233,7 +233,7 @@ func SmallOfficeIn(tenant string, strs Strings) (report.Snapshot, report.Diff) {
 	snap := report.Snapshot{
 		Tenant: tenant, Org: model.T(strs.Org), TakenAt: TakenAt, Muster: "0.1.0", CatalogVersion: "1",
 		Collectors: map[string]string{"unix": "1"},
-		Inputs: []report.Bundle{{Name: model.T(strs.BundleName),
+		Inputs: []report.Bundle{{Tenant: tenant, Name: model.T(strs.BundleName),
 			SHA256: "1111111111111111111111111111111111111111111111111111111111111111", Host: hostA, CollectedAt: TakenAt}},
 		Coverage: report.Coverage{HostsExpected: 3, HostsCollected: 3, FilesRead: 214, FilesSkipped: 6,
 			FilesUnparsed: 1, StaleHosts: []model.ID{hostD}},
@@ -249,11 +249,11 @@ func SmallOfficeIn(tenant string, strs Strings) (report.Snapshot, report.Diff) {
 			model.AgentID(tenant, hostC, "windsurf", "carol", "user"), ev(src(3), "windsurf.json", 1), before),
 			Name: model.T("Windsurf"), AgentKind: model.CodingAgent, Tool: "windsurf", Host: hostC}},
 		Changed: []report.Change{
-			{ID: agents[2].ID, Kind: model.KindAgent, Fields: []report.FieldChange{
+			{Tenant: tenant, ID: agents[2].ID, Kind: model.KindAgent, Fields: []report.FieldChange{
 				{Path: model.T(strs.DiffPath), Old: model.T(strs.DiffOld), New: model.T(strs.DiffNew)}}},
-			{ID: gmail, Kind: model.KindMcpServer, Fields: []report.FieldChange{
+			{Tenant: tenant, ID: gmail, Kind: model.KindMcpServer, Fields: []report.FieldChange{
 				{Path: model.T("/package"), Old: model.T("@example/gmail-mcp@1.4.1"), New: model.T(strs.ServerPkg)}}},
-			{ID: skill, Kind: model.KindSkill, Fields: []report.FieldChange{
+			{Tenant: tenant, ID: skill, Kind: model.KindSkill, Fields: []report.FieldChange{
 				{Path: model.T("/digest"), Old: model.T("3c1f"), New: model.T("9a0e")}}},
 		},
 		FindingsNew:    []model.Finding{f070, f020},

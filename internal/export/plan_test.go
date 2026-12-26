@@ -180,7 +180,7 @@ func TestPlanSmallOffice(t *testing.T) {
 
 func TestPlanRegistry(t *testing.T) {
 	s, _ := reportworld.SmallOffice(reportworld.Plain)
-	s.Registry = &report.Registry{}
+	s.Registry = &report.Registry{Tenant: "acme"}
 	for i, r := range s.Records {
 		if a, ok := r.(*model.Agent); ok {
 			c := *a

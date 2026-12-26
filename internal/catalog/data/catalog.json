@@ -128,6 +128,19 @@
     {"pattern": "aider-chat", "tool": "aider"},
     {"pattern": "opencode-ai", "tool": "opencode"}
   ],
+  "agent_images": [
+    {"image": "ghcr.io/openclaw/openclaw", "tool": "openclaw", "kind": "local-assistant"},
+    {"image": "docker.all-hands.dev/all-hands-ai/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "docker.openhands.dev/openhands/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "ghcr.io/all-hands-ai/openhands", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "paulgauthier/aider", "tool": "aider", "kind": "local-assistant"},
+    {"image": "paulgauthier/aider-full", "tool": "aider", "kind": "local-assistant"},
+    {"image": "ghcr.io/block/goose", "tool": "goose", "kind": "local-assistant"},
+    {"image": "ghcr.io/anomalyco/opencode", "tool": "opencode", "kind": "local-assistant"},
+    {"image": "ghcr.io/sst/opencode", "tool": "opencode", "kind": "local-assistant"},
+    {"image": "flowiseai/flowise", "tool": "flowise", "kind": "framework-app"},
+    {"image": "langgenius/dify-api", "tool": "dify", "kind": "framework-app"}
+  ],
   "frameworks": [
     {"name": "langchain", "pypi": ["langchain", "langchain-core", "langchain-community", "langgraph"], "npm": ["langchain", "@langchain/core", "@langchain/langgraph"], "imports": ["langchain", "langchain_core", "langchain_community", "langgraph", "github.com/tmc/langchaingo"]},
     {"name": "crewai", "pypi": ["crewai"], "imports": ["crewai"]},

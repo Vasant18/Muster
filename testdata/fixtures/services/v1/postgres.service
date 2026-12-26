@@ -1,0 +1,8 @@
+[Unit]
+Description=Database, used by claude reports
+
+[Service]
+# ExecStart=/usr/local/bin/claude
+Environment=PGPASSWORD=MUSTER-REDACTED-l16-0a0b0c0d0e0f
+ExecStart=/usr/lib/postgresql/bin/postgres -D /var/lib/postgresql
+ExecStartPost=/usr/bin/echo claude

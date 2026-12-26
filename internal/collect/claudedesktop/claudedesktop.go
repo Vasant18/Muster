@@ -137,7 +137,9 @@ func extension(in collect.Input, c mcpconf.Ctx, root *parse.Node, recs []model.R
 				cfg = &parse.Node{Kind: parse.Map, Line: srv.Line, Entries: []parse.Entry{
 					{Key: "command", Value: &parse.Node{Kind: parse.String, Value: str(srv.Get("entry_point"))}}}}
 			}
-			entries = mcpconf.Server(c, name, cfg, "/server/mcp_config", srv.Line)
+			var capNotes []model.Note
+			entries, capNotes = mcpconf.ReadOne(c, name, cfg, "/server/mcp_config", srv.Line)
+			notes = append(notes, capNotes...)
 			ver := str(root.Get("version"))
 			for _, e := range entries {
 				if e.Server.Transport == model.TransportStdio && name != "" {

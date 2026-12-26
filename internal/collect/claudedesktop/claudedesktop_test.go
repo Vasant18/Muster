@@ -310,3 +310,25 @@ func TestExtensionShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensionWithManyReadingsReportsTheCap(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"manifest_version":"0.3","name":"many","version":"1.0.0","server":{"mcp_config":{`)
+	for i := 0; i < 20; i++ {
+		b.WriteString(`"command":"c` + string(rune('a'+i)) + `",`)
+	}
+	b.WriteString(`"args":[]}}}`)
+	res := collectOne(t, extSpec, []byte(b.String()))
+	if n := len(of[*model.McpServer](res)); n != 8 {
+		t.Errorf("the cap is 8 readings, got %d", n)
+	}
+	found := 0
+	for _, n := range res.Notes {
+		if n.Rule == "MS-900" && n.Reason == collect.ReasonVariants && n.Pointer.Raw() == "/server/mcp_config" {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Errorf("the variants cap reports itself once at /server/mcp_config, got %d: %+v", found, res.Notes)
+	}
+}

@@ -78,16 +78,13 @@ func Read(c Ctx, m *parse.Node, base string) ([]Entry, []model.Note) {
 			continue
 		}
 		ptr := base + "/" + parse.EscapePointer(e.Key)
-		es := Server(c, e.Key, e.Value, ptr, e.Line)
+		es, ns := ReadOne(c, e.Key, e.Value, ptr, e.Line)
 		if m.Ambiguous(e.Key) {
 			for _, x := range es {
 				x.Server.Ambiguous = true
 			}
 		}
-		if len(es) > 0 && es[0].Capped {
-			notes = append(notes, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source,
-				Path: c.Path, Line: e.Line, Pointer: model.T(ptr)})
-		}
+		notes = append(notes, ns...)
 		out = append(out, es...)
 	}
 	if notMaps > 0 {
@@ -104,10 +101,25 @@ func Servers(c Ctx, m *parse.Node, base string) []Entry {
 	return es
 }
 
-// Server reads one entry. A repeated command, url or args key gives one
+// ReadOne reads one server entry with the note about its readings when they
+// were cut at the limit. Every caller that reads a single entry goes through
+// it, so that a limit cannot be forgotten.
+func ReadOne(c Ctx, name string, n *parse.Node, ptr string, line int) ([]Entry, []model.Note) {
+	es := server(c, name, n, ptr, line)
+	if len(es) > 0 && es[0].Capped {
+		if n != nil && n.Line > 0 {
+			line = n.Line
+		}
+		return es, []model.Note{{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source, Path: c.Path,
+			Line: line, Pointer: model.T(ptr)}}
+	}
+	return es, nil
+}
+
+// server reads one entry. A repeated command, url or args key gives one
 // record per value (tools keep the last; Muster keeps every one), and an
 // entry with both a command and a url gives both, all marked ambiguous.
-func Server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
+func server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
 	if n == nil || n.Kind != parse.Map {
 		return nil
 	}

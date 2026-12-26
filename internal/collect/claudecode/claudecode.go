@@ -114,7 +114,7 @@ func newBuilder(in collect.Input) *builder {
 		// A system file speaks for every user on the host; a host does not
 		// have this many, so the rest are cut and the file says so.
 		users = users[:maxUsers]
-		b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: b.src,
+		b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-900", Reason: collect.ReasonUsers, Source: b.src,
 			Path: in.File.Path})
 	}
 	for _, u := range users {
@@ -211,14 +211,22 @@ func (b *builder) scope() model.Scope {
 
 func (b *builder) add(r model.Record) { b.res.Records = append(b.res.Records, r) }
 
-// addServers adds the entries to a context, active unless filtered out.
-func (b *builder) addServers(t *target, c *model.Context, es []mcpconf.Entry, active func(mcpconf.Entry) bool) {
-	for _, n := range mcpconf.CapNotes(t.c, es) {
-		if k := n.Pointer.Raw(); !b.capSeen[k] {
+// read reads a servers map for a target. The notes about what was capped or
+// had the wrong shape are kept once per reason and place, however many users a
+// system file speaks for.
+func (b *builder) read(t *target, m *parse.Node, base string) []mcpconf.Entry {
+	es, notes := mcpconf.Read(t.c, m, base)
+	for _, n := range notes {
+		if k := n.Reason + "\x00" + n.Pointer.Raw(); !b.capSeen[k] {
 			b.capSeen[k] = true
 			b.res.Notes = append(b.res.Notes, n)
 		}
 	}
+	return es
+}
+
+// addServers adds the entries to a context, active unless filtered out.
+func (b *builder) addServers(t *target, c *model.Context, es []mcpconf.Entry, active func(mcpconf.Entry) bool) {
 	for _, e := range es {
 		e.Server.UsedBy = append(e.Server.UsedBy, c.ID)
 		b.add(e.Server)

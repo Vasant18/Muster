@@ -76,6 +76,7 @@ const (
 	ReasonLimits      = "limits"           // something the tool decides that no file shows
 	ReasonVariants    = "variants"         // an entry had more readings than the collector keeps
 	ReasonServers     = "servers"          // a file listed more servers than the collector keeps
+	ReasonUsers       = "users"            // a system file was attributed to more users than the collector keeps
 	ReasonShape       = "unexpected-shape" // a key the collector reads holds the wrong kind of value
 	ReasonInternal    = "internal"         // a collector failed on this file; see Run
 )
@@ -85,7 +86,13 @@ const (
 // what it would have meant is unknown: the note says so instead of dropping
 // it. want names the kind ("list", "map"); ptr and line say where.
 func ShapeNote(in Input, ptr string, line int, want string) model.Note {
-	return model.Note{Rule: "MS-901", Reason: ReasonShape, Source: SourceID(in), Path: in.File.Path, Line: line,
+	return ShapeNoteAt(SourceID(in), in.File.Path, ptr, line, want)
+}
+
+// ShapeNoteAt is ShapeNote for a caller that holds the file's source ID and
+// path instead of its Input.
+func ShapeNoteAt(src model.ID, path model.Text, ptr string, line int, want string) model.Note {
+	return model.Note{Rule: "MS-901", Reason: ReasonShape, Source: src, Path: path, Line: line,
 		Pointer: model.T(ptr), Message: model.T("expected a " + want)}
 }
 

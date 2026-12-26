@@ -72,7 +72,9 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	switch in.File.Kind {
 	case KindConfig:
 		for _, m := range root.All("mcpServers") {
-			entries = append(entries, mcpconf.Servers(c, m, "/mcpServers")...)
+			es, notes := mcpconf.Read(c, m, "/mcpServers")
+			entries = append(entries, es...)
+			res.Notes = append(res.Notes, notes...)
 		}
 		if root != nil {
 			// The config lists every server it starts; extensions add theirs.
@@ -95,7 +97,6 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		res.Notes = append(res.Notes, model.Note{Reason: collect.ReasonLimits, Source: src, Path: in.File.Path,
 			Message: model.T("an installed extension is counted as running: whether the person switched it off is kept by the app, not in this file")})
 	}
-	res.Notes = append(res.Notes, mcpconf.CapNotes(c, entries)...)
 	for _, e := range entries {
 		e.Server.UsedBy = append(e.Server.UsedBy, ctxID)
 		res.Records = append(res.Records, e.Server)

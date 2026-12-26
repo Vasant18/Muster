@@ -39,7 +39,7 @@ func (b *builder) state() {
 		uc := b.ctx(t, "")
 		f := b.filterFor(t, "")
 		for _, m := range root.All("mcpServers") {
-			es := mcpconf.Servers(t.c, m, "/mcpServers")
+			es := b.read(t, m, "/mcpServers")
 			b.addServers(t, uc, es, f.allows)
 			b.serverKeyNotes(t, m, "/mcpServers", newer)
 		}
@@ -68,7 +68,7 @@ func (b *builder) stateProject(t *target, projects *parse.Node, pe parse.Entry, 
 	base := "/projects/" + parse.EscapePointer(pe.Key)
 	disabled := names(p.All("disabledMcpServers"))
 	for _, m := range p.All("mcpServers") {
-		es := mcpconf.Servers(t.c, m, base+"/mcpServers")
+		es := b.read(t, m, base+"/mcpServers")
 		b.addServers(t, c, es, func(e mcpconf.Entry) bool { return f.allows(e) && !slices.Contains(disabled, e.Name) })
 		if t == b.targets[0] {
 			b.serverKeyNotes(t, m, base+"/mcpServers", newer)
@@ -179,7 +179,7 @@ func (b *builder) projectMCP() {
 		d := b.decisions(t, c)
 		decided := true
 		for _, m := range root.All("mcpServers") {
-			es := mcpconf.Servers(t.c, m, "/mcpServers")
+			es := b.read(t, m, "/mcpServers")
 			for _, e := range es {
 				if _, ok := d.of(e.Name); !ok {
 					decided = false
@@ -270,7 +270,7 @@ func (b *builder) managedMCP() {
 		uc := b.ctx(t, "")
 		f := b.filterFor(t, "")
 		for _, m := range root.All("mcpServers") {
-			b.addServers(t, uc, mcpconf.Servers(t.c, m, "/mcpServers"), f.allows)
+			b.addServers(t, uc, b.read(t, m, "/mcpServers"), f.allows)
 			b.serverKeyNotes(t, m, "/mcpServers", false)
 		}
 	}

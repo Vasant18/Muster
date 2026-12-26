@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -339,6 +340,101 @@ func TestNoCommandNoURLIsKept(t *testing.T) {
 	}
 }
 
+func read(t testing.TB, doc string) ([]mcpconf.Entry, []model.Note) {
+	t.Helper()
+	res := parse.Parse(parse.JSON, []byte(doc), parse.ConfigLimits(nil))
+	if res.Tree == nil {
+		t.Fatalf("fixture does not parse: %v", res.Refusal)
+	}
+	return mcpconf.Read(ctx(t), res.Tree.Root.Get("mcpServers"), "/mcpServers")
+}
+
+func notesByReason(ns []model.Note) map[string][]model.Note {
+	m := map[string][]model.Note{}
+	for _, n := range ns {
+		m[n.Reason] = append(m[n.Reason], n)
+	}
+	return m
+}
+
+func TestServerCountIsCappedAndSaysHowManyWereNotRead(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{`)
+	extra := 137
+	for i := 0; i < mcpconf.MaxServers+extra; i++ {
+		fmt.Fprintf(&b, `"s%d":{"command":"c"},`, i)
+	}
+	b.WriteString(`"last":{"command":"c"}}}`)
+	es, notes := read(t, b.String())
+	if len(es) != mcpconf.MaxServers {
+		t.Fatalf("the cap is %d servers, got %d", mcpconf.MaxServers, len(es))
+	}
+	ns := notesByReason(notes)[collect.ReasonServers]
+	if len(ns) != 1 || ns[0].Rule != "MS-900" || ns[0].Pointer.Raw() != "/mcpServers" {
+		t.Fatalf("the cap reports itself once, at the map: %+v", notes)
+	}
+	if want := fmt.Sprintf("%d entries were not read", extra+1); ns[0].Message.Raw() != want {
+		t.Errorf("message %q, want %q", ns[0].Message.Raw(), want)
+	}
+}
+
+func TestEntriesThatMakeNoServerDoNotUseUpTheCap(t *testing.T) {
+	// Thousands of entries that are not maps, then real servers: the real
+	// ones are read, and the entries that are not maps are reported.
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{`)
+	for i := 0; i < mcpconf.MaxServers+50; i++ {
+		fmt.Fprintf(&b, `"junk%d":%d,`, i, i)
+	}
+	b.WriteString(`"real1":{"command":"a"},"real2":{"command":"b"}}}`)
+	es, notes := read(t, b.String())
+	if len(es) != 2 {
+		t.Fatalf("the two real servers are read, got %d entries", len(es))
+	}
+	ns := notesByReason(notes)[collect.ReasonShape]
+	if len(ns) != 1 || ns[0].Pointer.Raw() != "/mcpServers" || ns[0].Rule != "MS-901" {
+		t.Fatalf("one shape note for the entries that are not maps: %+v", notes)
+	}
+	if want := fmt.Sprintf("%d entries are not maps", mcpconf.MaxServers+50); ns[0].Message.Raw() != want {
+		t.Errorf("message %q, want %q", ns[0].Message.Raw(), want)
+	}
+}
+
+func TestServersValueThatIsNotAMapIsReported(t *testing.T) {
+	for _, doc := range []string{`{"mcpServers":"npx foo"}`, `{"mcpServers":["a","b"]}`, `{"mcpServers":5}`} {
+		es, notes := read(t, doc)
+		ns := notesByReason(notes)[collect.ReasonShape]
+		if len(es) != 0 || len(ns) != 1 || ns[0].Pointer.Raw() != "/mcpServers" {
+			t.Errorf("%s: want no entries and one shape note, got %d entries, %+v", doc, len(es), notes)
+		}
+	}
+}
+
+func TestVariantsAndServerCapsAreBothReported(t *testing.T) {
+	// One server with many readings, and more servers than the cap.
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{"many":{`)
+	for i := 0; i < 20; i++ {
+		fmt.Fprintf(&b, `"command":"c%d",`, i)
+	}
+	b.WriteString(`"args":[]}`)
+	for i := 0; i < mcpconf.MaxServers+10; i++ {
+		fmt.Fprintf(&b, `,"s%d":{"command":"c"}`, i)
+	}
+	b.WriteString(`}}`)
+	es, notes := read(t, b.String())
+	by := notesByReason(notes)
+	if len(by[collect.ReasonVariants]) != 1 || by[collect.ReasonVariants][0].Pointer.Raw() != "/mcpServers/many" {
+		t.Errorf("the variants cap is reported at its server: %+v", by[collect.ReasonVariants])
+	}
+	if len(by[collect.ReasonServers]) != 1 {
+		t.Errorf("the server cap is reported too: %+v", by[collect.ReasonServers])
+	}
+	if len(es) < mcpconf.MaxServers {
+		t.Errorf("at least the cap's worth of records, got %d", len(es))
+	}
+}
+
 func TestVariantsAreCappedAndReported(t *testing.T) {
 	var b strings.Builder
 	b.WriteString(`{"mcpServers":{"x":{`)
@@ -346,33 +442,15 @@ func TestVariantsAreCappedAndReported(t *testing.T) {
 		fmt.Fprintf(&b, `"command":"c%d",`, i)
 	}
 	b.WriteString(`"args":[]}}}`)
-	es := servers(t, b.String())
+	es, notes := read(t, b.String())
 	if len(es) != 8 {
 		t.Fatalf("the cap is 8 readings, got %d", len(es))
 	}
-	notes := mcpconf.CapNotes(ctx(t), es)
-	if len(notes) != 1 || notes[0].Rule != "MS-900" || notes[0].Reason != "variants" {
+	if ns := notesByReason(notes)[collect.ReasonVariants]; len(ns) != 1 || ns[0].Rule != "MS-900" {
 		t.Errorf("the cap reports itself once: %+v", notes)
 	}
-	if n := mcpconf.CapNotes(ctx(t), servers(t, `{"mcpServers":{"x":{"command":"a"}}}`)); len(n) != 0 {
+	if _, n := read(t, `{"mcpServers":{"x":{"command":"a"}}}`); len(n) != 0 {
 		t.Errorf("no note without a cap: %+v", n)
-	}
-}
-
-func TestServerCountIsCappedAndReported(t *testing.T) {
-	var b strings.Builder
-	b.WriteString(`{"mcpServers":{`)
-	for i := 0; i < mcpconf.MaxServers+500; i++ {
-		fmt.Fprintf(&b, `"s%d":{"command":"c"},`, i)
-	}
-	b.WriteString(`"last":{"command":"c"}}}`)
-	es := servers(t, b.String())
-	if len(es) != mcpconf.MaxServers {
-		t.Fatalf("the cap is %d servers, got %d", mcpconf.MaxServers, len(es))
-	}
-	notes := mcpconf.CapNotes(ctx(t), es)
-	if len(notes) != 1 || notes[0].Rule != "MS-900" || notes[0].Reason != "servers" {
-		t.Errorf("the cap reports itself once: %+v", notes)
 	}
 }
 

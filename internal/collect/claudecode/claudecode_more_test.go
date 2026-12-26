@@ -165,9 +165,62 @@ func TestManyOSUsersAreCappedAndReported(t *testing.T) {
 	}
 	reported := false
 	for _, n := range res.Notes {
-		reported = reported || (n.Rule == "MS-900" && n.Reason == collect.ReasonVariants)
+		reported = reported || (n.Rule == "MS-900" && n.Reason == collect.ReasonUsers)
 	}
 	if !reported {
 		t.Error("the cap on users reports itself")
+	}
+}
+
+func TestServerCapAndVariantsCapAreBothReportedInOneFile(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{"many":{`)
+	for i := 0; i < 20; i++ {
+		b.WriteString(`"command":"c` + string(rune('a'+i)) + `",`)
+	}
+	b.WriteString(`"args":[]}`)
+	for i := 0; i < 2100; i++ {
+		b.WriteString(`,"s` + strings.Repeat("x", i%7) + string(rune('a'+i%26)) + string(rune('a'+(i/26)%26)) + string(rune('a'+(i/676)%26)) + `":{"command":"c"}`)
+	}
+	b.WriteString(`}}`)
+	c := run(t, load(t, func(name string, old []byte) []byte {
+		if name == "proj-gamma/.mcp.json" {
+			return []byte(b.String())
+		}
+		return old
+	}))
+	seen := map[string]int{}
+	for _, n := range c.notes {
+		if n.Rule == "MS-900" && (n.Reason == collect.ReasonVariants || n.Reason == collect.ReasonServers) {
+			seen[n.Reason]++
+		}
+	}
+	if seen[collect.ReasonVariants] != 1 || seen[collect.ReasonServers] != 1 {
+		t.Errorf("each cap reports itself once: %v", seen)
+	}
+}
+
+func TestJunkEntriesDoNotHideTheRealServers(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"mcpServers":{`)
+	for i := 0; i < 2500; i++ {
+		b.WriteString(`"j` + strings.Repeat("x", i%5) + string(rune('a'+i%26)) + string(rune('a'+(i/26)%26)) + string(rune('a'+(i/676)%26)) + `":1,`)
+	}
+	b.WriteString(`"gamma-remote":{"type":"http","url":"https://gamma.example.test/mcp"}}}`)
+	c := run(t, load(t, func(name string, old []byte) []byte {
+		if name == "proj-gamma/.mcp.json" {
+			return []byte(b.String())
+		}
+		return old
+	}))
+	if got := declared(c, ctxID("~fixture/proj-gamma")); !slices.Equal(got, []string{"gamma-remote"}) {
+		t.Errorf("the real server is read among the junk: %v", got)
+	}
+	shape := false
+	for _, n := range c.notes {
+		shape = shape || (n.Reason == collect.ReasonShape && n.Pointer.Raw() == "/mcpServers")
+	}
+	if !shape {
+		t.Error("the entries that are not maps are reported")
 	}
 }

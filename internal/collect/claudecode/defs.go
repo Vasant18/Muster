@@ -139,7 +139,7 @@ func (b *builder) plugin() {
 		uc := b.ctx(t, "")
 		f := b.filterFor(t, "")
 		for _, m := range root.All("mcpServers") {
-			b.addServers(t, uc, mcpconf.Servers(t.c, m, "/mcpServers"), f.allows)
+			b.addServers(t, uc, b.read(t, m, "/mcpServers"), f.allows)
 		}
 		for _, h := range root.All("hooks") {
 			if h.Has("hooks") {

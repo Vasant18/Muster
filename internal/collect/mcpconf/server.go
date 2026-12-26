@@ -1,6 +1,7 @@
 package mcpconf
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -37,11 +38,9 @@ type Entry struct {
 	Server *model.McpServer
 	Creds  []*model.Credential
 
-	// Capped is true when the entry had more readings than maxVariants, or
-	// the file more servers than MaxServers, and the rest were not kept;
-	// CapNotes reports it with CapReason.
-	Capped    bool
-	CapReason string
+	// Capped is true when the entry had more readings than maxVariants and
+	// the rest were not kept; Read reports it.
+	Capped bool
 }
 
 // maxVariants bounds the records one hostile entry can make.
@@ -51,19 +50,32 @@ const maxVariants = 8
 // comes near it.
 const MaxServers = 2000
 
-// Servers reads a map of name to server entry at pointer base. A name that
-// appears twice gives a record for each occurrence, all marked ambiguous.
-func Servers(c Ctx, m *parse.Node, base string) []Entry {
-	if m == nil || m.Kind != parse.Map {
-		return nil
+// Read reads a map of name to server entry at pointer base and returns the
+// entries with the notes about what it did not read: entries that are not
+// maps, servers past MaxServers (with how many), and readings cut at the
+// per-entry limit. A name that appears twice gives a record for each
+// occurrence, all marked ambiguous. A value that is not a map at all gives a
+// shape note and no entries.
+func Read(c Ctx, m *parse.Node, base string) ([]Entry, []model.Note) {
+	if m == nil {
+		return nil, nil
+	}
+	if m.Kind != parse.Map {
+		return nil, []model.Note{collect.ShapeNoteAt(c.Source, c.Path, base, m.Line, "map")}
 	}
 	var out []Entry
+	var notes []model.Note
+	notMaps := 0
 	for i, e := range m.Entries {
-		if i >= MaxServers {
-			if n := len(out); n > 0 {
-				out[n-1].Capped, out[n-1].CapReason = true, collect.ReasonServers
-			}
+		if len(out) >= MaxServers {
+			notes = append(notes, model.Note{Rule: "MS-900", Reason: collect.ReasonServers, Source: c.Source,
+				Path: c.Path, Line: m.Line, Pointer: model.T(base),
+				Message: model.T(fmt.Sprintf("%d entries were not read", len(m.Entries)-i))})
 			break
+		}
+		if e.Value == nil || e.Value.Kind != parse.Map {
+			notMaps++
+			continue
 		}
 		ptr := base + "/" + parse.EscapePointer(e.Key)
 		es := Server(c, e.Key, e.Value, ptr, e.Line)
@@ -72,9 +84,24 @@ func Servers(c Ctx, m *parse.Node, base string) []Entry {
 				x.Server.Ambiguous = true
 			}
 		}
+		if len(es) > 0 && es[0].Capped {
+			notes = append(notes, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source,
+				Path: c.Path, Line: e.Line, Pointer: model.T(ptr)})
+		}
 		out = append(out, es...)
 	}
-	return out
+	if notMaps > 0 {
+		n := collect.ShapeNoteAt(c.Source, c.Path, base, m.Line, "map")
+		n.Message = model.T(fmt.Sprintf("%d entries are not maps", notMaps))
+		notes = append(notes, n)
+	}
+	return out, notes
+}
+
+// Servers is Read without the notes.
+func Servers(c Ctx, m *parse.Node, base string) []Entry {
+	es, _ := Read(c, m, base)
+	return es
 }
 
 // Server reads one entry. A repeated command, url or args key gives one
@@ -128,33 +155,10 @@ func Server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
 	for i := range out {
 		out[i].Server.Ambiguous = out[i].Server.Ambiguous || amb
 		out[i].Capped = capped
-		if capped {
-			out[i].CapReason = collect.ReasonVariants
-		}
 	}
 	return out
 }
 
-// CapNotes makes one MS-900 note for each entry set whose readings were cut
-// at the limit, so that a hostile entry cannot hide a reading by having many.
-func CapNotes(c Ctx, es []Entry) []model.Note {
-	var out []model.Note
-	seen := map[string]bool{}
-	for _, e := range es {
-		if !e.Capped || e.Server == nil || len(e.Server.Evidence) == 0 {
-			continue
-		}
-		ev := e.Server.Evidence[0]
-		k := e.CapReason + "\x00" + ev.Pointer.Raw()
-		if seen[k] {
-			continue
-		}
-		seen[k] = true
-		out = append(out, model.Note{Rule: "MS-900", Reason: e.CapReason, Source: c.Source, Path: c.Path,
-			Line: ev.Line, Pointer: ev.Pointer})
-	}
-	return out
-}
 func stdio(c Ctx, name string, n *parse.Node, ptr string, line int, cmd string, args []string) Entry {
 	l := Launcher(cmd, args)
 	s := &model.McpServer{Name: model.T(name), Transport: model.TransportStdio, Command: model.T(cmd),

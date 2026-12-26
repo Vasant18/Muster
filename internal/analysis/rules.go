@@ -602,7 +602,7 @@ func splitHostPort(s string) (string, string, error) {
 	return s, "", fmt.Errorf("no port")
 }
 
-// MS-062, MS-900 to MS-903 come from the collectors' and parsers' notes.
+// MS-062, MS-900 to MS-904 come from the collectors', parsers' and census' notes.
 func (w *world) noteRules() {
 	noted := map[model.ID]bool{}
 	srcBy := map[model.ID]*model.Source{}
@@ -611,6 +611,9 @@ func (w *world) noteRules() {
 	}
 	for _, n := range w.in.Notes {
 		subj := n.Source
+		if n.Rule == "MS-904" {
+			subj = n.Subject
+		}
 		if subj == "" {
 			subj = model.NewID(w.tenant, model.KindSource, "path", n.Path.Raw())
 		}
@@ -640,6 +643,8 @@ func (w *world) noteRules() {
 			w.emit("MS-902", subj, sev, "", "file skipped: "+msg, ev, key)
 		case "MS-903":
 			w.emit("MS-903", subj, model.Critical, "", "a secret was found in a script bundle and redacted", ev, key)
+		case "MS-904":
+			w.emit("MS-904", subj, model.High, "", "hosts disagree about this record; the riskier reading is used: "+msg, ev, key)
 		}
 	}
 	for _, s := range w.sources {

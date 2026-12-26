@@ -30,7 +30,7 @@ a key without a scope is user scope. The names are constants in
 | `ci_input.<name>` | an agent action's input, for its catalogued guard inputs |
 
 Parsers apply the managed allow and deny lists for servers when they fill
-`active_servers`. `MS-062` and `MS-900` to `MS-903` come from `Note`s; a
+`active_servers`. `MS-062` and `MS-900` to `MS-904` come from `Note`s; a
 `Source` whose parse state is refused, not parsed, too large or binary and has
 no note raises `MS-900` itself. Two records with the same ID are merged:
 every candidate value counts and a setting keeps its looser value.
@@ -273,6 +273,7 @@ positive and negative fixtures named in the table are in
 | MS-901 | a file's format version is newer than the collector knows, or it has top-level keys the collector does not know | low | the keys (names only) | known keys only |
 | MS-902 | evidence quality: a file skipped (too large, not UTF-8, link, unreadable) or a collection limit reached | low; medium when the skipped file is a config the allowlist names | the manifest entry | — |
 | MS-903 | the ingest structural pass found an unredacted secret in a script bundle (now redacted in the store) | critical | file and line (no value) | binary bundles (they were redacted at collection) |
+| MS-904 | two hosts gave the same record ID with different fields, and neither could prove the ID from its own fields (a shared server read differently on two hosts, or an ID two hosts both claim): the census keeps the riskier reading | high | the record's evidence | hosts that agree |
 
 Network and SaaS rules (`MS-040`, `MS-080`, `MS-081`, `MS-082`) keep the
 conditions in `DESIGN.md` and are specified with their importers in a later

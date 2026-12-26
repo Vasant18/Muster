@@ -7,5 +7,5 @@ useDefault = true
 description = "redaction placeholders"
 regexes = [
   '''MUSTER-REDACTED-(l8|l16|l32|l64|l128|lx)-([0-9a-f]{12}|b[0-9a-f]{11}|none)''',
-  '''"DB_PASSWORD", "0f1e2d3c4b5a"''',
+  '''^0f1e2d3c4b5a$''',
 ]

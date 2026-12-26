@@ -1,0 +1,4 @@
+[
+  {"file": "user-mcp.json", "path": "/Users/fixture/.cursor/mcp.json", "kind": "cursor/mcp", "scope": "user", "user": "fixture"},
+  {"file": "project-mcp.json", "path": "/Users/fixture/shop/.cursor/mcp.json", "kind": "cursor/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"}
+]

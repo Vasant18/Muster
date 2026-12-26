@@ -1,0 +1,8 @@
+# The fixtures hold the placeholders the redaction pass writes in place of a
+# secret. They are not secrets, and a detector reads them as keys by their name.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "redaction placeholders"
+regexes = ['''MUSTER-REDACTED-(l8|l16|l32|l64|l128|lx)-([0-9a-f]{12}|b[0-9a-f]{11}|none)''']

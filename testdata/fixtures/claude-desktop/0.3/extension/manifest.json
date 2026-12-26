@@ -1,0 +1,42 @@
+{
+  "manifest_version": "0.3",
+  "name": "weather-tools",
+  "display_name": "Weather",
+  "version": "0.4.1",
+  "description": "Weather lookups.",
+  "author": {
+    "name": "Example Author"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "WEATHER_API_KEY": "${user_config.api_key}"
+      }
+    }
+  },
+  "user_config": {
+    "api_key": {
+      "type": "string",
+      "title": "API key",
+      "sensitive": true,
+      "required": true
+    },
+    "units": {
+      "type": "string",
+      "title": "Units",
+      "default": "metric"
+    }
+  },
+  "tools": [
+    {
+      "name": "forecast",
+      "description": "Get a forecast."
+    }
+  ]
+}

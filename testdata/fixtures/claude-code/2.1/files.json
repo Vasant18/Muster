@@ -1,0 +1,141 @@
+[
+  {
+    "file": "home/.claude/settings.json",
+    "path": "/Users/fixture/.claude/settings.json",
+    "kind": "claude-code/settings",
+    "scope": "user",
+    "user": "fixture"
+  },
+  {
+    "file": "proj-alpha/.claude/settings.json",
+    "path": "/Users/fixture/proj-alpha/.claude/settings.json",
+    "kind": "claude-code/settings",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-alpha"
+  },
+  {
+    "file": "proj-alpha/.claude/settings.local.json",
+    "path": "/Users/fixture/proj-alpha/.claude/settings.local.json",
+    "kind": "claude-code/settings",
+    "scope": "local",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-alpha"
+  },
+  {
+    "file": "managed/managed-settings.json",
+    "path": "/Library/Application Support/ClaudeCode/managed-settings.json",
+    "kind": "claude-code/settings",
+    "scope": "managed"
+  },
+  {
+    "file": "managed/managed-mcp.json",
+    "path": "/Library/Application Support/ClaudeCode/managed-mcp.json",
+    "kind": "claude-code/managed-mcp",
+    "scope": "managed"
+  },
+  {
+    "file": "home/.claude.json",
+    "path": "/Users/fixture/.claude.json",
+    "kind": "claude-code/state",
+    "scope": "user",
+    "user": "fixture"
+  },
+  {
+    "file": "proj-alpha/.mcp.json",
+    "path": "/Users/fixture/proj-alpha/.mcp.json",
+    "kind": "claude-code/mcp",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-alpha"
+  },
+  {
+    "file": "proj-beta/.mcp.json",
+    "path": "/Users/fixture/proj-beta/.mcp.json",
+    "kind": "claude-code/mcp",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-beta"
+  },
+  {
+    "file": "proj-gamma/.mcp.json",
+    "path": "/Users/fixture/proj-gamma/.mcp.json",
+    "kind": "claude-code/mcp",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-gamma"
+  },
+  {
+    "file": "home/.claude/skills/notes/SKILL.md",
+    "path": "/Users/fixture/.claude/skills/notes/SKILL.md",
+    "kind": "claude-code/skill",
+    "scope": "user",
+    "user": "fixture",
+    "siblings": [
+      "SKILL.md",
+      "examples.md"
+    ]
+  },
+  {
+    "file": "home/.claude/skills/deploy/SKILL.md",
+    "path": "/Users/fixture/.claude/skills/deploy/SKILL.md",
+    "kind": "claude-code/skill",
+    "scope": "user",
+    "user": "fixture",
+    "siblings": [
+      "SKILL.md",
+      "deploy.sh"
+    ]
+  },
+  {
+    "file": "proj-alpha/.claude/skills/review/SKILL.md",
+    "path": "/Users/fixture/proj-alpha/.claude/skills/review/SKILL.md",
+    "kind": "claude-code/skill",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-alpha",
+    "siblings": [
+      "SKILL.md"
+    ]
+  },
+  {
+    "file": "home/.claude/plugins/marketplaces/acme-tools/plugins/lint/.claude-plugin/plugin.json",
+    "path": "/Users/fixture/.claude/plugins/marketplaces/acme-tools/plugins/lint/.claude-plugin/plugin.json",
+    "kind": "claude-code/plugin",
+    "scope": "user",
+    "user": "fixture"
+  },
+  {
+    "file": "home/.claude/agents/reviewer.md",
+    "path": "/Users/fixture/.claude/agents/reviewer.md",
+    "kind": "claude-code/agent",
+    "scope": "user",
+    "user": "fixture"
+  },
+  {
+    "file": "home/.claude/CLAUDE.md",
+    "path": "/Users/fixture/.claude/CLAUDE.md",
+    "kind": "claude-code/instructions",
+    "scope": "user",
+    "user": "fixture"
+  },
+  {
+    "file": "proj-alpha/CLAUDE.md",
+    "path": "/Users/fixture/proj-alpha/CLAUDE.md",
+    "kind": "claude-code/instructions",
+    "scope": "project",
+    "user": "fixture",
+    "project": "/Users/fixture/proj-alpha"
+  },
+  {
+    "metadata": true,
+    "path": "/Users/fixture/.claude/.credentials.json",
+    "kind": "claude-code/credentials",
+    "scope": "user",
+    "user": "fixture",
+    "mode": "0644",
+    "json_keys": [
+      "claudeAiOauth"
+    ]
+  }
+]

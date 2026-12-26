@@ -9,23 +9,27 @@ package model
 //	"project.permission_mode@ctx_0123456789ab" = "acceptEdits"
 //	"ci_triggers" = "issue_comment\npush"
 const (
-	ModePermission          = "permission_mode"              // claude-code defaultMode; gemini approval mode (default, auto_edit, yolo)
-	ModeApproval            = "approval_policy"              // codex: untrusted, on-request, on-failure, never
-	ModeSandbox             = "sandbox_mode"                 // codex: read-only, workspace-write, danger-full-access
-	ModeNetwork             = "network_access"               // codex workspace-write network: true or false
-	ModeWebSearch           = "web_search"                   // codex web search tool enabled: true or false
-	ModeDisableBypass       = "disableBypassPermissionsMode" // "disable" or "true"
-	ModeManagedRulesOnly    = "allowManagedPermissionRulesOnly"
-	ModeDisableAllHooks     = "disableAllHooks"
-	ModeManagedMcpOnly      = "allowManagedMcpServersOnly"
-	ModeEnableAllProjectMcp = "enableAllProjectMcpServers"
-	ModeMcpState            = "mcp_state" // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
-	ModeGatewayBind         = "gateway_bind"
-	ModeGatewayAuth         = "gateway_auth"   // "present" or "absent"
-	ModeCITriggers          = "ci_triggers"    // event names, one per line
-	ModeCISecrets           = "ci_secrets"     // secret names referenced by the job, one per line
-	ModeCIPermissions       = "ci_permissions" // "read-all", "write-all", "unset", or "scope: level" lines
-	ModeCIUses              = "ci_uses"        // every "uses:" value in the job, one per line
-	ModeCIGuard             = "ci_guard"       // the job's if: condition when it checks the author
-	ModeCIInputPrefix       = "ci_input."      // ci_input.<name> = the agent action's input value
+	ModePermission                 = "permission_mode"              // claude-code defaultMode; gemini approval mode (default, auto_edit, yolo)
+	ModeApproval                   = "approval_policy"              // codex: untrusted, on-request, on-failure, never
+	ModeSandbox                    = "sandbox_mode"                 // codex: read-only, workspace-write, danger-full-access
+	ModeNetwork                    = "network_access"               // codex workspace-write network: true or false
+	ModeWebSearch                  = "web_search"                   // codex web search tool enabled: true or false
+	ModeDisableBypass              = "disableBypassPermissionsMode" // "disable" or "true"
+	ModeManagedRulesOnly           = "allowManagedPermissionRulesOnly"
+	ModeDisableAllHooks            = "disableAllHooks"
+	ModeManagedMcpOnly             = "allowManagedMcpServersOnly"
+	ModeEnableAllProjectMcp        = "enableAllProjectMcpServers"
+	ModeSubagentPermission         = "subagent_permission_mode"          // permissionMode of a claude-code subagent that can write or run code
+	ModeSubagentPermissionReadOnly = "subagent_permission_mode_readonly" // permissionMode of a claude-code subagent limited to read-only tools
+	ModeSubagentTools              = "subagent_tools"                    // claude-code subagent tools list, one "name: tools" line per definition
+	ModeAdditionalDirs             = "additionalDirectories"             // claude-code permissions.additionalDirectories, one path per line
+	ModeMcpState                   = "mcp_state"                         // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
+	ModeGatewayBind                = "gateway_bind"
+	ModeGatewayAuth                = "gateway_auth"   // "present" or "absent"
+	ModeCITriggers                 = "ci_triggers"    // event names, one per line
+	ModeCISecrets                  = "ci_secrets"     // secret names referenced by the job, one per line
+	ModeCIPermissions              = "ci_permissions" // "read-all", "write-all", "unset", or "scope: level" lines
+	ModeCIUses                     = "ci_uses"        // every "uses:" value in the job, one per line
+	ModeCIGuard                    = "ci_guard"       // the job's if: condition when it checks the author
+	ModeCIInputPrefix              = "ci_input."      // ci_input.<name> = the agent action's input value
 )

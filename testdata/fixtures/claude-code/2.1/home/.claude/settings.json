@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "sonnet",
+  "permissions": {
+    "allow": [
+      "Read",
+      "Bash(git status)",
+      "mcp__notes"
+    ],
+    "deny": [
+      "Read(./secrets/**)"
+    ],
+    "ask": [
+      "Bash(git push:*)"
+    ],
+    "defaultMode": "acceptEdits",
+    "additionalDirectories": [
+      "~/shared-docs"
+    ]
+  },
+  "env": {
+    "ANTHROPIC_API_KEY": "MUSTER-REDACTED-l64-3f9a1c0d7e42",
+    "GITHUB_TOKEN": "${GITHUB_TOKEN}",
+    "EDITOR": "vim",
+    "BUILD_FLAGS": "MUSTER-REDACTED-l32-b5a1c3e9d2f7"
+  },
+  "apiKeyHelper": "~/bin/print-key.sh",
+  "enableAllProjectMcpServers": false,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/check-bash.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "https://hooks.example.test/post-edit"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Check that every task is finished."
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Review the subagent's result."
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "mcp",
+            "server": "notes",
+            "tool": "append"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "lint@acme-tools": true,
+    "old@acme-tools": false,
+    "docs@team-market": true
+  },
+  "extraKnownMarketplaces": {
+    "acme-tools": {
+      "source": {
+        "source": "github",
+        "repo": "acme-example/claude-plugins"
+      }
+    }
+  },
+  "futureSetting": {
+    "x": 1
+  }
+}

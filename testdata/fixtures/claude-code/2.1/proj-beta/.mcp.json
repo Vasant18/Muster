@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "beta-tools": {
+      "command": "npx",
+      "args": [
+        "beta-tools@^2.0.0"
+      ]
+    }
+  }
+}

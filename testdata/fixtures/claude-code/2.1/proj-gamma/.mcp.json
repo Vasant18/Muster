@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "gamma-remote": {
+      "type": "http",
+      "url": "https://gamma.example.test/mcp"
+    }
+  }
+}

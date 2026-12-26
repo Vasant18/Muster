@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -126,7 +127,45 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 		keep = append(keep, e)
 	}
 	eff, ok = pick(keep)
+	// A subagent definition can only loosen: the agent can run as the subagent,
+	// so the effective mode is the loosest of the settings' mode and every
+	// subagent mode that applies. It is ranked by what it does to autonomy, not
+	// by the settings' order (a subagent saying dontAsk or plan is no looser
+	// than anything), and a value that is not a known loosening mode never
+	// replaces a known one. A subagent's mode takes no part in scope
+	// precedence, and the settings-only rule that a project file's bypass or
+	// auto is ignored does not apply to it. Managed settings that disable
+	// bypass mode still rule it out.
+	subs := modes(a, c, model.ModeSubagentPermission)
+	sort.Slice(subs, func(i, j int) bool { return subs[i].key < subs[j].key })
+	for _, e := range subs {
+		if norm(e.val) == "bypasspermissions" && disabled {
+			continue
+		}
+		cur := 0
+		if ok {
+			cur = loosening(eff.val)
+		}
+		if loosening(e.val) > cur {
+			eff, ok = e, true
+		}
+	}
 	return eff, ok, attempted
+}
+
+// loosening ranks a permission mode by how much autonomy it gives: 0 for the
+// modes that ask or restrict and for any value that is not a known loosening
+// mode, 1 for accepting edits, 2 for auto, 3 for bypass.
+func loosening(v string) int {
+	switch permissive(v) {
+	case "acceptEdits", "auto_edit":
+		return 1
+	case "auto":
+		return 2
+	case "bypass", "yolo":
+		return 3
+	}
+	return 0
 }
 
 // Looseness orders (MS-110 and merging); a higher rank is looser.

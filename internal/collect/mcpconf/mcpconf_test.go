@@ -625,6 +625,37 @@ func TestAuthObjectIsOAuth(t *testing.T) {
 	}
 }
 
+// Nothing negotiates a sign-in over plaintext, so a bare plaintext server has
+// none; over TLS the tool may still be asked to sign in.
+func TestPlaintextRemoteWithNoAuthentication(t *testing.T) {
+	es := servers(t, `{"mcpServers":{
+	  "bare":{"url":"http://192.0.2.10/mcp"},
+	  "sock":{"url":"WS://192.0.2.10/ws"},
+	  "trace":{"url":"http://192.0.2.11/mcp","headers":{"Accept":"text/plain"}},
+	  "tls":{"url":"https://plain.example.test/mcp"},
+	  "wss":{"url":"wss://plain.example.test/ws"},
+	  "noscheme":{"url":"plain.example.test/mcp"},
+	  "head":{"url":"http://192.0.2.12/mcp","headers":{"Authorization":"Bearer `+ph+`"}},
+	  "oauth":{"url":"http://192.0.2.13/mcp","oauth":{"clientId":"x"}},
+	  "helper":{"url":"http://192.0.2.14/mcp","headersHelper":"/opt/bin/headers"},
+	  "basic":{"url":"http://sam:`+ph+`@192.0.2.15/mcp"},
+	  "query":{"url":"http://192.0.2.16/mcp?token=`+ph+`"},
+	  "ref":{"url":"http://192.0.2.17/mcp?key=${KEY}"},
+	  "word":{"url":"http://192.0.2.18/mcp","auth":"basic"}}}`)
+	want := map[string]model.Auth{"bare": model.AuthNone, "sock": model.AuthNone, "trace": model.AuthNone,
+		"tls": model.AuthUnknown, "wss": model.AuthUnknown, "noscheme": model.AuthUnknown,
+		"head": model.AuthHeader, "oauth": model.AuthOAuth, "helper": model.AuthHeader,
+		"basic": model.AuthUnknown, "query": model.AuthUnknown, "ref": model.AuthUnknown, "word": model.AuthUnknown}
+	if len(es) != len(want) {
+		t.Fatalf("got %d entries, want %d", len(es), len(want))
+	}
+	for _, e := range es {
+		if e.Server.Auth != want[e.Name] {
+			t.Errorf("%s: auth %s, want %s", e.Name, e.Server.Auth, want[e.Name])
+		}
+	}
+}
+
 func TestCodexRemoteHeaders(t *testing.T) {
 	es := servers(t, `{"mcpServers":{
 		"lit":{"url":"https://a.example.com/mcp","http_headers":{"X-Api-Key":"`+ph+`","Accept":"text/plain"}},

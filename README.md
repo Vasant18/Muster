@@ -16,8 +16,8 @@ before anything is written.
 ## Status
 
 Early. Muster is under construction and has no release yet. The parts below are
-built and tested; the command that ties them together is not wired up, so
-there is nothing to run end to end today.
+built and tested, but the command-line program that ties them together is not
+wired up, so there is nothing to run end to end today.
 
 | Part | Status |
 |---|---|
@@ -27,11 +27,14 @@ there is nothing to run end to end today.
 | Safe file walking, bundles, per-customer storage | built |
 | Analysis: capabilities, the three-way risk check, rules, owners, scores | built |
 | Repository and workflow scanner | built |
+| Collectors for Claude Code, Claude Desktop, Cursor, VS Code, GitHub Copilot, Codex | built |
+| Census, week-to-week diffs, accepted risks, registry comparison | built |
+| Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
 | Collect and import commands, collection kit | built, not merged |
-| Collectors for each agent product | in progress |
-| Census, diffs and accepted risks | in progress |
-| Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | in progress |
+| Collector for background agent services | in progress |
+| Collectors for Gemini CLI and OpenClaw | planned for the next release |
 | Simulator and evaluation | not started |
+| The command-line program that ties the parts together | not started |
 | Packaging and release | not started |
 
 ## Read more

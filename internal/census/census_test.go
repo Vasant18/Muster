@@ -368,6 +368,35 @@ func TestCarryForwardAndStale(t *testing.T) {
 	if len(s5.Coverage.StaleHosts) != 0 || s5.Coverage.HostsCollected != 7 {
 		t.Errorf("returning host: %+v", s5.Coverage)
 	}
+}
+
+// A store keeps every host's last bundle, so a silent host comes back with the
+// same old one in every run.
+func TestAnOldBundleInTheRunIsStale(t *testing.T) {
+	e := idsOf("e", base())
+	old := machine("e", base(), t0, "")
+	s1 := take(t, opts(t0), week(t0, "", nil), nil)
+	off := map[string]func(*spec){"e": nil}
+
+	t30 := t0.Add(30 * 24 * time.Hour)
+	s2 := take(t, opts(t30), append(week(t30, "x", off), old), s1)
+	if len(s2.Coverage.StaleHosts) != 0 || s2.index()[e.agent] == nil {
+		t.Errorf("30 days old: coverage %+v", s2.Coverage)
+	}
+
+	t31 := t0.Add(31 * 24 * time.Hour)
+	for name, prev := range map[string]*Snapshot{"first census": nil, "later": s2} {
+		s := take(t, opts(t31), append(week(t31, "y", off), old), prev)
+		if s.Coverage.HostsCollected != 6 || !slices.Equal(s.Coverage.StaleHosts, []model.ID{e.host}) {
+			t.Errorf("%s: coverage %+v", name, s.Coverage)
+		}
+		if s.index()[e.agent] != nil {
+			t.Errorf("%s: a stale host's records must leave the analysis", name)
+		}
+		if n := len(s.Inputs); n != 7 {
+			t.Errorf("%s: %d inputs, want one per host", name, n)
+		}
+	}
 
 	o := opts(t0)
 	o.Settings.ExpectedHosts = 9

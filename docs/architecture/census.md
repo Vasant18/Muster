@@ -89,7 +89,10 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   analysis and from the snapshot (the report lists the host under "not seen
   recently"). A host that is not stale keeps its notes, so its MS-9xx findings
   do not vanish while it is off. A host is stale after more than
-  `host_stale_days` (30), not at exactly that many days. Without carry-forward, a week
+  `host_stale_days` (30), not at exactly that many days. The same limit applies
+  to a bundle in this run: the store keeps a silent host's last bundle and the
+  census reads it again, so a bundle that old makes its host stale
+  (`TestAnOldBundleInTheRunIsStale`). Without carry-forward, a week
   in which one laptop was off would read as "agents removed".
 - **Record hash.** SHA-256 of the record's canonical JSON (keys sorted,
   no insignificant whitespace, UTF-8, numbers as integers) without the
@@ -223,7 +226,7 @@ run and the report says "registry not compared".
 coverage = {
   hosts_expected:  tenant.expected_hosts (absent when not set),
   hosts_collected: hosts with a bundle in this run or carried forward and not stale,
-  stale_hosts:     carried-forward hosts over host_stale_days,
+  stale_hosts:     hosts whose newest data is over host_stale_days old,
   files_read, files_skipped, files_unparsed: sums from the manifests,
 }
 ```

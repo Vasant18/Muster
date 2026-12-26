@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -123,5 +124,65 @@ func TestSubagentModesAreDeterministic(t *testing.T) {
 				t.Fatalf("run %d: finding %d differs", i, j)
 			}
 		}
+	}
+}
+
+func TestASubagentModeReplacesTheSettingsModeOnlyWhenItLoosensIt(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		settings  string // "" means not set
+		subagent  string
+		want      string // the mode the context resolves to
+		fromAgent bool   // the resolved mode comes from the subagent
+	}{
+		{"bypass stays against dontAsk", "bypassPermissions", "dontAsk", "bypassPermissions", false},
+		{"bypass stays against plan", "bypassPermissions", "plan", "bypassPermissions", false},
+		{"bypass stays against default", "bypassPermissions", "default", "bypassPermissions", false},
+		{"acceptEdits stays against dontAsk", "acceptEdits", "dontAsk", "acceptEdits", false},
+		{"auto stays against acceptEdits", "auto", "acceptEdits", "auto", false},
+		{"default becomes acceptEdits", "default", "acceptEdits", "acceptEdits", true},
+		{"unset becomes bypass", "", "bypassPermissions", "bypassPermissions", true},
+		{"plan becomes auto", "plan", "auto", "auto", true},
+		{"default against a made-up value stays default", "default", "totallyNew", "default", false},
+		{"default against an empty value stays default", "default", "", "default", false},
+		{"default against a wrong-case restricting value stays default", "default", "DONTASK", "default", false},
+		{"a made-up value never beats a known stricter one", "plan", "bypassPerms", "plan", false},
+		{"acceptEdits becomes bypass", "acceptEdits", "bypassPermissions", "bypassPermissions", true},
+		{"a wrong-case loosening value counts", "default", "BYPASSPERMISSIONS", "BYPASSPERMISSIONS", true},
+	} {
+		b, a, pc := subagentWorld(tc.settings, model.ModeSubagentPermission, tc.subagent)
+		got, ok, _ := permissionMode(a, pc)
+		if tc.settings == "" && !tc.fromAgent {
+			continue
+		}
+		if !ok || got.val != tc.want {
+			t.Errorf("%s: resolved %q (set %v), want %q", tc.name, got.val, ok, tc.want)
+			continue
+		}
+		_, name, _ := parseModeKey(got.key)
+		if (name == model.ModeSubagentPermission) != tc.fromAgent {
+			t.Errorf("%s: the winning key is %s", tc.name, got.key)
+		}
+		_ = b
+	}
+}
+
+func TestTheSettingsModeStillRaisesMS030WhateverTheSubagentSays(t *testing.T) {
+	for _, mode := range []string{"dontAsk", "plan", "totallyNew", ""} {
+		b, _, pc := subagentWorld("bypassPermissions", model.ModeSubagentPermission, mode)
+		f := findingsFor(b.run(), "MS-030", pc.ID)
+		if len(f) == 0 {
+			t.Fatalf("subagent %q: MS-030 missed", mode)
+		}
+		if got := f[0].Explanation.Raw(); strings.Contains(got, "subagent") {
+			t.Errorf("subagent %q: the finding blames the subagent instead of the settings: %s", mode, got)
+		}
+	}
+}
+
+func TestADefaultAgentIsNotLoosenedByAnUnknownSubagentValue(t *testing.T) {
+	b, _, pc := subagentWorld("default", model.ModeSubagentPermission, "totallyNew")
+	if f := findingsFor(b.run(), "MS-030", pc.ID); len(f) != 0 {
+		t.Errorf("an unknown value is not a loosening: %+v", f)
 	}
 }

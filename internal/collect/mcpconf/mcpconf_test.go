@@ -512,3 +512,40 @@ func TestEveryEntryIsWellFormed(t *testing.T) {
 	}
 	collecttest.Check(t, recs, nil)
 }
+
+func TestEntryFieldsOfTheWrongKindAreReported(t *testing.T) {
+	for name, tc := range map[string]struct{ doc, ptr string }{
+		"command a list":      {`{"mcpServers":{"x":{"command":["a"]}}}`, "/mcpServers/x/command"},
+		"command a map":       {`{"mcpServers":{"x":{"command":{"a":1}}}}`, "/mcpServers/x/command"},
+		"args a string":       {`{"mcpServers":{"x":{"command":"a","args":"-y b"}}}`, "/mcpServers/x/args"},
+		"args item a map":     {`{"mcpServers":{"x":{"command":"a","args":["ok",{"a":1}]}}}`, "/mcpServers/x/args/1"},
+		"args item a list":    {`{"mcpServers":{"x":{"command":"a","args":[["a"]]}}}`, "/mcpServers/x/args/0"},
+		"env a list":          {`{"mcpServers":{"x":{"command":"a","env":["K=V"]}}}`, "/mcpServers/x/env"},
+		"env value a map":     {`{"mcpServers":{"x":{"command":"a","env":{"K":{"a":1}}}}}`, "/mcpServers/x/env/K"},
+		"headers a string":    {`{"mcpServers":{"x":{"url":"https://x.test/m","headers":"A: b"}}}`, "/mcpServers/x/headers"},
+		"url a number":        {`{"mcpServers":{"x":{"url":5}}}`, "/mcpServers/x/url"},
+		"type a list":         {`{"mcpServers":{"x":{"command":"a","type":["http"]}}}`, "/mcpServers/x/type"},
+		"headersHelper a map": {`{"mcpServers":{"x":{"url":"https://x.test/m","headersHelper":{"a":1}}}}`, "/mcpServers/x/headersHelper"},
+	} {
+		_, notes := read(t, tc.doc)
+		found := false
+		for _, n := range notes {
+			found = found || (n.Reason == collect.ReasonShape && n.Pointer.Raw() == tc.ptr && n.Rule == "MS-901")
+		}
+		if !found {
+			t.Errorf("%s: no shape note at %s: %+v", name, tc.ptr, notes)
+		}
+	}
+	// Numbers, bools and nulls are ordinary values: no note.
+	_, notes := read(t, `{"mcpServers":{"x":{"command":"a","args":["-p",8080,true,null],"env":{"PORT":8080,"FLAG":false,"NONE":null}}}}`)
+	if len(notes) != 0 {
+		t.Errorf("scalars and nulls are fine: %+v", notes)
+	}
+}
+
+func TestANumberUnderASecretKeyIsStillACredential(t *testing.T) {
+	es, _ := read(t, `{"mcpServers":{"x":{"command":"a","env":{"API_KEY":123456,"PORT":8080}}}}`)
+	if len(es) != 1 || len(es[0].Creds) != 1 || es[0].Creds[0].KeyName.Raw() != "API_KEY" || es[0].Creds[0].Place != model.PlaceEnvLiteral {
+		t.Errorf("a number under a secret-like key is a literal: %+v", es[0].Creds)
+	}
+}

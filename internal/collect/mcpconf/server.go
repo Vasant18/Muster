@@ -106,14 +106,62 @@ func Servers(c Ctx, m *parse.Node, base string) []Entry {
 // it, so that a limit cannot be forgotten.
 func ReadOne(c Ctx, name string, n *parse.Node, ptr string, line int) ([]Entry, []model.Note) {
 	es := server(c, name, n, ptr, line)
+	notes := entryShapeNotes(c, n, ptr)
 	if len(es) > 0 && es[0].Capped {
 		if n != nil && n.Line > 0 {
 			line = n.Line
 		}
-		return es, []model.Note{{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source, Path: c.Path,
-			Line: line, Pointer: model.T(ptr)}}
+		notes = append(notes, model.Note{Rule: "MS-900", Reason: collect.ReasonVariants, Source: c.Source, Path: c.Path,
+			Line: line, Pointer: model.T(ptr)})
 	}
-	return es, nil
+	return es, notes
+}
+
+// entryShapeNotes reports the fields of a server entry that hold the wrong
+// kind of value (an args string, an env list): the collector reads none of
+// them, so what they would have meant is unknown. A null is an absent value.
+func entryShapeNotes(c Ctx, n *parse.Node, ptr string) []model.Note {
+	if n == nil || n.Kind != parse.Map {
+		return nil
+	}
+	var out []model.Note
+	note := func(v *parse.Node, at, want string) {
+		if v != nil && v.Kind != parse.Null {
+			out = append(out, collect.ShapeNoteAt(c.Source, c.Path, at, v.Line, want))
+		}
+	}
+	for _, key := range []string{"command", "url", "serverUrl", "type", "headersHelper", "cwd"} {
+		for _, v := range n.All(key) {
+			if v.Kind != parse.String && v.Kind != parse.Null {
+				note(v, ptr+"/"+key, "string")
+			}
+		}
+	}
+	for _, v := range n.All("args") {
+		if v.Kind != parse.List {
+			note(v, ptr+"/args", "list")
+			continue
+		}
+		for i, it := range v.Items {
+			if it.Kind == parse.Map || it.Kind == parse.List {
+				note(it, ptr+"/args/"+strconv.Itoa(i), "string")
+			}
+		}
+	}
+	for _, key := range []string{"env", "headers"} {
+		for _, v := range n.All(key) {
+			if v.Kind != parse.Map {
+				note(v, ptr+"/"+key, "map")
+				continue
+			}
+			for _, e := range v.Entries {
+				if e.Value.Kind == parse.Map || e.Value.Kind == parse.List {
+					note(e.Value, ptr+"/"+key+"/"+parse.EscapePointer(e.Key), "string")
+				}
+			}
+		}
+	}
+	return out
 }
 
 // server reads one entry. A repeated command, url or args key gives one
@@ -272,7 +320,10 @@ func mapCreds(c Ctx, m *parse.Node, base string, lit, ref model.Place) []*model.
 	for _, e := range m.Entries {
 		v, ok := e.Value.Str()
 		if !ok {
-			continue
+			if e.Value.Kind != parse.Number && e.Value.Kind != parse.Bool {
+				continue
+			}
+			v = e.Value.Value // a number or flag under a secret-like key is still a value there
 		}
 		val, p := Classify(e.Key, v)
 		place := lit

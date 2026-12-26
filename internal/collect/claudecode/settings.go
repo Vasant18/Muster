@@ -43,14 +43,20 @@ func (b *builder) settings() {
 		}
 		key := func(name string) string { return string(scope) + "." + name + suffix }
 		for pi, perms := range root.All("permissions") {
+			if perms.Kind != parse.Map {
+				b.shape(t, perms, "/permissions", "map")
+				continue
+			}
 			b.permissions(t, c, scope, perms, pi)
 			for _, m := range perms.All("defaultMode") {
 				if v, ok := scalar(m); ok {
 					b.mode(t, key(model.ModePermission), v)
+				} else {
+					b.shape(t, m, "/permissions/defaultMode", "string")
 				}
 			}
 			for _, list := range perms.All("additionalDirectories") {
-				if dirs := mcpconf.StrList(list); len(dirs) > 0 {
+				if dirs := b.listOfStrings(t, list, "/permissions/additionalDirectories"); len(dirs) > 0 {
 					b.mode(t, key(model.ModeAdditionalDirs), strings.Join(dirs, "\n"))
 				}
 			}
@@ -59,7 +65,14 @@ func (b *builder) settings() {
 			for _, n := range root.All(f) {
 				if v, ok := scalar(n); ok {
 					b.mode(t, key(f), v)
+				} else {
+					b.shape(t, n, "/"+f, "boolean")
 				}
+			}
+		}
+		for _, k := range []string{"enabledMcpjsonServers", "disabledMcpjsonServers"} {
+			for _, n := range root.All(k) {
+				b.listOfStrings(t, n, "/"+k)
 			}
 		}
 		for _, h := range root.All("hooks") {
@@ -70,8 +83,12 @@ func (b *builder) settings() {
 		}
 		for _, name := range helpers {
 			for _, n := range root.All(name) {
-				if s := str(n); strings.TrimSpace(s) != "" {
-					b.add(mcpconf.Cred(t.c, model.PlaceHelperCommand, "/"+name, name, mcpconf.Placeholder{}, n.Line))
+				if s, ok := n.Str(); ok {
+					if strings.TrimSpace(s) != "" {
+						b.add(mcpconf.Cred(t.c, model.PlaceHelperCommand, "/"+name, name, mcpconf.Placeholder{}, n.Line))
+					}
+				} else {
+					b.shape(t, n, "/"+name, "string")
 				}
 			}
 		}
@@ -105,11 +122,13 @@ func (b *builder) permissions(t *target, c *model.Context, scope model.Scope, pe
 	for _, d := range []model.Decision{model.DecisionAllow, model.DecisionAsk, model.DecisionDeny} {
 		for _, list := range perms.All(string(d)) {
 			if list.Kind != parse.List {
+				b.shape(t, list, "/permissions/"+string(d), "list")
 				continue
 			}
 			for i, it := range list.Items {
 				rule, ok := it.Str()
 				if !ok {
+					b.shape(t, it, "/permissions/"+string(d)+"/"+itoa(i), "string")
 					continue
 				}
 				b.permission(t, c, scope, d, rule, b.in.File.Path.Raw(), "/permissions/"+string(d)+"/"+itoa(i), it.Line,
@@ -133,29 +152,45 @@ func (b *builder) permission(t *target, c *model.Context, scope model.Scope, d m
 // hooks reads hooks.<Event>[].{matcher, hooks[]}. Each handler is a Hook;
 // a handler with its command written twice gives one Hook per command.
 func (b *builder) hooks(t *target, c *model.Context, scope model.Scope, h *parse.Node, base string) {
-	if h == nil || h.Kind != parse.Map {
+	if h == nil {
+		return
+	}
+	if h.Kind != parse.Map {
+		b.shape(t, h, base, "map")
 		return
 	}
 	for _, ev := range h.Entries {
 		groups := ev.Value
+		evptr := base + "/" + parse.EscapePointer(ev.Key)
 		if groups.Kind == parse.Map {
 			groups = &parse.Node{Kind: parse.List, Items: []*parse.Node{groups}, Line: groups.Line}
 		}
 		if groups.Kind != parse.List {
+			b.shape(t, groups, evptr, "list")
 			continue
 		}
 		for gi, g := range groups.Items {
-			gptr := base + "/" + parse.EscapePointer(ev.Key) + "/" + itoa(gi)
+			gptr := evptr + "/" + itoa(gi)
+			if g.Kind != parse.Map {
+				b.shape(t, g, gptr, "map")
+				continue
+			}
 			matcher := str(g.Get("matcher"))
 			handlers := g.Get("hooks")
 			var hs []*parse.Node
 			if handlers != nil && handlers.Kind == parse.List {
 				hs = handlers.Items
+			} else if handlers != nil {
+				b.shape(t, handlers, gptr+"/hooks", "list")
 			} else if g.Has("type") || g.Has("command") {
 				hs = []*parse.Node{g} // a handler written without its group
 			}
 			for hi, hn := range hs {
 				hptr := gptr + "/hooks/" + itoa(hi)
+				if hn.Kind != parse.Map {
+					b.shape(t, hn, hptr, "map")
+					continue
+				}
 				for _, hk := range handlerVariants(hn) {
 					hook := &model.Hook{Context: c.ID, Event: model.T(ev.Key), Matcher: model.T(matcher),
 						Handler: hk.handler, Command: model.T(hk.text), RunsShell: hk.handler == model.HandlerCommand, Scope: scope}
@@ -231,7 +266,11 @@ func handlerVariants(n *parse.Node) []handlerVariant {
 // env reads env.<NAME>: a credential when the value is a placeholder, or the
 // key is secret-like (literal or reference). The names of every key are noted.
 func (b *builder) env(t *target, env *parse.Node) {
-	if env == nil || env.Kind != parse.Map {
+	if env == nil {
+		return
+	}
+	if env.Kind != parse.Map {
+		b.shape(t, env, "/env", "map")
 		return
 	}
 	var names []model.Text
@@ -239,6 +278,7 @@ func (b *builder) env(t *target, env *parse.Node) {
 		names = append(names, model.T(e.Key))
 		v, ok := scalar(e.Value)
 		if !ok {
+			b.shape(t, e.Value, "/env/"+parse.EscapePointer(e.Key), "string")
 			continue
 		}
 		val, p := mcpconf.Classify(e.Key, v)
@@ -273,11 +313,15 @@ func (b *builder) enabledPlugins(t *target, ep, markets *parse.Node) {
 			keys, lines = append(keys, e.Key), append(lines, e.Line)
 		}
 	case parse.List:
-		for _, it := range ep.Items {
+		for i, it := range ep.Items {
 			if s, ok := it.Str(); ok {
 				keys, lines = append(keys, s), append(lines, it.Line)
+			} else {
+				b.shape(t, it, "/enabledPlugins/"+itoa(i), "string")
 			}
 		}
+	default:
+		b.shape(t, ep, "/enabledPlugins", "map or list")
 	}
 	for i, k := range keys {
 		name, market, _ := strings.Cut(k, "@")

@@ -332,3 +332,29 @@ func TestExtensionWithManyReadingsReportsTheCap(t *testing.T) {
 		t.Errorf("the variants cap reports itself once at /server/mcp_config, got %d: %+v", found, res.Notes)
 	}
 }
+
+func TestDesktopConfigShapes(t *testing.T) {
+	for name, tc := range map[string]struct{ doc, ptr string }{
+		"root a list":     {`[1]`, ""},
+		"servers a list":  {`{"mcpServers":["a"]}`, "/mcpServers"},
+		"args a string":   {`{"mcpServers":{"x":{"command":"npx","args":"-y pkg"}}}`, "/mcpServers/x/args"},
+		"env a list":      {`{"mcpServers":{"x":{"command":"npx","env":["K=V"]}}}`, "/mcpServers/x/env"},
+		"entry a number":  {`{"mcpServers":{"x":5}}`, "/mcpServers"},
+		"headers a list":  {`{"mcpServers":{"x":{"url":"https://x.test/m","headers":["A: b"]}}}`, "/mcpServers/x/headers"},
+		"command a list":  {`{"mcpServers":{"x":{"command":["npx"]}}}`, "/mcpServers/x/command"},
+		"manifest a list": {`[1]`, ""},
+	} {
+		spec := configSpec
+		if name == "manifest a list" {
+			spec = extSpec
+		}
+		res := collectOne(t, spec, []byte(tc.doc))
+		found := false
+		for _, n := range res.Notes {
+			found = found || (n.Reason == collect.ReasonShape && n.Pointer.Raw() == tc.ptr)
+		}
+		if !found {
+			t.Errorf("%s: no shape note at %q: %+v", name, tc.ptr, res.Notes)
+		}
+	}
+}

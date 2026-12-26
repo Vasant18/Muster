@@ -67,6 +67,9 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	var root *parse.Node
 	if tree != nil {
 		root = tree.Root
+		if root != nil && root.Kind != parse.Map {
+			res.Notes = append(res.Notes, collect.ShapeNote(in, "", root.Line, "map"))
+		}
 	}
 	var entries []mcpconf.Entry
 	switch in.File.Kind {

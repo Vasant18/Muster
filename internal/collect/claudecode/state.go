@@ -51,6 +51,7 @@ func (b *builder) state() {
 
 		for _, projects := range root.All("projects") {
 			if projects.Kind != parse.Map {
+				b.shape(t, projects, "/projects", "map")
 				continue
 			}
 			for _, pe := range projects.Entries {
@@ -69,6 +70,15 @@ func (b *builder) stateProject(t *target, projects *parse.Node, pe parse.Entry, 
 	}
 	p := pe.Value
 	base := "/projects/" + parse.EscapePointer(pe.Key)
+	if p == nil || p.Kind != parse.Map {
+		b.shape(t, p, base, "map")
+		return
+	}
+	for _, k := range []string{"enabledMcpjsonServers", "disabledMcpjsonServers", "disabledMcpServers"} {
+		for _, n := range p.All(k) {
+			b.listOfStrings(t, n, base+"/"+k)
+		}
+	}
 	disabled := names(p.All("disabledMcpServers"))
 	for _, m := range p.All("mcpServers") {
 		es := b.read(t, m, base+"/mcpServers")
@@ -79,10 +89,13 @@ func (b *builder) stateProject(t *target, projects *parse.Node, pe parse.Entry, 
 	}
 	for _, list := range p.All("allowedTools") {
 		if list.Kind != parse.List {
+			b.shape(t, list, base+"/allowedTools", "list")
 			continue
 		}
 		for i, it := range list.Items {
-			if rule, ok := it.Str(); ok {
+			if rule, ok := it.Str(); !ok {
+				b.shape(t, it, base+"/allowedTools/"+itoa(i), "string")
+			} else {
 				// Tools approved with "always allow" are kept per project: local scope.
 				b.permission(t, c, model.ScopeLocal, model.DecisionAllow, rule, b.in.File.Path.Raw()+"#"+base,
 					base+"/allowedTools/"+strconv.Itoa(i), it.Line, false)

@@ -155,7 +155,38 @@ func (b *builder) parseJSON() *parse.Node {
 		return nil
 	}
 	b.res.Notes = append(b.res.Notes, collect.TreeNotes(b.in, t)...)
+	if t.Root != nil && t.Root.Kind != parse.Map {
+		// A file whose top level is not an object says nothing the collector can read.
+		b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, "", t.Root.Line, "map"))
+	}
 	return t.Root
+}
+
+// shape notes a value of the wrong kind at ptr, once however many users the
+// file speaks for. A null is a value the tool treats as absent: not noted.
+func (b *builder) shape(t *target, n *parse.Node, ptr, want string) {
+	if n == nil || n.Kind == parse.Null || t != b.targets[0] {
+		return
+	}
+	b.res.Notes = append(b.res.Notes, collect.ShapeNote(b.in, ptr, n.Line, want))
+}
+
+// listOfStrings reads a list of strings, noting a value that is not a list
+// and each item that is not a string.
+func (b *builder) listOfStrings(t *target, n *parse.Node, ptr string) []string {
+	if n.Kind != parse.List {
+		b.shape(t, n, ptr, "list")
+		return nil
+	}
+	var out []string
+	for i, it := range n.Items {
+		if s, ok := it.Str(); ok {
+			out = append(out, s)
+		} else {
+			b.shape(t, it, ptr+"/"+itoa(i), "string")
+		}
+	}
+	return out
 }
 
 // ctx returns the context of a project ("" for the user context).

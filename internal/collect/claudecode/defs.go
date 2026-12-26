@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -192,7 +193,10 @@ func (b *builder) defProject(t *target) string {
 }
 
 // plugin reads .claude-plugin/plugin.json: a Skill for the plugin, and the
-// servers and hooks it declares inline.
+// servers and hooks it declares. Each may be written inline, as the path of a
+// file, or as a list of those. A path is resolved against the files of the
+// bundle; one that was not collected is reported, because what it holds is
+// not known.
 func (b *builder) plugin() {
 	root := b.parseJSON()
 	if root == nil || root.Kind != parse.Map {
@@ -205,7 +209,7 @@ func (b *builder) plugin() {
 	}
 	source := pluginSource(root, b.in.File.Path.Raw())
 	runs := root.Has("mcpServers") || root.Has("hooks") || root.Has("commands") || root.Has("agents")
-	for _, t := range b.targets {
+	for ti, t := range b.targets {
 		s := &model.Skill{Name: model.T(name), Source: model.T(source), Dir: model.T(dir), Digest: b.in.File.SHA256,
 			HasScripts: runs, Agent: t.agent.ID}
 		s.Common = t.c.Common(model.SkillID(b.in.Tenant, t.agent.ID, dir, b.in.File.SHA256), model.KindSkill, t.c.Ev(root.Line, ""))
@@ -214,16 +218,143 @@ func (b *builder) plugin() {
 		uc := b.ctx(t, "")
 		f := b.filterFor(t, "")
 		for _, m := range root.All("mcpServers") {
-			b.addServers(t, uc, b.read(t, m, "/mcpServers"), f.allows)
+			b.pluginServers(t, uc, f, m, dir)
 		}
 		for _, h := range root.All("hooks") {
-			if h.Has("hooks") {
-				b.hooks(t, uc, model.ScopeUser, h.Get("hooks"), "/hooks/hooks")
-			} else {
-				b.hooks(t, uc, model.ScopeUser, h, "/hooks")
-			}
+			b.pluginHooks(t, uc, h, dir)
+		}
+		if ti == 0 {
+			b.res.Notes = append(b.res.Notes, model.Note{Reason: collect.ReasonLimits, Source: b.src, Path: b.in.File.Path,
+				Message: model.T("a plugin also loads servers, hooks, commands and agents from files in its own directory (for example .mcp.json) that the bundle does not hold")})
 		}
 	}
+}
+
+// pluginServers reads the plugin's mcpServers: a map of definitions, the path
+// of a file, or a list of paths and maps.
+func (b *builder) pluginServers(t *target, uc *model.Context, f filter, m *parse.Node, dir string) {
+	switch m.Kind {
+	case parse.Map:
+		b.addServers(t, uc, b.read(t, m, "/mcpServers"), f.allows)
+	case parse.String:
+		b.pluginServerFile(t, uc, f, m, dir, "/mcpServers")
+	case parse.List:
+		for i, it := range m.Items {
+			ptr := "/mcpServers/" + itoa(i)
+			switch it.Kind {
+			case parse.Map:
+				b.addServers(t, uc, b.read(t, it, ptr), f.allows)
+			case parse.String:
+				b.pluginServerFile(t, uc, f, it, dir, ptr)
+			default:
+				b.shapeOnce(t, collect.ShapeNote(b.in, ptr, it.Line, "path or map"))
+			}
+		}
+	default:
+		b.shapeOnce(t, collect.ShapeNote(b.in, "/mcpServers", m.Line, "map, path or list"))
+	}
+}
+
+func (b *builder) pluginServerFile(t *target, uc *model.Context, f filter, n *parse.Node, dir, ptr string) {
+	r, tree, _ := b.referenced(t, n, dir, ptr)
+	if tree == nil {
+		return
+	}
+	servers := tree.Root.Get("mcpServers")
+	if servers == nil {
+		servers = tree.Root
+	}
+	tf := *t
+	tf.c.Source, tf.c.Path = collect.SourceID(*r), r.File.Path
+	b.addServers(&tf, uc, b.read(&tf, servers, "/mcpServers"), f.allows)
+}
+
+// pluginHooks reads the plugin's hooks: a map (with or without a wrapping
+// "hooks" key), the path of a file, or a list of those.
+func (b *builder) pluginHooks(t *target, uc *model.Context, h *parse.Node, dir string) {
+	switch h.Kind {
+	case parse.Map:
+		b.pluginHookMap(t, uc, h, "/hooks")
+	case parse.String:
+		b.pluginHookFile(t, uc, h, dir, "/hooks")
+	case parse.List:
+		for i, it := range h.Items {
+			ptr := "/hooks/" + itoa(i)
+			switch it.Kind {
+			case parse.Map:
+				b.pluginHookMap(t, uc, it, ptr)
+			case parse.String:
+				b.pluginHookFile(t, uc, it, dir, ptr)
+			default:
+				b.shapeOnce(t, collect.ShapeNote(b.in, ptr, it.Line, "path or map"))
+			}
+		}
+	default:
+		b.shapeOnce(t, collect.ShapeNote(b.in, "/hooks", h.Line, "map, path or list"))
+	}
+}
+
+func (b *builder) pluginHookMap(t *target, uc *model.Context, h *parse.Node, base string) {
+	if h.Has("hooks") {
+		b.hooks(t, uc, model.ScopeUser, h.Get("hooks"), base+"/hooks")
+		return
+	}
+	b.hooks(t, uc, model.ScopeUser, h, base)
+}
+
+func (b *builder) pluginHookFile(t *target, uc *model.Context, n *parse.Node, dir, ptr string) {
+	r, tree, _ := b.referenced(t, n, dir, ptr)
+	if tree == nil {
+		return
+	}
+	tf := *t
+	tf.c.Source, tf.c.Path = collect.SourceID(*r), r.File.Path
+	h := tree.Root
+	if w := h.Get("hooks"); w != nil {
+		h = w
+	}
+	b.hooks(&tf, uc, model.ScopeUser, h, "/hooks")
+}
+
+// referenced finds the file a plugin names by path among the files of the
+// bundle and parses it. When it was not collected, or does not parse, the
+// plugin is reported (once, whatever the number of users): what the file holds
+// is not known.
+func (b *builder) referenced(t *target, n *parse.Node, dir, ptr string) (*collect.Input, *parse.Tree, string) {
+	full := joinPath(dir, str(n))
+	for i := range b.in.Related {
+		r := &b.in.Related[i]
+		if cleanPath(r.File.Path.Raw()) != full {
+			continue
+		}
+		if tree := b.treeOf(*r); tree != nil && tree.Root != nil && tree.Root.Kind == parse.Map {
+			return r, tree, full
+		}
+		break
+	}
+	if t == b.targets[0] {
+		b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-902", Reason: "referenced-file-not-read", Source: b.src,
+			Path: b.in.File.Path, Line: n.Line, Pointer: model.T(ptr), Message: model.T(full)})
+	}
+	return nil, nil, full
+}
+
+// shapeOnce adds a shape note once, whatever the number of users.
+func (b *builder) shapeOnce(t *target, n model.Note) {
+	if t == b.targets[0] {
+		b.res.Notes = append(b.res.Notes, n)
+	}
+}
+
+func cleanPath(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }
+
+// joinPath resolves a path a plugin names against the plugin's directory.
+func joinPath(dir, ref string) string {
+	ref = strings.ReplaceAll(ref, `\`, "/")
+	if strings.HasPrefix(ref, "/") {
+		return path.Clean(ref)
+	}
+	return path.Clean(strings.ReplaceAll(dir, `\`, "/") + "/" + ref)
 }
 
 // pluginSource is the plugin's repository, or its marketplace from the path

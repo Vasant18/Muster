@@ -71,6 +71,15 @@ func TestDuplicateKeysKeepEveryReading(t *testing.T) {
 			ambiguous = ambiguous || a.Ambiguous
 		}
 	}
+	record := false
+	for _, a := range of[*model.Agent](c) {
+		if v, ok := a.Modes["user."+model.ModePermission]; ok && v.Raw() == "bypassPermissions" && a.Ambiguous {
+			record = true // the record that holds the second reading says so itself
+		}
+	}
+	if !record {
+		t.Error("the record with the second value is marked ambiguous")
+	}
 	if !seen["acceptEdits"] || !seen["bypassPermissions"] || !ambiguous {
 		t.Errorf("both values must be present and the agent ambiguous: %v %v", seen, ambiguous)
 	}

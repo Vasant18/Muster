@@ -98,6 +98,63 @@ projects (one with an enabled `.mcp.json` server, one disabled, one with no
 decision); a hook of each type; a plugin directory; skills with and without
 scripts; both env literals and references.
 
+### Claude Code: as built
+
+**Server filters.** `deniedMcpServers` merges from every settings file that
+applies to the context (managed, the user's, the project's or local file for
+that project). `allowedMcpServers` merges the same way, unless a managed file
+sets `allowManagedMcpServersOnly`: then only managed lists count. A list that
+is present and empty allows nothing. An item is readable only when it is a map
+naming a server by a non-empty `serverName`, a non-empty `serverUrl`, or a
+non-empty `serverCommand` list of scalars, and no one of those keys holds
+anything else. If any list that applies cannot be read in full (not a list, an
+unreadable item, a settings file that does not parse) no allow list filters,
+the servers stay active, the context is not marked `mcp_state=known`, and the
+file reports the item (MS-901, `unexpected-shape`).
+
+**Subagents.** A `.claude/agents/*.md` definition adds, for the agent: its
+`permissionMode` under `subagent_permission_mode` when it can write or run
+code (no `tools` list, a tool the catalogue says writes or runs code, an
+unknown tool, or a `tools` value that yields no name at all) and under
+`subagent_permission_mode_readonly` when its tools are all read-only; its
+tools as a `subagent_tools` line; the `hooks` and `mcpServers` in its front
+matter (inline servers are active while it runs; a list of names refers to
+servers defined elsewhere). Analysis treats a subagent mode as an extra
+candidate that can only loosen (see [analysis.md](analysis.md)). A value that
+is not a documented mode is noted (MS-901, `unknown-value`).
+
+**Plugins.** `mcpServers` and `hooks` in `plugin.json` may be inline, a path, or
+a list of both. A path is matched against the files of the bundle (nothing is
+opened): it must stay inside the plugin's directory, be relative, and name a
+file of the same user and scope. A reference that escapes is named, not
+resolved (MS-902, `reference-outside-plugin`); one that was not collected is
+named (MS-902, `referenced-file-not-read`). A plugin always carries a limits
+note: it also loads files from its own directory (such as `.mcp.json`) that the
+bundle does not hold.
+
+**Also read.** The `statusLine` command is a hook that runs shell;
+`awsAuthRefresh` is a credential helper like `awsCredentialExport`;
+`permissions.additionalDirectories` is kept as a mode (evidence). A hook
+handler written beside a `hooks` value that is null or of the wrong kind is
+still read.
+
+**Projects.** The project of a project or local file is the root the bundle
+gave; else the directory that holds the nearest `.claude` directory above the
+file; else the file's own directory (`.mcp.json`, `CLAUDE.md`). Every file kind
+uses the same derivation (`collect.ProjectRoot`), so a state file's project
+entry, its `.mcp.json` and its settings meet in one context.
+
+**What is never silent.** A value of the wrong kind in a key the collector
+reads is reported at its place (MS-901, `unexpected-shape`, with a JSON
+Pointer) and never dropped without a note. Every cap reports itself (MS-900):
+readings of one server entry (8), servers per file (2,000, with how many were
+not read), OS users per system file (500), the instruction file read limit
+(MS-902, `truncated`). Entries of a servers map that are not maps are counted
+in one note and do not use up the server cap.
+
+**Not modelled.** `sandbox`, `autoMode` and `skillOverrides` are known keys the
+collector does not read; a plugin's own commands and agents are not collected.
+
 ## Claude Desktop
 
 | Kind | Path | Notes |

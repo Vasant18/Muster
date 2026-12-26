@@ -149,6 +149,10 @@ func TestASubagentModeReplacesTheSettingsModeOnlyWhenItLoosensIt(t *testing.T) {
 		{"a made-up value never beats a known stricter one", "plan", "bypassPerms", "plan", false},
 		{"acceptEdits becomes bypass", "acceptEdits", "bypassPermissions", "bypassPermissions", true},
 		{"a wrong-case loosening value counts", "default", "BYPASSPERMISSIONS", "BYPASSPERMISSIONS", true},
+		{"bypass stays against auto", "bypassPermissions", "auto", "bypassPermissions", false},
+		{"auto becomes bypass", "auto", "bypassPermissions", "bypassPermissions", true},
+		{"acceptEdits becomes auto", "acceptEdits", "auto", "auto", true},
+		{"auto stays against acceptEdits and plan", "auto", "plan", "auto", false},
 	} {
 		b, a, pc := subagentWorld(tc.settings, model.ModeSubagentPermission, tc.subagent)
 		got, ok, _ := permissionMode(a, pc)
@@ -184,5 +188,22 @@ func TestADefaultAgentIsNotLoosenedByAnUnknownSubagentValue(t *testing.T) {
 	b, _, pc := subagentWorld("default", model.ModeSubagentPermission, "totallyNew")
 	if f := findingsFor(b.run(), "MS-030", pc.ID); len(f) != 0 {
 		t.Errorf("an unknown value is not a loosening: %+v", f)
+	}
+}
+
+func TestManagedSettingsThatDisableBypassRuleOutASubagentBypass(t *testing.T) {
+	b, a, pc := subagentWorld("default", model.ModeSubagentPermission, "bypassPermissions")
+	a.Modes["managed."+model.ModeDisableBypass] = model.T("disable")
+	got, _, _ := permissionMode(a, pc)
+	if got.val != "default" {
+		t.Errorf("a subagent cannot use a mode managed settings turned off: resolved %q", got.val)
+	}
+	if f := findingsFor(b.run(), "MS-030", pc.ID); len(f) != 0 {
+		t.Errorf("no MS-030: %+v", f)
+	}
+	// The other loosening modes are not turned off by that setting.
+	a.Modes["project."+model.ModeSubagentPermission+"@"+string(pc.ID)] = model.T("acceptEdits")
+	if got, _, _ := permissionMode(a, pc); got.val != "acceptEdits" {
+		t.Errorf("acceptEdits still applies: %q", got.val)
 	}
 }

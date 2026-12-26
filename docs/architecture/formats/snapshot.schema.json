@@ -70,6 +70,40 @@
           "collected_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "carried": {
+            "type": "boolean",
+            "description": "Kept from the previous snapshot: the host was not collected in this run."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Older than host_stale_days: listed, with no records or notes."
+          },
+          "files_read": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files_skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files_unparsed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of the records this bundle gave, so a later run can carry them forward."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The bundle's parse and limit notes."
           }
         }
       }
@@ -218,6 +252,75 @@
           }
         }
       }
+    },
+    "registry": {
+      "type": "object",
+      "required": [
+        "digest",
+        "loaded_at"
+      ],
+      "properties": {
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "loaded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_matched": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": "Per registry name: the last time a census agent matched it, or when it was first listed."
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "acceptance-invalid",
+              "acceptance-expired",
+              "acceptance-stale",
+              "registry-not-compared",
+              "registry-map-missing",
+              "registry-map-disabled",
+              "registry-map-invalid",
+              "registry-entry-invalid"
+            ]
+          },
+          "entry": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rule": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "What a report must say that is not a finding: an acceptance that was ignored, expired or matched nothing, a registry map line that names nothing, or a registry that was not compared."
     }
   }
 }

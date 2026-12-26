@@ -33,7 +33,7 @@ const InstructionBytes = 64 << 10
 
 // Formats an allowlisted file is parsed as for the structural pass. "text"
 // files get the textual pass only.
-var allowFormats = []string{"json", "json5", "toml", "yaml", "env", "front-matter", "text"}
+var allowFormats = []string{"json", "json5", "toml", "yaml", "env", "front-matter", "plist", "systemd", "text"}
 
 // AllowEntry is one file, or one pattern of files, a collector may read.
 type AllowEntry struct {

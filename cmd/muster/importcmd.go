@@ -104,6 +104,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 	man := m
 	man.Files = append([]bundle.File(nil), m.Files...)
 	var found []model.Note
+	dropped := false
 	for i, f := range m.Files {
 		out := scrub.Structural(eng, b.Files[i], formatOf(formats, f.Kind, f.Path.Raw()), k, parse.Limits{MaxBytes: maxCollectFile, Clock: a.clock})
 		if out.Drop != "" {
@@ -111,7 +112,10 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 			// file's content is replaced by nothing and the reason kept.
 			files[i] = []byte{}
 			man.Skipped = append(man.Skipped, bundle.Skipped{Path: f.Path, Reason: model.T("dropped at import: " + out.Drop)})
-			found = append(found, scrub.SecretNote(f.Path.Raw(), 0, 0))
+			dropped = true
+			if out.Drop != scrub.DropUnparsed {
+				found = append(found, scrub.SecretNote(f.Path.Raw(), 0, 0))
+			}
 			continue
 		}
 		files[i] = out.Text
@@ -126,7 +130,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 		}
 	}
 	tgz, sum := []byte(nil), b.SHA256
-	if len(found) > 0 {
+	if dropped || len(found) > 0 {
 		notes := b.Notes.Raw()
 		notes += "imported from a bundle with sha256 " + b.SHA256 + "\n"
 		for _, n := range found {
@@ -227,6 +231,10 @@ func formatOf(formats map[string]string, kind, name string) string {
 		return "toml"
 	case ".yml", ".yaml":
 		return "yaml"
+	case ".plist":
+		return "plist"
+	case ".service":
+		return "systemd"
 	case ".env":
 		return "env"
 	case ".md":

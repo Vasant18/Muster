@@ -3,9 +3,9 @@ package services
 import (
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/parse"
 )
 
 // hit is an agent a command runs, with the words that follow it.
@@ -31,55 +31,6 @@ var (
 )
 
 const maxShellDepth = 3
-
-// words splits a line the way a shell would; with ops, shell operators end a
-// command.
-func words(s string, ops bool) [][]string {
-	var out [][]string
-	var cmd []string
-	var w strings.Builder
-	in, quote, escaped := false, rune(0), false
-	end := func() {
-		if in {
-			cmd = append(cmd, w.String())
-			w.Reset()
-			in = false
-		}
-	}
-	next := func() {
-		end()
-		if len(cmd) > 0 {
-			out = append(out, cmd)
-			cmd = nil
-		}
-	}
-	for _, r := range s {
-		switch {
-		case escaped:
-			w.WriteRune(r)
-			in, escaped = true, false
-		case r == '\\' && quote != '\'':
-			escaped = true
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			} else {
-				w.WriteRune(r)
-			}
-		case r == '"' || r == '\'':
-			quote, in = r, true
-		case ops && (r == ';' || r == '|' || r == '&' || r == '\n' || r == '(' || r == ')'):
-			next()
-		case unicode.IsSpace(r):
-			end()
-		default:
-			w.WriteRune(r)
-			in = true
-		}
-	}
-	next()
-	return out
-}
 
 func base(w string) string {
 	return strings.ToLower(w[strings.LastIndexByte(w, '/')+1:])
@@ -185,7 +136,7 @@ func (f *file) shell(args []string, depth int) []hit {
 			return nil
 		}
 		var out []hit
-		for _, c := range words(args[i+1], true) {
+		for _, c := range parse.ShellWords(args[i+1], true) {
 			if n := len(c) - maxWords; n > 0 {
 				f.over[reasonWords] += n
 				c = c[:maxWords]

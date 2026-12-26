@@ -189,6 +189,7 @@ Muster does not read; autonomy is `unknown`, and the trifecta treats
 | Kind | Path | Notes |
 |---|---|---|
 | `vscode/mcp` | `<project>/.vscode/mcp.json`; user profile `mcp.json` (`~/Library/Application Support/Code/User/mcp.json`, `~/.config/Code/User/mcp.json`, `%APPDATA%\Code\User\mcp.json`) **[d]** | top-level `servers`, `inputs`; JSONC |
+| `vscode/settings` | `<project>/.vscode/settings.json`; user `settings.json` beside the user `mcp.json` **[d]** | auto-approve settings, `mcp.servers`; JSONC |
 | `copilot/mcp` | `~/.copilot/mcp-config.json`, `<project>/.mcp.json` **[d]** | `mcpServers` |
 | `copilot/config` | `~/.copilot/config.json` **[v]** | read only for top-level key names; a token-shaped value means a plaintext login (`Credential`) |
 | credential (metadata only) | `~/.config/github-copilot/hosts.json`, `apps.json` **[t]** | |

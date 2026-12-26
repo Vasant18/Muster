@@ -10,46 +10,6 @@ import (
 	"github.com/Vasant18/muster/internal/parse"
 )
 
-type directive struct {
-	section, key, value string
-	line                int
-}
-
-// readUnit splits a unit file into its settings, joining continued lines.
-func readUnit(text string) []directive {
-	var out []directive
-	var joined strings.Builder
-	section, start := "", 0
-	flush := func() {
-		l := joined.String()
-		joined.Reset()
-		if strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") {
-			section = l[1 : len(l)-1]
-			return
-		}
-		if k, v, ok := strings.Cut(l, "="); ok {
-			out = append(out, directive{section, strings.TrimSpace(k), strings.TrimSpace(v), start})
-		}
-	}
-	for i, l := range strings.Split(text, "\n") {
-		l = strings.TrimSpace(l)
-		if l != "" && (l[0] == '#' || l[0] == ';') {
-			continue
-		}
-		if joined.Len() == 0 {
-			start = i + 1
-		}
-		if more, ok := strings.CutSuffix(l, `\`); ok {
-			joined.WriteString(more + " ")
-			continue
-		}
-		joined.WriteString(l)
-		flush()
-	}
-	flush()
-	return out
-}
-
 type unitCommand struct {
 	hits []hit
 	line int
@@ -60,51 +20,51 @@ func (f *file) systemd() {
 	f.format = "systemd"
 	var cmds []unitCommand
 	var vars []envVar
-	var secrets, envFiles []directive
+	var secrets, envFiles []parse.Directive
 	ptrs := map[int]string{}
 	count := map[string]int{}
 	user, n := "", 0
-	for _, d := range readUnit(string(f.in.Text)) {
-		at := "/" + parse.EscapePointer(d.section) + "/" + parse.EscapePointer(d.key)
+	for _, d := range parse.UnitDirectives(string(f.in.Text)) {
+		at := "/" + parse.EscapePointer(d.Section) + "/" + parse.EscapePointer(d.Key)
 		i := count[at]
 		count[at]++
 		ptr := at + "/" + strconv.Itoa(i)
 		switch {
-		case d.key == "User" && d.section == "Service":
-			user = d.value
-		case d.key == "Environment":
-			for _, c := range words(d.value, false) {
+		case d.Key == "User" && d.Section == "Service":
+			user = d.Value
+		case d.Key == "Environment":
+			for _, c := range parse.ShellWords(d.Value, false) {
 				for _, w := range c {
 					k, v, ok := strings.Cut(w, "=")
 					if _, hidden := mcpconf.FindPlaceholder(k); hidden {
-						secrets = append(secrets, directive{d.section, d.key, w, d.line})
-						ptrs[d.line] = ptr
+						secrets = append(secrets, parse.Directive{Section: d.Section, Key: d.Key, Value: w, Line: d.Line})
+						ptrs[d.Line] = ptr
 					} else if ok {
-						vars = append(vars, envVar{k, v, true, at + "/" + parse.EscapePointer(k), d.line})
+						vars = append(vars, envVar{k, v, true, at + "/" + parse.EscapePointer(k), d.Line})
 					}
 				}
 			}
 			continue
-		case d.key == "EnvironmentFile" && d.value != "":
+		case d.Key == "EnvironmentFile" && d.Value != "":
 			envFiles = append(envFiles, d)
-		case strings.HasPrefix(d.key, "Exec"):
-			for _, argv := range words(d.value, true) {
+		case strings.HasPrefix(d.Key, "Exec"):
+			for _, argv := range parse.ShellWords(d.Value, true) {
 				if n++; n > maxCommands {
 					f.over[reasonCommands]++
 					continue
 				}
 				hits, variable := f.command(execArgv(argv))
 				if variable {
-					f.note("MS-901", collect.ReasonUnknownValue, d.line, ptr, "the program is a variable")
+					f.note("MS-901", collect.ReasonUnknownValue, d.Line, ptr, "the program is a variable")
 				}
 				if len(hits) > 0 {
-					cmds = append(cmds, unitCommand{hits, d.line, ptr})
+					cmds = append(cmds, unitCommand{hits, d.Line, ptr})
 				}
 			}
 		}
-		if _, ok := mcpconf.FindPlaceholder(d.value); ok {
+		if _, ok := mcpconf.FindPlaceholder(d.Value); ok {
 			secrets = append(secrets, d)
-			ptrs[d.line] = ptr
+			ptrs[d.Line] = ptr
 		}
 	}
 	if len(cmds) == 0 {
@@ -143,12 +103,12 @@ func (f *file) systemd() {
 		done[s] = true
 		f.env(s, vars)
 		for _, d := range secrets {
-			p, _ := mcpconf.FindPlaceholder(d.value)
-			f.add(mcpconf.Cred(s.ctx, model.PlaceConfigLiteral, ptrs[d.line], d.key, p, d.line))
+			p, _ := mcpconf.FindPlaceholder(d.Value)
+			f.add(mcpconf.Cred(s.ctx, model.PlaceConfigLiteral, ptrs[d.Line], d.Key, p, d.Line))
 		}
 	}
 	for _, d := range envFiles {
-		f.note("", collect.ReasonLimits, d.line, "/Service/EnvironmentFile", "variables from an environment file are not read")
+		f.note("", collect.ReasonLimits, d.Line, "/Service/EnvironmentFile", "variables from an environment file are not read")
 	}
 }
 

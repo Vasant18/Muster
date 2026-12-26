@@ -231,7 +231,7 @@ func (f *file) composeWords(n *parse.Node, ptr string) []string {
 		return f.argv(n, ptr)
 	}
 	var out []string
-	for _, c := range words(n.Value, false) {
+	for _, c := range parse.ShellWords(n.Value, false) {
 		out = append(out, c...)
 	}
 	return out

@@ -61,3 +61,35 @@ func TestAllowEntryMatch(t *testing.T) {
 		}
 	}
 }
+
+// Every file a collector reads has to be nameable, or it never enters a bundle.
+func TestAllowlistNamesCollectedFiles(t *testing.T) {
+	a, err := AllowlistRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ goos, root, path, kind, format string }{
+		{"darwin", RootHome, "Library/Application Support/Code/User/settings.json", "vscode/settings", "json"},
+		{"linux", RootHome, ".config/Code/User/settings.json", "vscode/settings", "json"},
+		{"windows", RootHome, "AppData/Roaming/Code/User/settings.json", "vscode/settings", "json"},
+		{"linux", RootProject, ".vscode/settings.json", "vscode/settings", "json"},
+		{"darwin", RootHome, "Library/LaunchAgents/a.plist", "services/launchd", "plist"},
+		{"darwin", RootFixed, "/Library/LaunchDaemons/a.plist", "services/launchd", "plist"},
+		{"linux", RootHome, ".config/systemd/user/a.service", "services/systemd", "systemd"},
+		{"linux", RootFixed, "/etc/systemd/system/a.service", "services/systemd", "systemd"},
+		{"linux", RootProject, "compose.yaml", "services/compose", "yaml"},
+		{"linux", RootHome, ".codex/config.toml", "codex/config", "toml"},
+		{"linux", RootProject, ".cursor/mcp.json", "cursor/mcp", "json"},
+		{"linux", RootHome, ".copilot/mcp-config.json", "copilot/mcp", "json"},
+	} {
+		var got []string
+		for _, e := range a.ForOS(c.goos) {
+			if e.Root == c.root && e.Match(c.path) {
+				got = append(got, e.Kind+" "+e.Format)
+			}
+		}
+		if len(got) != 1 || got[0] != c.kind+" "+c.format {
+			t.Errorf("%s %s: %v, want %s %s", c.goos, c.path, got, c.kind, c.format)
+		}
+	}
+}

@@ -7,6 +7,7 @@ package scrub
 import (
 	"bytes"
 	"strconv"
+	"strings"
 
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -18,6 +19,9 @@ const (
 	DropNotText    = "not-text"
 	DropUnstable   = "redaction-unstable"
 	DropUnresolved = "secret-not-located"
+	// Only the plist reader can see a name in a plist, so one it cannot read
+	// is not kept.
+	DropUnparsed = "unreadable-plist"
 )
 
 // RuleSecretInBundle is the rule raised when import finds a secret.
@@ -76,49 +80,147 @@ func File(e *redact.Engine, data []byte, format string, k redact.Key, lim parse.
 // Structural parses text and replaces every secret string the engine
 // recognises. A secret it cannot find as written drops the file.
 func Structural(e *redact.Engine, text []byte, format string, k redact.Key, lim parse.Limits) Outcome {
-	f, ok := Format(format)
+	values, ok := stringsOf(text, format, lim)
 	if !ok {
+		if format == "plist" {
+			return Outcome{Drop: DropUnparsed}
+		}
 		return Outcome{Text: text}
 	}
-	res := parse.Parse(f, text, lim)
-	if res.Tree == nil {
-		return Outcome{Text: text}
-	}
-	r := e.Structural(text, Values(res.Tree, text), k)
+	r := e.Structural(text, values, k)
 	if r.Unresolved > 0 {
 		return Outcome{Drop: DropUnresolved}
 	}
 	return Outcome{Text: r.Text, Structural: r.Redactions, Parsed: true}
 }
 
+// stringsOf parses text as format names it; ok is false when nothing reads it.
+func stringsOf(text []byte, format string, lim parse.Limits) ([]redact.StringValue, bool) {
+	switch format {
+	case "systemd":
+		return unitValues(text), true
+	case "plist":
+		root, err := parse.PropertyList(text)
+		if err != nil {
+			return nil, false
+		}
+		values := Values(&parse.Tree{Root: root}, text)
+		for i, v := range values {
+			if v.Raw == "" && strings.ContainsAny(v.Value, "&<>") {
+				values[i].Raw = xmlText.Replace(v.Value)
+			}
+		}
+		return values, true
+	}
+	f, ok := Format(format)
+	if !ok {
+		return nil, false
+	}
+	res := parse.Parse(f, text, lim)
+	if res.Tree == nil {
+		return nil, false
+	}
+	return Values(res.Tree, text), true
+}
+
+var xmlText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// commandKeys name a command line or its arguments.
+var commandKeys = map[string]bool{"args": true, "command": true, "cmd": true, "entrypoint": true,
+	"Program": true, "ProgramArguments": true}
+
+// flagValues pairs each "--name" word with the word after it, so the name can
+// mark that word as a secret.
+func flagValues(words []string) []redact.StringValue {
+	var out []redact.StringValue
+	for i := 1; i < len(words); i++ {
+		flag, v := words[i-1], words[i]
+		if strings.HasPrefix(flag, "-") && !strings.ContainsAny(flag, "= ") && !strings.HasPrefix(v, "-") {
+			out = append(out, redact.StringValue{Key: strings.TrimLeft(flag, "-"), Value: v})
+		}
+	}
+	return out
+}
+
+// commandValues pairs the flags of a command line, and of a command quoted
+// inside it.
+func commandValues(line string, depth int) []redact.StringValue {
+	var out []redact.StringValue
+	for _, words := range parse.ShellWords(line, true) {
+		out = append(out, flagValues(words)...)
+		for _, w := range words {
+			if depth > 0 && strings.ContainsAny(w, " \t\n") {
+				out = append(out, commandValues(w, depth-1)...)
+			}
+		}
+	}
+	return out
+}
+
+func unitValues(text []byte) []redact.StringValue {
+	var out []redact.StringValue
+	for _, d := range parse.UnitDirectives(string(text)) {
+		switch {
+		case d.Key == "Environment":
+			for _, words := range parse.ShellWords(d.Value, false) {
+				for _, w := range words {
+					name, v, ok := strings.Cut(w, "=")
+					if !ok {
+						name, v = "", w
+					}
+					out = append(out, redact.StringValue{Key: name, Value: v})
+				}
+			}
+		case d.Key == "SetCredential":
+			if _, v, ok := strings.Cut(d.Value, ":"); ok {
+				out = append(out, redact.StringValue{Key: "secret", Value: v})
+			}
+		default:
+			out = append(out, redact.StringValue{Value: d.Value})
+			if strings.HasPrefix(d.Key, "Exec") {
+				out = append(out, commandValues(d.Value, 1)...)
+			}
+		}
+	}
+	return out
+}
+
 // Values lists every string in the tree, values and map keys alike, with the
-// nearest key above a value and its text as written in src when a position
-// lets it be found.
+// nearest key above a value, or the flag before an argument, and its text as
+// written in src when a position lets it be found.
 func Values(t *parse.Tree, src []byte) []redact.StringValue {
 	src = bytes.TrimPrefix(src, []byte("\xef\xbb\xbf"))
 	lines := lineStarts(src)
 	single := t.Format == parse.YAML
 	var out []redact.StringValue
-	var walk func(n *parse.Node, key string)
-	walk = func(n *parse.Node, key string) {
+	var walk func(n *parse.Node, key string, command bool)
+	walk = func(n *parse.Node, key string, command bool) {
 		if n == nil {
 			return
 		}
 		switch n.Kind {
 		case parse.String:
 			out = append(out, redact.StringValue{Key: key, Value: n.Value, Raw: rawAt(src, lines, n.Line, n.Col, single)})
-		case parse.List:
-			for _, it := range n.Items {
-				walk(it, "")
+			if command && strings.ContainsAny(n.Value, " \t\n") {
+				out = append(out, commandValues(n.Value, 1)...)
 			}
+		case parse.List:
+			words := make([]string, len(n.Items))
+			for i, it := range n.Items {
+				if it.Kind == parse.String {
+					words[i] = it.Value
+				}
+				walk(it, "", command)
+			}
+			out = append(out, flagValues(words)...)
 		case parse.Map:
 			for _, en := range n.Entries {
 				out = append(out, redact.StringValue{Value: en.Key})
-				walk(en.Value, en.Key)
+				walk(en.Value, en.Key, commandKeys[en.Key])
 			}
 		}
 	}
-	walk(t.Root, "")
+	walk(t.Root, "", false)
 	return out
 }
 

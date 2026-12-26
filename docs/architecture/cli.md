@@ -61,7 +61,8 @@ again: the file's `redactions.structural` count grows, `notes.txt` gains an
 `MS-903 <path> line <n>` line and the digest of the bundle as sent, and the
 command prints the `MS-903` warning. A file holding a secret that cannot be
 located keeps its manifest entry with empty content and a `skipped` entry
-`dropped at import: …`. Census raises `MS-903` from those notes.
+`dropped at import: …`. A property list that cannot be read is emptied the same
+way, without `MS-903`. Census raises `MS-903` from those notes.
 
 ## Exit codes
 

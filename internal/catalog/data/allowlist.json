@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -409,6 +409,52 @@
       "size": "config"
     },
     {
+      "kind": "vscode/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".vscode/settings.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "vscode/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Code/User/settings.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
       "kind": "copilot/mcp",
       "os": [
         "darwin",
@@ -748,7 +794,7 @@
       "root": "fixed",
       "path": "/etc/systemd/system/*.service",
       "scope": "system",
-      "format": "text",
+      "format": "systemd",
       "size": "config"
     },
     {
@@ -759,7 +805,7 @@
       "root": "home",
       "path": ".config/systemd/user/*.service",
       "scope": "user",
-      "format": "text",
+      "format": "systemd",
       "size": "config"
     },
     {
@@ -770,7 +816,7 @@
       "root": "home",
       "path": "Library/LaunchAgents/*.plist",
       "scope": "user",
-      "format": "text",
+      "format": "plist",
       "size": "config"
     },
     {
@@ -781,7 +827,7 @@
       "root": "fixed",
       "path": "/Library/LaunchDaemons/*.plist",
       "scope": "system",
-      "format": "text",
+      "format": "plist",
       "size": "config"
     },
     {

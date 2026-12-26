@@ -370,6 +370,11 @@ func TestNoPlantedSecretAnywhere(t *testing.T) {
 // pass only.
 func scriptBundle(t *testing.T, ta *testApp, content string) string {
 	t.Helper()
+	return scriptBundleOf(t, ta, "~bob/.claude.json", "claude-code/state", content)
+}
+
+func scriptBundleOf(t *testing.T, ta *testApp, path, kind, content string) string {
+	t.Helper()
 	h, _ := ta.home()
 	tn, _ := h.Open("acme")
 	key, _ := tn.Key()
@@ -379,7 +384,7 @@ func scriptBundle(t *testing.T, ta *testApp, content string) string {
 		CollectionKeyID: tenant.KeyID(key), CollectedAt: t0.Format(time.RFC3339),
 		Host:   bundle.Host{Hostname: model.T("bob-laptop"), OS: "linux"},
 		Limits: bundle.ManifestLimits{MaxFile: 1 << 20, MaxFiles: 10, MaxDepth: 4},
-		Files:  []bundle.File{{Path: model.T("~bob/.claude.json"), Kind: "claude-code/state", Scope: "user", Mode: "0600"}}}
+		Files:  []bundle.File{{Path: model.T(path), Kind: kind, Scope: "user", Mode: "0600"}}}
 	var buf bytes.Buffer
 	sum, err := bundle.Write(&buf, m, []byte("script\n"), [][]byte{[]byte(content)})
 	if err != nil {

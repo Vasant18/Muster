@@ -28,6 +28,10 @@ type Bundle struct {
 	FilesRead     int
 	FilesSkipped  int
 	FilesUnparsed int
+
+	// A repository bundle names the repository and no host; Take fills Host.
+	Repo    string
+	Authors []analysis.Commit
 }
 
 // Settings are the tenant settings a snapshot uses. Zero values take the
@@ -116,7 +120,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			recent = append(recent, b)
 			continue
 		}
-		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host,
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo,
 			CollectedAt: b.CollectedAt.UTC(), Stale: true})
 	}
 	bs = recent
@@ -135,7 +139,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 			notes = append(notes, n)
 		}
-		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, CollectedAt: b.CollectedAt.UTC(),
+		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, CollectedAt: b.CollectedAt.UTC(),
 			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
 		for _, e := range entries {
 			if e.b != i {
@@ -229,6 +233,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	in := analysis.Input{Records: records, Previous: prevCollected, Open: open, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources}
+	in.AgentAuthors = repoAuthors(bs, entries)
 	for _, x := range snap.Inputs {
 		if !x.Stale {
 			in.Notes = append(in.Notes, x.Notes...)
@@ -325,6 +330,13 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 		}
 	}
 	for i, b := range bs {
+		if b.Repo != "" {
+			if b.Host != "" {
+				return nil, fmt.Errorf("%w: bundle %d names both a repository and a host", ErrInput, i)
+			}
+			b.Host = RepoScope(tenant, b.Repo)
+			bs[i] = b
+		}
 		switch {
 		case b.Host.Kind() != model.KindHost:
 			return nil, fmt.Errorf("%w: bundle %d has no host ID", ErrInput, i)
@@ -428,18 +440,30 @@ func coverage(inputs []Input, expected int) Coverage {
 		if in.Stale {
 			continue
 		}
+		if !live[in.Host] {
+			if in.Repo != "" {
+				c.ReposScanned++
+			} else {
+				c.HostsCollected++
+			}
+		}
 		live[in.Host] = true
 		c.FilesRead += in.FilesRead
 		c.FilesSkipped += in.FilesSkipped
 		c.FilesUnparsed += in.FilesUnparsed
 	}
-	c.HostsCollected = len(live)
 	for _, in := range inputs {
-		if in.Stale && !live[in.Host] && !slices.Contains(c.StaleHosts, in.Host) {
+		switch {
+		case !in.Stale || live[in.Host]:
+		case in.Repo != "":
+			c.StaleRepos = append(c.StaleRepos, in.Repo)
+		case !slices.Contains(c.StaleHosts, in.Host):
 			c.StaleHosts = append(c.StaleHosts, in.Host)
 		}
 	}
 	slices.Sort(c.StaleHosts)
+	slices.Sort(c.StaleRepos)
+	c.StaleRepos = slices.Compact(c.StaleRepos)
 	return c
 }
 

@@ -229,6 +229,8 @@ schema = "muster.registry-map/1.0"
 
 ## catalog.local.toml
 
+Not read by this release; this is the planned format.
+
 The same structure as the built-in catalogue entries
 ([formats/catalog.schema.json](formats/catalog.schema.json)): extra MCP
 servers with their capability classes, extra AI domains, extra agent

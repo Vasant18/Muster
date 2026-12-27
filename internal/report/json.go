@@ -41,15 +41,18 @@ type inputDoc struct {
 	SHA256      string     `json:"sha256"`
 	Host        model.ID   `json:"host"`
 	CollectedAt time.Time  `json:"collected_at"`
+	Repo        model.Text `json:"repo,omitzero"`
 }
 
 type coverageDoc struct {
-	HostsExpected  int        `json:"hosts_expected"`
-	HostsCollected int        `json:"hosts_collected"`
-	FilesRead      int        `json:"files_read"`
-	FilesSkipped   int        `json:"files_skipped"`
-	FilesUnparsed  int        `json:"files_unparsed"`
-	StaleHosts     []model.ID `json:"stale_hosts"`
+	HostsExpected  int          `json:"hosts_expected"`
+	HostsCollected int          `json:"hosts_collected"`
+	FilesRead      int          `json:"files_read"`
+	FilesSkipped   int          `json:"files_skipped"`
+	FilesUnparsed  int          `json:"files_unparsed"`
+	StaleHosts     []model.ID   `json:"stale_hosts"`
+	ReposScanned   int          `json:"repos_scanned,omitzero"`
+	StaleRepos     []model.Text `json:"stale_repos,omitempty"`
 }
 
 type scoreDoc struct {
@@ -92,7 +95,8 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 		Inputs:   []inputDoc{},
 		Coverage: coverageDoc{HostsExpected: s.Coverage.HostsExpected, HostsCollected: s.Coverage.HostsCollected,
 			FilesRead: s.Coverage.FilesRead, FilesSkipped: s.Coverage.FilesSkipped,
-			FilesUnparsed: s.Coverage.FilesUnparsed, StaleHosts: slices.Sorted(slices.Values(s.Coverage.StaleHosts))},
+			FilesUnparsed: s.Coverage.FilesUnparsed, StaleHosts: slices.Sorted(slices.Values(s.Coverage.StaleHosts)),
+			ReposScanned: s.Coverage.ReposScanned, StaleRepos: s.Coverage.StaleRepos},
 		Records: sortedRecords(s.Records),
 		Scores:  []scoreDoc{},
 		Stds:    map[string][]model.ID{},
@@ -102,7 +106,8 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 		doc.Coverage.StaleHosts = []model.ID{}
 	}
 	for _, in := range s.Inputs {
-		doc.Inputs = append(doc.Inputs, inputDoc{Bundle: in.Name, SHA256: in.SHA256, Host: in.Host, CollectedAt: in.CollectedAt.UTC()})
+		doc.Inputs = append(doc.Inputs, inputDoc{Bundle: in.Name, SHA256: in.SHA256, Host: in.Host, CollectedAt: in.CollectedAt.UTC(),
+			Repo: in.Repo})
 	}
 	slices.SortFunc(doc.Inputs, func(a, b inputDoc) int {
 		return cmp.Or(cmp.Compare(a.Host, b.Host), cmp.Compare(a.SHA256, b.SHA256))

@@ -11,6 +11,7 @@ file I/O. The entry points are `Take(Options, []Bundle, previous *Snapshot)`,
 ```
 census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   check bundles                                     # see "What a bundle may say"
+                                                    # and "Repository bundles"
   records  = merge(ingest(b) for b in bundles)      # one record per ID; see "merge"
   records += carry_forward(previous, hosts not in bundles, now)
   result   = analysis.Run(records, catalog, weights, accepted)
@@ -103,6 +104,21 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   content change is MS-061, not a record change.
   `TestRecordHashIgnoresVolatile`, `TestRecordHashSeesEveryOtherField`
   (mutates each non-volatile field by reflection and expects a new hash).
+
+## Repository bundles
+
+`muster repo` stores what it read as a bundle of kind `repo`, and `census`
+takes the newest one of each repository name. A repository stands where a host
+does: its own ID follows from its name, it is carried forward and goes stale
+like a host, and it is counted apart from the hosts.
+
+A repository bundle may add only the files it holds and the CI and framework
+agents whose IDs follow from the repository's name, with what belongs to those
+agents. Anything else it claims is refused and counted, and a host bundle
+cannot add a repository's agent. The findings are the same ones `muster repo`
+prints (MS-070 to MS-073 for workflows). The authors given with `--authors`
+are an owner signal for that repository's agents only. Two checkouts with the
+same directory name are one repository to the census.
 
 ## Diff
 
@@ -233,6 +249,8 @@ coverage = {
   hosts_expected:  tenant.expected_hosts (absent when not set),
   hosts_collected: hosts with a bundle in this run or carried forward and not stale,
   stale_hosts:     hosts whose newest data is over host_stale_days old,
+  repos_scanned:   repositories with a bundle in this run or carried forward and not stale,
+  stale_repos:     repositories whose newest scan is over host_stale_days old,
   files_read, files_skipped, files_unparsed: sums from the manifests,
 }
 ```

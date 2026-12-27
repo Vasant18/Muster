@@ -67,9 +67,6 @@ func TestSnapshotMatchesSchema(t *testing.T) {
 	}
 	for _, r := range recs {
 		k, _ := model.DecodeRecord(r)
-		if k.RecordKind() == model.KindOwner && k.Conf() == model.Inferred {
-			continue // the analysis gives a derived owner evidence without a source file
-		}
 		def := defOf[k.RecordKind()]
 		if def == "" {
 			def = string(k.RecordKind())
@@ -92,6 +89,9 @@ func TestSnapshotMatchesSchema(t *testing.T) {
 	}
 	if got := s.Coverage.Line(); got != "7 hosts collected; the expected number is not set" {
 		t.Errorf("coverage line %q", got)
+	}
+	if got := (Coverage{HostsCollected: 1}).Line(); got != "1 host collected; the expected number is not set" {
+		t.Errorf("coverage line for one host %q", got)
 	}
 
 	back, err := Decode(b)
@@ -515,6 +515,16 @@ func TestDiffIgnoresVolatileFields(t *testing.T) {
 	s2 := take(t, opts(t1), week(t1, "later", nil), nil)
 	if d := mustCompare(s1, s2); !d.Empty() {
 		t.Errorf("volatile fields read as changes: %+v", d)
+	}
+}
+
+func TestIdenticalFilesAreNotAChangedPath(t *testing.T) {
+	src := func(path string) *model.Source {
+		return &model.Source{Common: model.Common{ID: model.SourceID("acme", "ab"), Kind: model.KindSource, Tenant: "acme"},
+			Path: model.T(path), SHA256: "ab"}
+	}
+	if got := FieldChanges(src("~dana/.claude/settings.json"), src("~sam/.claude/settings.json")); len(got) != 0 {
+		t.Errorf("a source is its content, not the path it was found at: %+v", got)
 	}
 }
 

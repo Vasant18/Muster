@@ -96,6 +96,10 @@ func commands() []command {
 }
 
 func (a *app) run(args []string) int {
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-version") {
+		fmt.Fprintf(a.stdout, "muster %s (%s, %s)\n", version, revision(), buildDate())
+		return exitOK
+	}
 	if len(args) > 0 {
 		for _, c := range commands() {
 			if c.name == args[0] {

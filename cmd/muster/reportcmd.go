@@ -288,9 +288,18 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 	out := report.Snapshot{Tenant: s.Tenant, Org: model.T(org), TakenAt: s.TakenAt, Muster: s.Muster,
 		CatalogVersion: s.Versions.Catalog, Collectors: s.Versions.Collectors, Records: s.Records, Findings: s.Findings,
 		Coverage: reportCoverage(s.Coverage), Registry: reportRegistry(s)}
+	agents := agentIDs(s)
 	for _, in := range s.Inputs {
-		out.Inputs = append(out.Inputs, report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
-			Host: in.Host, CollectedAt: in.CollectedAt})
+		b := report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
+			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo)}
+		if in.Repo != "" {
+			for _, id := range in.Records {
+				if agents[id] {
+					b.Agents = append(b.Agents, id)
+				}
+			}
+		}
+		out.Inputs = append(out.Inputs, b)
 	}
 	for _, x := range s.Scores {
 		sc := analysis.Score{Agent: x.Subject, Value: x.Score}
@@ -307,9 +316,39 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 
 func reportCoverage(c census.Coverage) report.Coverage {
 	out := report.Coverage{HostsCollected: c.HostsCollected, FilesRead: c.FilesRead, FilesSkipped: c.FilesSkipped,
-		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts}
+		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts, ReposScanned: c.ReposScanned,
+		StaleRepos: model.Texts(c.StaleRepos...)}
 	if c.HostsExpected != nil {
 		out.HostsExpected = *c.HostsExpected
+	}
+	return out
+}
+
+func agentIDs(s *census.Snapshot) map[model.ID]bool {
+	out := map[model.ID]bool{}
+	for _, r := range s.Records {
+		if r.RecordKind() == model.KindAgent {
+			out[r.RecordID()] = true
+		}
+	}
+	return out
+}
+
+// repoAgents names the repository of each agent read from one.
+func repoAgents(snapshots ...*census.Snapshot) map[model.ID]model.Text {
+	out := map[model.ID]model.Text{}
+	for _, s := range snapshots {
+		agents := agentIDs(s)
+		for _, in := range s.Inputs {
+			if in.Repo == "" {
+				continue
+			}
+			for _, id := range in.Records {
+				if agents[id] {
+					out[id] = model.T(in.Repo)
+				}
+			}
+		}
 	}
 	return out
 }
@@ -335,7 +374,8 @@ func reportRegistry(s *census.Snapshot) *report.Registry {
 // reportDiff fills the references of a diff with the records and findings.
 func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt,
-		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage)}
+		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage),
+		Repos: repoAgents(old, new)}
 	records := func(s *census.Snapshot, refs []census.Ref) []model.Record {
 		byID := map[model.ID]model.Record{}
 		for _, r := range s.Records {

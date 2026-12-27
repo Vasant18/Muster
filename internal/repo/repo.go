@@ -227,8 +227,9 @@ func (s *scanner) source(f *File, format string, st model.ParseState) model.ID {
 	id := model.SourceID(s.in.Tenant, h)
 	s.sources[f.Path] = id
 	s.recs = append(s.recs, &model.Source{
-		Common: model.Common{ID: id, Kind: model.KindSource, Tenant: s.in.Tenant, Confidence: model.Declared},
-		Path:   model.T(f.Path), SHA256: h, Size: int64(len(f.Data)), Collector: Collector, CollectorVersion: Version,
+		Common: model.Common{ID: id, Kind: model.KindSource, Tenant: s.in.Tenant, Confidence: model.Declared,
+			Evidence: []model.Evidence{{Source: id, Path: model.T(f.Path)}}},
+		Path: model.T(f.Path), SHA256: h, Size: int64(len(f.Data)), Collector: Collector, CollectorVersion: Version,
 		Format: format, Parse: st,
 	})
 	return id

@@ -14,9 +14,9 @@ Taken 2027-01-15 09:12 UTC. 3 hosts collected; the expected number is not set. 1
 
 ## Top risks
 
-1. **critical, MS-001** project (empty) of ` agt_f45a7ff85c7b `: ` trifecta, critical: P yes: Read (read-private-data, autonomous), tracker (read-private-data, autonomous); U yes: WebFetch (ingest-untrusted, autonomous), fetch (ingest-untrusted, autonomous), tracker (ingest-untrusted, autonomous); X yes: Bash (execute-code, autonomous, network open), WebFetch (communicate-out, autonomous), fetch (communicate-out, autonomous), tracker (communicate-out, autonomous). An outbound capability runs without asking `. Evidence ` ~alice/.claude.json `.
-2. **high, MS-001** project (empty) of ` agt_3ebb293827a9 `: ` trifecta, high: P yes: github (read-private-data, ask); U yes: github (ingest-untrusted, ask); X yes: github (communicate-out, ask). Every outbound capability asks first `. Evidence ` ~ben/Library/Application Support/Claude/claude_desktop_config.json ` line 3.
-3. **high, MS-001** project (empty) of ` agt_3929a3a8072c `: ` trifecta, high: P yes: Read (read-private-data, autonomous); U yes: WebFetch (ingest-untrusted, ask); X yes: Bash (execute-code, ask, network open), WebFetch (communicate-out, ask). Every outbound capability asks first `. Evidence ` ~ubuntu/.claude.json `.
+1. **critical, MS-001** agent ` claude-code ` on ` hst_7791ab3be7ab ` (owner ` account:alice `): ` trifecta, critical: P yes: Read (read-private-data, autonomous), tracker (read-private-data, autonomous); U yes: WebFetch (ingest-untrusted, autonomous), fetch (ingest-untrusted, autonomous), tracker (ingest-untrusted, autonomous); X yes: Bash (execute-code, autonomous, network open), WebFetch (communicate-out, autonomous), fetch (communicate-out, autonomous), tracker (communicate-out, autonomous). An outbound capability runs without asking `. Evidence ` ~alice/.claude.json `.
+2. **high, MS-001** agent ` claude-desktop ` on ` hst_f36ae946b0c0 ` (owner ` account:ben `): ` trifecta, high: P yes: github (read-private-data, ask); U yes: github (ingest-untrusted, ask); X yes: github (communicate-out, ask). Every outbound capability asks first `. Evidence ` ~ben/Library/Application Support/Claude/claude_desktop_config.json ` line 3.
+3. **high, MS-001** agent ` claude-code ` on ` hst_26305bdb1d7a `: ` trifecta, high: P yes: Read (read-private-data, autonomous); U yes: WebFetch (ingest-untrusted, ask); X yes: Bash (execute-code, ask, network open), WebFetch (communicate-out, ask). Every outbound capability asks first `. Evidence ` ~ubuntu/.claude.json `.
 4. **high, MS-010** credential ` crd_360cb1c717d7 `: ` secret written in the config as a literal value: GITHUB_PERSONAL_ACCESS_TOKEN `. Evidence ` ~ben/Library/Application Support/Claude/claude_desktop_config.json ` line 10.
 5. **high, MS-011** credential ` crd_f2550ee176f5 `: ` credential file readable by others: mode 0644 `. Evidence ` ~ben/.codex/auth.json `.
 
@@ -37,7 +37,7 @@ Taken 2027-01-15 09:12 UTC. 3 hosts collected; the expected number is not set. 1
 
 ### MS-001, critical, fnd_eb7edd52f5aa
 
-Subject: project (empty) of ` agt_f45a7ff85c7b `
+Subject: agent ` claude-code ` on ` hst_7791ab3be7ab ` (owner ` account:alice `)
 
 Standards: ` ASI01 `, ` ASI02 `, ` AML.T0051 `, ` AML.T0086 `
 
@@ -56,7 +56,7 @@ Evidence:
 
 ### MS-001, high, fnd_158a91053872
 
-Subject: project (empty) of ` agt_3ebb293827a9 `
+Subject: agent ` claude-desktop ` on ` hst_f36ae946b0c0 ` (owner ` account:ben `)
 
 Standards: ` ASI01 `, ` ASI02 `, ` AML.T0051 `, ` AML.T0086 `
 
@@ -73,7 +73,7 @@ Evidence:
 
 ### MS-001, high, fnd_2fdafe154676
 
-Subject: project (empty) of ` agt_3929a3a8072c `
+Subject: agent ` claude-code ` on ` hst_26305bdb1d7a `
 
 Standards: ` ASI01 `, ` ASI02 `, ` AML.T0051 `, ` AML.T0086 `
 
@@ -121,7 +121,7 @@ Evidence:
 
 ### MS-030, high, fnd_96f430b93ae2
 
-Subject: project (empty) of ` agt_f45a7ff85c7b `
+Subject: agent ` claude-code ` on ` hst_7791ab3be7ab ` (owner ` account:alice `)
 
 Standards: ` ASI02 `, ` ASI03 `, ` AML.T0053 `
 
@@ -138,7 +138,7 @@ Evidence:
 
 ### MS-002, medium, fnd_b398b8722c0d
 
-Subject: project (empty) of ` agt_5489f5ea5bf6 `
+Subject: agent ` cursor ` on ` hst_7791ab3be7ab ` (owner ` account:alice `)
 
 Standards: ` ASI01 `, ` ASI02 `, ` AML.T0051 `, ` AML.T0086 `
 
@@ -155,7 +155,7 @@ Evidence:
 
 ### MS-002, medium, fnd_f45b589ddd46
 
-Subject: project (empty) of ` agt_735c5002a58d `
+Subject: agent ` vscode ` on ` hst_7791ab3be7ab ` (owner ` account:alice `)
 
 Standards: ` ASI01 `, ` ASI02 `, ` AML.T0051 `, ` AML.T0086 `
 

@@ -14,8 +14,8 @@ The renderers take their own small value types, so they do not import
 
 | Type | Carries |
 |---|---|
-| `report.Snapshot` | tenant slug, display name, time taken, Muster and catalogue versions, collector versions, the bundles read, coverage counts, every record except findings, the findings, the scores (`analysis.Score`), and the registry comparison or nil |
-| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, and both coverages |
+| `report.Snapshot` | tenant slug, display name, time taken, Muster and catalogue versions, collector versions, the bundles read (a repository's name and agents with its bundle), coverage counts, every record except findings, the findings, the scores (`analysis.Score`), and the registry comparison or nil |
+| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, both coverages, and the repository of each repository agent |
 
 The renderers read one tenant. Anything that does not belong to the
 snapshot's tenant is left out of every output and counted, and the report,

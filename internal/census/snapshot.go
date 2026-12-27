@@ -49,6 +49,7 @@ type Input struct {
 	Bundle        string       `json:"bundle"`
 	SHA256        string       `json:"sha256"`
 	Host          model.ID     `json:"host"`
+	Repo          string       `json:"repo,omitempty"` // set for a repository; Host is then its scope
 	CollectedAt   time.Time    `json:"collected_at"`
 	Carried       bool         `json:"carried,omitempty"`
 	Stale         bool         `json:"stale,omitempty"`
@@ -68,11 +69,16 @@ type Coverage struct {
 	FilesSkipped   int        `json:"files_skipped"`
 	FilesUnparsed  int        `json:"files_unparsed"`
 	StaleHosts     []model.ID `json:"stale_hosts"`
+	ReposScanned   int        `json:"repos_scanned,omitzero"`
+	StaleRepos     []string   `json:"stale_repos,omitempty"`
 }
 
 // Line is the sentence every report opens with.
 func (c Coverage) Line() string {
 	if c.HostsExpected == nil {
+		if c.HostsCollected == 1 {
+			return "1 host collected; the expected number is not set"
+		}
 		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
 	}
 	return fmt.Sprintf("%d of %d expected hosts collected", c.HostsCollected, *c.HostsExpected)

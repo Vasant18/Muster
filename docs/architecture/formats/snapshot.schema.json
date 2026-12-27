@@ -71,6 +71,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "repo": {
+            "type": "string",
+            "description": "Set for a repository bundle: the repository's name."
+          },
           "carried": {
             "type": "boolean",
             "description": "Kept from the previous snapshot: the host was not collected in this run."
@@ -141,6 +145,16 @@
           "items": {
             "type": "string",
             "pattern": "^hst_[0-9a-f]{12}$"
+          }
+        },
+        "repos_scanned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_repos": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }

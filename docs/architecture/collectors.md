@@ -160,6 +160,8 @@ collector does not read; a plugin's own commands and agents are not collected.
 
 ## Claude Desktop
 
+Extensions are not collected in this release; only the configuration file is.
+
 | Kind | Path | Notes |
 |---|---|---|
 | `claude-desktop/config` | macOS `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows `%APPDATA%\Claude\claude_desktop_config.json`; Linux `~/.config/Claude/claude_desktop_config.json` **[t]** | `mcpServers` like Claude Code; `preferences` ignored |

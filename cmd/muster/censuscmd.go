@@ -8,7 +8,9 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
@@ -76,7 +78,17 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	} else if err != nil {
 		return nil, a.fail("snapshots", err)
 	}
-	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s), %d finding(s)\n", term(name), len(snap.Inputs), len(snap.Findings))
+	repos := 0
+	for _, in := range snap.Inputs {
+		if in.Repo != "" {
+			repos++
+		}
+	}
+	also := ""
+	if repos > 0 {
+		also = fmt.Sprintf(", %d repo(s)", repos)
+	}
+	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos, also, len(snap.Findings))
 	return snap, worst
 }
 
@@ -111,7 +123,10 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if err != nil {
 		return nil, a.unreadable("the latest snapshot", err)
 	}
-	bundles, worst := a.hostBundles(t, ingest.Options{Tenant: t.Slug, Catalog: cat, Allowlist: al}, previous)
+	opt := ingest.Options{Tenant: t.Slug, Catalog: cat, Allowlist: al, Clock: a.clock}
+	bundles, worst := a.hostBundles(t, opt, previous)
+	repos, code := a.repoBundles(t, opt, previous)
+	bundles, worst = append(bundles, repos...), max(worst, code)
 	if len(bundles) == 0 {
 		a.say("no usable bundle; add one with muster import")
 		return nil, max(worst, exitRefused)
@@ -182,15 +197,7 @@ func (a *app) hostBundles(t *tenant.Tenant, opt ingest.Options, previous *census
 	if err != nil {
 		return nil, a.fail("bundles", err)
 	}
-	last := map[model.ID]time.Time{}
-	if previous != nil {
-		for _, in := range previous.Inputs {
-			if in.CollectedAt.After(last[in.Host]) {
-				last[in.Host] = in.CollectedAt
-			}
-		}
-	}
-	limit := a.clock.Now().Add(census.MaxClockSkew)
+	last := lastRead(previous)
 	var out []census.Bundle
 	worst := exitOK
 	seen := map[string]bool{}
@@ -204,48 +211,122 @@ func (a *app) hostBundles(t *tenant.Tenant, opt ingest.Options, previous *census
 			worst = max(worst, a.fail(dir.Name(), err))
 			continue
 		}
-		var newest *bundle.Bundle
-		var newestName string
-		var newestAt time.Time
-		for _, f := range files {
-			name := f.Name()
-			if !bundle.ValidName(name) {
-				continue
-			}
-			b, err := storedBundle(t, "bundles/"+dir.Name()+"/"+name, name)
-			if err != nil {
-				worst = max(worst, a.fail(name, err))
-				continue
-			}
-			at, err := time.Parse(time.RFC3339, b.Manifest.CollectedAt)
-			switch {
-			case err != nil:
-				a.say("%s: refused: no collection time", term(name))
-				worst = max(worst, exitRefused)
-			case at.After(limit):
-				a.say("%s: refused: collected in the future; check the clock of that machine", term(name))
-				worst = max(worst, exitRefused)
-			case newest == nil || !at.Before(newestAt):
-				newest, newestName, newestAt = b, name, at
-			}
-		}
-		if newest == nil || seen[newest.SHA256] {
+		usable, code := a.usableBundles(t, "bundles/"+dir.Name(), files)
+		worst = max(worst, code)
+		if len(usable) == 0 {
 			continue
 		}
-		if newestAt.Before(last[host]) {
-			a.say("%s: left out: the last census read a newer bundle of this machine", term(newestName))
+		newest := usable[len(usable)-1]
+		if seen[newest.b.SHA256] {
+			continue
+		}
+		if newest.at.Before(last[host]) {
+			a.say("%s: left out: the last census read a newer bundle of this machine", term(newest.name))
 			worst = max(worst, exitRefused)
 			continue
 		}
-		cb, err := ingest.Bundle(opt, host, newestName, newest)
+		cb, err := ingest.Bundle(opt, host, newest.name, newest.b)
 		if err != nil {
-			a.say("%s: refused: %s", term(newestName), term(err.Error()))
+			a.say("%s: refused: %s", term(newest.name), term(err.Error()))
 			worst = max(worst, exitRefused)
 			continue
 		}
-		seen[newest.SHA256] = true
+		seen[newest.b.SHA256] = true
 		out = append(out, cb)
 	}
+	return out, worst
+}
+
+// repoBundles reads the newest usable stored bundle of each repository.
+func (a *app) repoBundles(t *tenant.Tenant, opt ingest.Options, previous *census.Snapshot) ([]census.Bundle, int) {
+	root, err := t.Sub("repos")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, exitOK
+	}
+	if err != nil {
+		return nil, a.fail("repos", err)
+	}
+	defer root.Close()
+	files, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return nil, a.fail("repos", err)
+	}
+	usable, worst := a.usableBundles(t, "repos", files)
+	newest := map[string]storedAt{}
+	for _, s := range usable {
+		if s.b.Manifest.Repo == nil {
+			a.say("%s: refused: not a repo bundle", term(s.name))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		newest[s.b.Manifest.Repo.Name.Raw()] = s
+	}
+	last := lastRead(previous)
+	var out []census.Bundle
+	for _, name := range slices.Sorted(maps.Keys(newest)) {
+		s := newest[name]
+		if s.at.Before(last[census.RepoScope(t.Slug, name)]) {
+			a.say("%s: left out: the last census read a newer scan of this repository", term(s.name))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		cb, err := ingest.Repo(opt, s.name, s.b)
+		if err != nil {
+			a.say("%s: refused: %s", term(s.name), term(err.Error()))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		out = append(out, cb)
+	}
+	return out, worst
+}
+
+func lastRead(previous *census.Snapshot) map[model.ID]time.Time {
+	last := map[model.ID]time.Time{}
+	if previous != nil {
+		for _, in := range previous.Inputs {
+			if in.CollectedAt.After(last[in.Host]) {
+				last[in.Host] = in.CollectedAt
+			}
+		}
+	}
+	return last
+}
+
+type storedAt struct {
+	b    *bundle.Bundle
+	name string
+	at   time.Time
+}
+
+// usableBundles reads the stored bundles of one directory, oldest first.
+func (a *app) usableBundles(t *tenant.Tenant, dir string, files []fs.DirEntry) ([]storedAt, int) {
+	limit := a.clock.Now().Add(census.MaxClockSkew)
+	var out []storedAt
+	worst := exitOK
+	for _, f := range files {
+		name := f.Name()
+		if !bundle.ValidName(name) {
+			continue
+		}
+		b, err := storedBundle(t, dir+"/"+name, name)
+		if err != nil {
+			worst = max(worst, a.fail(name, err))
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, b.Manifest.CollectedAt)
+		switch {
+		case err != nil:
+			a.say("%s: refused: no collection time", term(name))
+			worst = max(worst, exitRefused)
+		case at.After(limit):
+			a.say("%s: refused: collected in the future; check the clock of that machine", term(name))
+			worst = max(worst, exitRefused)
+		default:
+			out = append(out, storedAt{b: b, name: name, at: at})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b storedAt) int { return a.at.Compare(b.at) })
 	return out, worst
 }
 

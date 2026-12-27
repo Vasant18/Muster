@@ -25,7 +25,7 @@ $MUSTER_HOME/                          0700
       accepted.toml                    0600
       owners.csv                       0600
       weights.toml                     0600  optional
-      catalog.local.toml               0600  optional
+      catalog.local.toml               0600  optional; not read by this release
       registry.json                    0600  optional; AgentShield export as loaded
       registry.loaded                  0600  when registry.json was loaded
       registry-map.toml                0600  optional

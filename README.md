@@ -1,66 +1,276 @@
 # Muster
 
-Muster finds every AI agent running in a company and says what each one can
-reach. It reads the configuration files that agents and assistants leave on
-laptops, servers and in repositories, and produces a census: which agents
-exist, who owns them, which tools, servers and credentials they hold, and
-which of them combine private data, untrusted content and a way to send data
-out.
+A census of the AI agents in your company and what each one can reach, built
+from configuration files, offline.
 
-It is built for companies of 50 to 500 people and for the managed-service
-providers who look after them. It runs offline, reads files only, never runs a
-command found in a config, never opens a network connection, and never keeps a
-secret value: credentials are replaced by placeholders and keyed fingerprints
-before anything is written.
+Coding agents and assistants now run on laptops, servers and build runners.
+Each has its own settings file that says which tools it may use, which servers
+it talks to and when it asks first. Muster reads those files and answers: which
+agents exist, who owns them, what can they reach, and which of them hold private
+data, take in text a stranger could write, and can send data out, all at once.
 
-## Status
+It is for the one person who looks after IT and security at a company of 50 to
+500 people, and for the managed-service provider who does that for several such
+companies. There is no server, no account and no agent to install.
 
-Early. Muster has no release yet and is built from source. The parts below are
-built and tested.
+![Where Muster sits: bundles are collected on customer machines and repositories, carried by hand to an analyst machine, and turned into reports](docs/diagrams/muster-where.png)
 
-| Part | Status |
+The diagram shows where the design goes. In this release the Gemini CLI and
+OpenClaw files are collected but not interpreted, the collection scripts do not
+make bundles, and the only hand-off to another product is to AgentShield.
+
+## Three days with it
+
+The output below comes from the made-up office in [examples/](examples/).
+
+**Day 1: the first census.** One developer's Claude Code runs shell and web
+tools without asking. A repository starts an agent on issue comments.
+
+```
+| Agent | Tool | Host | Owner | Trifecta | Score | Registry | Open findings |
+|---|---|---|---|---|---|---|---|
+| ` agt_20d35a8195f8 ` | ` anthropics/claude-code-action ` | repository ` shop-web ` | none | ` trifecta ` | 100 | ` not-compared ` | 5 |
+| ` agt_ca9314b98cf0 ` | ` claude-code ` | ` hst_18c7351ee06e ` | ` dana@example.com ` | ` trifecta ` | 100 | ` not-compared ` | 5 |
+| ` agt_67367fb1fb46 ` | ` claude-code ` | ` hst_18c7351ee06e ` | ` sam@example.com ` | ` none ` | 0 | ` not-compared ` | 0 |
+```
+
+**Day 30: something loosened.** Sam set `defaultMode` to `bypassPermissions`
+and allowed `Bash(*)`. After collecting again, `muster diff` says so:
+
+```
+## Mode and permission changes
+
+- ` agt_67367fb1fb46 ` ` /modes/user.permission_mode `: ` default ` to ` bypassPermissions `
+...
+## New findings
+
+- **high, MS-030** ` fnd_fc5937e66f4e ` on ` ctx_22beeabd4b33 `: ` permission mode bypassPermissions lets tools that write or run code act without asking `
+- **high, MS-110** ` fnd_d00c81e72b62 ` on ` prm_16fda4958824 `: ` new allow rule Bash(*) allows every command or tool `
+```
+
+**A bad day: a workflow a stranger can talk to.** The example workflow runs on
+`issue_comment` with `contents: write` and an `NPM_TOKEN`. As a check in a
+build, this exits 1:
+
+```
+$ ./muster repo examples/office/shop-web --tenant acme --fail-on critical
+repo shop-web: 1 file(s) read, 1 agent(s), 5 finding(s)
+...
+critical MS-070 .github/workflows/triage.yml:8  untrusted trigger issue_comment starts an agent with secrets NPM_TOKEN and a token that may write (contents: write)
+         subject agt_20d35a8195f8
+...
+[exit 1]
+```
+
+## A first census in five minutes
+
+No release is published yet, so build the archives from a checkout (Go 1.27 or
+later), then unpack the one for your machine **as yourself**. Muster refuses to
+read files that belong to another account.
+
+```
+make dist
+tar -xzf dist/muster-v0.1.0-linux-arm64.tar.gz
+cd muster-v0.1.0-linux-arm64
+export MUSTER_HOME=$PWD/demo-home
+
+./muster tenant init acme --name "Acme Ltd"
+./muster collect --key demo-home/tenants/acme/keys/collection.key --tenant acme \
+    --home examples/office/homes/dana --home examples/office/homes/sam --out bundles
+./muster import --tenant acme bundles/*.muster.tgz
+./muster repo examples/office/shop-web --tenant acme
+cp examples/office/owners.csv demo-home/tenants/acme/
+chmod 600 demo-home/tenants/acme/owners.csv
+./muster census --tenant acme
+./muster report --tenant acme
+```
+
+The last two commands print:
+
+```
+snapshot 20261227T072932Z-cbe22783d653.json.gz: 1 host(s), 1 repo(s), 10 finding(s)
+.../demo-home/tenants/acme/reports/20261227T072932Z/audit.csv
+.../demo-home/tenants/acme/reports/20261227T072932Z/census.json
+.../demo-home/tenants/acme/reports/20261227T072932Z/report.html
+.../demo-home/tenants/acme/reports/20261227T072932Z/report.md
+```
+
+Open `report.html`. For a quick look at your own machine instead:
+`./muster collect --list` shows every path Muster would read, then
+`./muster scan` and `./muster report --tenant local`.
+
+## How it works
+
+**Collect, then carry.** On each machine, `muster collect` reads a fixed list of
+paths, replaces secrets, and writes one `.muster.tgz` with a manifest and a
+`.sha256`. A secret becomes `MUSTER-REDACTED-<length>-<fingerprint>`. The
+fingerprint is keyed with the customer's own key, so the census can say two
+places hold the same token without knowing the token. You move the file; Muster
+never does.
+
+![Collection: an allow list, a check of each path before opening it, redaction, and one bundle per machine](docs/diagrams/muster-collect.png)
+
+In this release only the binary writes bundles. The scripts in the diagram list
+the same paths and redact one file the same way, for review by hand.
+
+**Verify, then analyse.** The analyst machine checks the digests, limits, tenant
+and key of each bundle before reading it. Files are parsed into records, and
+36 rules run over them. Every string that came from a customer file is escaped
+on the way out and shown as quoted data.
+
+![The pipeline from an allow list on the customer host to escaped reports on the analyst machine](docs/diagrams/muster-pipeline.png)
+
+**Keep every census.** Each run writes a new snapshot. `muster diff` compares
+two of them field by field, and a loosened mode, a re-pointed server or a weaker
+pin becomes a finding of its own.
+
+![Snapshots, the changes that raise findings, and the order of the weekly diff](docs/diagrams/muster-census.png)
+
+## What it reads
+
+| Tool | Files | State |
+|---|---|---|
+| Claude Code | settings (user, project, managed), `.claude.json`, `.mcp.json`, `CLAUDE.md`, skills, subagents, plugins | ready |
+| Claude Desktop | `claude_desktop_config.json` | early |
+| Cursor | `mcp.json` | early |
+| VS Code | `mcp.json`, `settings.json` | early |
+| GitHub Copilot CLI | `mcp-config.json`, `config.json` | early |
+| Codex CLI | `config.toml` | early |
+| Background services | systemd units, launchd property lists, Compose files that run an agent | early |
+| Repositories | workflows, composite actions, package manifests, Dockerfiles, agent framework imports | ready |
+
+"Early" means the file shapes come mostly from documentation and have not been
+confirmed against many real installs. [docs/collect.md](docs/collect.md) lists
+the version behind each.
+
+Some files are collected and listed as "not parsed": Cursor rules, Copilot
+instructions and agent files, Codex `AGENTS.md` and skills, and everything of
+Gemini CLI and OpenClaw. **Muster does not check their contents**, including
+for hidden text.
+
+Credential files such as `.codex/auth.json` are never copied. Only their size,
+mode, time and top-level key names are recorded. History, transcripts, sessions
+and caches are never read.
+
+## What it never does
+
+- It never opens a network connection. The binary contains no network code, and
+  a test fails the build if some appears.
+- It never runs a command, hook or server named in a file, and starts no other
+  program.
+- It never follows a symbolic link, and never changes a file it reads.
+- It never writes a secret it recognised into a bundle, snapshot, report or log.
+- It never mixes two customers: each has its own directory and key, and a bundle
+  from another tenant is refused.
+
+## What you get
+
+| Capability | State |
 |---|---|
-| Record model and output sanitising | built |
-| Readers for JSON, JSON5, YAML, TOML, `.env`, CSV | built |
-| Secret redaction (Go, `sh` and PowerShell versions that give identical output) | built |
-| Safe file walking, bundles, per-customer storage | built |
-| Analysis: capabilities, the three-way risk check, rules, owners, scores | built |
-| Repository and workflow scanner | built |
-| Collectors for Claude Code, Claude Desktop, Cursor, VS Code, GitHub Copilot, Codex | built |
-| Collector for background agent services (systemd, launchd, Compose) | built |
-| Census, week-to-week diffs, accepted risks, registry comparison | built |
-| Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
-| Collect and import commands, collection kit, census from bundles | built |
-| Collectors for Gemini CLI and OpenClaw | planned for the next release |
-| Simulator and evaluation | built; one author wrote both the detection rules and the simulated worlds |
-| The command-line program ([every command](docs/architecture/cli.md)) | built |
-| Repository findings in the census and the report | not built; `muster repo` prints its own |
-| Packaging and release | not started |
+| Census of agents, owners, tools, servers and credentials | ready |
+| Trifecta check and 36 rules, labelled with OWASP Agentic, OWASP MCP and MITRE ATLAS IDs ([rules](docs/architecture/analysis.md)) | ready |
+| Reports in HTML, Markdown, JSON and CSV | ready |
+| Differences between censuses, and accepted risks with an expiry date | ready |
+| Comparison with a registry file (unknown and stale agents) | ready |
+| Collection kit holding the binary and one customer's key | ready |
+| Plan file that registers agents in AgentShield, for a person to review and run | early |
+| `sh` and PowerShell scripts that list paths and redact a file | early |
+| Interpreting Gemini CLI and OpenClaw files; Windsurf | planned |
+| Importing SaaS grant exports and network logs | planned |
+| One view across several customers | planned |
 
-For a first look at one machine:
+## Configuration
 
-```
-go run ./cmd/muster scan
-go run ./cmd/muster report --tenant local
-```
+Muster works with no configuration file. All settings and file formats are in
+[docs/configure.md](docs/configure.md).
 
-## Read more
+| Setting | Default | Meaning |
+|---|---|---|
+| `MUSTER_HOME` | `~/.muster`, `%LOCALAPPDATA%\muster` on Windows | Where tenants, keys, bundles and reports live |
+| `MUSTER_TENANT` | none | Tenant to use; not needed when there is only one |
+| `MUSTER_COLLECT_KEY` | `collect.key` beside the binary | File holding the collection key |
+| `host_stale_days` | 30 | Days before an uncollected machine counts as stale |
+| `registry_stale_days` | 30 | Days before an unmatched registry entry is reported |
+| `accept_max_days` | 365 | Longest life of an accepted risk |
+| `expected_hosts` | not set | Lets the report say how many machines are missing |
+| `--fail-on` | `none` | Exit 1 when `scan`, `repo`, `census` or `report` finds this severity or worse |
 
-- [DESIGN.md](DESIGN.md): the problem, goals, data model, threat model and limits.
-- [docs/architecture/](docs/architecture/): package layout, formats, rules and the test plan.
-- [docs/research.md](docs/research.md): the research behind the design.
+## Running it for real
 
-## Build and test
+- **Needs:** one analyst machine (macOS, Linux or Windows), no database, no
+  server, no network. Collection needs only the binary on each machine.
+- **Size:** a simulated company of 500 machines and 3000 agents took 34.5 s and
+  243 MB of memory, including writing the test world.
+- **One company:** `muster tenant kit` makes a folder to hand out; each person
+  sends back one file. **A service provider:** one tenant per customer.
+- **Data:** everything is under `MUSTER_HOME`, readable by you only. Back up
+  that directory; it holds the keys.
+- **Logs:** messages go to stderr; there are no log files. Exit codes are 0 ok,
+  1 findings, 2 usage, 3 refused, 4 internal error.
 
-Go 1.27 or later.
+Install and topologies are in [docs/deploy.md](docs/deploy.md). Upgrades,
+backup, restore and common failures are in [docs/operate.md](docs/operate.md).
 
-```
-make check
-```
+## Security model
 
-This runs vet, the tests, the safety tests, the fuzz targets, module
-verification, a format check and the repository audit. The script twin tests
-take about 20 minutes.
+Every file Muster reads is treated as written by an attacker. Reads are limited
+in size and depth, links are recorded and not followed, and report text is
+escaped for the place it lands. Details are in
+[docs/threat-model.md](docs/threat-model.md).
+
+It does **not** protect you from these:
+
+- A machine you never collected, or a tool Muster does not know. Absence from
+  the census is not proof of absence.
+- Someone who controls a machine and changes its files before you collect.
+- A secret in a shape no redactor recognises. Treat bundles as sensitive.
+- What an agent actually did. This is configuration, not behaviour, and not a
+  replacement for runtime controls, tool-poisoning scanners or secret scanners.
+
+Other limits: tool formats change between versions, the catalogue of known
+servers is finite, the trifecta check is about which tools exist rather than
+what a model will do, and owner attribution is a hint to confirm.
+
+## Measured
+
+`muster eval <world>` builds a made-up company with known answers and scores the
+census against it. **One author wrote both the detection rules and the simulated
+worlds**, so these numbers show the rules do what was intended, not how they do
+on your machines. Measured on an 8-core Apple M2 laptop with 16 GB.
+
+| World | Findings matched | Trifecta matched | Harmless look-alikes flagged |
+|---|---|---|---|
+| small-office | 13 of 13 | 5 of 5 | 0 of 1 |
+| lookalikes | 10 of 10 | 4 of 4 | 0 of 4 |
+| large (500 machines) | 100 of 100 | 100 of 100 | 0 of 2900 |
+
+## Works with
+
+**AgentShield**: `muster registry FILE` compares the census with an export of
+its agent list, and `muster export agentshield-plan` writes a script of
+registration commands. Muster never runs it. Anything else can read
+`census.json` or `audit.csv`.
+
+## Inside
+
+![Package layers: the command, the packages that touch files, the pure core and the base](docs/diagrams/muster-packages.png)
+
+[DESIGN.md](DESIGN.md) explains the problem and the data model,
+[docs/architecture/](docs/architecture/) the formats, commands and test plan,
+and [docs/research.md](docs/research.md) the research behind them.
+`make check` runs vet, tests, safety tests, fuzzing, a format check and a
+repository audit; the script tests take about 20 minutes.
+
+## Status and support
+
+Version 0.1.0, an early release that has had **no independent audit**, and is
+not yet published. It has been run on macOS and Linux (arm64). The amd64 and
+Windows binaries are built but have not been run, and neither has the
+PowerShell script. No archive is code-signed.
+
+Report security problems as described in [SECURITY.md](SECURITY.md).
+Changes are in [CHANGELOG.md](CHANGELOG.md), and
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to help.
 
 ## Licence
 

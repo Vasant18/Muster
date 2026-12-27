@@ -78,6 +78,8 @@ var ignored = map[string]bool{"hash": true, "first_seen": true, "last_seen": tru
 var derived = map[model.Kind][]string{
 	model.KindAgent:   {"score", "verdict"},
 	model.KindContext: {"legs", "verdict"},
+	// A source is identified by its content; identical files share one.
+	model.KindSource: {"path"},
 }
 
 // weekly is the order the weekly report reads changes in: agents, servers,

@@ -111,6 +111,7 @@ func (a *app) collect(args []string) int {
 	if err := bundle.Save(*out, b.name, b.data, b.sum); err != nil {
 		return a.fail(b.name, err)
 	}
+	a.sayNotRead(b)
 	a.say("%d files, %d skipped, %d credential files (metadata only)", b.files, b.skipped, b.creds)
 	fmt.Fprintf(a.stdout, "%s\nsha256 %s\n", term(filepath.Join(*out, b.name)), b.sum)
 	return exitOK
@@ -121,6 +122,16 @@ type collected struct {
 	name, sum             string
 	data                  []byte
 	files, skipped, creds int
+	notRead               []bundle.Skipped
+}
+
+// sayNotRead names each file that was meant to be read and was not.
+func (a *app) sayNotRead(b collected) {
+	for _, s := range b.notRead {
+		if !strings.HasPrefix(s.Reason.Raw(), "credential-file") {
+			a.say("skipped %s: %s", term(s.Path.Raw()), term(s.Reason.Raw()))
+		}
+	}
 }
 
 // gather reads the homes and the projects and builds the bundle.
@@ -170,7 +181,7 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 		return collected{}, a.internal(err)
 	}
 	return collected{name: bundle.Name(tslug, host, c.at), sum: sum, data: buf.Bytes(),
-		files: len(c.files), skipped: len(c.skipped), creds: len(c.creds)}, exitOK
+		files: len(c.files), skipped: len(c.skipped), creds: len(c.creds), notRead: c.skipped}, exitOK
 }
 
 func slashAll(dirs []string) []string {

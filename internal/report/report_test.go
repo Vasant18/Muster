@@ -759,3 +759,34 @@ func TestCensusJSONKeepsRunesExactly(t *testing.T) {
 		t.Error("the name does not read back exactly")
 	}
 }
+
+// A finding on a context outside any project is a finding about the agent.
+func TestContextWithoutProjectNamesTheAgent(t *testing.T) {
+	s, d := reportworld.SmallOffice(reportworld.Plain)
+	s.Records = slices.Clone(s.Records)
+	n := 0
+	for i, r := range s.Records {
+		if c, ok := r.(*model.Context); ok {
+			blank := *c
+			blank.Project = model.T("")
+			s.Records[i], n = &blank, n+1
+		}
+	}
+	if n == 0 {
+		t.Fatal("the world has no context")
+	}
+	s.Findings = slices.Clone(s.Findings)
+	for _, r := range s.Records {
+		if c, ok := r.(*model.Context); ok {
+			s.Findings[0].Subject = c.ID
+		}
+	}
+	for name, out := range map[string]string{
+		"report.md":   string(report.Markdown(s, &d, nil)),
+		"report.html": string(report.HTML(s, &d, nil)),
+	} {
+		if strings.Contains(out, "(empty)") {
+			t.Errorf("%s names a project that is not there", name)
+		}
+	}
+}

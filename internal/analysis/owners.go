@@ -93,6 +93,8 @@ func (w *world) owner(principal string, name, team model.Text) model.Owner {
 		Principal: model.T(principal), Name: name, Team: team}
 }
 
+const maxCommitCount = 1_000_000
+
 // topAuthor is the most frequent person author of the files an agent was
 // found in (ties go to the alphabetically first address).
 func (w *world) topAuthor(a *model.Agent) string {
@@ -102,14 +104,18 @@ func (w *world) topAuthor(a *model.Agent) string {
 			files[p] = true
 		}
 	}
+	authors := w.in.Authors
+	if own, ok := w.in.AgentAuthors[a.ID]; ok {
+		authors = own
+	}
 	count := map[string]int{}
-	for _, c := range w.in.Authors {
+	for _, c := range authors {
 		if !personLike(c.Email) {
 			continue
 		}
 		for _, f := range c.Files {
 			if files[strings.TrimPrefix(f, "./")] {
-				count[strings.ToLower(c.Email)]++
+				count[strings.ToLower(c.Email)] += min(max(c.Count, 1), maxCommitCount)
 				break
 			}
 		}

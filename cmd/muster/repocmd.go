@@ -147,14 +147,14 @@ var repoKind = map[repo.Class]string{repo.Workflow: "workflow", repo.Action: "ac
 
 // manifestAuthors lists who committed to the files that are in the bundle.
 func manifestAuthors(commits []analysis.Commit, files []bundle.File) []bundle.Author {
-	emails := map[string]map[string]bool{}
+	emails := map[string]map[string]int{}
 	for _, f := range files {
-		emails[f.Path.Raw()] = map[string]bool{}
+		emails[f.Path.Raw()] = map[string]int{}
 	}
 	for _, c := range commits {
-		for _, p := range c.Files {
+		for _, p := range slices.Compact(slices.Sorted(slices.Values(c.Files))) {
 			if m, ok := emails[p]; ok {
-				m[c.Email] = true
+				m[c.Email]++
 			}
 		}
 	}
@@ -166,6 +166,7 @@ func manifestAuthors(commits []analysis.Commit, files []bundle.File) []bundle.Au
 		au := bundle.Author{Path: model.T(p)}
 		for _, e := range slices.Sorted(maps.Keys(emails[p])) {
 			au.Emails = append(au.Emails, model.T(e))
+			au.Commits = append(au.Commits, emails[p][e])
 		}
 		out = append(out, au)
 	}

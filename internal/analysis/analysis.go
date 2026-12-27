@@ -24,6 +24,9 @@ type Input struct {
 	Accepted []Accepted
 	Owners   []OwnerEntry // owners.csv
 	Authors  []Commit     // the --authors file
+	// AgentAuthors replaces Authors for the agents it names: file paths repeat
+	// between repositories.
+	AgentAuthors map[model.ID][]Commit
 	// RegistryLoaded is true when the census was compared with a registry;
 	// Stale lists the registry entries no agent matched for too long.
 	RegistryLoaded bool
@@ -59,6 +62,7 @@ type OwnerEntry struct {
 type Commit struct {
 	Email string
 	Files []string
+	Count int // commits this stands for; 0 means one
 }
 
 // StaleEntry is a registry entry no census agent matched for longer than the

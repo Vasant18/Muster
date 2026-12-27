@@ -360,3 +360,13 @@ a sorting aid; the report says so.
 The table is data in `catalog/data/standards.json`; the IDs are re-checked
 against the published lists before each release (a release checklist item,
 see [build-plan.md](build-plan.md)).
+
+Last checked 2026-12-27. Every ID above exists in the current list.
+
+| List | Version checked | Notes |
+|---|---|---|
+| [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/) | 2026 edition | ASI01 to ASI07 and ASI10 are used |
+| [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) | 2025, still beta | The list writes `MCP09:2025`; Muster writes `MCP09`. A release planned for October 2026 was not published |
+| [MITRE ATLAS](https://github.com/mitre-atlas/atlas-data/releases) | 2026.12 | AML.T0010 is now named "Supply Chain Compromise" (it was "AI Supply Chain Compromise"). `dist/ATLAS.yaml` in that repository is the old 5.6.0 format; use the release file |
+
+Muster writes IDs, not titles, so a renamed entry changes no report.

@@ -1,0 +1,117 @@
+# Operate
+
+Muster runs only when you run it. There is no service to watch and nothing to
+restart.
+
+## Health
+
+| Check | How |
+|---|---|
+| Which build is this | `muster version` |
+| Is a bundle intact | `muster verify BUNDLE` |
+| Did every machine report | the coverage line at the top of each report; set `expected_hosts` |
+| Which machines are old | the report lists hosts not collected within `host_stale_days` |
+| Were files missed | `muster verify` shows the files a bundle skipped; reports list files that could not be parsed |
+
+`muster collect` exits 0 even when it had to skip every file. Read its messages,
+or check the bundle with `muster verify`.
+
+## Logs and exit codes
+
+Messages go to stderr. There are no log files. When you run Muster on a
+schedule, keep the output with your scheduler.
+
+| Exit | Meaning |
+|---|---|
+| 0 | done |
+| 1 | done, with findings at or above `--fail-on` |
+| 2 | usage error |
+| 3 | input refused |
+| 4 | internal error |
+
+## A weekly round
+
+```
+muster import --tenant acme inbox/*.muster.tgz
+muster census --tenant acme
+muster diff --tenant acme
+muster report --tenant acme
+```
+
+Importing the same bundle twice does nothing and says `already imported`.
+
+## Accept a risk
+
+```
+muster accept MS-020 mcp_0123456789ab --reason "Reviewed" --by alice@example.com --days 90
+```
+
+The subject is the record ID shown with the finding. The next census applies it,
+and it ends on the date printed.
+
+## Change the collection key
+
+Do this when a kit or `collect.key` may have reached someone who should not have
+it.
+
+```
+muster tenant rotate-key --tenant acme
+muster tenant kit --tenant acme
+```
+
+From then on, bundles made with the old key are refused. Hand out the new kit.
+
+## Disk
+
+Bundles, snapshots and reports are kept until you delete them. Old report
+directories under `tenants/<slug>/reports/` can be removed at any time. Keep the
+snapshots you want to compare against.
+
+## Upgrade
+
+1. Back up `MUSTER_HOME`.
+2. Replace the binary. There is nothing to migrate within version 0.
+3. Run `muster version`, then a census, then `muster diff`.
+4. Make a new kit, so that collected machines use the same version.
+
+A file written by a later major format is refused, not guessed at. To go back,
+restore the backup and the old binary.
+
+## Back up and restore
+
+Everything is in `MUSTER_HOME`. It holds the collection keys, so protect the
+backup like a password store.
+
+```
+tar -czf muster-backup.tar.gz -C "${MUSTER_HOME:-$HOME/.muster}" tenants
+```
+
+Restore drill, worth doing before you need it:
+
+```
+mkdir -m 700 restored
+tar -xzpf muster-backup.tar.gz -C restored
+export MUSTER_HOME="$PWD/restored"
+muster verify "$MUSTER_HOME"/tenants/acme/bundles/*/*.muster.tgz
+muster census --tenant acme
+muster diff --tenant acme
+```
+
+Every bundle should verify and the diff should show no change you cannot
+explain. Then delete `restored` and unset `MUSTER_HOME`.
+
+## Common failures
+
+| Message | Cause | Fix |
+|---|---|---|
+| `refused: loose-mode` | A file or `MUSTER_HOME` can be read by group or others | `chmod 600` the file, `chmod 700` the directory |
+| `refused: wrong-tenant` | The bundle was made for another customer, by `muster scan`, or without the collection key | Collect again with the key from the right tenant |
+| `already imported` | The same bundle again | Nothing to do |
+| `skipped …: foreign-owner` | The file belongs to another account | Run as that user, or as root |
+| `no collection key` | No `--key`, `MUSTER_COLLECT_KEY` or `collect.key` | Pass the key, or use the kit |
+| `no release binaries next to muster` | The kit holds only this platform | See [deploy.md](deploy.md#a-company-of-50) |
+
+## Remove Muster
+
+Delete the binary and `MUSTER_HOME`. On collected machines, delete the kit and
+the bundles; nothing else was written.

@@ -489,8 +489,8 @@ file the customer can change. A score is a sorting aid, not a verdict.
 
 The mapping is a table in the code, not guessed: each rule above names its
 OWASP Agentic (ASI01–ASI10), OWASP MCP (for example MCP09 Shadow MCP Servers)
-and MITRE ATLAS ids. The report has a "by standard" view for auditors. The ids
-are re-checked against the published documents before each release (research §6).
+and MITRE ATLAS ids. Auditors find them in `audit.csv` and `muster rules`. The
+ids are re-checked against the published documents before each release (research §6).
 
 ## The census over time
 

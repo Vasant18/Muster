@@ -380,7 +380,8 @@ Star counts from the GitHub API on 2026-12-25.
 
 ## 6. Standards used for finding labels
 
-Identifiers (to re-check against the live documents before release):
+Identifiers (versions and the last check are in
+[analysis.md](architecture/analysis.md#standards-labels)):
 
 - OWASP Top 10 for Agentic Applications: ASI01 Goal Hijack, ASI02 Tool
   Misuse, ASI03 Identity and Privilege Abuse, ASI04 Agentic Supply Chain,
@@ -390,7 +391,7 @@ Identifiers (to re-check against the live documents before release):
 - OWASP MCP Top 10 (beta): includes MCP09 Shadow MCP Servers.
 - MITRE ATLAS: AML.T0051 prompt injection, AML.T0053 AI agent tool
   invocation, AML.T0086 exfiltration via tool invocation, AML.T0110 agent
-  tool poisoning, AML.T0080 memory poisoning, AML.T0010 AI supply chain
+  tool poisoning, AML.T0080 memory poisoning, AML.T0010 supply chain
   compromise.
 - Lethal trifecta (Simon Willison): private data, untrusted content, external
   communication. Meta "Agents Rule of Two" is the same idea as a design rule.

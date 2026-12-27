@@ -16,8 +16,8 @@ companies. There is no server, no account and no agent to install.
 ![Where Muster sits: bundles are collected on customer machines and repositories, carried by hand to an analyst machine, and turned into reports](docs/diagrams/muster-where.png)
 
 The diagram shows where the design goes. In this release the Gemini CLI and
-OpenClaw files are collected but not interpreted, the collection scripts do not
-make bundles, and the only hand-off to another product is to AgentShield.
+OpenClaw files are collected but not interpreted, and the only hand-off to
+another product is to AgentShield.
 
 ## Three days with it
 
@@ -112,8 +112,9 @@ never does.
 
 ![Collection: an allow list, a check of each path before opening it, redaction, and one bundle per machine](docs/diagrams/muster-collect.png)
 
-In this release only the binary writes bundles. The scripts in the diagram list
-the same paths and redact one file the same way, for review by hand.
+Where the binary cannot run, the two scripts in the diagram write the same
+bundle. They redact line by line; the import does the second, structural pass
+for them.
 
 **Verify, then analyse.** The analyst machine checks the digests, limits, tenant
 and key of each bundle before reading it. Files are parsed into records, and
@@ -176,7 +177,7 @@ and caches are never read.
 | Comparison with a registry file (unknown and stale agents) | ready |
 | Collection kit holding the binary and one customer's key | ready |
 | Plan file that registers agents in AgentShield, for a person to review and run | early |
-| `sh` and PowerShell scripts that list paths and redact a file | early |
+| `sh` and PowerShell scripts that write a bundle | early |
 | Interpreting Gemini CLI and OpenClaw files; Windsurf | planned |
 | Importing SaaS grant exports and network logs | planned |
 | One view across several customers | planned |
@@ -267,8 +268,9 @@ repository audit; the script tests take about 20 minutes.
 
 Version 0.1.0, an early release that has had **no independent audit**. It has
 been run on macOS and Linux (arm64). The amd64 and
-Windows binaries are built but have not been run, and neither has the
-PowerShell script. No archive is code-signed.
+Windows binaries are built but have not been run. The PowerShell script has
+been run with PowerShell 7 on Linux and never on Windows. No archive is
+code-signed.
 
 What comes next, with what each part must prove before it ships, is in the
 [roadmap](docs/architecture/build-plan.md#after-v010).

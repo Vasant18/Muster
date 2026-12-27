@@ -35,7 +35,7 @@ Nothing flows back automatically, and Muster never connects to anything.
 
 | Stage | Package | Input trust | Output |
 |---|---|---|---|
-| collect | `walk`, `redact`, `bundle` (the scripts only list and redact) | the customer host: hostile | a bundle with redacted files and a manifest |
+| collect | `walk`, `redact`, `bundle`, or one of the two collection scripts | the customer host: hostile | a bundle with redacted files and a manifest |
 | ingest | `bundle` | the bundle: hostile until verified, hostile content after | verified files in the tenant's store |
 | parse | `parse` | file bytes: hostile | `parse.Tree` with notes, or a refusal note |
 | collect records | `collect/<tool>`, `repo` | trees: hostile strings, trusted shape | `model` records and notes; never an error for bad input |

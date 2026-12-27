@@ -303,9 +303,12 @@ How to run it (from this directory)
   command line; to keep it elsewhere, use --key FILE or set
   MUSTER_COLLECT_KEY to the file's path.
 
-  collect-unix.sh and collect-windows.ps1 list the same paths
-  (--list) and redact a file the same way (--redact-only FILE) on machines
-  where the binary cannot run.
+  Where the binary cannot run, collect-unix.sh (macOS, Linux) or
+  collect-windows.ps1 (Windows) writes the same kind of bundle:
+    sh collect-unix.sh
+    pwsh -File collect-windows.ps1
+  Add --list to either to see what it would read. A script cannot redact as thoroughly as the binary, so use the binary if
+  you can.
 
 Sending the bundle back
   Send the .muster.tgz to your provider. Give them the digest in the

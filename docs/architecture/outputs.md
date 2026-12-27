@@ -26,7 +26,8 @@ error instead. What counts as foreign:
   a finding the tenant does not have;
 - a bundle whose manifest names another tenant, and a registry export that
   names another tenant (the report then says the registry was not compared);
-- a stale host that is not one of the tenant's host records;
+- a stale host with neither a host record nor a bundle of the tenant (the
+  census keeps a stale host's bundle and drops its records);
 - in a diff: added and removed records, changed records (`Change.Tenant`), new
   and closed findings with another tenant; a diff that names no tenant, or
   another one, is left out whole.

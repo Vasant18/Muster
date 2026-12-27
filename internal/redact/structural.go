@@ -3,6 +3,7 @@ package redact
 import (
 	"bytes"
 	"encoding/base64"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -33,8 +34,8 @@ type StructuralResult struct {
 // line-based pass cannot: a secret under a secret-like key whatever its
 // quoting, escaping or line breaks; a token, key-value pair or key block
 // inside an escaped string; and the same wrapped in base64. Each such value is replaced where it is
-// written, by its raw form first and its decoded form if the raw form is
-// absent; the placeholder carries the decoded value's fingerprint, so it
+// written, by its raw form first (keeping its quotes) and its decoded form if
+// the raw form is absent; the placeholder carries the decoded value's fingerprint, so it
 // links with the textual pass. A key that holds a secret is replaced the same
 // way. Values are handled longest first.
 func (e *Engine) Structural(text []byte, values []StringValue, k Key) StructuralResult {
@@ -69,17 +70,33 @@ func (e *Engine) Structural(text []byte, values []StringValue, k Key) Structural
 			}
 			continue
 		}
-		r.Text = bytes.ReplaceAll(r.Text, []byte(h.raw), k.Placeholder([]byte(h.value)))
+		r.Text = bytes.ReplaceAll(r.Text, []byte(h.raw), replacement(h.raw, h.value, k))
 		r.Redactions += c
 	}
 	return r
 }
 
+// Without the quotes a JSON file would no longer parse.
+func replacement(raw, value string, k Key) []byte {
+	ph := k.Placeholder([]byte(value))
+	if raw != value && len(raw) > 1 && (raw[0] == '"' || raw[0] == '\'') && raw[len(raw)-1] == raw[0] {
+		return []byte(raw[:1] + string(ph) + raw[:1])
+	}
+	return ph
+}
+
+var wholePlaceholder = regexp.MustCompile(`^` + PlaceholderPrefix + `l(8|16|32|64|128|x)-(b[0-9a-f]{11}|[0-9a-f]{12}|none)$`)
+
+var schemeAndVariable = regexp.MustCompile(`^([Bb]earer|[Tt]oken|[Bb]asic) ` +
+	`(\$\{(env:|input:)[A-Za-z_][A-Za-z0-9_.-]*\}|\$\{[A-Za-z_][A-Za-z0-9_.]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\{env:[A-Za-z_][A-Za-z0-9_]*\})$`)
+
 func (e *Engine) secretValue(v StringValue, k Key) bool {
-	if strings.HasPrefix(v.Value, PlaceholderPrefix) {
+	if wholePlaceholder.MatchString(v.Value) {
 		return false
 	}
-	if v.Key != "" && e.IsSecretKey(v.Key) && !e.KeepValue(v.Value) {
+	// The line pass stops at a space or comma: the rest of the secret follows.
+	cut := strings.HasPrefix(v.Value, PlaceholderPrefix)
+	if v.Key != "" && e.IsSecretKey(v.Key) && (cut || !e.KeepValue(v.Value) && !schemeAndVariable.MatchString(v.Value)) {
 		return true
 	}
 	return e.carriesSecret(v.Value, k)

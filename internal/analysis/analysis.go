@@ -16,8 +16,9 @@ import (
 // Input is everything one analysis run reads.
 type Input struct {
 	Records  []model.Record
-	Notes    []model.Note   // parse, limit and instruction-file notes from the collectors and parsers
-	Previous []model.Record // the previous snapshot's records; empty on the first snapshot
+	Notes    []model.Note    // parse, limit and instruction-file notes from the collectors and parsers
+	Previous []model.Record  // the previous snapshot's records; empty on the first snapshot
+	Open     []model.Finding // the previous snapshot's findings
 	Catalog  *catalog.Catalog
 	Weights  Weights
 	Accepted []Accepted
@@ -30,6 +31,8 @@ type Input struct {
 	// SkillSourcesAllowed adds the tenant's skill sources to the catalogue's.
 	SkillSourcesAllowed []string
 	Now                 time.Time // the snapshot time; accepted risks expire against it
+	// HostSources lists each host's source files, when the records span hosts.
+	HostSources map[model.ID]map[model.ID]bool
 }
 
 // Accepted is one accepted risk. It matches a finding by ID, or by rule and

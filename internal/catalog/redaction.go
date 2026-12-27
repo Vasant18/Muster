@@ -70,6 +70,7 @@ func RedactionRules() (*Redaction, error) {
 }
 
 var keyName = regexp.MustCompile(`^_?[a-z0-9_]+$`)
+var keepWord = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 
 // ParseRedaction reads and checks redaction data.
 func ParseRedaction(b []byte) (*Redaction, error) {
@@ -100,11 +101,16 @@ func ParseRedaction(b []byte) (*Redaction, error) {
 	if len(r.Shapes) == 0 || len(r.Keys.Exact) == 0 || len(r.Keys.Suffix) == 0 {
 		return nil, fmt.Errorf("redaction data: shapes and key names are required")
 	}
-	for _, list := range [][]string{r.Keys.Exact, r.Keys.Suffix, r.Keys.Never, r.Keep.Exact} {
+	for _, list := range [][]string{r.Keys.Exact, r.Keys.Suffix, r.Keys.Never} {
 		for _, k := range list {
 			if !keyName.MatchString(k) {
 				return nil, fmt.Errorf("redaction data: key name %q is not lowercase letters, digits and underscores", k)
 			}
+		}
+	}
+	for _, v := range r.Keep.Exact {
+		if !keepWord.MatchString(v) {
+			return nil, fmt.Errorf("redaction data: kept value %q is not a plain word", v)
 		}
 	}
 	for _, s := range r.Keys.Suffix {

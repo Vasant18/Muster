@@ -126,11 +126,16 @@ For each line, in this order, the first matching form wins:
 - **Kept, not redacted**: values that are references (start with `${`, `$`
   followed by a letter, `env:`, `{env:`, `{{`, `op://`, `keychain:`,
   `vault:`), placeholders, `true`, `false`, `null`, `none`, values made only
-  of `*` or `x`, and values shorter than 4 bytes.
+  of `*` or `x`, and values shorter than 4 bytes. A scheme word on its own
+  (`Bearer`, `Basic`, `Token`) is kept too, and the structural pass keeps a
+  scheme word followed by one variable and nothing else, as in
+  `Bearer ${TOKEN}`.
 
 Known gaps, written in the report's limits: a secret that contains a space or
-a quote is cut at that character (the rest of the line is then caught only by
-the structural pass); a value on the next line (a YAML block scalar) is left
+a quote is cut at that character (the rest is then caught only by the
+structural pass, which redacts the whole value when it sits under a secret-like
+key and anything follows the placeholder; a bundle made by the collect scripts
+keeps the rest until it is imported); a value on the next line (a YAML block scalar) is left
 to the structural pass; a secret under an unrecognised key and not matching a
 shape passes. Bundles are therefore treated as sensitive regardless.
 
@@ -150,9 +155,11 @@ is written:
   name, the same flags on `Exec*=` lines, and `SetCredential=`;
 - in a property list, the value beside a secret-like `<key>`.
 
-A secret that cannot be found as written drops the file. So does a property
-list that cannot be read, because nothing else sees the names in it. Script
-bundles carry only the textual pass, so import is where these are caught.
+A quoted value keeps its quotes around the placeholder, so the stored file
+still parses (`TestRedactedFileStillParses`). A secret that cannot be found as
+written drops the file. So does a property list that cannot be read, because
+nothing else sees the names in it. Script bundles carry only the textual pass,
+so import is where these are caught.
 
 ## The twins
 
@@ -194,8 +201,9 @@ and requires byte-identical output. When `pwsh` is missing, the test says so
 and the CI matrix runs it on a Windows runner. A twin that disagrees fails the
 build.
 
-**Secret-safety gate** (`TestNoPlantedSecretAnywhere`, see
+**Secret-safety gate** (`TestNoWorldSecretAnywhere`, see
 [security.md](security.md)): every planted secret value in every simulator
-world is searched for, as bytes and as base64, in every bundle, snapshot,
-report, export, log line and error message produced by a full run. One hit
-fails the build.
+world is searched for, as bytes, base64, hex and percent-encoded, in every
+bundle, snapshot, report, export and terminal message produced by a full run.
+The one exception is a secret a world splits in two to show a known gap: each
+half is allowed as a whole value inside a bundle. One hit fails the test.

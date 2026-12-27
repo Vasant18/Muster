@@ -368,6 +368,35 @@ func TestCarryForwardAndStale(t *testing.T) {
 	if len(s5.Coverage.StaleHosts) != 0 || s5.Coverage.HostsCollected != 7 {
 		t.Errorf("returning host: %+v", s5.Coverage)
 	}
+}
+
+// A store keeps every host's last bundle, so a silent host comes back with the
+// same old one in every run.
+func TestAnOldBundleInTheRunIsStale(t *testing.T) {
+	e := idsOf("e", base())
+	old := machine("e", base(), t0, "")
+	s1 := take(t, opts(t0), week(t0, "", nil), nil)
+	off := map[string]func(*spec){"e": nil}
+
+	t30 := t0.Add(30 * 24 * time.Hour)
+	s2 := take(t, opts(t30), append(week(t30, "x", off), old), s1)
+	if len(s2.Coverage.StaleHosts) != 0 || s2.index()[e.agent] == nil {
+		t.Errorf("30 days old: coverage %+v", s2.Coverage)
+	}
+
+	t31 := t0.Add(31 * 24 * time.Hour)
+	for name, prev := range map[string]*Snapshot{"first census": nil, "later": s2} {
+		s := take(t, opts(t31), append(week(t31, "y", off), old), prev)
+		if s.Coverage.HostsCollected != 6 || !slices.Equal(s.Coverage.StaleHosts, []model.ID{e.host}) {
+			t.Errorf("%s: coverage %+v", name, s.Coverage)
+		}
+		if s.index()[e.agent] != nil {
+			t.Errorf("%s: a stale host's records must leave the analysis", name)
+		}
+		if n := len(s.Inputs); n != 7 {
+			t.Errorf("%s: %d inputs, want one per host", name, n)
+		}
+	}
 
 	o := opts(t0)
 	o.Settings.ExpectedHosts = 9
@@ -579,5 +608,38 @@ func TestHostileBundleCannotSetDerivedFields(t *testing.T) {
 	}
 	if len(findingsOf(s, "MS-041", idsOf("a", base()).agent)) != 1 {
 		t.Error("the unregistered agent was not reported")
+	}
+}
+
+func TestDriftStaysOpenUntilTheValueChanges(t *testing.T) {
+	drift := func(s *Snapshot) []string {
+		var out []string
+		for _, f := range s.Findings {
+			if slices.Contains([]string{"MS-061", "MS-110", "MS-111", "MS-112"}, f.Rule) {
+				out = append(out, f.Rule+" "+string(f.ID)+" "+f.Opened.Format(time.RFC3339))
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	t1 := t0.Add(7 * 24 * time.Hour)
+	t2, t3 := t1.Add(24*time.Hour), t1.Add(48*time.Hour)
+	s1 := take(t, opts(t0), week(t0, "", nil), nil)
+	s2 := take(t, opts(t1), week(t1, "w2", planted()), s1)
+	s3 := take(t, opts(t2), week(t2, "w3", planted()), s2)
+	s4 := take(t, opts(t3), week(t3, "w4", planted()), s3)
+	if len(drift(s2)) < 4 {
+		t.Fatalf("drift findings: %v", drift(s2))
+	}
+	for i, s := range []*Snapshot{s3, s4} {
+		if !slices.Equal(drift(s), drift(s2)) {
+			t.Errorf("census %d after the change:\n got %v\nwant %v", i+1, drift(s), drift(s2))
+		}
+	}
+	back := take(t, opts(t3), week(t3, "back", nil), s3)
+	for _, f := range drift(back) {
+		if slices.Contains(drift(s2), f) {
+			t.Errorf("still open after the change was undone: %s", f)
+		}
 	}
 }

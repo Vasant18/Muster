@@ -390,10 +390,11 @@ func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 	name := strings.TrimSpace(s.Name.Raw())
 	generic := toolRef{names: []string{"mcp__" + name, name}, trust: s.Trust}
 	entries := w.serverEntries(s)
+	evidence := w.ownEvidence(ca.a, s.Evidence)
 	var cs []cand
 	addc := func(cl model.Class, aut model.Autonomy, reach model.Reach, narrowed string) {
 		cs = append(cs, cand{class: cl, aut: aut, reach: reach, from: s.ID, tool: name, narrowed: narrowed, ifEn: u.ifEnabled,
-			remote: s.Transport.Remote(), evidence: s.Evidence})
+			remote: s.Transport.Remote(), evidence: evidence})
 	}
 	if len(entries) == 0 {
 		addc(model.UnknownTools, ca.autonomy(generic), model.ReachUnknown, "")
@@ -442,6 +443,27 @@ func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 		addc(model.IngestUntrusted, aut, model.ReachInternet, "")
 	}
 	return cs
+}
+
+// ownEvidence narrows a shared record's evidence to the agent's own files.
+// Copying all of it to every host's capabilities grows with the square of the fleet.
+func (w *world) ownEvidence(a *model.Agent, ev []model.Evidence) []model.Evidence {
+	if a == nil {
+		return ev
+	}
+	sources, user := w.in.HostSources[a.Host], a.OSUser.Raw()
+	var out []model.Evidence
+	for _, e := range ev {
+		path := e.Path.Raw()
+		if (sources == nil || sources[e.Source]) &&
+			(user == "" || !strings.HasPrefix(path, "~") || strings.HasPrefix(path, "~"+user+"/")) {
+			out = append(out, e)
+		}
+	}
+	if len(out) == 0 {
+		return ev
+	}
+	return out
 }
 
 func texts(ts []model.Text) []string {

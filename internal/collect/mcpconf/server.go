@@ -282,11 +282,18 @@ func remote(c Ctx, name string, n *parse.Node, ptr string, line int, raw string)
 		s.Auth = model.AuthOAuth
 	case helper != nil || len(hdr) > 0 || hasAuthHeader(n.Get("headers")) || hasAuthHeader(n.Get("http_headers")):
 		s.Auth = model.AuthHeader
+	case (u.Scheme == "http" || u.Scheme == "ws") && !n.Has("auth") && !carriesSecret(raw):
+		s.Auth = model.AuthNone
 	default:
 		// The tool may still negotiate OAuth when the server asks for it.
 		s.Auth = model.AuthUnknown
 	}
 	return e
+}
+
+func carriesSecret(raw string) bool {
+	_, ok := FindPlaceholder(raw)
+	return ok || strings.ContainsAny(raw, "@$")
 }
 
 // oauthAuth reads an "auth" key: the word oauth, or Cursor's object that holds

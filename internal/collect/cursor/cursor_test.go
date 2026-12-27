@@ -55,7 +55,7 @@ func TestUserFileServers(t *testing.T) {
 		"files":     {model.TransportStdio, model.PinNone, ""},
 		"fetcher":   {model.TransportStdio, model.PinExact, ""},
 		"tracker":   {model.TransportHTTP, model.PinNotApplicable, model.AuthHeader},
-		"open-wiki": {model.TransportHTTP, model.PinNotApplicable, model.AuthUnknown},
+		"open-wiki": {model.TransportHTTP, model.PinNotApplicable, model.AuthNone},
 		"gh":        {model.TransportStdio, model.PinLatest, ""},
 		"sso-tools": {model.TransportHTTP, model.PinNotApplicable, model.AuthOAuth},
 	} {

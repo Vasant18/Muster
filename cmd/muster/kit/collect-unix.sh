@@ -75,7 +75,7 @@ mu_secret_key() {
 mu_keep_value() {
 	[ ${#1} -lt 4 ] && return 0
 	case $1 in
-	'${'* | 'env:'* | '{env:'* | '{{'* | 'op://'* | 'keychain:'* | 'vault:'* | 'MUSTER-REDACTED-'* | '$'[A-Za-z]* | 'true' | 'false' | 'null' | 'none') return 0 ;;
+	'${'* | 'env:'* | '{env:'* | '{{'* | 'op://'* | 'keychain:'* | 'vault:'* | 'MUSTER-REDACTED-'* | '$'[A-Za-z]* | 'true' | 'false' | 'null' | 'none' | 'Bearer' | 'bearer' | 'Basic' | 'basic' | 'Token' | 'token') return 0 ;;
 	esac
 	case $1 in
 	*[!*x]*) ;;

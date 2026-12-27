@@ -145,7 +145,7 @@ From 2027-01-01 10:00 UTC to 2027-01-08 10:00 UTC: 2 agents added, 1 removed, 3 
 
 ## Not seen recently
 
-- host ` hst_87e279189d99 `: its records are listed but left out of the analysis
+- host ` hst_87e279189d99 `: its records are left out of the analysis
 
 ## Limits
 

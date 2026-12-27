@@ -1,31 +1,33 @@
 # Testing
 
 Nothing in the test suite reads a real home directory or calls the network.
-Every input is a fixture or a simulated world. Every output that matters is a
-golden file.
+Every input is a fixture or a simulated world.
+
+**One author wrote both the detection rules and the simulated worlds.** A good
+score shows that the rules and the worlds agree. It does not show that Muster
+finds what a stranger's machine holds.
 
 ## Layers
 
 | Layer | What | Where |
 |---|---|---|
 | Unit | one function, table-driven | next to the code |
-| Fixture | one tool's real file layout (structure from the real tool, fake values) through one collector | `internal/collect/<tool>/testdata/<version>/` |
+| Fixture | one tool's real file layout (structure from the real tool, fake values) through one collector | `testdata/fixtures/<tool>/<version>/` |
 | Rule | a positive and a negative model per rule | `internal/analysis/testdata/rules/MS-xxx/` |
-| Golden | full pipeline on a world; compares snapshot, reports, plan | `testdata/golden/<world>/` |
-| Metric | `muster eval` on generated worlds against `truth.json` | `internal/eval` |
+| Golden | worked examples, reports and the plan, compared byte for byte | `testdata/` of `internal/analysis`, `internal/report`, `internal/export` |
+| Metric | each world through collect, import and census, scored against `truth.json` | `cmd/muster/eval_test.go`, `internal/eval` |
 | Safety | secret, output, exec, net, isolation | see [security.md](security.md) |
-| Fuzz | parsers, redaction, bundle reader, renderers | `testdata/fuzz/` |
+| Fuzz | parsers, collectors, redaction, bundle reader, renderers | `Fuzz*` functions next to the code; `make fuzz` |
 
-Golden files are updated only with `go test ./... -update` and reviewed in the
-diff. The injected clock and sorted output make them stable;
-`TestGoldenStableAcrossRuns` runs the pipeline twice with shuffled map and
-file order and compares bytes.
+Golden files are rewritten only with
+`go test ./internal/analysis ./internal/report ./internal/export -update` and
+reviewed in the diff. The injected clock and sorted output make them stable.
 
 ## Worlds
 
-`muster sim WORLD --out DIR` writes a world. A world definition is Go code in
-`internal/sim/worlds/` (not a file format customers see), seeded, so the same
-seed writes the same bytes.
+A world is Go code in `internal/sim/worlds/` (not a file format customers see),
+seeded, so the same seed writes the same bytes. The tests write it to a
+temporary directory with `sim.Write`; no command does that yet.
 
 ```
 DIR/
@@ -35,62 +37,77 @@ DIR/
     week-00/
       hosts/<made-up-host>/home/<user>/...      tool files as the real tools lay them out
       repos/<repo>/...                          checkouts (no .git)
-      authors/<repo>.txt                        --authors input
+      authors/<repo>.txt                        commit authors, as `git log` prints them
       owners.csv
     week-01/ ...
 ```
 
-Built-in worlds:
-
-| World | Purpose |
+| World | Holds |
 |---|---|
-| `small-office` | 3 hosts, 1 repo, one of each planted kind; the README example and the golden report |
-| `clean-×5` | five worlds with nothing planted; false-positive rate |
+| `small-office` | 3 hosts and 1 repository, one of each planted kind |
+| `clean-1` to `clean-5` | nothing planted; the false-positive rate |
 | `lookalikes` | every benign look-alike from `DESIGN.md` next to its risky twin |
-| `hostile` | escapes, HTML, Markdown, formula starts, prompt-injection text, odd paths, huge and deep files, link loops |
-| `secrets` | every token shape in every place (env, args, URL, header, comment, base64, split keys) |
+| `hostile` | escapes, HTML, Markdown, formula starts, prompt-injection text, odd names, huge and deep files, link loops |
+| `secrets` | every token shape as an env value, argument, URL or header, in a comment, in prose and a hook, in base64 and split in two; a password with a space and a comma; a Basic header |
 | `drift-8w` | eight weeks: agents appear, servers change, pins weaken, a mode loosens, an agent goes away, a host goes stale |
-| `msp-3` | three tenants with the same planted secret; isolation |
-| `large` | 500 hosts × 6 tools; time and memory budget (census under 60 s, under 1 GiB) |
+| `msp-3` | three tenants that hold the same planted secret |
+| `large` | 500 hosts × 6 tools; census under 60 s |
 
-`truth.json` lists, per planted item: kind, the record ID Muster must
-produce (IDs are deterministic, so truth can name them), expected verdict,
-expected rules, expected owner (or "none"), and for drift worlds the week the
-change appears.
+`truth.json` lists each planted agent by where it is (tenant, week, host or
+repository, user, tool, project, path), with the rules expected and forbidden,
+the verdict and the owner (or "none"). For the world it lists the clean hosts,
+the planted secrets, the known gaps, the hostile strings and the planted
+changes. It names no record IDs, because they depend on each tenant's
+collection key.
+
+No command reads an owners file or a repository yet. The evaluation therefore
+takes the scored census with `census.Take` and the owners file, and reads
+repositories with `repo.Scan` and `analysis.Run`. The rest goes through the
+commands.
 
 ## Metrics and thresholds
 
-From `DESIGN.md`, computed by `internal/eval` and asserted by
-`TestEvalThresholds`:
+Computed by `internal/eval` and asserted by `TestEvalThresholds`,
+`TestNoWorldSecretAnywhere` and `TestOutputsAreInert` (`go test ./cmd/muster`):
 
 | Metric | v0.1 threshold |
 |---|---|
-| discovery recall, host scan | ≥ 0.95 |
+| discovery recall | ≥ 0.95 |
 | discovery precision | ≥ 0.95 |
-| trifecta: planted trifectas missed | 0 |
-| trifecta: benign agents flagged | ≤ 1 per 100 |
-| owner attribution | ≥ 0.9; shared account as owner: 0 |
-| false positives (≥ medium) per clean machine | ≤ 0.05 |
-| diff: planted changes reported | ≥ 0.98; spurious changes on identical input: 0 |
-| secret safety: planted secret bytes anywhere | 0 (build gate) |
-| output safety: planted payloads active in output | 0 (build gate) |
+| planted trifectas found | all |
+| planted findings found | all |
+| findings or verdicts that must not appear | 0 |
+| harmless agents flagged (a trifecta verdict, or a finding of medium or higher) | ≤ 1 per 100 |
+| owner attribution | ≥ 0.9; shared account given an owner: 0 |
+| findings (≥ medium) per clean machine | ≤ 0.05 |
+| diff: planted changes reported | ≥ 0.98; changes between censuses of the same input: 0 |
+| secret safety: a planted secret in anything Muster wrote, plain, base64, hex or percent-encoded | 0 (build gate) |
+| output safety: a planted payload active in output | 0 (build gate) |
 
-SaaS and network-only recall join when those importers do.
+Recall for SaaS and network-only agents joins when those importers do.
+
+## What the score does not cover
+
+- Only the tools that have a collector are planted: no Gemini CLI, OpenClaw,
+  SaaS or network-only agents.
+- A secret split into two halves is not recognised. The halves stay in the
+  bundle; `truth.json` lists them as known gaps, and the safety test allows each
+  one only as a whole value inside a bundle.
+- A file that is not text is reported and yields no agent.
 
 ## Mutation checks
 
-A test suite that cannot fail proves nothing. For each invariant, a
-deliberately broken build must make a named test fail. These run in
-`make mutation` (not in every `go test`), with build tags that switch in the
-broken code:
+A test suite that cannot fail proves nothing. When a security rule changes,
+plant a bug in it, confirm that a test fails, and revert. This is done by hand.
 
-| Break | Test that must fail |
+| Break | Test meant to fail |
 |---|---|
 | redaction skips one token shape | `TestNoPlantedSecretAnywhere`, `TestShapeVectors` |
+| redaction keeps a value that only starts with a placeholder | `TestNoWorldSecretAnywhere` |
 | `safeout.HTML` returns its input | `TestHostileEvidenceNeutralised` |
 | the walker follows links | `TestWalkNeverFollowsLinks` |
 | the record hash includes `last_seen` | `TestDiffIdentity` |
-| the trifecta ignores the sandbox | `lookalikes` golden, `TestEvalThresholds` |
+| the trifecta ignores the sandbox | `TestEvalThresholds` |
 | acceptances ignore `expires` | `TestAcceptanceExpiresReopens` |
 | a renderer calls `Text.Raw` | `archtest` |
 | the twin uses `\s` in one shape | `TestShapesPortableSubset`, `TestTwinsAgree` |
@@ -98,17 +115,16 @@ broken code:
 
 ## Short mode
 
-`go test -short ./...` (under 30 s on a laptop) runs unit, fixture, rule,
-golden `small-office`, archtest and the secret and output safety tests on
-`small-office`. It skips `large`, the eval over all worlds, the twin test on
-the full corpus and fuzzing. CI runs the full suite.
+`go test -short ./...` runs the metric and safety tests over worlds on
+`small-office` only, and the twin test with 150 generated files instead of
+2,000. `make check` runs everything. There is no CI yet, so nothing runs unless
+someone runs it.
 
 ## Twin test
 
 `scripts/twin_test.go` writes the redaction corpus (every shape, every place,
-plus the hostile lines), runs `collect-unix.sh`'s redaction function through
-`sh` on it, runs the Go textual pass on it, and compares bytes. On machines
-with `pwsh` it does the same for `collect-windows.ps1`; without it the test is
-skipped with a message, and CI has `pwsh`. Both `dash`-like and `bash --posix`
-shells are tried when present, and macOS `sed` and GNU `sed` are both covered
-in CI.
+plus the hostile lines), runs `collect-unix.sh`'s redaction function on it
+under `sh`, and under `dash` and `bash --posix` when present, runs the Go
+textual pass on it, and compares bytes. It does the same for
+`collect-windows.ps1` on a machine with `pwsh`; elsewhere it says so and that
+twin goes unchecked. Only the `sed` of the machine that runs it is covered.

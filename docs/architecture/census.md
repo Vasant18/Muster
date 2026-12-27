@@ -89,7 +89,10 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   analysis and from the snapshot (the report lists the host under "not seen
   recently"). A host that is not stale keeps its notes, so its MS-9xx findings
   do not vanish while it is off. A host is stale after more than
-  `host_stale_days` (30), not at exactly that many days. Without carry-forward, a week
+  `host_stale_days` (30), not at exactly that many days. The same limit applies
+  to a bundle in this run: the store keeps a silent host's last bundle and the
+  census reads it again, so a bundle that old makes its host stale
+  (`TestAnOldBundleInTheRunIsStale`). Without carry-forward, a week
   in which one laptop was off would read as "agents removed".
 - **Record hash.** SHA-256 of the record's canonical JSON (keys sorted,
   no insignificant whitespace, UTF-8, numbers as integers) without the
@@ -146,8 +149,14 @@ Drift is the subset of a diff that raises a finding in the newer snapshot:
 | skill or instruction file digest changed, version unchanged | MS-061 |
 | remote server added in a project-scope file | MS-033 (as today) plus the diff line |
 
-Drift findings carry both snapshots' evidence. They close when the next
-snapshot shows the stricter value again or the change is accepted.
+Drift findings carry both snapshots' evidence. A later snapshot keeps them
+while what they report is unchanged or has moved further the same way, and
+closes them when it changes back or the record is gone. A skill, instruction
+file, permission or server that changes at all gets a new ID, so the old
+finding closes, and a new one is raised only if the new value is looser than
+the last. An accepted drift finding stays listed as accepted
+(`TestDriftStaysOpenUntilTheValueChanges`, `TestDriftFindingsAreHeld`,
+`TestDriftAfterASecondMove`).
 
 ## Accepted risks
 
@@ -223,7 +232,7 @@ run and the report says "registry not compared".
 coverage = {
   hosts_expected:  tenant.expected_hosts (absent when not set),
   hosts_collected: hosts with a bundle in this run or carried forward and not stale,
-  stale_hosts:     carried-forward hosts over host_stale_days,
+  stale_hosts:     hosts whose newest data is over host_stale_days old,
   files_read, files_skipped, files_unparsed: sums from the manifests,
 }
 ```

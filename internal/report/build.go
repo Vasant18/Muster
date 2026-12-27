@@ -226,7 +226,7 @@ func (v *view) quality() []block {
 	}
 	items = nil
 	for _, h := range stale {
-		items = append(items, []seg{w("host "), qid(h), w(": its records are listed but left out of the analysis")})
+		items = append(items, []seg{w("host "), qid(h), w(": its records are left out of the analysis")})
 	}
 	return append(out, list{items: items})
 }

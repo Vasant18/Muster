@@ -194,7 +194,7 @@ func (w *Walker) lstatPath(rel string) (Entry, fs.FileInfo, error) {
 	for i := 1; i < len(parts); i++ {
 		fi, err := w.root.Lstat(native(parts[:i]))
 		if err != nil {
-			return Entry{}, nil, w.refuse(ReasonUnreadable, rel)
+			return Entry{}, nil, w.lstatFailed(err, rel)
 		}
 		if fi.Mode()&fs.ModeSymlink != 0 {
 			return Entry{}, nil, w.refuse(ReasonLink, rel)
@@ -205,9 +205,17 @@ func (w *Walker) lstatPath(rel string) (Entry, fs.FileInfo, error) {
 	}
 	fi, err := w.root.Lstat(native(parts))
 	if err != nil {
-		return Entry{}, nil, w.refuse(ReasonUnreadable, rel)
+		return Entry{}, nil, w.lstatFailed(err, rel)
 	}
 	return w.entry(rel, fi), fi, nil
+}
+
+// An absent path is bare fs.ErrNotExist: no note, and no path in the error.
+func (w *Walker) lstatFailed(err error, rel string) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return fs.ErrNotExist
+	}
+	return w.refuse(ReasonUnreadable, rel)
 }
 
 func (w *Walker) entry(rel string, fi fs.FileInfo) Entry {

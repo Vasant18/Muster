@@ -49,7 +49,7 @@ $MuKeySuffix = @('_key', '_token', '_secret', '_password', '_passwd', '_pat', '_
 $MuKeyNever = @('public_key', 'sort_key', 'primary_key', 'foreign_key', 'keybindings', 'max_tokens', 'token_limit', 'tokens_per_minute', 'keychain', 'keys')
 $MuKeepPrefixes = @('${', 'env:', '{env:', '{{', 'op://', 'keychain:', 'vault:', 'MUSTER-REDACTED-')
 $MuKeepDollarLetter = $true
-$MuKeepExact = @('true', 'false', 'null', 'none')
+$MuKeepExact = @('true', 'false', 'null', 'none', 'Bearer', 'bearer', 'Basic', 'basic', 'Token', 'token')
 $MuKeepOnlyChars = '*x'
 # END GENERATED: redaction data
 

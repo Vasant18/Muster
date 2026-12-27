@@ -624,6 +624,26 @@ func TestSnapshotFieldsHaveOneTenant(t *testing.T) {
 	}
 }
 
+// The census drops a stale host's records and keeps its bundle.
+func TestStaleHostKnownByItsBundle(t *testing.T) {
+	a, _ := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	gone := model.HostID("acme", "gone")
+	in := a.Inputs[0]
+	in.SHA256, in.Host = strings.Repeat("3", 64), gone
+	a.Inputs = append(slices.Clone(a.Inputs), in)
+	a.Coverage.StaleHosts = append(slices.Clone(a.Coverage.StaleHosts), gone)
+	if n := a.Foreign(); n != 0 {
+		t.Errorf("%d fields counted as another tenant's", n)
+	}
+	if md := string(report.Markdown(a, nil, nil)); !strings.Contains(md, string(gone)) {
+		t.Error("the stale host is not listed")
+	}
+	a.Inputs[len(a.Inputs)-1].Tenant = "beta"
+	if n := a.Foreign(); n != 2 {
+		t.Errorf("another tenant's bundle vouched for a stale host: %d left out, want it and the host", n)
+	}
+}
+
 // TestOwnWordsAreChecked: the report writes a rule number, a finding ID and a
 // record kind as its own words, outside quoting. A census file edited by hand
 // could put anything there, so each is checked first.

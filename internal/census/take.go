@@ -109,13 +109,24 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		Versions: Versions{Catalog: opt.CatalogVersion}}
 	merged := map[model.ID]model.Record{}
 	runHosts := map[model.ID]bool{}
+	// A store hands over a silent host's last bundle again in every run.
+	var recent []Bundle
+	for _, b := range bs {
+		runHosts[b.Host] = true
+		if !tooOld(b.CollectedAt, now, set.HostStaleDays) {
+			recent = append(recent, b)
+			continue
+		}
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host,
+			CollectedAt: b.CollectedAt.UTC(), Stale: true})
+	}
+	bs = recent
 	entries := bind(opt.Tenant, bs, previous)
 	refused := make([]map[string]int, len(bs))
 	groups := map[model.ID][]variant{}
 	var inputs []int // index into snap.Inputs of each bundle
 	ownSources := ownedSources(entries, previous)
 	for i, b := range bs {
-		runHosts[b.Host] = true
 		refused[i] = map[string]int{}
 		notes := make([]model.Note, 0, len(b.Notes))
 		for _, n := range b.Notes {
@@ -162,7 +173,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 
 	var prevIdx map[model.ID]model.Record
 	var prevCollected []model.Record
+	var open []model.Finding
 	if previous != nil {
+		open = previous.Findings
 		prevIdx = previous.index()
 		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, groups, now, set.HostStaleDays)...)
 		prevCollected = collected(previous, prevIdx)
@@ -214,9 +227,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	for _, id := range slices.Sorted(maps.Keys(merged)) {
 		records = append(records, merged[id])
 	}
-	in := analysis.Input{Records: records, Previous: prevCollected, Catalog: opt.Catalog, Weights: opt.Weights,
+	in := analysis.Input{Records: records, Previous: prevCollected, Open: open, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
-		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now}
+		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources}
 	for _, x := range snap.Inputs {
 		if !x.Stale {
 			in.Notes = append(in.Notes, x.Notes...)
@@ -350,6 +363,10 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 	return bs, nil
 }
 
+func tooOld(collected, now time.Time, staleDays int) bool {
+	return now.Sub(collected) > time.Duration(staleDays)*24*time.Hour
+}
+
 // carryForward keeps the previous inputs of hosts not collected in this run.
 // Their records keep last_seen and join the groups the merge resolves, so an
 // offline host's last reading of a shared record still counts against what a
@@ -364,7 +381,7 @@ func carryForward(prev *Snapshot, prevIdx map[model.ID]model.Record, runHosts ma
 			continue
 		}
 		in.Carried = true
-		if in.Stale || now.Sub(in.CollectedAt) > time.Duration(staleDays)*24*time.Hour {
+		if in.Stale || tooOld(in.CollectedAt, now, staleDays) {
 			in.Stale, in.Records, in.Notes = true, nil, nil
 			out = append(out, in)
 			continue

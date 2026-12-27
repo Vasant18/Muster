@@ -411,7 +411,7 @@ func TestStructural(t *testing.T) {
 		{Key: "token", Value: "gone-from-text", Raw: `"gone-from-text"`},
 	}
 	r := e.Structural([]byte(text), values, k)
-	want := `{"auth": {"password": ` + string(k.Placeholder([]byte("has space 1234"))) + `, "note": ` + string(k.Placeholder([]byte(tok))) + `, "name": "box", "pwd": "abc"}, "list": ["MUSTER-REDACTED-l8-0123456789ab"]}`
+	want := `{"auth": {"password": "` + string(k.Placeholder([]byte("has space 1234"))) + `", "note": "` + string(k.Placeholder([]byte(tok))) + `", "name": "box", "pwd": "abc"}, "list": ["MUSTER-REDACTED-l8-0123456789ab"]}`
 	if string(r.Text) != want {
 		t.Errorf("got  %s\nwant %s", r.Text, want)
 	}
@@ -464,6 +464,25 @@ func FuzzRedactLine(f *testing.F) {
 		}
 		checkNoShape(t, e, in, r.Text)
 	})
+}
+
+func TestStructuralKeepsOnlyASchemeAndOneVariable(t *testing.T) {
+	e := mustEngine(t)
+	k := testKey(t)
+	rest := strings.Repeat("q", 11)
+	for value, kept := range map[string]bool{
+		"Bearer ${TOKEN}":                true,
+		rest + " Bearer ${TOKEN}":        false,
+		"Bearer ${TOKEN} " + rest:        false,
+		"Bearer ${NAME:-" + rest + "}":   false,
+		"Bearer ${TOKEN}${OTHER}" + rest: false,
+	} {
+		text := `{"Authorization": "` + value + `"}`
+		r := e.Structural([]byte(text), []StringValue{{Key: "Authorization", Value: value, Raw: `"` + value + `"`}}, k)
+		if (string(r.Text) == text) != kept {
+			t.Errorf("%q: %s", value, r.Text)
+		}
+	}
 }
 
 func TestStructuralChecksKeys(t *testing.T) {

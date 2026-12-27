@@ -1,0 +1,15 @@
+file              acme-alice-mbp-adgy-20270108T091244Z.muster.tgz
+sha256            SHA256
+                  matches the .sha256 file
+schema            muster.bundle/1.0
+tenant            acme
+kind              host
+host              alice-mbp-adgy (darwin/arm64)
+collected         2027-01-08T09:12:44Z
+collector         binary 0.0.0-dev, catalog 1, redaction textual+structural/1
+collection key    230e63a6546263a6
+files             4
+links             0
+skipped           0
+credential files  0
+redactions        0 textual, 0 structural

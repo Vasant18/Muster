@@ -101,9 +101,35 @@ func (a *app) collect(args []string) int {
 		a.say("a tenant slug is 1 to 40 of a-z, 0-9 and -")
 		return exitUsage
 	}
+	b, code := a.gather(tslug, al, key, keyID, homes, projects)
+	if code != exitOK {
+		return code
+	}
+	if err := os.MkdirAll(*out, 0o700); err != nil {
+		return a.fail("--out", err)
+	}
+	if err := bundle.Save(*out, b.name, b.data, b.sum); err != nil {
+		return a.fail(b.name, err)
+	}
+	a.say("%d files, %d skipped, %d credential files (metadata only)", b.files, b.skipped, b.creds)
+	fmt.Fprintf(a.stdout, "%s\nsha256 %s\n", term(filepath.Join(*out, b.name)), b.sum)
+	return exitOK
+}
+
+// collected is one host bundle and how much went into it.
+type collected struct {
+	name, sum             string
+	data                  []byte
+	files, skipped, creds int
+}
+
+// gather reads the homes and the projects and builds the bundle.
+func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID string,
+	homes, projects []string) (collected, int) {
+	root := a.euid == 0
 	eng, err := redact.Default()
 	if err != nil {
-		return a.internal(err)
+		return collected{}, a.internal(err)
 	}
 	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}}
 	for _, h := range homes {
@@ -141,18 +167,10 @@ func (a *app) collect(args []string) int {
 	var buf bytes.Buffer
 	sum, err := bundle.Write(&buf, m, c.notesText(), c.contents)
 	if err != nil {
-		return a.internal(err)
+		return collected{}, a.internal(err)
 	}
-	name := bundle.Name(tslug, host, c.at)
-	if err := os.MkdirAll(*out, 0o700); err != nil {
-		return a.fail("--out", err)
-	}
-	if err := bundle.Save(*out, name, buf.Bytes(), sum); err != nil {
-		return a.fail(name, err)
-	}
-	a.say("%d files, %d skipped, %d credential files (metadata only)", len(c.files), len(c.skipped), len(c.creds))
-	fmt.Fprintf(a.stdout, "%s\nsha256 %s\n", term(filepath.Join(*out, name)), sum)
-	return exitOK
+	return collected{name: bundle.Name(tslug, host, c.at), sum: sum, data: buf.Bytes(),
+		files: len(c.files), skipped: len(c.skipped), creds: len(c.creds)}, exitOK
 }
 
 func slashAll(dirs []string) []string {
@@ -338,7 +356,7 @@ type place struct {
 }
 
 func (c *collector) home(dir string) {
-	w, uid, err := openOwned(dir, c.a.euid)
+	w, uid, err := openOwned(dir, c.a.euid, collectLimits())
 	if err != nil {
 		c.skip("~"+filepath.Base(dir), "home-unreadable")
 		return
@@ -359,12 +377,12 @@ func (c *collector) home(dir string) {
 	}
 }
 
-// openOwned opens a walker on a home. As an ordinary user it expects the
+// openOwned opens a walker on a directory. As an ordinary user it expects the
 // user's own files; as root it expects the owner of the home directory.
-func openOwned(dir string, euid int) (*walk.Walker, int, error) {
+func openOwned(dir string, euid int, lim walk.Limits) (*walk.Walker, int, error) {
 	uid := euid
 	if euid == 0 {
-		w, err := walk.Open(dir, collectLimits(), -1)
+		w, err := walk.Open(dir, lim, -1)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -375,7 +393,7 @@ func openOwned(dir string, euid int) (*walk.Walker, int, error) {
 		}
 		uid = e.UID
 	}
-	w, err := walk.Open(dir, collectLimits(), uid)
+	w, err := walk.Open(dir, lim, uid)
 	return w, uid, err
 }
 

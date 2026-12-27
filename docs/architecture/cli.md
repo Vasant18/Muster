@@ -25,14 +25,15 @@ the program reads flags, the environment or the clock.
 | `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles | key | key |
 | `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
 | `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
-| `muster eval WORLD` | run the whole pipeline on a world and print metrics against truth | world | stdout, `--out` |
+| `muster eval WORLD [--out FILE]` | run the whole pipeline on a world and print metrics against truth | built-in world | stdout, or FILE with `--out` |
 | `muster version` | version, commit, catalogue and collector versions | — | stdout |
 
 Later releases add `muster msp`, `muster import-saas KIND FILE` and
 `muster net KIND FILE`.
 
-Every command except `collect`, `verify`, `rules`, `sim` and `version` needs a
-tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant only, it is used.
+Every command except `collect`, `scan`, `verify`, `rules`, `sim`, `eval` and
+`version` needs a tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant
+only, it is used.
 
 ## Census, in detail
 
@@ -45,8 +46,78 @@ exit code is 3. With no usable bundle nothing is written.
 Each file goes to the collector that claims its kind; a file none claims is
 reported as not parsed (MS-900). Skipped entries and the collector's remarks
 become MS-902, at most 1000 of each per bundle plus one note with the count of
-the rest. A secret that import removed becomes MS-903. `registry.json`,
-`weights.toml`, `owners.csv` and repo bundles are not read yet.
+the rest. A secret that import removed becomes MS-903. Repo bundles are not
+part of a census.
+
+The census also reads, when present, `weights.toml`, `owners.csv`,
+`registry.json` and `registry-map.toml` from the tenant. If one of them cannot
+be read as what it claims to be, nothing is written and the exit code is 3.
+Columns of `owners.csv` that are ignored, and rows that need a look, are named
+on stderr without quoting a cell.
+
+`registry FILE` checks the export, and the map when there is one, before it
+stores a copy of the export as `registry.json` and the time in
+`registry.loaded`. That time is what `registry_stale_days` counts from.
+
+## Scan, in detail
+
+`scan` creates the tenant `local` when it is not there, collects the homes
+with that tenant's collection key, imports the bundle and takes a census. The
+bundle is kept only under the tenant. It prints the findings; the report is
+`muster report --tenant local`. It does not look at `MUSTER_TENANT`.
+
+## Failing on findings
+
+`census`, `scan`, `repo` and `report` take `--fail-on LEVEL`, one of `info`,
+`low`, `medium`, `high`, `critical` or `none` (the default). The exit code is 1
+when an open finding is at or above the level; accepted and fixed findings do
+not count. A refused input gives 3 even when findings would give 1.
+
+## Diff, report and plan
+
+`diff` takes snapshot names as `census` prints them; one name is compared with
+the latest. It prints the weekly Markdown, or with `--json` the changes by
+record ID, and `--out FILE` replaces FILE instead of printing. `report` writes
+the formats asked for into `reports/<census time>/`, with `diff.md` beside
+`report.md` once there is an earlier snapshot, and prints each path. `export
+agentshield-plan` writes to the same directory. In `--json` output invisible
+characters are written as `\uNNNN`.
+
+## Accept
+
+`accept` adds one `[[accept]]` table with today's date as `created` and N days
+later as `expires`; what is already in the file stays. An entry a census would
+ignore (unknown rule, not a record ID, more days than `accept_max_days`) is a
+usage error and nothing is written. A file that cannot be read is refused.
+
+## Repo, in detail
+
+`repo` reads the files the scanner knows, skips `.git`, `node_modules`,
+`vendor` and virtual environments, and lists links without following them.
+Every file is redacted with the tenant's collection key before it is scanned.
+The redacted files and the authors of those files go into
+`tenants/<slug>/repos/` as a bundle of kind `repo`; the remote and the commit
+are left out, since `.git` is not read. A file too large for a bundle is
+scanned but not stored, and every file not read is named on stderr.
+
+The findings are printed with the most severe first, each with the subject that
+`accept` takes. `weights.toml`, `owners.csv` and `accepted.toml` apply as in a
+census. A repository is not part of a census or a report, and repo-local agent
+configs are only recorded as present.
+
+## Sim and eval, in detail
+
+A WORLD is one of the worlds in [testing.md](testing.md), built with seed 1.
+`sim` wants DIR absent or empty. With `SOURCE_DATE_EPOCH` set, the files and
+directories it writes carry that time; links keep their own.
+
+`eval` writes the world into a temporary directory, runs every week of every
+tenant through the code of `collect`, `import`, `census` and `repo` with a
+`MUSTER_HOME` of its own, and removes the directory. It does not read this
+machine's homes or `$MUSTER_HOME`. It prints the counts and whether the
+thresholds are met, with up to 60 misses on stderr. The exit code is 0 when the
+world was scored, whether or not the thresholds are met. One author wrote both
+the detection rules and the worlds, and the output says so.
 
 ## Collect, in detail
 

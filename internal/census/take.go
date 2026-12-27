@@ -99,7 +99,6 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	}
 	set := opt.Settings.withDefaults()
 	now := opt.Clock.Now().UTC()
-	today := now.Truncate(24 * time.Hour)
 	bs, err := checkBundles(opt.Tenant, bundles, previous, now)
 	if err != nil {
 		return nil, err
@@ -236,15 +235,8 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		}
 	}
 	in.Notes = append(in.Notes, conflictNotes...)
-	res := analysis.Run(in)
-	if len(opt.Accepted) > 0 {
-		accepted, notes := resolveAccepted(opt.Accepted, res.Findings, newRecordIndex(records), today, set.AcceptMaxDays)
-		snap.Notices = append(snap.Notices, notes...)
-		if len(accepted) > 0 {
-			in.Accepted = accepted
-			res = analysis.Run(in)
-		}
-	}
+	res, notices := Analyse(in, opt.Accepted, set.AcceptMaxDays)
+	snap.Notices = append(snap.Notices, notices...)
 
 	for i := range res.Agents {
 		merged[res.Agents[i].ID] = &res.Agents[i]
@@ -556,4 +548,20 @@ func (ix *recordIndex) agentOf(id model.ID) *model.Agent {
 		agent = a
 	}
 	return agent
+}
+
+// Analyse runs the analysis with the acceptances that cover its findings and
+// says which entries did not apply.
+func Analyse(in analysis.Input, accepted []Acceptance, maxDays int) (analysis.Result, []Notice) {
+	res := analysis.Run(in)
+	if len(accepted) == 0 {
+		return res, nil
+	}
+	covered, notes := resolveAccepted(accepted, res.Findings, newRecordIndex(in.Records),
+		in.Now.Truncate(24*time.Hour), maxDays)
+	if len(covered) > 0 {
+		in.Accepted = covered
+		res = analysis.Run(in)
+	}
+	return res, notes
 }

@@ -1,0 +1,383 @@
+package main
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"flag"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/pelletier/go-toml/v2"
+
+	"github.com/Vasant18/muster/internal/analysis"
+	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/census"
+	"github.com/Vasant18/muster/internal/export"
+	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/report"
+	"github.com/Vasant18/muster/internal/store"
+	"github.com/Vasant18/muster/internal/tenant"
+)
+
+const reportFormats = "html,md,json,csv"
+
+// stored is a tenant opened to read its censuses.
+type stored struct {
+	tenant *tenant.Tenant
+	store  *store.Store
+	names  []string // oldest first
+}
+
+// withSnapshots runs f on the tenant's censuses; there is at least one.
+func (a *app) withSnapshots(slug string, f func(stored) int) int {
+	h, err := a.home()
+	if err != nil {
+		return a.fail("MUSTER_HOME", err)
+	}
+	defer h.Close()
+	t, code := a.openTenant(h, slug)
+	if code != exitOK {
+		return code
+	}
+	defer t.Close()
+	root, err := t.Sub("snapshots")
+	if err != nil {
+		return a.fail("snapshots", err)
+	}
+	defer root.Close()
+	st := store.New(root, t.Slug)
+	names, err := st.List()
+	if err != nil {
+		return a.fail("snapshots", err)
+	}
+	if len(names) == 0 {
+		a.say("no snapshot; run muster census first")
+		return exitRefused
+	}
+	return f(stored{t, st, names})
+}
+
+func (a *app) readCensus(s stored, name string) (*census.Snapshot, int) {
+	data, err := s.store.Read(name)
+	var snap *census.Snapshot
+	if err == nil {
+		snap, err = census.Decode(data)
+	}
+	if err == nil && snap.Tenant != s.tenant.Slug {
+		err = errors.New("the snapshot belongs to another tenant")
+	}
+	if err != nil {
+		return nil, a.unreadable(name, err)
+	}
+	return snap, exitOK
+}
+
+func (a *app) diffCmd(args []string) int {
+	flags := flag.NewFlagSet("diff", flag.ContinueOnError)
+	slug := flags.String("tenant", "", "")
+	asJSON := flags.Bool("json", false, "")
+	out := flags.String("out", "", "")
+	rest, err := parseArgs(flags, args)
+	if err != nil || len(rest) > 2 {
+		return a.usage("diff")
+	}
+	return a.withSnapshots(*slug, func(s stored) int {
+		latest := s.names[len(s.names)-1]
+		switch len(rest) {
+		case 0:
+			if len(s.names) < 2 {
+				a.say("there is only one snapshot; run muster census again later to compare")
+				return exitRefused
+			}
+			rest = []string{s.names[len(s.names)-2], latest}
+		case 1:
+			rest = append(rest, latest)
+		}
+		old, code := a.readCensus(s, rest[0])
+		if code != exitOK {
+			return code
+		}
+		new, code := a.readCensus(s, rest[1])
+		if code != exitOK {
+			return code
+		}
+		d, err := census.Compare(old, new)
+		if err != nil {
+			return a.unreadable("diff", err)
+		}
+		var data []byte
+		if *asJSON {
+			data, err = encodeJSON(struct {
+				Tenant string    `json:"tenant"`
+				From   time.Time `json:"from"`
+				To     time.Time `json:"to"`
+				census.Diff
+			}{s.tenant.Slug, old.TakenAt, new.TakenAt, d})
+			if err != nil {
+				return a.internal(err)
+			}
+		} else {
+			set, err := s.tenant.Settings(toml.Unmarshal)
+			if err != nil {
+				return a.unreadable("tenant.toml", err)
+			}
+			data = report.DiffMarkdown(s.tenant.Slug, model.T(set.Name), reportDiff(old, new, d))
+		}
+		if *out == "" {
+			a.stdout.Write(data)
+			return exitOK
+		}
+		if err := replaceFile(*out, data); err != nil {
+			return a.fail(*out, err)
+		}
+		return exitOK
+	})
+}
+
+// replaceFile writes through a new file, so a link at path is not followed.
+func replaceFile(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".muster-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func (a *app) reportCmd(args []string) int {
+	flags := flag.NewFlagSet("report", flag.ContinueOnError)
+	slug := flags.String("tenant", "", "")
+	format := flags.String("format", reportFormats, "")
+	var failOn threshold
+	flags.Var(&failOn, "fail-on", "")
+	rest, err := parseArgs(flags, args)
+	if err != nil || len(rest) != 0 {
+		return a.usage("report")
+	}
+	want := map[string]bool{}
+	for f := range strings.SplitSeq(*format, ",") {
+		if !slices.Contains(strings.Split(reportFormats, ","), f) {
+			return a.usage("report")
+		}
+		want[f] = true
+	}
+	return a.withSnapshots(*slug, func(s stored) int {
+		latest, code := a.readCensus(s, s.names[len(s.names)-1])
+		if code != exitOK {
+			return code
+		}
+		var previous *census.Snapshot
+		if len(s.names) > 1 {
+			if previous, code = a.readCensus(s, s.names[len(s.names)-2]); code != exitOK {
+				return code
+			}
+		}
+		set, err := s.tenant.Settings(toml.Unmarshal)
+		if err != nil {
+			return a.unreadable("tenant.toml", err)
+		}
+		cat, err := catalog.Builtin()
+		if err != nil {
+			return a.internal(err)
+		}
+		files, err := renderReport(want, reportSnapshot(latest, set.Name), previous, latest, cat)
+		if err != nil {
+			return a.internal(err)
+		}
+		if code := a.writeReports(s.tenant, latest.TakenAt, files); code != exitOK {
+			return code
+		}
+		return failOn.code(latest.Findings)
+	})
+}
+
+// renderReport gives the report files of the wanted formats by name.
+func renderReport(want map[string]bool, s report.Snapshot, previous, latest *census.Snapshot,
+	cat *catalog.Catalog) (map[string][]byte, error) {
+	var diff *report.Diff
+	if previous != nil {
+		d, err := census.Compare(previous, latest)
+		if err != nil {
+			return nil, err
+		}
+		rd := reportDiff(previous, latest, d)
+		diff = &rd
+	}
+	files := map[string][]byte{}
+	if want["html"] {
+		files["report.html"] = report.HTML(s, diff, cat)
+	}
+	if want["md"] {
+		files["report.md"] = report.Markdown(s, diff, cat)
+		if diff != nil {
+			files["diff.md"] = report.DiffMarkdown(s.Tenant, s.Org, *diff)
+		}
+	}
+	if want["json"] {
+		data, err := report.CensusJSON(s, cat)
+		if err != nil {
+			return nil, err
+		}
+		files["census.json"] = data
+	}
+	if want["csv"] {
+		files["audit.csv"] = report.AuditCSV(s, cat)
+	}
+	return files, nil
+}
+
+// writeReports puts the files in reports/<census time>/ and prints their paths.
+func (a *app) writeReports(t *tenant.Tenant, takenAt time.Time, files map[string][]byte) int {
+	dir := "reports/" + takenAt.UTC().Format("20060102T150405Z")
+	for _, d := range []string{"reports", dir} {
+		root, err := t.Sub(d)
+		if err != nil {
+			return a.fail(d, err)
+		}
+		root.Close()
+	}
+	home, err := a.homeDir()
+	if err != nil {
+		return a.fail("MUSTER_HOME", err)
+	}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if err := t.WriteFile(dir+"/"+name, files[name]); err != nil {
+			return a.fail(dir+"/"+name, err)
+		}
+		fmt.Fprintln(a.stdout, term(filepath.Join(home, "tenants", t.Slug, filepath.FromSlash(dir), name)))
+	}
+	return exitOK
+}
+
+func (a *app) exportCmd(args []string) int {
+	flags := flag.NewFlagSet("export", flag.ContinueOnError)
+	slug := flags.String("tenant", "", "")
+	rest, err := parseArgs(flags, args)
+	if err != nil || len(rest) != 1 || rest[0] != "agentshield-plan" {
+		return a.usage("export")
+	}
+	return a.withSnapshots(*slug, func(s stored) int {
+		latest, code := a.readCensus(s, s.names[len(s.names)-1])
+		if code != exitOK {
+			return code
+		}
+		set, err := s.tenant.Settings(toml.Unmarshal)
+		if err != nil {
+			return a.unreadable("tenant.toml", err)
+		}
+		cat, err := catalog.Builtin()
+		if err != nil {
+			return a.internal(err)
+		}
+		plan := export.Plan(reportSnapshot(latest, set.Name), cat)
+		return a.writeReports(s.tenant, latest.TakenAt, map[string][]byte{"agentshield-plan.sh": plan})
+	})
+}
+
+// reportSnapshot is a census in the renderers' terms.
+func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
+	out := report.Snapshot{Tenant: s.Tenant, Org: model.T(org), TakenAt: s.TakenAt, Muster: s.Muster,
+		CatalogVersion: s.Versions.Catalog, Collectors: s.Versions.Collectors, Records: s.Records, Findings: s.Findings,
+		Coverage: reportCoverage(s.Coverage), Registry: reportRegistry(s)}
+	for _, in := range s.Inputs {
+		out.Inputs = append(out.Inputs, report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
+			Host: in.Host, CollectedAt: in.CollectedAt})
+	}
+	for _, x := range s.Scores {
+		sc := analysis.Score{Agent: x.Subject, Value: x.Score}
+		for _, p := range x.Parts {
+			sc.Parts = append(sc.Parts, analysis.Part{Finding: p.Finding, Rule: p.Rule, Points: p.Points})
+		}
+		for _, m := range x.Modifiers {
+			sc.Modifiers = append(sc.Modifiers, analysis.Modifier{Name: m.Name, Factor: m.Factor})
+		}
+		out.Scores = append(out.Scores, sc)
+	}
+	return out
+}
+
+func reportCoverage(c census.Coverage) report.Coverage {
+	out := report.Coverage{HostsCollected: c.HostsCollected, FilesRead: c.FilesRead, FilesSkipped: c.FilesSkipped,
+		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts}
+	if c.HostsExpected != nil {
+		out.HostsExpected = *c.HostsExpected
+	}
+	return out
+}
+
+// reportRegistry names the registry entries the census found stale.
+func reportRegistry(s *census.Snapshot) *report.Registry {
+	if s.Registry == nil {
+		return nil
+	}
+	flagged := map[model.ID]bool{}
+	for _, f := range s.Findings {
+		flagged[f.Subject] = true
+	}
+	r := &report.Registry{Tenant: s.Tenant, ComparedAt: s.TakenAt, SourceSHA256: s.Registry.Digest}
+	for _, name := range slices.Sorted(maps.Keys(s.Registry.LastMatched)) {
+		if flagged[model.NewID(s.Tenant, model.KindAgent, "registry", name)] {
+			r.Stale = append(r.Stale, model.T(name))
+		}
+	}
+	return r
+}
+
+// reportDiff fills the references of a diff with the records and findings.
+func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
+	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt,
+		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage)}
+	records := func(s *census.Snapshot, refs []census.Ref) []model.Record {
+		byID := map[model.ID]model.Record{}
+		for _, r := range s.Records {
+			byID[r.RecordID()] = r
+		}
+		var list []model.Record
+		for _, ref := range refs {
+			list = append(list, byID[ref.ID])
+		}
+		return list
+	}
+	out.Added, out.Removed = records(new, d.Added), records(old, d.Removed)
+	for _, c := range d.Changed {
+		change := report.Change{Tenant: new.Tenant, ID: c.ID, Kind: c.Kind}
+		for _, f := range c.Fields {
+			change.Fields = append(change.Fields,
+				report.FieldChange{Path: model.T(f.Path), Old: leaf(f.Old), New: leaf(f.New)})
+		}
+		out.Changed = append(out.Changed, change)
+	}
+	findings := func(s *census.Snapshot) map[model.ID]model.Finding {
+		byID := map[model.ID]model.Finding{}
+		for _, f := range s.Findings {
+			byID[f.ID] = f
+		}
+		return byID
+	}
+	now, before := findings(new), findings(old)
+	for _, ref := range d.FindingsNew {
+		out.FindingsNew = append(out.FindingsNew, now[ref.ID])
+	}
+	for _, c := range d.FindingsClosed {
+		out.FindingsClosed = append(out.FindingsClosed, report.Closed{Finding: before[c.ID], Reason: c.Reason})
+	}
+	return out
+}
+
+// leaf shows a JSON value as text: a string without its quotes.
+func leaf(raw []byte) model.Text {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return model.T(s)
+	}
+	return model.T(string(raw))
+}

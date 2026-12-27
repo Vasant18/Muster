@@ -28,8 +28,8 @@ func (v *view) document(d *Diff) []block {
 	doc := []block{
 		title{s.Org},
 		para{w(notice)},
-		para{wf("Taken %s. %d hosts collected of %d expected. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
-			stamp(s.TakenAt), c.HostsCollected, c.HostsExpected, c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
+		para{wf("Taken %s. %s. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
+			stamp(s.TakenAt), hosts(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
 		table{head: []string{"", ""}, rows: [][][]seg{
 			{{w("Agents")}, {agents}},
 			{{w("Agents with all three trifecta legs")}, {num(v.trifecta())}},

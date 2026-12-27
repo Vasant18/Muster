@@ -1,0 +1,14 @@
+world small-office, seed 1
+One author wrote both the detection rules and the simulated worlds.
+
+discovery  10 of 10 planted agents found
+precision  10 of 10 agents seen were planted
+trifecta   5 of 5 expected verdicts given
+finding    13 of 13 expected findings raised
+owner      10 of 10 owners right
+benign     0 of 1 harmless agents flagged
+change     0 of 0 planted changes seen
+shared accounts given an owner 0, forbidden results 0
+findings on clean hosts 0 on 0, spurious changes 0
+
+thresholds: met

@@ -182,6 +182,9 @@ func readTOML(data []byte, kind string, bad error) (*parse.Node, error) {
 
 const day = "2006-01-02"
 
+// Check says why the entry would be ignored by a census of that date, or "".
+func (a *Acceptance) Check(today time.Time, maxDays int) string { return a.validate(today, maxDays) }
+
 // validate says why an acceptance cannot be applied on the snapshot's date,
 // or "" when it can be. An acceptance must name a known rule, say who and
 // why, and run for at most maxDays from a creation date that is not in the

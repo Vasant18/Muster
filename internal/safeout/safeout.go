@@ -4,9 +4,11 @@
 package safeout
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -139,4 +141,22 @@ func TOMLString(t model.Text) string {
 
 func pad(h string, n int) string {
 	return strings.Repeat("0", n-len(h)) + strings.ToUpper(h)
+}
+
+// JSON rewrites encoded JSON so that no invisible character is left raw. Those
+// can only sit inside strings, where the \uNNNN form means the same.
+func JSON(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+	for i := 0; i < len(data); {
+		r, size := utf8.DecodeRune(data[i:])
+		if r >= 0x7f && invisible(r) {
+			for _, u := range utf16.Encode([]rune{r}) {
+				out = fmt.Appendf(out, `\u%04x`, u)
+			}
+		} else {
+			out = append(out, data[i:i+size]...)
+		}
+		i += size
+	}
+	return out
 }

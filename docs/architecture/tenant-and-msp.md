@@ -27,6 +27,7 @@ $MUSTER_HOME/                          0700
       weights.toml                     0600  optional
       catalog.local.toml               0600  optional
       registry.json                    0600  optional; AgentShield export as loaded
+      registry.loaded                  0600  when registry.json was loaded
       registry-map.toml                0600  optional
       reports/                         0700
         20270108T100000Z/              report.html, report.md, census.json, audit.csv, diff.md, agentshield-plan.sh

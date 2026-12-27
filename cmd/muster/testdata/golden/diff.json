@@ -1,0 +1,104 @@
+{
+  "tenant": "acme",
+  "from": "2027-01-08T09:12:44Z",
+  "to": "2027-01-15T09:12:44Z",
+  "added": [
+    {
+      "id": "mcp_71f926e7e9be",
+      "kind": "mcp-server"
+    },
+    {
+      "id": "cap_9d8b34a19fb9",
+      "kind": "capability"
+    },
+    {
+      "id": "src_718b09d6247e",
+      "kind": "source"
+    }
+  ],
+  "removed": [
+    {
+      "id": "mcp_ba50f4879e3c",
+      "kind": "mcp-server"
+    },
+    {
+      "id": "cap_45ae614e24bc",
+      "kind": "capability"
+    },
+    {
+      "id": "skl_77de97c14bad",
+      "kind": "skill"
+    },
+    {
+      "id": "src_26baeef79428",
+      "kind": "source"
+    },
+    {
+      "id": "src_8d923c08b84c",
+      "kind": "source"
+    }
+  ],
+  "changed": [
+    {
+      "id": "ctx_d26522f419da",
+      "kind": "context",
+      "fields": [
+        {
+          "path": "/servers",
+          "old": [
+            "mcp_ba50f4879e3c"
+          ],
+          "new": [
+            "mcp_71f926e7e9be"
+          ]
+        }
+      ]
+    }
+  ],
+  "findings_new": [
+    {
+      "id": "fnd_2cf2f2313cb9",
+      "kind": "finding"
+    },
+    {
+      "id": "fnd_b398b8722c0d",
+      "kind": "finding"
+    }
+  ],
+  "findings_closed": [
+    {
+      "id": "fnd_5d56da92d2f0",
+      "rule": "MS-020",
+      "subject": "mcp_ba50f4879e3c",
+      "reason": "subject removed"
+    },
+    {
+      "id": "fnd_319ccc8ae17f",
+      "rule": "MS-060",
+      "subject": "skl_77de97c14bad",
+      "reason": "subject removed"
+    },
+    {
+      "id": "fnd_cafcd7af55f8",
+      "rule": "MS-062",
+      "subject": "src_26baeef79428",
+      "reason": "subject removed"
+    }
+  ],
+  "coverage": {
+    "old": {
+      "hosts_collected": 3,
+      "files_read": 11,
+      "files_skipped": 0,
+      "files_unparsed": 0,
+      "stale_hosts": []
+    },
+    "new": {
+      "hosts_collected": 3,
+      "files_read": 10,
+      "files_skipped": 0,
+      "files_unparsed": 0,
+      "stale_hosts": []
+    }
+  }
+}

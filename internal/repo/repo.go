@@ -105,6 +105,9 @@ var configFiles = map[string]bool{".mcp.json": true, "AGENTS.md": true, "CLAUDE.
 var codeExts = map[string]bool{".py": true, ".ts": true, ".tsx": true, ".mts": true, ".cts": true, ".js": true,
 	".jsx": true, ".mjs": true, ".cjs": true, ".go": true}
 
+// Skipped reports whether a directory of this name is never read.
+func Skipped(name string) bool { return skipDirs[name] }
+
 // Classify says whether the repository file at p is read, and how. Anything
 // under .git is never read.
 func Classify(p string) Class {

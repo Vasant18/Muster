@@ -26,8 +26,8 @@ reviewed in the diff. The injected clock and sorted output make them stable.
 ## Worlds
 
 A world is Go code in `internal/sim/worlds/` (not a file format customers see),
-seeded, so the same seed writes the same bytes. The tests write it to a
-temporary directory with `sim.Write`; no command does that yet.
+seeded, so the same seed writes the same bytes. `muster sim WORLD --out DIR`
+writes it with seed 1.
 
 ```
 DIR/
@@ -60,10 +60,12 @@ the planted secrets, the known gaps, the hostile strings and the planted
 changes. It names no record IDs, because they depend on each tenant's
 collection key.
 
-No command reads an owners file or a repository yet. The evaluation therefore
-takes the scored census with `census.Take` and the owners file, and reads
-repositories with `repo.Scan` and `analysis.Run`. The rest goes through the
-commands.
+The metric tests collect, import and take a first census through the commands,
+then take the scored census with `census.Take`, to census the same bundles
+twice, and read repositories with `repo.Scan` and `analysis.Run`, without
+redacting first. `muster eval WORLD` does all of it through the code of
+`census` and `repo`; its counts for `small-office` must equal those of the
+tests.
 
 ## Metrics and thresholds
 

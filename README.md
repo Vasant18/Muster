@@ -15,9 +15,8 @@ before anything is written.
 
 ## Status
 
-Early. Muster is under construction and has no release yet. The parts below are
-built and tested, but the command-line program that ties them together is not
-wired up, so there is nothing to run end to end today.
+Early. Muster has no release yet and is built from source. The parts below are
+built and tested.
 
 | Part | Status |
 |---|---|
@@ -33,9 +32,17 @@ wired up, so there is nothing to run end to end today.
 | Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
 | Collect and import commands, collection kit, census from bundles | built |
 | Collectors for Gemini CLI and OpenClaw | planned for the next release |
-| Simulator and evaluation (synthetic worlds scored against their known answers) | built |
-| The command-line program that ties the parts together | not started |
+| Simulator and evaluation | built; one author wrote both the detection rules and the simulated worlds |
+| The command-line program ([every command](docs/architecture/cli.md)) | built |
+| Repository findings in the census and the report | not built; `muster repo` prints its own |
 | Packaging and release | not started |
+
+For a first look at one machine:
+
+```
+go run ./cmd/muster scan
+go run ./cmd/muster report --tenant local
+```
 
 ## Read more
 

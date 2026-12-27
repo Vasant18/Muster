@@ -14,10 +14,10 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/bundle"
-	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/store"
 	"github.com/Vasant18/muster/internal/tenant"
 	"github.com/Vasant18/muster/internal/walk"
 )
@@ -27,6 +27,7 @@ var version = "0.0.0-dev"
 
 const (
 	exitOK       = 0
+	exitFindings = 1
 	exitUsage    = 2
 	exitRefused  = 3
 	exitInternal = 4
@@ -75,11 +76,22 @@ type command struct {
 
 func commands() []command {
 	return []command{
-		{"census", "census [--tenant SLUG]", (*app).censusCmd},
+		{"accept", "accept RULE SUBJECT --reason TEXT --by EMAIL --days N [--tenant SLUG]", (*app).acceptCmd},
+		{"census", "census [--fail-on LEVEL] [--tenant SLUG]", (*app).censusCmd},
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
+		{"diff", "diff [--json] [--out FILE] [--tenant SLUG] [OLD] [NEW]", (*app).diffCmd},
+		{"eval", "eval WORLD [--out FILE]", (*app).evalCmd},
+		{"export", "export agentshield-plan [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
+		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
+		{"scan", "scan [--fail-on LEVEL]", (*app).scanCmd},
+		{"sim", "sim WORLD --out DIR", (*app).simCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
-		{"version", "version", (*app).versionCmd},
+		{"repo", "repo PATH [--authors FILE] [--fail-on LEVEL] [--tenant SLUG]", (*app).repoCmd},
+		{"report", "report [--format html,md,json,csv] [--fail-on LEVEL] [--tenant SLUG]", (*app).reportCmd},
+		{"rules", "rules [--json] [ID]", (*app).rulesCmd},
+		{"verify", "verify [--json] BUNDLE", (*app).verifyCmd},
+		{"version", "version [--json]", (*app).versionCmd},
 	}
 }
 
@@ -103,18 +115,6 @@ func (a *app) usage(cmd string) int {
 	}
 	fmt.Fprintln(a.stderr, "usage:\n  "+strings.Join(lines, "\n  "))
 	return exitUsage
-}
-
-func (a *app) versionCmd(args []string) int {
-	if len(args) != 0 {
-		return a.usage("version")
-	}
-	c, err := catalog.Builtin()
-	if err != nil {
-		return a.internal(err)
-	}
-	fmt.Fprintf(a.stdout, "muster %s\ncatalog %s (standards %s, roles %s)\n", version, c.Version, c.StandardsVersion, c.RolesVersion)
-	return exitOK
 }
 
 // say writes one line of progress to stderr. Hostile text goes through
@@ -147,13 +147,15 @@ func (a *app) internal(err error) int {
 
 func refusedErr(err error) bool {
 	return errors.Is(err, tenant.ErrRefused) || errors.Is(err, bundle.ErrRefused) ||
-		errors.Is(err, walk.ErrRefused) || errors.Is(err, errRefused)
+		errors.Is(err, walk.ErrRefused) || errors.Is(err, store.ErrRefused) ||
+		errors.Is(err, model.ErrNewerSchema) || errors.Is(err, errRefused)
 }
 
 func reasonOf(err error) string {
 	var te *tenant.RefusedError
 	var be *bundle.RefusedError
 	var we *walk.RefusedError
+	var se *store.RefusedError
 	var ce *cliRefusal
 	switch {
 	case errors.As(err, &ce):
@@ -164,6 +166,10 @@ func reasonOf(err error) string {
 		return be.Reason
 	case errors.As(err, &we):
 		return we.Reason
+	case errors.As(err, &se):
+		return se.Reason
+	case errors.Is(err, model.ErrNewerSchema):
+		return "newer schema than this build reads"
 	}
 	return "refused"
 }
@@ -207,20 +213,27 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 
 // home opens MUSTER_HOME.
 func (a *app) home() (*tenant.Home, error) {
-	dir := a.getenv("MUSTER_HOME")
-	if dir == "" {
-		h, err := a.userHome()
-		if err != nil {
-			return nil, err
-		}
-		if a.goos == "windows" {
-			if l := a.getenv("LOCALAPPDATA"); l != "" {
-				return tenant.OpenHome(filepath.Join(l, "muster"))
-			}
-		}
-		dir = filepath.Join(h, ".muster")
+	dir, err := a.homeDir()
+	if err != nil {
+		return nil, err
 	}
 	return tenant.OpenHome(dir)
+}
+
+func (a *app) homeDir() (string, error) {
+	if dir := a.getenv("MUSTER_HOME"); dir != "" {
+		return dir, nil
+	}
+	h, err := a.userHome()
+	if err != nil {
+		return "", err
+	}
+	if a.goos == "windows" {
+		if l := a.getenv("LOCALAPPDATA"); l != "" {
+			return filepath.Join(l, "muster"), nil
+		}
+	}
+	return filepath.Join(h, ".muster"), nil
 }
 
 // openTenant picks the tenant from --tenant, MUSTER_TENANT, or the only one.

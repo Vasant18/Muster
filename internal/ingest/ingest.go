@@ -49,6 +49,15 @@ var collectors = []collect.Collector{
 	services.Collector{},
 }
 
+// CollectorVersions names each collector of this build and its version.
+func CollectorVersions() map[string]string {
+	m := map[string]string{}
+	for _, c := range collectors {
+		m[c.Name()] = c.Version()
+	}
+	return m
+}
+
 const (
 	credentialSkip = "credential-file: metadata only"
 	droppedSkip    = "dropped at import: "

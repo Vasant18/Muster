@@ -35,7 +35,7 @@ func (p platform) binary() string {
 
 // Relative to the repository root.
 var (
-	documents = []string{"LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md"}
+	documents = []string{"LICENSE", "README.md", "DESIGN.md", "CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md"}
 	scripts   = []string{"scripts/collect-unix.sh", "scripts/collect-windows.ps1"}
 )
 
@@ -78,11 +78,13 @@ func pack(o options) error {
 		}
 		docs = append(docs, entry{name, 0o644, data})
 	}
-	examples, err := readTree(o.root, "examples")
-	if err != nil {
-		return err
+	for _, dir := range []string{"docs", "examples"} {
+		files, err := readTree(o.root, dir)
+		if err != nil {
+			return err
+		}
+		docs = append(docs, files...)
 	}
-	docs = append(docs, examples...)
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
 		return err
 	}
@@ -120,7 +122,7 @@ func pack(o options) error {
 func readTree(root, dir string) ([]entry, error) {
 	var out []entry
 	err := fs.WalkDir(os.DirFS(root), dir, func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || d.Name() == ".DS_Store" {
 			return err
 		}
 		if !d.Type().IsRegular() {

@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +32,8 @@ func tree(t *testing.T) (root, bin string) {
 		put(filepath.Join(root, name), "content of "+name)
 	}
 	put(filepath.Join(root, example), "an example")
+	put(filepath.Join(root, "docs/collect.md"), "a page")
+	put(filepath.Join(root, "docs/.DS_Store"), "left by a file browser")
 	for _, p := range platforms {
 		put(filepath.Join(bin, p.dir(), p.binary()), "program for "+p.dir())
 	}
@@ -117,7 +121,7 @@ func TestPackContentsAndDigests(t *testing.T) {
 		got[h.Name] = h.Mode
 	}
 	const dir = "muster-v0.1.0-windows-arm64/"
-	if got[dir+"muster.exe"] != 0o755 || got[dir+"LICENSE"] != 0o644 || got[dir+example] != 0o644 || len(got) != len(documents)+2 {
+	if got[dir+"muster.exe"] != 0o755 || got[dir+"LICENSE"] != 0o644 || got[dir+example] != 0o644 || got[dir+"docs/collect.md"] != 0o644 || len(got) != len(documents)+3 {
 		t.Errorf("contents: %v", got)
 	}
 }
@@ -139,6 +143,52 @@ func TestPackRefusesALinkAmongTheExamples(t *testing.T) {
 	}
 	if err := pack(options{version: "v0.1.0", epoch: 1, root: root, bin: bin, out: t.TempDir()}); err == nil {
 		t.Error("packed a link")
+	}
+}
+
+func TestArchivedPagesLinkOnlyToArchivedFiles(t *testing.T) {
+	_, bin := tree(t)
+	out := t.TempDir()
+	if err := pack(options{version: "v0.1.0", epoch: 1, root: "../..", bin: bin, out: out}); err != nil {
+		t.Fatal(err)
+	}
+	z, err := gzip.NewReader(bytes.NewReader(read(t, filepath.Join(out, "muster-v0.1.0-linux-amd64.tar.gz"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	pages := map[string]string{}
+	for r := tar.NewReader(z); ; {
+		h, err := r.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := strings.TrimPrefix(h.Name, "muster-v0.1.0-linux-amd64/")
+		for d := name; d != "."; d = path.Dir(d) {
+			have[d] = true
+		}
+		if strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, "examples/") {
+			b, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pages[name] = string(b)
+		}
+	}
+	link := regexp.MustCompile(`\]\(([^)#\s]+)[^)\s]*\)`)
+	code := regexp.MustCompile("(?s)```.*?```|`[^`\n]*`")
+	for name, text := range pages {
+		for _, m := range link.FindAllStringSubmatch(code.ReplaceAllString(text, ""), -1) {
+			if strings.Contains(m[1], "://") {
+				continue
+			}
+			if to := path.Join(path.Dir(name), m[1]); !have[to] {
+				t.Errorf("%s links to %s, which is not in the archive", name, m[1])
+			}
+		}
 	}
 }
 

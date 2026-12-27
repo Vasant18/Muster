@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/testkit/tokens"
@@ -65,7 +66,9 @@ func newWorld(t testing.TB) *world {
 		`{"env": {"ANTHROPIC_API_KEY": "`+tok("anthropic", 1)+`", "EDITOR": "vim"}, "permissions": {"allow": ["Bash(ls)"]}}`+"\n")
 	put(t, filepath.Join(home, ".claude.json"),
 		`{"projects": {"/nowhere/first": {}}, "note": "a \"quoted\" {brace", "projects": {"`+project+`": {"mcpServers": {}, "projects": {"/nested/no": 1}}, `+
-			`"relative/nope": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}}, "mcpServers": {}}`+"\n")
+			`"relative/nope": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}, "`+root+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
+	// A project written as an unclean path is not read.
+	put(t, filepath.Join(root, "src", "unclean", "AGENTS.md"), "Not collected.\n")
 	put(t, filepath.Join(root, "src", "café", "AGENTS.md"), "Speak French.\n")
 	put(t, filepath.Join(project, ".mcp.json"),
 		`{"mcpServers": {"x": {"url": "https://example.com/mcp", "headers": {"Authorization": "Bearer `+tok("openai-project", 3)+`"}}}}`+"\n")
@@ -203,11 +206,17 @@ func readBundle(t testing.TB, dir string) *bundle.Bundle {
 // collect runs a twin in bundle mode and returns the verified bundle.
 func (w *world) collect(t testing.TB, tw twin, args ...string) (*bundle.Bundle, string, result) {
 	t.Helper()
-	out := filepath.Join(t.TempDir(), "out")
+	made := filepath.Join(t.TempDir(), "made")
+	out := filepath.Join(made, "out")
 	argv := append(slices.Clone(tw.argv), "--out", out)
 	r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append(argv, args...)...)
 	if r.code != 0 {
 		t.Fatalf("%s: exit %d: %s", tw.name, r.code, r.stderr)
+	}
+	for _, dir := range []string{made, out} {
+		if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v %v", dir, fi.Mode().Perm(), err)
+		}
 	}
 	return readBundle(t, out), out, r
 }
@@ -504,6 +513,82 @@ func TestScriptBundleLeavesEscapedSecretsToImport(t *testing.T) {
 	r := runIn(t, env, bin, "import", "--tenant", "acme", onlyBundle(t, out))
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "MS-903") {
 		t.Errorf("exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// A link or a file already at the bundle's name is left as it is.
+func TestScriptBundleNeverOverwrites(t *testing.T) {
+	w := newWorld(t)
+	host, err := os.Hostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(w.root, "victim")
+	put(t, victim, "keep\n")
+	for _, tw := range bundleTwins(t) {
+		for _, kind := range []string{"file", "link", "digest link"} {
+			t.Run(tw.name+" "+kind, func(t *testing.T) {
+				out := t.TempDir()
+				var planted []string
+				for i := range 120 {
+					name := filepath.Join(out, bundle.Name("local", host, time.Now().Add(time.Duration(i)*time.Second)))
+					switch kind {
+					case "file":
+						put(t, name, "keep\n")
+					case "link":
+						symlink(t, victim, name)
+					default:
+						name += ".sha256"
+						symlink(t, victim, name)
+					}
+					planted = append(planted, name)
+				}
+				r := runIn(t, w.env(), append(slices.Clone(tw.argv), "--home", w.home, "--out", out)...)
+				if r.code != 1 {
+					t.Errorf("exit %d: %s", r.code, r.stderr)
+				}
+				for _, p := range append(planted, victim) {
+					if b, err := os.ReadFile(p); err != nil || string(b) != "keep\n" {
+						t.Fatalf("%s was changed: %v", p, err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Run as root, a script reads a home only where the home's owner owns the file.
+func TestScriptBundleRefusesAnotherOwnersFile(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to give a file another owner")
+	}
+	root := t.TempDir()
+	w := &world{root: root, home: filepath.Join(root, "alice"), key: filepath.Join(root, "collect.key")}
+	put(t, w.key, strings.Repeat("k", 32))
+	mine := filepath.Join(w.home, ".claude", "CLAUDE.md")
+	theirs := filepath.Join(w.home, ".claude", "settings.json")
+	auth := filepath.Join(w.home, ".codex", "auth.json")
+	put(t, mine, "Mine.\n")
+	put(t, theirs, "{}\n")
+	put(t, auth, `{"OPENAI_API_KEY": null}`+"\n")
+	for p, uid := range map[string]int{w.home: 1000, mine: 1000, theirs: 1001, auth: 1001} {
+		if err := os.Chown(p, uid, uid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, tw, "--home", w.home)
+			n := b.Notes.Raw()
+			if len(b.Files) != 1 || !strings.Contains(n, "skipped ~alice/.claude/settings.json: foreign-owner\n") {
+				t.Errorf("%d files\n%s", len(b.Files), n)
+			}
+			for _, c := range b.Manifest.CredentialFiles {
+				if len(c.JSONKeys) != 0 {
+					t.Errorf("%s was opened", c.Path.Raw())
+				}
+			}
+		})
 	}
 }
 

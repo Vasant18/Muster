@@ -160,6 +160,10 @@ func absolute(t testing.TB, tw twin) twin {
 
 func bundleTwins(t testing.TB) []twin {
 	tws := shellTwins(t)
+	// A bundle takes seconds under each shell; the full run covers the others.
+	if testing.Short() {
+		tws = tws[:1]
+	}
 	if ps, ok := powershellTwin(); ok {
 		tws = append(tws, ps)
 	}

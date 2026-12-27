@@ -135,4 +135,6 @@ twin goes unchecked. Only the `sed` of the machine that runs it is covered.
 `scripts/bundle_test.go` has each script and the binary collect the same made-up
 home, and compares the bundles: every file byte for byte, the manifest apart
 from the collector, and the census after import. It also lowers each count
-limit in a copy of a script and looks for the note.
+limit in a copy of a script and looks for the note. With `-short` it runs only
+`/bin/sh` and PowerShell. The test that another owner's file is refused needs
+root and is skipped otherwise.

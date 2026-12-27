@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 - not yet released
+## v0.1.0 - 2026-12-27
 
 The first release. It is an early release and has had no independent audit.
 

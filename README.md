@@ -64,13 +64,15 @@ critical MS-070 .github/workflows/triage.yml:8  untrusted trigger issue_comment 
 
 ## A first census in five minutes
 
-No release is published yet, so build the archives from a checkout (Go 1.27 or
-later), then unpack the one for your machine **as yourself**. Muster refuses to
-read files that belong to another account.
+Download the archive for your machine and `SHA256SUMS` from the
+[v0.1.0 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.0), check
+it, then unpack it **as yourself**. Muster refuses to read files that belong to
+another account. You can also build the same archives from a checkout with
+`make dist` (Go 1.27 or later); two builds come out byte for byte the same.
 
 ```
-make dist
-tar -xzf dist/muster-v0.1.0-linux-arm64.tar.gz
+shasum -a 256 -c SHA256SUMS --ignore-missing
+tar -xzf muster-v0.1.0-linux-arm64.tar.gz
 cd muster-v0.1.0-linux-arm64
 export MUSTER_HOME=$PWD/demo-home
 

@@ -19,14 +19,18 @@ downloaded.
 
 ## Install
 
-No release is published yet. Build the archives from a checkout:
+Download the archive for the machine and `SHA256SUMS` from the
+[v0.1.0 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.0), check
+it and install the binary:
 
 ```
-make dist
-(cd dist && shasum -a 256 -c SHA256SUMS)
-tar -xzf dist/muster-v0.1.0-linux-arm64.tar.gz
+shasum -a 256 -c SHA256SUMS --ignore-missing
+tar -xzf muster-v0.1.0-linux-arm64.tar.gz
 sudo install -m 755 muster-v0.1.0-linux-arm64/muster /usr/local/bin/muster
 ```
+
+The same archives can be built from a checkout of the `v0.1.0` tag with
+`make dist`; `make reproducible` checks that two builds are byte for byte equal.
 
 To try the examples in the archive, unpack it as yourself: Muster skips files in
 a home folder that belong to another account.

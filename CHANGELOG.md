@@ -8,7 +8,9 @@
   and only the token is replaced. Such a credential now carries the fingerprint
   of the token, so it matches the same token written elsewhere; the first
   census after upgrading reports it as changed.
-- `collect-unix.sh` writes a bundle, as `muster collect` does.
+- `collect-unix.sh` and `collect-windows.ps1` write a bundle, as
+  `muster collect` does. They redact line by line; `muster import` does the
+  structural pass for them.
 - `muster collect` notes in the bundle when a count limit left matching files,
   projects or key names out.
 
@@ -18,7 +20,7 @@ SHA-256 of the scripts as they stand:
 
 ```
 ee24fa30394a07326217baddd0a6e296bb53a140ce8fffbe663e4e62c9efea0e  collect-unix.sh
-a5d8280b9b9baf6351c0bceabb6274ac26f356576adc84b01040b569afe31077  collect-windows.ps1
+e9cb7075f7be949bedf1b29b2122f2dd198ae10b50155785ce7cc8a6ad48f60e  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

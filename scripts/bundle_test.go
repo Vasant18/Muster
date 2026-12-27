@@ -81,11 +81,8 @@ func newWorld(t testing.TB) *world {
 	put(t, filepath.Join(project, ".gemini", ".env"), "A.B-c=1\r\nexport   D=2\r\n")
 	put(t, filepath.Join(home, ".claude", ".credentials.json"), "not json {")
 	put(t, filepath.Join(home, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: ships it\n---\nRun the deploy.\n")
-	for _, name := range []string{"a b", `q"uote`, `back\slash`, "é", "[x]", "-dash", ".dot", "tab\there", "Upper", "ctl\x01", "bad\xffutf8"} {
+	for _, name := range []string{"a b", `q"uote`, `back\slash`, "é", "[x]", "-dash", ".dot", "tab\there", "Upper", "ctl\x01"} {
 		dir := filepath.Join(home, ".claude", "skills", name)
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			continue // APFS refuses names that are not UTF-8
-		}
 		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: s\n---\n")
 	}
 	put(t, filepath.Join(home, ".claude", "skills", "empty-dir", "other.md"), "x\n")
@@ -402,6 +399,37 @@ func snapshot(t testing.TB, env []string) string {
 	return recordHash.ReplaceAllString(stamp.ReplaceAllString(string(b), "T"), `"hash": "H"`)
 }
 
+// PowerShell cannot open a name that is not UTF-8 and has to say so; the shell
+// script reads it as the binary does.
+func TestScriptBundleNameThatIsNotUTF8(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"bad\xffutf8", "bad\ufffdutf8"} {
+		dir := filepath.Join(w.home, ".claude", "skills", name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Skip("this file system refuses names that are not UTF-8")
+		}
+		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: s\n---\n")
+	}
+	bin := musterBinary(t)
+	out := filepath.Join(t.TempDir(), "out")
+	if r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), bin, "collect", "--home", w.home, "--out", out); r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := readBundle(t, out)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			got, _, _ := w.collect(t, tw, "--home", w.home)
+			if tw.name != "pwsh" {
+				sameBundle(t, tw.name, got, want)
+				return
+			}
+			if len(got.Files) != len(want.Files)-1 || !strings.Contains(got.Notes.Raw(), "note bad-path: ~alice/.claude/skills\n") {
+				t.Errorf("%d files, not %d\n%s", len(got.Files), len(want.Files)-1, got.Notes.Raw())
+			}
+		})
+	}
+}
+
 // TestScriptBundleCensus imports the binary's bundle and each script's and
 // requires the same census.
 func TestScriptBundleCensus(t *testing.T) {
@@ -483,23 +511,42 @@ func TestScriptBundleLeavesEscapedSecretsToImport(t *testing.T) {
 func lowered(t testing.TB, tw twin, name string, value int) twin {
 	t.Helper()
 	argv := slices.Clone(tw.argv)
-	b, err := os.ReadFile(argv[len(argv)-1])
+	script := argv[len(argv)-1]
+	b, err := os.ReadFile(script)
 	if err != nil {
 		t.Fatal(err)
 	}
-	re := regexp.MustCompile(`(?m)^` + name + `=[0-9]+$`)
+	before, equals := "", "="
+	if filepath.Ext(script) == ".ps1" {
+		before, equals = "$", " = "
+		words := strings.Split(strings.TrimPrefix(name, "mu_"), "_")
+		for i, word := range words {
+			words[i] = strings.ToUpper(word[:1]) + word[1:]
+		}
+		name = "Mu" + strings.Join(words, "")
+	}
+	re := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(before+name+equals) + `[0-9]+$`)
 	if !re.Match(b) {
 		t.Fatalf("no limit %s in the script", name)
 	}
-	p := filepath.Join(t.TempDir(), "collect-unix.sh")
-	put(t, p, string(re.ReplaceAll(b, fmt.Appendf(nil, "%s=%d", name, value))))
+	p := filepath.Join(t.TempDir(), filepath.Base(script))
+	put(t, p, string(re.ReplaceAllLiteral(b, fmt.Appendf(nil, "%s%s%s%d", before, name, equals, value))))
 	argv[len(argv)-1] = p
 	return twin{tw.name, argv}
 }
 
-func TestShellBundleReportsEveryLimit(t *testing.T) {
+func TestScriptBundleReportsEveryLimit(t *testing.T) {
 	w := newWorld(t)
-	tw := bundleTwins(t)[0]
+	twins := bundleTwins(t)
+	// The shells run the same script, so one of them stands for all.
+	for i, tw := range twins {
+		if i == 0 || tw.name == "pwsh" {
+			t.Run(tw.name, func(t *testing.T) { everyLimit(t, w, tw) })
+		}
+	}
+}
+
+func everyLimit(t *testing.T, w *world, tw twin) {
 	notes := func(t *testing.T, name string, value int) (*bundle.Bundle, string) {
 		b, _, _ := w.collect(t, lowered(t, tw, name, value), "--home", w.home)
 		return b, b.Notes.Raw()

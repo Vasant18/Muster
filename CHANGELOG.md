@@ -1,0 +1,38 @@
+# Changelog
+
+## v0.1.0 - not yet released
+
+The first release. It is an early release and has had no independent audit.
+
+### What it does
+
+- Reads the configuration of Claude Code, Claude Desktop, Cursor, VS Code with
+  GitHub Copilot, and Codex CLI, plus systemd units, launchd property lists and
+  Compose files that run an agent.
+- Scans a repository checkout for agent workflows, agent frameworks and agent
+  configuration files.
+- Redacts every secret before anything is written; keeps a placeholder and a
+  keyed fingerprint.
+- Builds a census: agents, owners, capabilities, findings and scores, with
+  week-to-week diffs, accepted risks and a comparison against a registry file.
+- Writes reports as HTML, Markdown, JSON and CSV, and a plan file for
+  AgentShield.
+- Collects from other machines with the `muster` binary or with a `sh` or
+  PowerShell script, one bundle per machine.
+- Keeps one directory and one key per customer.
+
+### Not in this release
+
+- Collectors for Gemini CLI, OpenClaw and Windsurf.
+- Importers for SaaS grant exports and network logs.
+- A consolidated view across customers.
+
+### Collection script digests
+
+SHA-256 of the scripts as they ship in this release and in every collection
+kit built by it:
+
+```
+8d55dca4d14ed2da45c09831fe73d6f8a4b1ae9605876a4a89daa205ac0eb1f0  collect-unix.sh
+ec5108b0e5a129330f5d8abfeefc87fb3c4f93ebc602e3a75623af9a98bee004  collect-windows.ps1
+```

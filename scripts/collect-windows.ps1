@@ -1099,7 +1099,7 @@ function Set-Ascii([byte[]]$Header, [int]$At, [string]$Text) {
     [void][Text.Encoding]::ASCII.GetBytes($Text, 0, $Text.Length, $Header, $At)
 }
 
-function Add-Member($Tar, [string]$Name, [byte[]]$Data, [long]$Epoch) {
+function Add-TarMember($Tar, [string]$Name, [byte[]]$Data, [long]$Epoch) {
     $h = New-Object byte[] 512
     Set-Ascii $h 0 $Name
     Set-Ascii $h 100 "0000400`0"
@@ -1123,10 +1123,10 @@ function Add-Member($Tar, [string]$Name, [byte[]]$Data, [long]$Epoch) {
 
 function Get-Archive([string]$Manifest, [string]$Notes, [long]$Epoch) {
     $tar = New-Object IO.MemoryStream
-    Add-Member $tar 'bundle.json' $Loose.GetBytes($Manifest) $Epoch
-    Add-Member $tar 'notes.txt' $Loose.GetBytes($Notes) $Epoch
+    Add-TarMember $tar 'bundle.json' $Loose.GetBytes($Manifest) $Epoch
+    Add-TarMember $tar 'notes.txt' $Loose.GetBytes($Notes) $Epoch
     for ($i = 0; $i -lt $script:Contents.Count; $i++) {
-        Add-Member $tar ('files/{0:d6}' -f ($i + 1)) $script:Contents[$i] $Epoch
+        Add-TarMember $tar ('files/{0:d6}' -f ($i + 1)) $script:Contents[$i] $Epoch
     }
     $tar.Write((New-Object byte[] 1024), 0, 1024)
     $gz = New-Object IO.MemoryStream

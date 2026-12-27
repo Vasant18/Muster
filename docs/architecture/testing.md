@@ -100,7 +100,8 @@ Recall for SaaS and network-only agents joins when those importers do.
 ## Mutation checks
 
 A test suite that cannot fail proves nothing. When a security rule changes,
-plant a bug in it, confirm that a test fails, and revert. This is done by hand.
+plant a bug in it and confirm that a test fails. `make mutation` does this for
+the list below, in a copy of the tree.
 
 | Break | Test meant to fail |
 |---|---|
@@ -111,7 +112,7 @@ plant a bug in it, confirm that a test fails, and revert. This is done by hand.
 | the record hash includes `last_seen` | `TestDiffIdentity` |
 | the trifecta ignores the sandbox | `TestEvalThresholds` |
 | acceptances ignore `expires` | `TestAcceptanceExpiresReopens` |
-| a renderer calls `Text.Raw` | `archtest` |
+| a renderer calls `Text.Raw` | `TestNoRawInRenderers` |
 | the twin uses `\s` in one shape | `TestShapesPortableSubset`, `TestTwinsAgree` |
 | the tenant path joins an unchecked slug | `TestTenantPathEscapeRefused` |
 

@@ -13,7 +13,6 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"github.com/Vasant18/muster/internal/analysis"
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/census"
@@ -31,6 +30,8 @@ const (
 func (a *app) censusCmd(args []string) int {
 	flags := flag.NewFlagSet("census", flag.ContinueOnError)
 	slug := flags.String("tenant", "", "")
+	var failOn threshold
+	flags.Var(&failOn, "fail-on", "")
 	rest, err := parseArgs(flags, args)
 	if err != nil || len(rest) != 0 {
 		return a.usage("census")
@@ -62,6 +63,10 @@ func (a *app) censusCmd(args []string) int {
 	if err != nil {
 		return a.unreadable("accepted.toml", err)
 	}
+	inputs, code := a.censusInputs(t)
+	if code != exitOK {
+		return code
+	}
 	root, err := t.Sub("snapshots")
 	if err != nil {
 		return a.fail("snapshots", err)
@@ -80,7 +85,8 @@ func (a *app) censusCmd(args []string) int {
 	snap, err := census.Take(census.Options{Tenant: t.Slug, Muster: version, Clock: a.clock,
 		Settings: census.Settings{HostStaleDays: set.HostStaleDays, RegistryStaleDays: set.RegistryStaleDays,
 			AcceptMaxDays: set.AcceptMaxDays, ExpectedHosts: set.ExpectedHosts, SkillSourcesAllowed: set.SkillSourcesAllowed},
-		Catalog: cat, CatalogVersion: cat.Version, Weights: analysis.DefaultWeights(), Accepted: accepted}, bundles, previous)
+		Catalog: cat, CatalogVersion: cat.Version, Weights: inputs.weights, Accepted: accepted,
+		Owners: inputs.owners, Registry: inputs.registry}, bundles, previous)
 	if errors.Is(err, census.ErrInput) || errors.Is(err, census.ErrAccepted) {
 		return a.unreadable("census", err)
 	}
@@ -98,7 +104,7 @@ func (a *app) censusCmd(args []string) int {
 		return a.fail("snapshots", err)
 	}
 	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s), %d finding(s)\n", term(name), len(snap.Inputs), len(snap.Findings))
-	return worst
+	return max(worst, failOn.code(snap.Findings))
 }
 
 // unreadable reports a tenant file the census cannot go on without.

@@ -45,8 +45,25 @@ exit code is 3. With no usable bundle nothing is written.
 Each file goes to the collector that claims its kind; a file none claims is
 reported as not parsed (MS-900). Skipped entries and the collector's remarks
 become MS-902, at most 1000 of each per bundle plus one note with the count of
-the rest. A secret that import removed becomes MS-903. `registry.json`,
-`weights.toml`, `owners.csv` and repo bundles are not read yet.
+the rest. A secret that import removed becomes MS-903. Repo bundles are not
+part of a census.
+
+The census also reads, when present, `weights.toml`, `owners.csv`,
+`registry.json` and `registry-map.toml` from the tenant. If one of them cannot
+be read as what it claims to be, nothing is written and the exit code is 3.
+Columns of `owners.csv` that are ignored, and rows that need a look, are named
+on stderr without quoting a cell.
+
+`registry FILE` checks the export, and the map when there is one, before it
+stores a copy of the export as `registry.json` and the time in
+`registry.loaded`. That time is what `registry_stale_days` counts from.
+
+## Failing on findings
+
+`census`, `scan`, `repo` and `report` take `--fail-on LEVEL`, one of `info`,
+`low`, `medium`, `high`, `critical` or `none` (the default). The exit code is 1
+when an open finding is at or above the level; accepted and fixed findings do
+not count. A refused input gives 3 even when findings would give 1.
 
 ## Collect, in detail
 

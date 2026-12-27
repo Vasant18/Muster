@@ -18,6 +18,7 @@ import (
 	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/store"
 	"github.com/Vasant18/muster/internal/tenant"
 	"github.com/Vasant18/muster/internal/walk"
 )
@@ -27,6 +28,7 @@ var version = "0.0.0-dev"
 
 const (
 	exitOK       = 0
+	exitFindings = 1
 	exitUsage    = 2
 	exitRefused  = 3
 	exitInternal = 4
@@ -75,9 +77,10 @@ type command struct {
 
 func commands() []command {
 	return []command{
-		{"census", "census [--tenant SLUG]", (*app).censusCmd},
+		{"census", "census [--fail-on LEVEL] [--tenant SLUG]", (*app).censusCmd},
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
+		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
 		{"version", "version", (*app).versionCmd},
 	}
@@ -147,13 +150,15 @@ func (a *app) internal(err error) int {
 
 func refusedErr(err error) bool {
 	return errors.Is(err, tenant.ErrRefused) || errors.Is(err, bundle.ErrRefused) ||
-		errors.Is(err, walk.ErrRefused) || errors.Is(err, errRefused)
+		errors.Is(err, walk.ErrRefused) || errors.Is(err, store.ErrRefused) ||
+		errors.Is(err, model.ErrNewerSchema) || errors.Is(err, errRefused)
 }
 
 func reasonOf(err error) string {
 	var te *tenant.RefusedError
 	var be *bundle.RefusedError
 	var we *walk.RefusedError
+	var se *store.RefusedError
 	var ce *cliRefusal
 	switch {
 	case errors.As(err, &ce):
@@ -164,6 +169,10 @@ func reasonOf(err error) string {
 		return be.Reason
 	case errors.As(err, &we):
 		return we.Reason
+	case errors.As(err, &se):
+		return se.Reason
+	case errors.Is(err, model.ErrNewerSchema):
+		return "newer schema than this build reads"
 	}
 	return "refused"
 }

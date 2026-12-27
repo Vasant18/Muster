@@ -103,6 +103,9 @@ func (v *view) subject(id model.ID) []seg {
 		}
 		return out
 	case *model.Context:
+		if _, ok := v.byID[r.Agent].(*model.Agent); ok && r.Project.IsZero() {
+			return v.subject(r.Agent)
+		}
 		return []seg{w("project "), q(r.Project), w(" of "), qid(r.Agent)}
 	case *model.McpServer:
 		return []seg{w("server "), q(r.Name), w(" ("), qid(r.ID), w(")")}

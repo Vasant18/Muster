@@ -78,9 +78,12 @@ func commands() []command {
 	return []command{
 		{"census", "census [--fail-on LEVEL] [--tenant SLUG]", (*app).censusCmd},
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
+		{"diff", "diff [--json] [--out FILE] [--tenant SLUG] [OLD] [NEW]", (*app).diffCmd},
+		{"export", "export agentshield-plan [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
+		{"report", "report [--format html,md,json,csv] [--fail-on LEVEL] [--tenant SLUG]", (*app).reportCmd},
 		{"rules", "rules [--json] [ID]", (*app).rulesCmd},
 		{"verify", "verify [--json] BUNDLE", (*app).verifyCmd},
 		{"version", "version [--json]", (*app).versionCmd},
@@ -205,20 +208,27 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 
 // home opens MUSTER_HOME.
 func (a *app) home() (*tenant.Home, error) {
-	dir := a.getenv("MUSTER_HOME")
-	if dir == "" {
-		h, err := a.userHome()
-		if err != nil {
-			return nil, err
-		}
-		if a.goos == "windows" {
-			if l := a.getenv("LOCALAPPDATA"); l != "" {
-				return tenant.OpenHome(filepath.Join(l, "muster"))
-			}
-		}
-		dir = filepath.Join(h, ".muster")
+	dir, err := a.homeDir()
+	if err != nil {
+		return nil, err
 	}
 	return tenant.OpenHome(dir)
+}
+
+func (a *app) homeDir() (string, error) {
+	if dir := a.getenv("MUSTER_HOME"); dir != "" {
+		return dir, nil
+	}
+	h, err := a.userHome()
+	if err != nil {
+		return "", err
+	}
+	if a.goos == "windows" {
+		if l := a.getenv("LOCALAPPDATA"); l != "" {
+			return filepath.Join(l, "muster"), nil
+		}
+	}
+	return filepath.Join(h, ".muster"), nil
 }
 
 // openTenant picks the tenant from --tenant, MUSTER_TENANT, or the only one.

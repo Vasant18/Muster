@@ -65,6 +65,16 @@ stores a copy of the export as `registry.json` and the time in
 when an open finding is at or above the level; accepted and fixed findings do
 not count. A refused input gives 3 even when findings would give 1.
 
+## Diff, report and plan
+
+`diff` takes snapshot names as `census` prints them; one name is compared with
+the latest. It prints the weekly Markdown, or with `--json` the changes by
+record ID, and `--out FILE` replaces FILE instead of printing. `report` writes
+the formats asked for into `reports/<census time>/`, with `diff.md` beside
+`report.md` once there is an earlier snapshot, and prints each path. `export
+agentshield-plan` writes to the same directory. In `--json` output invisible
+characters are written as `\uNNNN`.
+
 ## Collect, in detail
 
 ```

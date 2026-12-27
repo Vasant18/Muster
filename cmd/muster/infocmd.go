@@ -17,6 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/repo"
+	"github.com/Vasant18/muster/internal/safeout"
 )
 
 // commit is set at release with -ldflags "-X main.commit=...".
@@ -24,12 +25,17 @@ var commit string
 
 // printJSON writes a result for --json.
 func (a *app) printJSON(v any) int {
-	data, err := json.Marshal(v, json.Deterministic(true), jsontext.WithIndent("  "))
+	data, err := encodeJSON(v)
 	if err != nil {
 		return a.internal(err)
 	}
-	fmt.Fprintf(a.stdout, "%s\n", data)
+	a.stdout.Write(data)
 	return exitOK
+}
+
+func encodeJSON(v any) ([]byte, error) {
+	data, err := json.Marshal(v, json.Deterministic(true), jsontext.WithIndent("  "))
+	return safeout.JSON(append(data, '\n')), err
 }
 
 func revision() string {

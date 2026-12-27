@@ -2,6 +2,7 @@ package report
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -62,14 +63,26 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 		doc = append(doc, para{wf("%d %s.", foreign, foreignNotice)})
 	}
 	f, t := d.CoverageFrom, d.CoverageTo
+	seen := []seg{wf("hosts collected: %d of %d, was %d of %d", t.HostsCollected, t.HostsExpected, f.HostsCollected, f.HostsExpected)}
+	if t.HostsExpected == 0 || f.HostsExpected == 0 {
+		seen = []seg{wf("now %s; before, %s", hosts(t), hosts(f))}
+	}
 	doc = append(doc, heading{2, []seg{w("Coverage")}},
 		list{items: [][]seg{
-			{wf("hosts collected: %d of %d, was %d of %d", t.HostsCollected, t.HostsExpected, f.HostsCollected, f.HostsExpected)},
+			seen,
 			{wf("files read: %d, was %d", t.FilesRead, f.FilesRead)},
 			{wf("files that could not be parsed: %d, was %d", t.FilesUnparsed, f.FilesUnparsed)},
 			{wf("hosts not seen recently: %d, was %d", len(t.StaleHosts), len(f.StaleHosts))},
 		}})
 	return writeMD(doc)
+}
+
+// hosts says how much of the fleet was seen; 0 expected means it is not set.
+func hosts(c Coverage) string {
+	if c.HostsExpected == 0 {
+		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
+	}
+	return fmt.Sprintf("%d hosts collected of %d expected", c.HostsCollected, c.HostsExpected)
 }
 
 func section(name string, items [][]seg) []block {

@@ -2,6 +2,7 @@ package safeout
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -345,4 +346,22 @@ func tomlUnquote(s string) (string, bool) {
 		n, _ := strconv.ParseUint(m[2:], 16, 32)
 		return string(rune(n))
 	}), true
+}
+
+func TestJSON(t *testing.T) {
+	hostile := "a‮b\u009bc​d\U000e0041e\x7f é"
+	in, err := json.Marshal(map[string]string{"k": hostile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := JSON(append(in, '\n'))
+	for _, r := range string(got) {
+		if r != '\n' && invisible(r) {
+			t.Errorf("%U left in %q", r, got)
+		}
+	}
+	var back map[string]string
+	if err := json.Unmarshal(got, &back); err != nil || back["k"] != hostile {
+		t.Errorf("round trip %q: %v", back["k"], err)
+	}
 }

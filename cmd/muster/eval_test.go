@@ -174,7 +174,7 @@ func runWorld(t *testing.T, name string) *simRun {
 			}
 			run.obs = append(run.obs, o)
 			run.outputs[tn.Slug+"/"+sim.WeekName(i)+"/snapshot.json"] = value(snap.Encode())
-			run.render(t, tn.Slug+"/"+sim.WeekName(i), reportSnapshot(snap), cat)
+			run.render(t, tn.Slug+"/"+sim.WeekName(i), reportSnapshot(snap, "Example "+snap.Tenant), cat)
 			prev = snap
 		}
 	}
@@ -229,28 +229,6 @@ func (r *simRun) render(t *testing.T, prefix string, s report.Snapshot, cat *cat
 		r.outputs[prefix+"/"+name] = data
 		r.shown = append(r.shown, prefix+"/"+name)
 	}
-}
-
-func reportSnapshot(s *census.Snapshot) report.Snapshot {
-	out := report.Snapshot{Tenant: s.Tenant, Org: model.T("Example " + s.Tenant), TakenAt: s.TakenAt, Muster: s.Muster,
-		CatalogVersion: s.Versions.Catalog, Collectors: s.Versions.Collectors, Records: s.Records, Findings: s.Findings,
-		Coverage: report.Coverage{HostsCollected: s.Coverage.HostsCollected, FilesRead: s.Coverage.FilesRead,
-			FilesSkipped: s.Coverage.FilesSkipped, FilesUnparsed: s.Coverage.FilesUnparsed, StaleHosts: s.Coverage.StaleHosts}}
-	for _, in := range s.Inputs {
-		out.Inputs = append(out.Inputs, report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
-			Host: in.Host, CollectedAt: in.CollectedAt})
-	}
-	for _, x := range s.Scores {
-		sc := analysis.Score{Agent: x.Subject, Value: x.Score}
-		for _, p := range x.Parts {
-			sc.Parts = append(sc.Parts, analysis.Part{Finding: p.Finding, Rule: p.Rule, Points: p.Points})
-		}
-		for _, m := range x.Modifiers {
-			sc.Modifiers = append(sc.Modifiers, analysis.Modifier{Name: m.Name, Factor: m.Factor})
-		}
-		out.Scores = append(out.Scores, sc)
-	}
-	return out
 }
 
 func importedBundles(t *testing.T, ta *testApp, slug string, opt ingest.Options, previous *census.Snapshot) []census.Bundle {

@@ -62,15 +62,7 @@ func officeWorld(t *testing.T, weeks int) *office {
 		t.Fatal(err)
 	}
 	then := t0.Add(-24 * time.Hour)
-	err = filepath.WalkDir(disk, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.Type()&fs.ModeSymlink != 0 {
-			return err
-		}
-		return os.Chtimes(p, then, then)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixTimes(t, disk, then)
 
 	ta := newTestApp(t)
 	ta.goos, ta.goarch = "darwin", "arm64"
@@ -85,9 +77,14 @@ func officeWorld(t *testing.T, weeks int) *office {
 	if len(found) != 1 {
 		t.Fatalf("kits: %v", found)
 	}
-	for i, week := range tn.Weeks[:weeks] {
+	week := tn.Weeks[0]
+	base := filepath.Join(disk, "tenants", tn.Slug, "week-"+sim.WeekName(0), "hosts")
+	for i := range weeks {
+		if i == 1 {
+			secondWeek(t, base, week)
+			fixTimes(t, disk, then)
+		}
 		ta.clock = clock.Fixed{T: t0.Add(time.Duration(i) * 7 * 24 * time.Hour)}
-		base := filepath.Join(disk, "tenants", tn.Slug, "week-"+sim.WeekName(i), "hosts")
 		for _, h := range week.Hosts {
 			ta.hostname = func() (string, error) { return h.Name, nil }
 			out := filepath.Join(ta.dir, "out", sim.WeekName(i), h.Name)
@@ -106,6 +103,31 @@ func officeWorld(t *testing.T, weeks int) *office {
 	ta.out.Reset()
 	ta.err.Reset()
 	return o
+}
+
+func fixTimes(t *testing.T, root string, at time.Time) {
+	t.Helper()
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.Type()&fs.ModeSymlink != 0 {
+			return err
+		}
+		return os.Chtimes(p, at, at)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// secondWeek changes what the world, which has one week, leaves alone: the
+// first host gets another server and the second loses its skill.
+func secondWeek(t *testing.T, base string, week sim.Week) {
+	t.Helper()
+	first, second := week.Hosts[0], week.Hosts[1]
+	write(t, filepath.Join(base, first.Name, "home", first.User, ".cursor", "mcp.json"),
+		`{"mcpServers":{"notes":{"command":"npx","args":["-y","notes-server"]}}}`)
+	if err := os.RemoveAll(filepath.Join(base, second.Name, "home", second.User, ".claude", "skills")); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (o *office) do(t *testing.T, args ...string) {

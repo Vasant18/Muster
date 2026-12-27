@@ -20,8 +20,8 @@ import (
 	"github.com/Vasant18/muster/internal/safeout"
 )
 
-// commit is set at release with -ldflags "-X main.commit=...".
-var commit string
+// Set at release with -ldflags "-X main.commit=... -X main.date=...".
+var commit, date string
 
 // printJSON writes a result for --json.
 func (a *app) printJSON(v any) int {
@@ -58,6 +58,20 @@ func revision() string {
 	return rev + changed
 }
 
+func buildDate() string {
+	if date != "" {
+		return date
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.time" {
+				return s.Value
+			}
+		}
+	}
+	return "unknown"
+}
+
 func (a *app) versionCmd(args []string) int {
 	flags := flag.NewFlagSet("version", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "")
@@ -74,14 +88,15 @@ func (a *app) versionCmd(args []string) int {
 		return a.printJSON(struct {
 			Version    string            `json:"version"`
 			Commit     string            `json:"commit"`
+			Date       string            `json:"date"`
 			Catalog    string            `json:"catalog"`
 			Standards  string            `json:"standards"`
 			Roles      string            `json:"roles"`
 			Collectors map[string]string `json:"collectors"`
-		}{version, revision(), c.Version, c.StandardsVersion, c.RolesVersion, collectors})
+		}{version, revision(), buildDate(), c.Version, c.StandardsVersion, c.RolesVersion, collectors})
 	}
-	fmt.Fprintf(a.stdout, "muster %s\ncommit %s\ncatalog %s (standards %s, roles %s)\ncollectors\n",
-		version, revision(), c.Version, c.StandardsVersion, c.RolesVersion)
+	fmt.Fprintf(a.stdout, "muster %s\ncommit %s\ndate %s\ncatalog %s (standards %s, roles %s)\ncollectors\n",
+		version, revision(), buildDate(), c.Version, c.StandardsVersion, c.RolesVersion)
 	for _, name := range slices.Sorted(maps.Keys(collectors)) {
 		fmt.Fprintf(a.stdout, "  %s %s\n", name, collectors[name])
 	}

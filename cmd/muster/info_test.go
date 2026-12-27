@@ -41,6 +41,44 @@ func TestVersionCommand(t *testing.T) {
 	}
 }
 
+func TestVersionCarriesTheReleaseStamp(t *testing.T) {
+	oldVersion, oldCommit, oldDate := version, commit, date
+	t.Cleanup(func() { version, commit, date = oldVersion, oldCommit, oldDate })
+	version, commit, date = "v9.8.7", "abc123", "2026-01-02T03:04:05Z"
+
+	ta := newTestApp(t)
+	for _, args := range [][]string{{"--version"}, {"-version"}} {
+		ta.out.Reset()
+		if c := ta.do(args...); c != exitOK {
+			t.Fatalf("%v: exit %d: %s", args, c, ta.err.String())
+		}
+		if got := ta.out.String(); got != "muster v9.8.7 (abc123, 2026-01-02T03:04:05Z)\n" {
+			t.Errorf("%v: %q", args, got)
+		}
+	}
+	ta.out.Reset()
+	if c := ta.do("version"); c != exitOK {
+		t.Fatalf("exit %d", c)
+	}
+	if want := "muster v9.8.7\ncommit abc123\ndate 2026-01-02T03:04:05Z\n"; !strings.HasPrefix(ta.out.String(), want) {
+		t.Errorf("no %q at the start of:\n%s", want, ta.out.String())
+	}
+	ta.out.Reset()
+	if c := ta.do("version", "--json"); c != exitOK {
+		t.Fatalf("json exit %d", c)
+	}
+	var v struct{ Date string }
+	if err := json.Unmarshal(ta.out.Bytes(), &v, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if v.Date != date {
+		t.Errorf("date: %q", v.Date)
+	}
+	if c := ta.do("--version", "x"); c != exitUsage {
+		t.Errorf("--version x: exit %d", c)
+	}
+}
+
 func TestRulesCommand(t *testing.T) {
 	ta := newTestApp(t)
 	if c := ta.do("rules"); c != exitOK {

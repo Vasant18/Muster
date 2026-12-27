@@ -26,7 +26,7 @@ the program reads flags, the environment or the clock.
 | `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
 | `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
 | `muster eval WORLD [--out FILE]` | run the whole pipeline on a world and print metrics against truth | built-in world | stdout, or FILE with `--out` |
-| `muster version` | version, commit, catalogue and collector versions | — | stdout |
+| `muster version` | version, commit, date, catalogue and collector versions (`muster --version` prints the first three on one line) | — | stdout |
 
 Later releases add `muster msp`, `muster import-saas KIND FILE` and
 `muster net KIND FILE`.

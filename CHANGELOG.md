@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A scheme word before a token, as in `Authorization: Bearer <token>`, is kept
+  and only the token is replaced. Such a credential now carries the fingerprint
+  of the token, so it matches the same token written elsewhere; the first
+  census after upgrading reports it as changed.
+
 ## v0.1.0 - 2026-12-27
 
 The first release. It is an early release and has had no independent audit.

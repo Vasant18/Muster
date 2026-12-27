@@ -157,6 +157,31 @@ func TestSchemeBeforeAVariableIsKept(t *testing.T) {
 	}
 }
 
+func TestSchemeBeforeAPlaceholderIsKept(t *testing.T) {
+	token := tokens.Shapes["openai-project"].Good(3)
+	ph := string(key(t).Placeholder([]byte(token)))
+	for _, scheme := range []string{"Bearer", "bearer", "Token", "token", "Basic", "basic"} {
+		written, want := scheme+" "+token, scheme+" "+ph
+		for format, src := range map[string]string{
+			"json": `{"headers":{"Authorization":"` + written + `"}}`,
+			"yaml": "headers:\n  Authorization: " + written + "\n",
+			"toml": "[headers]\nAuthorization = \"" + written + "\"\n",
+		} {
+			out := File(engine(t), []byte(src), format, key(t), parse.Limits{})
+			if out.Structural != 0 || string(out.Text) != strings.Replace(src, written, want, 1) {
+				t.Errorf("%s %s: %d structural: %s", format, scheme, out.Structural, out.Text)
+			}
+		}
+	}
+	rest := strings.Repeat("q", 11)
+	for _, value := range []string{"Bearer " + ph + " " + rest, "Bearer " + ph + rest, "Bearer " + rest + " " + ph, "Bearer  " + rest + ph, rest + " Bearer " + ph} {
+		src := `{"headers":{"Authorization":"` + value + `"}}`
+		if out := File(engine(t), []byte(src), "json", key(t), parse.Limits{}); strings.Contains(string(out.Text), rest) {
+			t.Errorf("%q kept: %s", value, out.Text)
+		}
+	}
+}
+
 // A file that no longer parses is lost to the census with everything in it.
 func TestRedactedFileStillParses(t *testing.T) {
 	first, second := strings.Repeat("q", 11), strings.Repeat("w", 11)

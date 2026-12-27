@@ -338,7 +338,7 @@ type place struct {
 }
 
 func (c *collector) home(dir string) {
-	w, uid, err := openOwned(dir, c.a.euid)
+	w, uid, err := openOwned(dir, c.a.euid, collectLimits())
 	if err != nil {
 		c.skip("~"+filepath.Base(dir), "home-unreadable")
 		return
@@ -359,12 +359,12 @@ func (c *collector) home(dir string) {
 	}
 }
 
-// openOwned opens a walker on a home. As an ordinary user it expects the
+// openOwned opens a walker on a directory. As an ordinary user it expects the
 // user's own files; as root it expects the owner of the home directory.
-func openOwned(dir string, euid int) (*walk.Walker, int, error) {
+func openOwned(dir string, euid int, lim walk.Limits) (*walk.Walker, int, error) {
 	uid := euid
 	if euid == 0 {
-		w, err := walk.Open(dir, collectLimits(), -1)
+		w, err := walk.Open(dir, lim, -1)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -375,7 +375,7 @@ func openOwned(dir string, euid int) (*walk.Walker, int, error) {
 		}
 		uid = e.UID
 	}
-	w, err := walk.Open(dir, collectLimits(), uid)
+	w, err := walk.Open(dir, lim, uid)
 	return w, uid, err
 }
 

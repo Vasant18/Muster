@@ -82,6 +82,21 @@ later as `expires`; what is already in the file stays. An entry a census would
 ignore (unknown rule, not a record ID, more days than `accept_max_days`) is a
 usage error and nothing is written. A file that cannot be read is refused.
 
+## Repo, in detail
+
+`repo` reads the files the scanner knows, skips `.git`, `node_modules`,
+`vendor` and virtual environments, and lists links without following them.
+Every file is redacted with the tenant's collection key before it is scanned.
+The redacted files and the authors of those files go into
+`tenants/<slug>/repos/` as a bundle of kind `repo`; the remote and the commit
+are left out, since `.git` is not read. A file too large for a bundle is
+scanned but not stored, and every file not read is named on stderr.
+
+The findings are printed with the most severe first, each with the subject that
+`accept` takes. `weights.toml`, `owners.csv` and `accepted.toml` apply as in a
+census. A repository is not part of a census or a report, and repo-local agent
+configs are only recorded as present.
+
 ## Collect, in detail
 
 ```

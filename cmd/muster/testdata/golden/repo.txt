@@ -1,0 +1,15 @@
+repo shop-9whz: 3 file(s) read, 2 agent(s), 6 finding(s)
+critical MS-001 .github/workflows/review.yml:9  trifecta, critical: P yes: the repository checkout and the job's secrets (read-private-data, autonomous); U yes: the issue_comment trigger (ingest-untrusted, autonomous); X yes: a token that may write (communicate-out, autonomous). An outbound capability runs without asking
+         subject ctx_654c2a9deee4
+critical MS-070 .github/workflows/review.yml:9  untrusted trigger issue_comment starts an agent with secrets ANTHROPIC_API_KEY, NPM_PUBLISH_TOKEN and a token that may write (contents: write, pull-requests: write)
+         subject agt_67735c9f4a92
+critical MS-072 .github/workflows/review.yml:16  input allowed_non_write_users lets anyone start the agent
+         subject agt_67735c9f4a92
+high     MS-071 .github/workflows/review.yml:9  job token permissions: contents: write, pull-requests: write
+         subject agt_67735c9f4a92
+medium   MS-073 .github/workflows/review.yml:9  uses anthropics/claude-code-action@v1 is not pinned to a commit
+         subject agt_67735c9f4a92
+medium   MS-073 .github/workflows/review.yml:9  uses actions/checkout@v4 is not pinned to a commit
+         subject agt_67735c9f4a92
+bundle $MUSTER_HOME/tenants/acme/repos/acme-shop-9whz-20270108T091244Z.muster.tgz
+sha256 SHA256

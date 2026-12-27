@@ -58,6 +58,13 @@ on stderr without quoting a cell.
 stores a copy of the export as `registry.json` and the time in
 `registry.loaded`. That time is what `registry_stale_days` counts from.
 
+## Scan, in detail
+
+`scan` creates the tenant `local` when it is not there, collects the homes
+with that tenant's collection key, imports the bundle and takes a census. The
+bundle is kept only under the tenant. It prints the findings; the report is
+`muster report --tenant local`. It does not look at `MUSTER_TENANT`.
+
 ## Failing on findings
 
 `census`, `scan`, `repo` and `report` take `--fail-on LEVEL`, one of `info`,

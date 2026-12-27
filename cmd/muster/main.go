@@ -83,6 +83,7 @@ func commands() []command {
 		{"export", "export agentshield-plan [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
+		{"scan", "scan [--fail-on LEVEL]", (*app).scanCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
 		{"repo", "repo PATH [--authors FILE] [--fail-on LEVEL] [--tenant SLUG]", (*app).repoCmd},
 		{"report", "report [--format html,md,json,csv] [--fail-on LEVEL] [--tenant SLUG]", (*app).reportCmd},

@@ -31,7 +31,7 @@ wired up, so there is nothing to run end to end today.
 | Collector for background agent services (systemd, launchd, Compose) | built |
 | Census, week-to-week diffs, accepted risks, registry comparison | built |
 | Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
-| Collect and import commands, collection kit | built, not merged |
+| Collect and import commands, collection kit, census from bundles | built |
 | Collectors for Gemini CLI and OpenClaw | planned for the next release |
 | Simulator and evaluation | not started |
 | The command-line program that ties the parts together | not started |

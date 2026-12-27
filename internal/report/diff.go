@@ -84,13 +84,14 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 
 // hosts says how much of the fleet was seen; 0 expected means it is not set.
 func hosts(c Coverage) string {
-	if c.HostsExpected == 0 {
-		if c.HostsCollected == 1 {
-			return "1 host collected; the expected number is not set"
-		}
-		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
+	noun := "hosts"
+	if c.HostsCollected == 1 {
+		noun = "host"
 	}
-	return fmt.Sprintf("%d hosts collected of %d expected", c.HostsCollected, c.HostsExpected)
+	if c.HostsExpected == 0 {
+		return fmt.Sprintf("%d %s collected; the expected number is not set", c.HostsCollected, noun)
+	}
+	return fmt.Sprintf("%d %s collected of %d expected", c.HostsCollected, noun, c.HostsExpected)
 }
 
 // repos is the sentence about repositories, empty when none were scanned.

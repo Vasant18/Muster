@@ -29,11 +29,14 @@ func tree(t *testing.T) (root, bin string) {
 	for _, name := range append(append([]string{}, documents...), scripts...) {
 		put(filepath.Join(root, name), "content of "+name)
 	}
+	put(filepath.Join(root, example), "an example")
 	for _, p := range platforms {
 		put(filepath.Join(bin, p.dir(), p.binary()), "program for "+p.dir())
 	}
 	return root, bin
 }
+
+const example = "examples/office/homes/sam/.claude/settings.json"
 
 func read(t *testing.T, path string) []byte {
 	t.Helper()
@@ -114,7 +117,7 @@ func TestPackContentsAndDigests(t *testing.T) {
 		got[h.Name] = h.Mode
 	}
 	const dir = "muster-v0.1.0-windows-arm64/"
-	if got[dir+"muster.exe"] != 0o755 || got[dir+"LICENSE"] != 0o644 || len(got) != len(documents)+1 {
+	if got[dir+"muster.exe"] != 0o755 || got[dir+"LICENSE"] != 0o644 || got[dir+example] != 0o644 || len(got) != len(documents)+2 {
 		t.Errorf("contents: %v", got)
 	}
 }
@@ -126,6 +129,16 @@ func TestPackRefusesAMissingBinary(t *testing.T) {
 	}
 	if err := pack(options{version: "v0.1.0", epoch: 1, root: root, bin: bin, out: t.TempDir()}); err == nil {
 		t.Error("packed without the linux-arm64 binary")
+	}
+}
+
+func TestPackRefusesALinkAmongTheExamples(t *testing.T) {
+	root, bin := tree(t)
+	if err := os.Symlink(filepath.Join(root, "LICENSE"), filepath.Join(root, "examples", "link")); err != nil {
+		t.Skip(err)
+	}
+	if err := pack(options{version: "v0.1.0", epoch: 1, root: root, bin: bin, out: t.TempDir()}); err == nil {
+		t.Error("packed a link")
 	}
 }
 

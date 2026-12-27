@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,6 +78,11 @@ func pack(o options) error {
 		}
 		docs = append(docs, entry{name, 0o644, data})
 	}
+	examples, err := readTree(o.root, "examples")
+	if err != nil {
+		return err
+	}
+	docs = append(docs, examples...)
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
 		return err
 	}
@@ -108,6 +114,26 @@ func pack(o options) error {
 		fmt.Fprintf(&digests, "%x  %s\n", sha256.Sum256(data), filepath.Base(name))
 	}
 	return os.WriteFile(filepath.Join(o.out, "SCRIPT-DIGESTS"), []byte(digests.String()), 0o644)
+}
+
+// readTree reads every file under dir, in name order.
+func readTree(root, dir string) ([]entry, error) {
+	var out []entry
+	err := fs.WalkDir(os.DirFS(root), dir, func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", name)
+		}
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			return err
+		}
+		out = append(out, entry{name, 0o644, data})
+		return nil
+	})
+	return out, err
 }
 
 func archive(dir string, at time.Time, entries []entry) ([]byte, error) {

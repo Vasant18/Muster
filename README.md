@@ -33,7 +33,7 @@ wired up, so there is nothing to run end to end today.
 | Reports (HTML, Markdown, JSON, CSV) and the AgentShield plan | built |
 | Collect and import commands, collection kit, census from bundles | built |
 | Collectors for Gemini CLI and OpenClaw | planned for the next release |
-| Simulator and evaluation | not started |
+| Simulator and evaluation (synthetic worlds scored against their known answers) | built |
 | The command-line program that ties the parts together | not started |
 | Packaging and release | not started |
 

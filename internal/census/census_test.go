@@ -518,6 +518,16 @@ func TestDiffIgnoresVolatileFields(t *testing.T) {
 	}
 }
 
+func TestIdenticalFilesAreNotAChangedPath(t *testing.T) {
+	src := func(path string) *model.Source {
+		return &model.Source{Common: model.Common{ID: model.SourceID("acme", "ab"), Kind: model.KindSource, Tenant: "acme"},
+			Path: model.T(path), SHA256: "ab"}
+	}
+	if got := FieldChanges(src("~dana/.claude/settings.json"), src("~sam/.claude/settings.json")); len(got) != 0 {
+		t.Errorf("a source is its content, not the path it was found at: %+v", got)
+	}
+}
+
 func TestFieldChangesMatchListsOfObjectsByID(t *testing.T) {
 	var out []FieldChange
 	a := []any{map[string]any{"id": "x", "v": "1"}, map[string]any{"id": "y", "v": "2"}}

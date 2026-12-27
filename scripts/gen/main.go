@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/redact"
 )
@@ -37,16 +38,27 @@ const kitDir = "../cmd/muster/kit"
 
 // splice replaces the generated parts of a script with fresh data.
 func splice(name, script string, r *catalog.Redaction, a *catalog.Allowlist) (string, error) {
+	cat, err := catalog.Builtin()
+	if err != nil {
+		return "", err
+	}
+	id := []string{cat.Version, r.Version, bundle.Schema}
+	for _, v := range id {
+		if strings.ContainsAny(v, "\t\n\r'\"$`\\") {
+			return "", fmt.Errorf("%q cannot sit in a script", v)
+		}
+	}
 	var data, allowData string
-	var err error
 	switch name {
 	case unixScript:
 		data, err = shellData(r)
+		data = shellIdentity(id) + data
 		if err == nil {
 			allowData, err = shellAllow(a)
 		}
 	case windowsScript:
 		data, err = powershellData(r)
+		data = powershellIdentity(id) + data
 		if err == nil {
 			allowData, err = powershellAllow(a)
 		}
@@ -70,6 +82,18 @@ func section(name, script, begin, end, data string) (string, error) {
 		return "", fmt.Errorf("%s: generated markers missing or repeated", name)
 	}
 	return script[:i+len(begin)+1] + data + script[j:], nil
+}
+
+// shellIdentity names the catalogue, the rules and the bundle format; id is
+// in that order.
+func shellIdentity(id []string) string {
+	return fmt.Sprintf("mu_catalog_version=%s\nmu_rules_version=%s\nmu_schema=%s\nmu_instruction_bytes=%d\n\n",
+		shQuote(id[0]), shQuote(id[1]), shQuote(id[2]), catalog.InstructionBytes)
+}
+
+func powershellIdentity(id []string) string {
+	return fmt.Sprintf("$MuCatalogVersion = %s\n$MuRulesVersion = %s\n$MuSchema = %s\n$MuInstructionBytes = %d\n",
+		psQuote(id[0]), psQuote(id[1]), psQuote(id[2]), catalog.InstructionBytes)
 }
 
 // allowFields are the columns the scripts read, in order.

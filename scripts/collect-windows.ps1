@@ -19,6 +19,10 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 # BEGIN GENERATED: redaction data (go generate ./scripts)
+$MuCatalogVersion = '1'
+$MuRulesVersion = '1'
+$MuSchema = 'muster.bundle/1.0'
+$MuInstructionBytes = 65536
 $MuShapes = @(
     @{ Name = 'anthropic'; Kind = 'whole'; Pattern = 'sk-ant-[A-Za-z0-9_-]{20,}' }
     @{ Name = 'openrouter'; Kind = 'whole'; Pattern = 'sk-or-v1-[a-f0-9]{64}' }

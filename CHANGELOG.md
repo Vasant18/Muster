@@ -8,6 +8,16 @@
   and only the token is replaced. Such a credential now carries the fingerprint
   of the token, so it matches the same token written elsewhere; the first
   census after upgrading reports it as changed.
+- `collect-unix.sh` writes a bundle, as `muster collect` does.
+
+### Collection script digests
+
+SHA-256 of the scripts as they stand:
+
+```
+513c2e559f4c18ff1b7e92ff4ed6ac44c4f252d44a9779344241255de740b3ac  collect-unix.sh
+a5d8280b9b9baf6351c0bceabb6274ac26f356576adc84b01040b569afe31077  collect-windows.ps1
+```
 
 ## v0.1.0 - 2026-12-27
 

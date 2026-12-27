@@ -62,6 +62,8 @@ type Repo struct {
 type Author struct {
 	Path   model.Text   `json:"path,omitzero"`
 	Emails []model.Text `json:"emails,omitempty"`
+	// Commits counts each e-mail's commits to the file, in the order of Emails.
+	Commits []int `json:"commits,omitempty"`
 }
 
 type ManifestLimits struct {

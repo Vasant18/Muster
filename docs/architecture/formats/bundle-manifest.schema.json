@@ -130,6 +130,13 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "commits": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               }
             }
           }

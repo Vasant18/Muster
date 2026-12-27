@@ -67,9 +67,6 @@ func TestSnapshotMatchesSchema(t *testing.T) {
 	}
 	for _, r := range recs {
 		k, _ := model.DecodeRecord(r)
-		if k.RecordKind() == model.KindOwner && k.Conf() == model.Inferred {
-			continue // the analysis gives a derived owner evidence without a source file
-		}
 		def := defOf[k.RecordKind()]
 		if def == "" {
 			def = string(k.RecordKind())

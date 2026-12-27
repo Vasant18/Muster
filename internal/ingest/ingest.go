@@ -17,6 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/census"
+	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/claudecode"
 	"github.com/Vasant18/muster/internal/collect/claudedesktop"
@@ -27,6 +28,7 @@ import (
 	"github.com/Vasant18/muster/internal/collect/vscode"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/redact/scrub"
+	"github.com/Vasant18/muster/internal/repo"
 )
 
 // MaxNotes is the most skipped entries, and the most collection notes, one
@@ -41,6 +43,7 @@ type Options struct {
 	Tenant    string
 	Catalog   *catalog.Catalog
 	Allowlist *catalog.Allowlist
+	Clock     clock.Clock // for the repository scan; nil is the system clock
 }
 
 var collectors = []collect.Collector{
@@ -297,7 +300,9 @@ func (r *reader) standIn(path string) model.ID {
 	if !ok {
 		p, ok = r.place(path, true)
 	}
-	if ok {
+	if r.m.BundleKind == "repo" {
+		s.Collector, s.CollectorVersion = repo.Collector, repo.Version
+	} else if ok {
 		if c := claimer(collect.File{Kind: p.kind}); c != nil {
 			s.Collector, s.CollectorVersion = c.Name(), c.Version()
 		}

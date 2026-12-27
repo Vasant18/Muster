@@ -46,8 +46,11 @@ exit code is 3. With no usable bundle nothing is written.
 Each file goes to the collector that claims its kind; a file none claims is
 reported as not parsed (MS-900). Skipped entries and the collector's remarks
 become MS-902, at most 1000 of each per bundle plus one note with the count of
-the rest. A secret that import removed becomes MS-903. Repo bundles are not
-part of a census.
+the rest. A secret that import removed becomes MS-903.
+
+`census` also takes the newest stored bundle of each repository, by the same
+rules; a tenant with repositories and no host still gets a snapshot. The
+summary line counts hosts and repositories apart.
 
 The census also reads, when present, `weights.toml`, `owners.csv`,
 `registry.json` and `registry-map.toml` from the tenant. If one of them cannot
@@ -102,7 +105,8 @@ scanned but not stored, and every file not read is named on stderr.
 
 The findings are printed with the most severe first, each with the subject that
 `accept` takes. `weights.toml`, `owners.csv` and `accepted.toml` apply as in a
-census. A repository is not part of a census or a report, and repo-local agent
+census. The next `census` takes the stored bundle, so the repository's agents
+and findings are in the snapshot, the diff and the report. Repo-local agent
 configs are only recorded as present.
 
 ## Sim and eval, in detail

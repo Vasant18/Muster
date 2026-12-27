@@ -207,7 +207,11 @@ func bind(tenant string, bundles []Bundle, previous *Snapshot) []*boundRecord {
 	for i, b := range bundles {
 		for _, r := range b.Records {
 			e := &boundRecord{b: i, host: b.Host, rec: r}
-			e.proven, e.reason = local(tenant, b.Host, r)
+			if b.Repo != "" {
+				e.proven, e.reason = repoLocal(tenant, b.Repo, r)
+			} else {
+				e.proven, e.reason = local(tenant, b.Host, r)
+			}
 			es = append(es, e)
 		}
 	}

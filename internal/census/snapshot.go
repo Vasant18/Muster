@@ -49,6 +49,7 @@ type Input struct {
 	Bundle        string       `json:"bundle"`
 	SHA256        string       `json:"sha256"`
 	Host          model.ID     `json:"host"`
+	Repo          string       `json:"repo,omitempty"` // set for a repository; Host is then its scope
 	CollectedAt   time.Time    `json:"collected_at"`
 	Carried       bool         `json:"carried,omitempty"`
 	Stale         bool         `json:"stale,omitempty"`
@@ -68,6 +69,8 @@ type Coverage struct {
 	FilesSkipped   int        `json:"files_skipped"`
 	FilesUnparsed  int        `json:"files_unparsed"`
 	StaleHosts     []model.ID `json:"stale_hosts"`
+	ReposScanned   int        `json:"repos_scanned,omitzero"`
+	StaleRepos     []string   `json:"stale_repos,omitempty"`
 }
 
 // Line is the sentence every report opens with.

@@ -75,6 +75,13 @@ the formats asked for into `reports/<census time>/`, with `diff.md` beside
 agentshield-plan` writes to the same directory. In `--json` output invisible
 characters are written as `\uNNNN`.
 
+## Accept
+
+`accept` adds one `[[accept]]` table with today's date as `created` and N days
+later as `expires`; what is already in the file stays. An entry a census would
+ignore (unknown rule, not a record ID, more days than `accept_max_days`) is a
+usage error and nothing is written. A file that cannot be read is refused.
+
 ## Collect, in detail
 
 ```

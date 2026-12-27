@@ -117,7 +117,7 @@ func (a *app) unreadable(what string, err error) int {
 }
 
 func readAccepted(t *tenant.Tenant) ([]census.Acceptance, error) {
-	data, err := t.ReadFile("accepted.toml", acceptedMax)
+	data, err := t.ReadFile(acceptedFile, acceptedMax)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

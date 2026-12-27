@@ -76,6 +76,7 @@ type command struct {
 
 func commands() []command {
 	return []command{
+		{"accept", "accept RULE SUBJECT --reason TEXT --by EMAIL --days N [--tenant SLUG]", (*app).acceptCmd},
 		{"census", "census [--fail-on LEVEL] [--tenant SLUG]", (*app).censusCmd},
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
 		{"diff", "diff [--json] [--out FILE] [--tenant SLUG] [OLD] [NEW]", (*app).diffCmd},

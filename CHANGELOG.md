@@ -9,6 +9,8 @@
   of the token, so it matches the same token written elsewhere; the first
   census after upgrading reports it as changed.
 - `collect-unix.sh` writes a bundle, as `muster collect` does.
+- `muster collect` notes in the bundle when a count limit left matching files,
+  projects or key names out.
 
 ### Collection script digests
 

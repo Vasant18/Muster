@@ -243,6 +243,9 @@ func (w *world) packageRisk(s *model.McpServer) string {
 	for i, a := range args {
 		la := strings.ToLower(a)
 		for _, f := range []string{"--registry", "--index-url", "--extra-index-url", "-i", "--index"} {
+			if f == "-i" && !pythonInstaller(s.Command.Raw(), args) {
+				continue
+			}
 			if la == f && i+1 < len(args) && !defaultRegistry(args[i+1]) {
 				return "package from registry " + args[i+1]
 			}
@@ -269,6 +272,15 @@ func (w *world) packageRisk(s *model.McpServer) string {
 		}
 	}
 	return ""
+}
+
+func pythonInstaller(cmd string, args []string) bool {
+	base := strings.ToLower(cmd[strings.LastIndexAny(cmd, `/\`)+1:])
+	switch strings.TrimSuffix(base, ".exe") {
+	case "pip", "pip3", "uv", "uvx", "pipx":
+		return true
+	}
+	return slices.Contains(args, "pip")
 }
 
 func defaultRegistry(u string) bool {

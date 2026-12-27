@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -465,4 +466,28 @@ func allFixtures(t *testing.T) []string {
 	}
 	slices.Sort(paths)
 	return paths
+}
+
+// -i is an index URL for Python installers and "interactive" for docker.
+func TestRegistryFlagNeedsAPythonInstaller(t *testing.T) {
+	for _, tc := range []struct {
+		cmd  string
+		args []string
+		want bool
+	}{
+		{"docker", []string{"run", "-i", "--rm", "registry.example.test/mcp:1"}, false},
+		{"docker", []string{"run", "--rm", "-i", "registry.example.test/mcp:1"}, false},
+		{"uvx", []string{"-i", "https://index.example.test/simple", "tool==1.0.0"}, true},
+		{"/usr/bin/pip3", []string{"install", "-i", "https://index.example.test/simple", "tool"}, true},
+		{"python3", []string{"-m", "pip", "install", "-i", "https://index.example.test/simple", "tool"}, true},
+		{"uvx", []string{"-i", "https://pypi.org/simple", "tool==1.0.0"}, false},
+	} {
+		b := &bld{}
+		_, c := plain(b, nil)
+		s := b.stdio(c, "srv", tc.cmd, tc.args, "", model.PinExact)
+		got := (&world{}).packageRisk(s)
+		if strings.Contains(got, "registry") != tc.want {
+			t.Errorf("%s %v: %q", tc.cmd, tc.args, got)
+		}
+	}
 }

@@ -66,8 +66,9 @@ func newWorld(t testing.TB) *world {
 		`{"env": {"ANTHROPIC_API_KEY": "`+tok("anthropic", 1)+`", "EDITOR": "vim"}, "permissions": {"allow": ["Bash(ls)"]}}`+"\n")
 	put(t, filepath.Join(home, ".claude.json"),
 		`{"projects": {"/nowhere/first": {}}, "note": "a \"quoted\" {brace", "projects": {"`+project+`": {"mcpServers": {}, "projects": {"/nested/no": 1}}, `+
-			`"relative/nope": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}, "`+root+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
-	// A project written as an unclean path is not read.
+			`"relative/nope": {}, "`+strings.Repeat("../", 32)+strings.TrimPrefix(root, "/")+`/src/relative": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}, "`+root+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
+	// A project written as a relative or unclean path is not read, though it leads to a file.
+	put(t, filepath.Join(root, "src", "relative", "AGENTS.md"), "Not collected.\n")
 	put(t, filepath.Join(root, "src", "unclean", "AGENTS.md"), "Not collected.\n")
 	put(t, filepath.Join(root, "src", "café", "AGENTS.md"), "Speak French.\n")
 	put(t, filepath.Join(project, ".mcp.json"),

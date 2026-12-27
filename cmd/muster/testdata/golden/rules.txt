@@ -1,0 +1,99 @@
+MS-001  critical / high  Private data, untrusted input and a way out meet in one context (the lethal trifecta)
+        labels: ASI01, ASI02, AML.T0051, AML.T0086
+        points: 40 critical, 30 high
+MS-002  high / medium    The trifecta is possible: every leg is present or may be
+        labels: ASI01, ASI02, AML.T0051, AML.T0086
+        points: 20 high, 12 medium
+MS-010  high             A secret is written in a config file as a literal value
+        labels: ASI03
+        points: 15 high
+MS-011  high             A credential file is readable by others or sits in a synced folder
+        labels: ASI03
+        points: 15 high
+MS-012  medium           A helper command prints the credential
+        labels: ASI03
+        points: 6 medium
+MS-020  high / medium    A local server runs an unpinned package: the next start may run other code
+        labels: ASI04, AML.T0010
+        points: 8 high, 8 medium
+MS-021  medium           A server's package comes from a path outside the project and home, a git URL, another registry, or a near copy of a known name
+        labels: ASI04, AML.T0010
+        points: 10 medium
+MS-022  high             A remote server has no authentication
+        labels: ASI03, ASI07
+        points: 15 high
+MS-023  high             A remote server uses plain HTTP or an IP address
+        labels: ASI03, ASI07
+        points: 15 high
+MS-024  medium           A server is trusted: its tools run without asking
+        labels: ASI02, AML.T0053
+        points: 6 medium
+MS-030  high             The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)
+        labels: ASI02, ASI03, AML.T0053
+        points: 15 high
+MS-031  medium           An allow rule matches every command or tool
+        labels: ASI02, AML.T0053
+        points: 6 medium
+MS-032  medium           Managed settings can be undone: hooks turned off, or bypass mode not disabled
+        labels: ASI02
+        points: 6 medium
+MS-033  high / info      A project file tries to loosen permissions
+        labels: ASI02, AML.T0053
+        points: 8 high
+MS-041  medium           The agent is not in the registry
+        labels: ASI10, MCP09
+        points: 10 medium
+MS-042  low              A registry entry matched no agent for too long
+        labels: ASI10, MCP09
+MS-050  high / medium    A hook runs a command
+        labels: ASI05
+        points: 8 high, 6 medium
+MS-051  high             A hook is defined in a project file
+        labels: ASI05
+        points: 10 high
+MS-060  high / medium    A skill or plugin comes from a source not on the allow list
+        labels: ASI04, AML.T0010
+        points: 8 high, 6 medium
+MS-061  medium           A skill or instruction file changed since the previous snapshot
+        labels: ASI04, ASI06, AML.T0080
+        points: 6 medium
+MS-062  medium           An instruction file hides text
+        labels: ASI01, AML.T0051
+        points: 6 medium
+MS-070  critical / high  An untrusted trigger starts a CI agent that holds secrets or a write token
+        labels: ASI01, ASI03, AML.T0051
+        points: 35 critical, 35 high
+MS-071  high             A CI agent's token may write
+        labels: ASI03
+        points: 8 high
+MS-072  critical         An agent action input lets anyone start the agent
+        labels: ASI01, ASI03, AML.T0051
+        points: 35 critical
+MS-073  medium           A workflow step uses an action not pinned to a commit
+        labels: ASI04, AML.T0010
+        points: 6 medium
+MS-090  critical         A local assistant's gateway listens beyond this machine or has no authentication
+        labels: ASI03, ASI10
+        points: 35 critical
+MS-091  high             A local assistant's config holds a literal key
+        labels: ASI03, ASI10
+        points: 10 high
+MS-100  medium           No owner was found for the agent
+        labels: ASI10
+        points: 10 medium
+MS-110  high             A permission or mode became looser since the previous snapshot
+        labels: ASI02, AML.T0053
+        points: 10 high
+MS-111  high             A server kept its name but now runs other code
+        labels: ASI04, AML.T0110
+        points: 10 high
+MS-112  high             A server's pin got weaker
+        labels: ASI04, AML.T0010
+        points: 10 high
+MS-900  info             A file could not be read in full
+MS-901  low              A file's format is newer than the collector knows
+MS-902  low / medium     A file was skipped
+MS-903  critical         A secret was found in a script bundle and redacted
+MS-904  high             Two hosts gave different fields for one record; the riskier reading is used
+
+The score is a sorting aid: the report lists every finding and the points behind it.

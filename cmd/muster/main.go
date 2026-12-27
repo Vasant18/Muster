@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/bundle"
-	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/safeout"
@@ -82,7 +81,9 @@ func commands() []command {
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
-		{"version", "version", (*app).versionCmd},
+		{"rules", "rules [--json] [ID]", (*app).rulesCmd},
+		{"verify", "verify [--json] BUNDLE", (*app).verifyCmd},
+		{"version", "version [--json]", (*app).versionCmd},
 	}
 }
 
@@ -106,18 +107,6 @@ func (a *app) usage(cmd string) int {
 	}
 	fmt.Fprintln(a.stderr, "usage:\n  "+strings.Join(lines, "\n  "))
 	return exitUsage
-}
-
-func (a *app) versionCmd(args []string) int {
-	if len(args) != 0 {
-		return a.usage("version")
-	}
-	c, err := catalog.Builtin()
-	if err != nil {
-		return a.internal(err)
-	}
-	fmt.Fprintf(a.stdout, "muster %s\ncatalog %s (standards %s, roles %s)\n", version, c.Version, c.StandardsVersion, c.RolesVersion)
-	return exitOK
 }
 
 // say writes one line of progress to stderr. Hostile text goes through

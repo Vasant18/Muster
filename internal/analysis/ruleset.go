@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/catalog"
@@ -57,12 +58,15 @@ var Rules = []RuleInfo{
 
 // RulesText is the text `muster rules` prints: each rule, its severity, its
 // standards labels and the default points.
-func RulesText(cat *catalog.Catalog, wt Weights) string {
+func RulesText(cat *catalog.Catalog, wt Weights, only ...string) string {
 	if wt.Points == nil {
 		wt = DefaultWeights()
 	}
 	var b strings.Builder
 	for _, r := range Rules {
+		if len(only) > 0 && !slices.Contains(only, r.ID) {
+			continue
+		}
 		fmt.Fprintf(&b, "%s  %-15s  %s\n", r.ID, r.Severity, r.Title)
 		if cat != nil {
 			if l := cat.Labels(r.ID).All(); len(l) > 0 {

@@ -25,14 +25,15 @@ the program reads flags, the environment or the clock.
 | `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles | key | key |
 | `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
 | `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
-| `muster eval WORLD` | run the whole pipeline on a world and print metrics against truth | world | stdout, `--out` |
+| `muster eval WORLD [--out FILE]` | run the whole pipeline on a world and print metrics against truth | built-in world | stdout, or FILE with `--out` |
 | `muster version` | version, commit, catalogue and collector versions | — | stdout |
 
 Later releases add `muster msp`, `muster import-saas KIND FILE` and
 `muster net KIND FILE`.
 
-Every command except `collect`, `verify`, `rules`, `sim` and `version` needs a
-tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant only, it is used.
+Every command except `collect`, `scan`, `verify`, `rules`, `sim`, `eval` and
+`version` needs a tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant
+only, it is used.
 
 ## Census, in detail
 
@@ -103,6 +104,20 @@ The findings are printed with the most severe first, each with the subject that
 `accept` takes. `weights.toml`, `owners.csv` and `accepted.toml` apply as in a
 census. A repository is not part of a census or a report, and repo-local agent
 configs are only recorded as present.
+
+## Sim and eval, in detail
+
+A WORLD is one of the worlds in [testing.md](testing.md), built with seed 1.
+`sim` wants DIR absent or empty. With `SOURCE_DATE_EPOCH` set, the files and
+directories it writes carry that time; links keep their own.
+
+`eval` writes the world into a temporary directory, runs every week of every
+tenant through the code of `collect`, `import`, `census` and `repo` with a
+`MUSTER_HOME` of its own, and removes the directory. It does not read this
+machine's homes or `$MUSTER_HOME`. It prints the counts and whether the
+thresholds are met, with up to 60 misses on stderr. The exit code is 0 when the
+world was scored, whether or not the thresholds are met. One author wrote both
+the detection rules and the worlds, and the output says so.
 
 ## Collect, in detail
 

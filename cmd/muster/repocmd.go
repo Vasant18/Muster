@@ -246,48 +246,86 @@ func (a *app) repoCmd(args []string) int {
 	return a.scanRepo(t, rest[0], *authors, failOn)
 }
 
+// repoScan is one checkout, read, redacted and analysed.
+type repoScan struct {
+	name     string
+	at       time.Time
+	checkout *checkout
+	commits  []analysis.Commit
+	records  []model.Record // as the collectors and the scanner found them
+	result   analysis.Result
+	manifest bundle.Manifest // without the files
+}
+
 // scanRepo scans the checkout at dir for the tenant and prints what it found.
 func (a *app) scanRepo(t *tenant.Tenant, dir, authorsPath string, failOn threshold) int {
+	s, code := a.analyseRepo(t, dir, authorsPath)
+	if s == nil {
+		return code
+	}
+	bundleName, sum, err := a.writeRepoBundle(t, s.manifest, s.checkout, s.commits, s.at)
+	if err != nil {
+		var re *bundle.RefusedError
+		if errors.As(err, &re) {
+			return a.fail(dir, err)
+		}
+		return a.internal(err)
+	}
+	home, err := a.homeDir()
+	if err != nil {
+		return a.fail("MUSTER_HOME", err)
+	}
+
+	fmt.Fprintf(a.stdout, "repo %s: %d file(s) read, %d agent(s), %d finding(s)\n",
+		term(s.name), len(s.checkout.files), len(s.result.Agents), len(s.result.Findings))
+	a.printFindings(s.result.Findings)
+	fmt.Fprintf(a.stdout, "bundle %s\nsha256 %s\n",
+		term(filepath.Join(home, "tenants", t.Slug, "repos", bundleName)), sum)
+	return failOn.code(s.result.Findings)
+}
+
+// analyseRepo returns nil and the exit code when the checkout cannot be read.
+func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan, int) {
 	set, err := t.Settings(toml.Unmarshal)
 	if err != nil {
-		return a.unreadable("tenant.toml", err)
+		return nil, a.unreadable("tenant.toml", err)
 	}
 	accepted, err := readAccepted(t)
 	if err != nil {
-		return a.unreadable(acceptedFile, err)
+		return nil, a.unreadable(acceptedFile, err)
 	}
 	inputs, code := a.censusInputs(t)
 	if code != exitOK {
-		return code
+		return nil, code
 	}
 	cat, err := catalog.Builtin()
 	if err != nil {
-		return a.internal(err)
+		return nil, a.internal(err)
 	}
 	red, err := catalog.RedactionRules()
 	if err != nil {
-		return a.internal(err)
+		return nil, a.internal(err)
 	}
 	eng, err := redact.Default()
 	if err != nil {
-		return a.internal(err)
+		return nil, a.internal(err)
 	}
 	raw, err := t.Key()
 	if err != nil {
-		return a.unreadable("keys/collection.key", err)
+		return nil, a.unreadable("keys/collection.key", err)
 	}
 	keyID := tenant.KeyID(raw)
 	key, err := redact.NewKey(raw)
 	clear(raw)
 	if err != nil {
-		return a.unreadable("keys/collection.key", err)
+		return nil, a.unreadable("keys/collection.key", err)
 	}
 
 	var commits []analysis.Commit
 	var notes []model.Note
 	if authorsPath != "" {
 		if commits, notes, err = readAuthors(authorsPath); err != nil {
-			return a.fail(authorsPath, err)
+			return nil, a.fail(authorsPath, err)
 		}
 		for _, n := range notes {
 			a.say("%s: %s", term(filepath.Base(authorsPath)), term(n.Message.Raw()))
@@ -302,11 +340,11 @@ func (a *app) scanRepo(t *tenant.Tenant, dir, authorsPath string, failOn thresho
 		}
 	}
 	if err != nil {
-		return a.fail(dir, err)
+		return nil, a.fail(dir, err)
 	}
 	c, err := a.readCheckout(abs, eng, key)
 	if err != nil {
-		return a.fail(dir, err)
+		return nil, a.fail(dir, err)
 	}
 	for _, s := range c.skipped {
 		a.say("skipped %s: %s", term(s.Path.Raw()), term(s.Reason.Raw()))
@@ -324,33 +362,16 @@ func (a *app) scanRepo(t *tenant.Tenant, dir, authorsPath string, failOn thresho
 		}
 	}
 
-	bundleName, sum, err := a.writeRepoBundle(t, bundle.Manifest{
-		Tenant: t.Slug, BundleKind: "repo",
-		Collector: bundle.Collector{Kind: "binary", Version: model.T(version), Catalog: model.T(cat.Version),
-			Redaction: model.T("textual+structural/" + red.Version)},
-		CollectionKeyID: keyID, CollectedAt: now.Format(time.RFC3339),
-		Host:   bundle.Host{OS: manifestOS(a.goos), Arch: model.T(a.goarch)},
-		Repo:   &bundle.Repo{Name: model.T(name)},
-		Limits: bundle.ManifestLimits{MaxFile: repo.LockBytes, MaxFiles: repo.MaxCodeFiles, MaxDepth: repoMaxDepth},
-	}, c, commits, now)
-	if err != nil {
-		var re *bundle.RefusedError
-		if errors.As(err, &re) {
-			return a.fail(dir, err)
-		}
-		return a.internal(err)
-	}
-	home, err := a.homeDir()
-	if err != nil {
-		return a.fail("MUSTER_HOME", err)
-	}
-
-	fmt.Fprintf(a.stdout, "repo %s: %d file(s) read, %d agent(s), %d finding(s)\n",
-		term(name), len(c.files), len(res.Agents), len(res.Findings))
-	a.printFindings(res.Findings)
-	fmt.Fprintf(a.stdout, "bundle %s\nsha256 %s\n",
-		term(filepath.Join(home, "tenants", t.Slug, "repos", bundleName)), sum)
-	return failOn.code(res.Findings)
+	return &repoScan{name: name, at: now, checkout: c, commits: commits, records: scan.Records, result: res,
+		manifest: bundle.Manifest{
+			Tenant: t.Slug, BundleKind: "repo",
+			Collector: bundle.Collector{Kind: "binary", Version: model.T(version), Catalog: model.T(cat.Version),
+				Redaction: model.T("textual+structural/" + red.Version)},
+			CollectionKeyID: keyID, CollectedAt: now.Format(time.RFC3339),
+			Host:   bundle.Host{OS: manifestOS(a.goos), Arch: model.T(a.goarch)},
+			Repo:   &bundle.Repo{Name: model.T(name)},
+			Limits: bundle.ManifestLimits{MaxFile: repo.LockBytes, MaxFiles: repo.MaxCodeFiles, MaxDepth: repoMaxDepth},
+		}}, exitOK
 }
 
 // printFindings lists findings, the most severe first, each with the subject

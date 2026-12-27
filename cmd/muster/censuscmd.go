@@ -57,6 +57,31 @@ func (a *app) censusCmd(args []string) int {
 // takeCensus stores a census of the tenant and prints its summary line. The
 // snapshot is nil when none was taken; the code is the worst of the bundles.
 func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
+	snap, worst := a.buildCensus(t)
+	if snap == nil {
+		return nil, worst
+	}
+	data, err := snap.Encode()
+	if err != nil {
+		return nil, a.internal(err)
+	}
+	st, done, err := snapshots(t)
+	if err != nil {
+		return nil, a.fail("snapshots", err)
+	}
+	defer done()
+	name, err := st.Write(data)
+	if errors.Is(err, store.ErrExists) {
+		name = store.Name(snap.TakenAt, data)
+	} else if err != nil {
+		return nil, a.fail("snapshots", err)
+	}
+	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s), %d finding(s)\n", term(name), len(snap.Inputs), len(snap.Findings))
+	return snap, worst
+}
+
+// buildCensus is takeCensus without storing or printing.
+func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	cat, err := catalog.Builtin()
 	if err != nil {
 		return nil, a.internal(err)
@@ -77,12 +102,11 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if code != exitOK {
 		return nil, code
 	}
-	root, err := t.Sub("snapshots")
+	st, done, err := snapshots(t)
 	if err != nil {
 		return nil, a.fail("snapshots", err)
 	}
-	defer root.Close()
-	st := store.New(root, t.Slug)
+	defer done()
 	previous, err := latestCensus(st)
 	if err != nil {
 		return nil, a.unreadable("the latest snapshot", err)
@@ -103,18 +127,15 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if err != nil {
 		return nil, a.internal(err)
 	}
-	data, err := snap.Encode()
-	if err != nil {
-		return nil, a.internal(err)
-	}
-	name, err := st.Write(data)
-	if errors.Is(err, store.ErrExists) {
-		name = store.Name(snap.TakenAt, data)
-	} else if err != nil {
-		return nil, a.fail("snapshots", err)
-	}
-	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s), %d finding(s)\n", term(name), len(snap.Inputs), len(snap.Findings))
 	return snap, worst
+}
+
+func snapshots(t *tenant.Tenant) (*store.Store, func(), error) {
+	root, err := t.Sub("snapshots")
+	if err != nil {
+		return nil, nil, err
+	}
+	return store.New(root, t.Slug), func() { root.Close() }, nil
 }
 
 // unreadable reports a tenant file the census cannot go on without.

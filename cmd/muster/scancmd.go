@@ -84,6 +84,7 @@ func (a *app) collectInto(t *tenant.Tenant) int {
 	if code != exitOK {
 		return code
 	}
+	a.sayNotRead(b)
 	dir, err := os.MkdirTemp("", "muster-scan-*")
 	if err != nil {
 		return a.fail("temporary directory", err)

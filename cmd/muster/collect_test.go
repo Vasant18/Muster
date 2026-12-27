@@ -199,6 +199,28 @@ func texts(ts []model.Text) []string {
 	return out
 }
 
+func TestCollectSaysWhyAFileWasNotRead(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	home := filepath.Join(ta.dir, "home", "alice")
+	write(t, filepath.Join(home, "elsewhere.json"), "{}\n")
+	write(t, filepath.Join(home, ".claude", ".credentials.json"), "{}\n")
+	os.MkdirAll(filepath.Join(home, ".cursor"), 0o700)
+	if err := os.Symlink(filepath.Join(home, "elsewhere.json"), filepath.Join(home, ".cursor", "mcp.json")); err != nil {
+		t.Skip(err)
+	}
+	if c := ta.do("collect", "--tenant", "acme", "--out", filepath.Join(ta.dir, "bundles")); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	got := ta.err.String()
+	if !strings.Contains(got, "skipped ~alice/.cursor/mcp.json: link") {
+		t.Errorf("no reason for the link: %s", got)
+	}
+	if strings.Contains(got, "skipped ~alice/.claude/.credentials.json") {
+		t.Errorf("a credential file is not a problem to report: %s", got)
+	}
+}
+
 func TestCollectListReadsNothing(t *testing.T) {
 	ta := newTestApp(t)
 	home := filepath.Join(ta.dir, "home", "alice")

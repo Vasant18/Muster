@@ -17,13 +17,18 @@ The first release. It is an early release and has had no independent audit.
   week-to-week diffs, accepted risks and a comparison against a registry file.
 - Writes reports as HTML, Markdown, JSON and CSV, and a plan file for
   AgentShield.
-- Collects from other machines with the `muster` binary or with a `sh` or
-  PowerShell script, one bundle per machine.
+- Collects from other machines with the `muster` binary, one bundle per
+  machine. A `sh` script and a PowerShell script list the same paths and redact
+  one file the same way; they do not write bundles. The PowerShell script has
+  not been run.
 - Keeps one directory and one key per customer.
 
 ### Not in this release
 
-- Collectors for Gemini CLI, OpenClaw and Windsurf.
+- Interpreting Gemini CLI and OpenClaw files, Cursor rules, Copilot
+  instructions, and Codex `AGENTS.md` and skills. They are collected and listed
+  as not parsed.
+- Windsurf.
 - Importers for SaaS grant exports and network logs.
 - A consolidated view across customers.
 

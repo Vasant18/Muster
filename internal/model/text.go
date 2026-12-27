@@ -42,6 +42,9 @@ func (t Text) IsZero() bool { return t.s == "" }
 // Len is the length in bytes.
 func (t Text) Len() int { return len(t.s) }
 
+// Prefixed is the text behind a label of Muster's own; the result is still evidence.
+func (t Text) Prefixed(label string) Text { return Text{s: label + t.s} }
+
 // Equal compares two texts byte for byte.
 func (t Text) Equal(u Text) bool { return t.s == u.s }
 

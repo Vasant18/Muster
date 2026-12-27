@@ -12,7 +12,8 @@ func ownRecord(tenant string, r model.Record) bool { return r.Rec().Tenant == te
 // OwnOnly returns the snapshot without what belongs to another tenant, and
 // counts what it left out: records, findings and scores that do not carry the
 // snapshot's tenant; bundles and a registry export that name another one;
-// stale hosts with neither a host record nor a bundle of this tenant; and score
+// stale hosts with neither a host record nor a bundle of this tenant; stale
+// repositories with no bundle of this tenant; and score
 // parts that cite a finding this tenant does not have. The slices of s are not changed.
 func (s Snapshot) OwnOnly() (Snapshot, int) {
 	out, dropped := s, 0
@@ -39,6 +40,7 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 		out.Findings = append(out.Findings, f)
 		findings[f.ID] = true
 	}
+	repos := map[model.Text]bool{}
 	for _, in := range s.Inputs {
 		if in.Tenant != s.Tenant {
 			dropped++
@@ -46,6 +48,7 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 		}
 		out.Inputs = append(out.Inputs, in)
 		hosts[in.Host] = true
+		repos[in.Repo] = true
 	}
 	out.Coverage.StaleHosts = nil
 	for _, h := range s.Coverage.StaleHosts {
@@ -54,6 +57,14 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 			continue
 		}
 		out.Coverage.StaleHosts = append(out.Coverage.StaleHosts, h)
+	}
+	out.Coverage.StaleRepos = nil
+	for _, name := range s.Coverage.StaleRepos {
+		if !repos[name] {
+			dropped++
+			continue
+		}
+		out.Coverage.StaleRepos = append(out.Coverage.StaleRepos, name)
 	}
 	for _, sc := range s.Scores {
 		if !agents[sc.Agent] {

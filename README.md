@@ -34,7 +34,7 @@ built and tested.
 | Collectors for Gemini CLI and OpenClaw | planned for the next release |
 | Simulator and evaluation | built; one author wrote both the detection rules and the simulated worlds |
 | The command-line program ([every command](docs/architecture/cli.md)) | built |
-| Repository findings in the census and the report | not built; `muster repo` prints its own |
+| Repository findings in the census and the report | built |
 | Packaging and release | not started |
 
 For a first look at one machine:

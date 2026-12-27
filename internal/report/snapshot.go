@@ -58,6 +58,8 @@ type Bundle struct {
 	SHA256      string
 	Host        model.ID
 	CollectedAt time.Time
+	Repo        model.Text // set for a repository bundle
+	Agents      []model.ID // the agents of a repository bundle
 }
 
 // Coverage says how much of the tenant the census saw.
@@ -68,6 +70,8 @@ type Coverage struct {
 	FilesSkipped   int
 	FilesUnparsed  int
 	StaleHosts     []model.ID
+	ReposScanned   int
+	StaleRepos     []model.Text
 }
 
 // Diff is what changed between two censuses of one tenant, as census.Diff
@@ -82,6 +86,7 @@ type Diff struct {
 	FindingsClosed []Closed
 	CoverageFrom   Coverage
 	CoverageTo     Coverage
+	Repos          map[model.ID]model.Text // agent to repository, in either census
 }
 
 // Change is one record whose fields changed.
@@ -114,6 +119,7 @@ type view struct {
 	findings []model.Finding // by severity descending, rule, ID
 	byAgent  map[model.ID][]model.Finding
 	foreign  int // records of another tenant left out
+	repoOf   map[model.ID]model.Text
 }
 
 func newView(s Snapshot, cat *catalog.Catalog) *view {
@@ -122,7 +128,12 @@ func newView(s Snapshot, cat *catalog.Catalog) *view {
 	}
 	s, foreign := s.OwnOnly()
 	v := &view{s: s, cat: cat, foreign: foreign, byID: map[model.ID]model.Record{}, scores: map[model.ID]analysis.Score{},
-		byAgent: map[model.ID][]model.Finding{}}
+		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}}
+	for _, in := range s.Inputs {
+		for _, id := range in.Agents {
+			v.repoOf[id] = in.Repo
+		}
+	}
 	for _, r := range s.Records {
 		v.byID[r.RecordID()] = r
 		if a, ok := r.(*model.Agent); ok {

@@ -28,8 +28,8 @@ func (v *view) document(d *Diff) []block {
 	doc := []block{
 		title{s.Org},
 		para{w(notice)},
-		para{wf("Taken %s. %s. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
-			stamp(s.TakenAt), hosts(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
+		para{wf("Taken %s. %s%s. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
+			stamp(s.TakenAt), hosts(c), repos(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
 		table{head: []string{"", ""}, rows: [][][]seg{
 			{{w("Agents")}, {agents}},
 			{{w("Agents with all three trifecta legs")}, {num(v.trifecta())}},
@@ -94,6 +94,9 @@ func (v *view) subject(id model.ID) []seg {
 			out = append(out, w(" on "), qid(r.Host))
 		} else {
 			out = append(out, w(" in "), q(r.Name))
+			if repo, ok := v.repoOf[r.ID]; ok {
+				out = append(out, w(" of repository "), q(repo))
+			}
 		}
 		if o, ok := v.owner(r); ok && !o.Principal.IsZero() {
 			out = append(out, w(" (owner "), q(o.Principal), w(")"))
@@ -119,9 +122,11 @@ func (v *view) agentTable() block {
 		if o, ok := v.owner(a); ok && !o.Principal.IsZero() {
 			owner = q(o.Principal)
 		}
-		host := w("none")
+		host := []seg{w("none")}
 		if a.Host != "" {
-			host = qid(a.Host)
+			host = []seg{qid(a.Host)}
+		} else if repo, ok := v.repoOf[a.ID]; ok {
+			host = []seg{w("repository "), q(repo)}
 		}
 		open := 0
 		for _, f := range v.byAgent[a.ID] {
@@ -129,7 +134,7 @@ func (v *view) agentTable() block {
 				open++
 			}
 		}
-		t.rows = append(t.rows, [][]seg{{qid(a.ID)}, {qs(a.Tool)}, {host}, {owner},
+		t.rows = append(t.rows, [][]seg{{qid(a.ID)}, {qs(a.Tool)}, host, {owner},
 			{qs(string(a.Verdict))}, {num(v.score(a))}, {qs(string(a.Registry))}, {num(open)}})
 	}
 	if len(t.rows) == 0 {
@@ -221,12 +226,15 @@ func (v *view) quality() []block {
 	out = append(out, heading{2, []seg{w("Not seen recently")}})
 	stale := slices.Clone(c.StaleHosts)
 	slices.Sort(stale)
-	if len(stale) == 0 {
+	if len(stale) == 0 && len(c.StaleRepos) == 0 {
 		return append(out, para{w("Every host was collected recently.")})
 	}
 	items = nil
 	for _, h := range stale {
 		items = append(items, []seg{w("host "), qid(h), w(": its records are left out of the analysis")})
+	}
+	for _, r := range c.StaleRepos {
+		items = append(items, []seg{w("repository "), q(r), w(": its records are left out of the analysis")})
 	}
 	return append(out, list{items: items})
 }

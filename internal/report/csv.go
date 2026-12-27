@@ -42,9 +42,13 @@ func AuditCSV(s Snapshot, cat *catalog.Catalog) []byte {
 			mcp = append(mcp, l.OWASPMCP...)
 			atlas = append(atlas, l.MITREATLAS...)
 		}
+		host := model.T(string(a.Host))
+		if repo, ok := v.repoOf[a.ID]; ok && a.Host == "" {
+			host = repo.Prefixed("repo:")
+		}
 		o.WriteString(safeout.CSVLine(
 			model.T(string(a.ID)), a.Name, model.T(string(a.AgentKind)), model.T(a.Tool), owner,
-			model.T(string(a.OwnerSource)), model.T(string(a.Host)), model.T(string(a.Confidence)),
+			model.T(string(a.OwnerSource)), host, model.T(string(a.Confidence)),
 			joined(caps), model.T(string(a.Verdict)), joined(rules), model.T(strconv.Itoa(v.score(a))),
 			model.T(when(a.FirstSeen)), model.T(when(a.LastSeen)),
 			joined(agentic), joined(mcp), joined(atlas), model.T(string(a.Registry))))

@@ -34,8 +34,8 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 			otherGone = append(otherGone, r)
 		}
 	}
-	doc = append(doc, section("New agents", records(newAgents))...)
-	doc = append(doc, section("Removed agents", records(goneAgents))...)
+	doc = append(doc, section("New agents", records(newAgents, d.Repos))...)
+	doc = append(doc, section("Removed agents", records(goneAgents, d.Repos))...)
 
 	groups := map[string][]Change{}
 	for _, c := range d.Changed {
@@ -53,10 +53,10 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 	doc = append(doc, section("Skills and instruction files changed", changes(groups["skills"]))...)
 	other := changes(groups["other"])
 	for _, r := range otherAdded {
-		other = append(other, append([]seg{w("added: ")}, describe(r)...))
+		other = append(other, append([]seg{w("added: ")}, describe(r, d.Repos)...))
 	}
 	for _, r := range otherGone {
-		other = append(other, append([]seg{w("removed: ")}, describe(r)...))
+		other = append(other, append([]seg{w("removed: ")}, describe(r, d.Repos)...))
 	}
 	doc = append(doc, section("Other changes", other)...)
 	if foreign > 0 {
@@ -67,13 +67,18 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 	if t.HostsExpected == 0 || f.HostsExpected == 0 {
 		seen = []seg{wf("now %s; before, %s", hosts(t), hosts(f))}
 	}
-	doc = append(doc, heading{2, []seg{w("Coverage")}},
-		list{items: [][]seg{
-			seen,
-			{wf("files read: %d, was %d", t.FilesRead, f.FilesRead)},
-			{wf("files that could not be parsed: %d, was %d", t.FilesUnparsed, f.FilesUnparsed)},
-			{wf("hosts not seen recently: %d, was %d", len(t.StaleHosts), len(f.StaleHosts))},
-		}})
+	covered := [][]seg{
+		seen,
+		{wf("files read: %d, was %d", t.FilesRead, f.FilesRead)},
+		{wf("files that could not be parsed: %d, was %d", t.FilesUnparsed, f.FilesUnparsed)},
+		{wf("hosts not seen recently: %d, was %d", len(t.StaleHosts), len(f.StaleHosts))},
+	}
+	if t.ReposScanned+f.ReposScanned+len(t.StaleRepos)+len(f.StaleRepos) > 0 {
+		covered = append(covered,
+			[]seg{wf("repositories scanned: %d, was %d", t.ReposScanned, f.ReposScanned)},
+			[]seg{wf("repositories not seen recently: %d, was %d", len(t.StaleRepos), len(f.StaleRepos))})
+	}
+	doc = append(doc, heading{2, []seg{w("Coverage")}}, list{items: covered})
 	return writeMD(doc)
 }
 
@@ -83,6 +88,17 @@ func hosts(c Coverage) string {
 		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
 	}
 	return fmt.Sprintf("%d hosts collected of %d expected", c.HostsCollected, c.HostsExpected)
+}
+
+// repos is the sentence about repositories, empty when none were scanned.
+func repos(c Coverage) string {
+	switch c.ReposScanned {
+	case 0:
+		return ""
+	case 1:
+		return ". 1 repository scanned"
+	}
+	return fmt.Sprintf(". %d repositories scanned", c.ReposScanned)
 }
 
 func section(name string, items [][]seg) []block {
@@ -104,23 +120,25 @@ func changeGroup(k model.Kind) string {
 	return "other"
 }
 
-func records(rs []model.Record) [][]seg {
+func records(rs []model.Record, repoOf map[model.ID]model.Text) [][]seg {
 	var out [][]seg
 	for _, r := range rs {
-		out = append(out, describe(r))
+		out = append(out, describe(r, repoOf))
 	}
 	return out
 }
 
 // describe names a record from its own fields, without the snapshot: a
 // removed record is not in the newer one.
-func describe(r model.Record) []seg {
+func describe(r model.Record, repoOf map[model.ID]model.Text) []seg {
 	id := qid(r.RecordID())
 	switch x := r.(type) {
 	case *model.Agent:
 		out := []seg{id, w(" "), qs(x.Tool)}
 		if x.Host != "" {
 			out = append(out, w(" on "), qid(x.Host))
+		} else if repo, ok := repoOf[x.ID]; ok {
+			out = append(out, w(" of repository "), q(repo))
 		}
 		return append(out, w(", named "), q(x.Name))
 	case *model.McpServer:

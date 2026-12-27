@@ -74,7 +74,7 @@ func newWorld(t testing.TB) *world {
 	put(t, filepath.Join(project, "AGENTS.md"), "")
 	put(t, filepath.Join(home, ".codex", "config.toml"), "model = \"o4\"\n[mcp_servers.lab]\ncommand = \"lab\"\nenv = { GITLAB_TOKEN = \""+tok("gitlab", 5)+"\" }\n")
 	put(t, filepath.Join(home, ".codex", "auth.json"),
-		`{"OPENAI_API_KEY": "`+tok("openai-legacy", 6)+`", "tokens": {"id_token": "x", "list": [{"deep": 1}]}, "a\tb": null, "`+tok("github-classic", 7)+`": true, "`+strings.Repeat("n", 129)+`": 1, "caf\u00e9": -1.5e3}`+"\n")
+		`{"OPENAI_API_KEY": "`+tok("openai-legacy", 6)+`", "tokens": {"id_token": "x", "list": [{"deep": 1}]}, "a\tb": null, "`+tok("github-classic", 7)+`": true, "`+strings.Repeat("n", 129)+`": 1, "caf\u00e9": -1.5e3, "q\"uo\\te": 1, 's"q': 2}`+"\n")
 	pem1, pem2 := secret(tokens.Fill(40, tokens.Alpha, 11)), secret(tokens.Fill(40, tokens.Alpha, 12))
 	put(t, filepath.Join(home, ".gemini", ".env"), "# comment\n\n  export GEMINI_API_KEY="+tok("google-api", 8)+"\nPEM=\""+
 		tokens.Begin("")+"\n"+pem1+"=\n"+pem2+"=abc\n\\\" still=inside\n"+tokens.End("")+"\"\nSINGLE='x=y'\nbad line\n1BAD=x\nAFTER = yes\nOPEN=\"never closed\nLAST=1\n")

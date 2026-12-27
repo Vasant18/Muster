@@ -779,8 +779,12 @@ function take(s, i, c) {
 	if (len > 4200) return
 	r = r s
 	if (mode == "projects") f = f fmt(s)
-	if (s ~ /[\001-\037]/)
-		for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); j = j (((c in ord) && ord[c] < 32) ? sprintf("\\u%04x", ord[c]) : c) }
+	if (s ~ /[\001-\037"\\]/)
+		for (i = 1; i <= length(s); i++) {
+			c = substr(s, i, 1)
+			if (c == "\"" || c == "\\") j = j "\\" c
+			else j = j (((c in ord) && ord[c] < 32) ? sprintf("\\u%04x", ord[c]) : c)
+		}
 	else j = j s
 }
 function putc(code, c) {

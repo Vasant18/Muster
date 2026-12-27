@@ -90,6 +90,9 @@ func TestSnapshotMatchesSchema(t *testing.T) {
 	if got := s.Coverage.Line(); got != "7 hosts collected; the expected number is not set" {
 		t.Errorf("coverage line %q", got)
 	}
+	if got := (Coverage{HostsCollected: 1}).Line(); got != "1 host collected; the expected number is not set" {
+		t.Errorf("coverage line for one host %q", got)
+	}
 
 	back, err := Decode(b)
 	if err != nil {

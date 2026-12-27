@@ -76,6 +76,9 @@ type Coverage struct {
 // Line is the sentence every report opens with.
 func (c Coverage) Line() string {
 	if c.HostsExpected == nil {
+		if c.HostsCollected == 1 {
+			return "1 host collected; the expected number is not set"
+		}
 		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
 	}
 	return fmt.Sprintf("%d of %d expected hosts collected", c.HostsCollected, *c.HostsExpected)

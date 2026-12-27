@@ -85,6 +85,9 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 // hosts says how much of the fleet was seen; 0 expected means it is not set.
 func hosts(c Coverage) string {
 	if c.HostsExpected == 0 {
+		if c.HostsCollected == 1 {
+			return "1 host collected; the expected number is not set"
+		}
 		return fmt.Sprintf("%d hosts collected; the expected number is not set", c.HostsCollected)
 	}
 	return fmt.Sprintf("%d hosts collected of %d expected", c.HostsCollected, c.HostsExpected)

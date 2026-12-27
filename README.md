@@ -193,7 +193,7 @@ Muster works with no configuration file. All settings and file formats are in
 | `registry_stale_days` | 30 | Days before an unmatched registry entry is reported |
 | `accept_max_days` | 365 | Longest life of an accepted risk |
 | `expected_hosts` | not set | Lets the report say how many machines are missing |
-| `--fail-on` | `none` | Exit 1 when `scan` or `repo` finds this severity or worse |
+| `--fail-on` | `none` | Exit 1 when `scan`, `repo`, `census` or `report` finds this severity or worse |
 
 ## Running it for real
 

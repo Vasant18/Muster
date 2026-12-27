@@ -88,7 +88,7 @@ files-in-report-out alternative.
 
   laptop / server                                   ┌──────────────────────────────────────────┐
   ┌──────────────────────────┐                      │  ingest                                  │
-  │ collect script           │  bundle.tgz          │   host collectors   (agent tool configs) │
+  │ muster collect           │  bundle.tgz          │   host collectors   (agent tool configs) │
   │  copies config metadata, │ ───────────────────▶ │   repo scanner      (code, workflows)    │
   │  redacts secrets at the  │   (hash-listed,      │   SaaS importers    (admin exports)      │
   │  source, runs nothing    │    secrets removed)  │   network importers (DNS/proxy/Zeek)     │
@@ -242,8 +242,8 @@ the formats, the confidence it produces, and what it cannot see.
 
 *Reads.* The tool directories and files listed in section 1 of the research notes, per
 operating system and per user account: user and project settings, MCP files,
-skills, hooks, plugins, instruction files, credential file *metadata*, and a
-process list line for known agent binaries when the script can get one.
+skills, hooks, plugins, instruction files and credential file *metadata*. Reading
+the process list for known agent binaries is left for a later release.
 
 | Format | Files | Notes |
 |---|---|---|
@@ -257,8 +257,7 @@ process list line for known agent binaries when the script can get one.
 | OpenClaw | `~/.openclaw/openclaw.json` (JSON5), `skills/`, workspace skills, `skills.load.extraDirs`, gateway bind and auth presence, channel list | skills installed from a registry are tagged by source |
 | Agent runtimes in services | `systemd` units, `launchd` plists, Docker Compose files that run a known agent image | read as text |
 
-*Confidence.* `declared` for configuration, `presumed` for keychain logins,
-`observed` for a process line.
+*Confidence.* `declared` for configuration, `presumed` for keychain logins.
 *Cannot see.* Agents in an editor's private database, agents started with
 command-line flags only, agents on machines nobody collected from, anything
 that is encrypted or in a keychain.
@@ -271,7 +270,7 @@ A **bundle** is the unit that crosses from customer to analyst. It is a tar of:
 bundle.json        manifest: tenant, host id, collector version, time, os,
                    list of files with path, sha256, size, mode, uid, kind
 files/<n>          redacted copies of the config files (one level, no tree)
-notes.txt          what the script skipped and why
+notes.txt          what the collector skipped and why
 ```
 
 `muster verify` recomputes every digest. A bundle can be hashed and signed by
@@ -526,7 +525,7 @@ ids are re-checked against the published documents before each release (research
 | `audit.csv` | auditors | one row per agent: id, name, kind, owner, host, capabilities, findings, score, first and last seen, standard labels |
 | `diff.md` | weekly mail | what changed |
 | `agentshield-plan.sh` | an admin | a list of `veilctl agent add ...` commands and role suggestions for agents that are `unknown`. **A plan, never applied by Muster.** Each line has the evidence as a comment |
-| `veil-seed-policy.draft.toml` | an admin | a starting VEIL policy in VEIL's own TOML policy format (`[[mcp.rules]]` with CEL conditions) from what was observed: allowed servers by pinned package/URL, denied unpinned ones, outbound domain allow list per agent role. Marked draft |
+| `veil-seed-policy.draft.toml` (later release) | an admin | a starting VEIL policy in VEIL's own TOML policy format (`[[mcp.rules]]` with CEL conditions) from what was observed: allowed servers by pinned package/URL, denied unpinned ones, outbound domain allow list per agent role. Marked draft |
 | `bundle-manifest.json` | the collector | for `muster verify` |
 
 All text from evidence is escaped for the format it appears in (see threat
@@ -561,25 +560,26 @@ model). The HTML report can be printed to a PDF without anything else.
 
 Follows `PRODUCT-STANDARD.md`.
 
-- **CLI `muster`**: `collect` (local scan, same code as the script),
+- **CLI `muster`**: `collect` (the same allow list as the scripts),
   `scan`, `import`, `repo`, `census`, `diff`, `report`, `export`,
   `registry`, `verify`, `accept`, `tenant` (`init`, `kit`, `rotate-key`),
   `rules`, `sim`, `eval`, `version`; later `msp`, `import-saas`, `net`.
 - **Collection scripts** (`collect-unix.sh` in POSIX `sh` for macOS, Linux
-  and BSD; `collect-windows.ps1`): the readable fallback to `muster collect`,
-  with no dependencies. It copies only the files named in an allow list
-  (generated from the catalogue), applies the textual redaction pass (a small
-  `sed`/PowerShell routine, byte-identical to the binary's and checked against
-  it in tests), records `lstat` metadata, writes the bundle and a
-  `notes.txt`. It prints what it will read before it reads and asks nothing
-  else. It never uploads. The customer reads it first; it is under 300 lines.
+  and BSD; `collect-windows.ps1`): a readable companion to `muster collect`,
+  with no dependencies. In this release they list the paths in the allow list
+  (`--list`, generated from the catalogue) and print one file as the textual
+  redaction pass would leave it (`--redact-only`, byte-identical to the
+  binary's and checked against it in tests for the shell script). Only the
+  binary writes bundles; scripts that write them are later. They never upload.
 - **Docker image** (`muster:<version>`, distroless, non-root, read-only root
   file system): mounts a tenant directory read-write and bundles read-only.
 - **Tarballs** `muster-v<version>-<os>-<arch>.tar.gz` with `SHA256SUMS`,
-  plus the scripts, `examples/` (a sample bundle set and its report) and docs.
+  plus `examples/` (a made-up office) and the docs. The scripts travel in the
+  collection kit.
 - **Docs**: `docs/deploy.md`, `docs/configure.md` (weights, catalogues, accepted
-  risks, owners file), `docs/operate.md` (weekly routine, MSP routine),
-  `docs/collect.md` (what the script reads and why), `docs/threat-model.md`.
+  risks, owners file), `docs/operate.md` (weekly routine, backup, upgrade),
+  `docs/collect.md` (what is read, and the tool versions behind each
+  collector), `docs/threat-model.md`.
 - **Customer README outline**: what it answers; the five-minute first census on
   one machine; day 1 (collect from five machines, read the report); day 30
   (weekly diff, accepted risks, owners file); bad day (an unknown agent holds
@@ -680,7 +680,7 @@ a clean result, or turn the report into an attack on the reader.
 | CSV formula injection | cells that start with `= + - @ \t \r` are prefixed with `'` |
 | Prompt injection into whoever reads the report with an assistant | the report marks evidence blocks as quoted data and never places raw file text in headings or instructions; the JSON keeps evidence in separate fields |
 | An attacker plants a file to *hide* an agent | the census also reports "evidence quality": files skipped, truncated, unreadable; an unreadable config is a finding, not silence |
-| An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; the bundle can be signed |
+| An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; signed bundles are for a later release |
 | Cross-tenant leakage | tenant directory boundary, per-tenant keys, summary-only MSP view, path checks |
 | Collector script modified before use | script digests are published with the release; the script is short and printed in the docs |
 | Supply chain of Muster | standard library plus two pinned parsers; no downloads at run time; release tarballs with checksums and signed tags |
@@ -714,33 +714,35 @@ Each part is small enough for one or two builder sessions. Names, not numbers.
 The order, what runs in parallel and each part's acceptance criteria are in
 [docs/architecture/build-plan.md](docs/architecture/build-plan.md).
 
-| Part | What it is | Status |
+| Part | What it is | Release |
 |---|---|---|
-| Foundation | records and stable IDs (with Context), the hostile `Text` type, safe-output helpers (terminal, Markdown, HTML, CSV, shell), the catalogue loader, the injected clock, the import-rule tests | planned |
-| Parsers | one bounded tree from JSON, JSON5/JSONC, YAML, TOML, `.env`, CSV and front matter, with size, depth, alias and time limits | planned |
-| Redaction and scripts | token shapes and key names, the textual pass and its `sh` and PowerShell twins with a differential test, the structural pass, keyed fingerprints | planned |
-| Storage plumbing | bounded walker that never follows links, bundle write/read/verify, tenant layout with `os.Root`, keys and modes, snapshot store | planned |
-| Collectors: Claude family | Claude Code, Claude Desktop, instruction files | planned |
-| Collectors: editors and CLIs | Cursor, VS Code and Copilot, Codex, Gemini CLI, OpenClaw, agent services | planned |
-| Repo and workflow scanner | agent actions in workflows, triggers, permissions, secrets used, frameworks in code | planned |
-| Collect command and kit | `muster collect`, the collection kit, key rotation, scripts generated from the allowlist | planned |
-| Analysis | contexts, capability catalogue and autonomy, trifecta, rules, owners, scoring, standards labels, `rules` command | planned |
-| Census | snapshots, carry-forward, diff, drift, accepted risks, registry comparison from a file, coverage | planned |
-| Reports and exports | HTML, Markdown, JSON, CSV, weekly diff, AgentShield plan | planned |
-| Simulator and evaluation | worlds, ground truth, metrics, fuzz corpus | planned |
-| CLI integration | commands, exit codes, environment | planned |
-| Packaging and docs | Makefile, Docker, tarballs, reproducible build check, README, docs, changelog, security policy | planned |
-| SaaS importers (later) | Entra, Copilot Studio, Google, Slack, GitHub, Okta with header aliases | planned |
-| Network importers (later) | Zeek, proxy CSV, VEIL audit, AI domain list | planned |
-| MSP view and VEIL seed (later) | `muster msp` summaries; VEIL seed policy export | planned |
+| Foundation | records and stable IDs (with Context), the hostile `Text` type, safe-output helpers (terminal, Markdown, HTML, CSV, shell), the catalogue loader, the injected clock, the import-rule tests | 0.1 |
+| Parsers | one bounded tree from JSON, JSON5/JSONC, YAML, TOML, `.env`, CSV and front matter, with size, depth, alias and time limits | 0.1 |
+| Redaction and scripts | token shapes and key names, the textual pass and its `sh` and PowerShell twins with a differential test, the structural pass, keyed fingerprints | 0.1 |
+| Storage plumbing | bounded walker that never follows links, bundle write/read/verify, tenant layout with `os.Root`, keys and modes, snapshot store | 0.1 |
+| Collectors: Claude family | Claude Code, Claude Desktop, instruction files | 0.1 |
+| Collectors: editors and CLIs | Cursor, VS Code and Copilot, Codex, Gemini CLI, OpenClaw, agent services | 0.1 |
+| Repo and workflow scanner | agent actions in workflows, triggers, permissions, secrets used, frameworks in code | 0.1 |
+| Collect command and kit | `muster collect`, the collection kit, key rotation, scripts generated from the allowlist | 0.1 |
+| Analysis | contexts, capability catalogue and autonomy, trifecta, rules, owners, scoring, standards labels, `rules` command | 0.1 |
+| Census | snapshots, carry-forward, diff, drift, accepted risks, registry comparison from a file, coverage | 0.1 |
+| Reports and exports | HTML, Markdown, JSON, CSV, weekly diff, AgentShield plan | 0.1 |
+| Simulator and evaluation | worlds, ground truth, metrics, fuzz corpus | 0.1 |
+| CLI integration | commands, exit codes, environment | 0.1 |
+| Packaging and docs | Makefile, Docker, tarballs, reproducible build check, README, docs, changelog, security policy | 0.1 |
+| SaaS importers (later) | Entra, Copilot Studio, Google, Slack, GitHub, Okta with header aliases | later |
+| Network importers (later) | Zeek, proxy CSV, VEIL audit, AI domain list | later |
+| MSP view and VEIL seed (later) | `muster msp` summaries; VEIL seed policy export | later |
 
 ## What v0.1 covers, and what waits
 
 **v0.1 (first release):**
 
-- host collectors for Claude Code, Claude Desktop, Cursor, VS Code/Copilot,
-  Codex, Gemini CLI and OpenClaw;
-- collection scripts for macOS, Linux and Windows, bundles and `verify`;
+- host collectors for Claude Code, Claude Desktop, Cursor, VS Code/Copilot and
+  Codex (Gemini CLI and OpenClaw files are collected but not yet interpreted,
+  and Claude Desktop extensions are not collected);
+- bundles and `verify`, with scripts for macOS, Linux and Windows that list the
+  paths and redact a file;
 - repository and workflow scanner;
 - capability model, the trifecta, rules MS-001 to MS-091 that need no SaaS or
   network input, MS-100, the drift rules MS-110 to MS-112 and the evidence

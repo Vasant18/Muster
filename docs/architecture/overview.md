@@ -35,7 +35,7 @@ Nothing flows back automatically, and Muster never connects to anything.
 
 | Stage | Package | Input trust | Output |
 |---|---|---|---|
-| collect | `walk`, `redact`, `bundle` (binary) or the scripts | the customer host: hostile | a bundle with redacted files and a manifest |
+| collect | `walk`, `redact`, `bundle` (the scripts only list and redact) | the customer host: hostile | a bundle with redacted files and a manifest |
 | ingest | `bundle` | the bundle: hostile until verified, hostile content after | verified files in the tenant's store |
 | parse | `parse` | file bytes: hostile | `parse.Tree` with notes, or a refusal note |
 | collect records | `collect/<tool>`, `repo` | trees: hostile strings, trusted shape | `model` records and notes; never an error for bad input |
@@ -180,7 +180,7 @@ func Run(records []model.Record, cat *catalog.Catalog, w Weights,
 
 | Where | What runs | Data it touches |
 |---|---|---|
-| customer host | `muster collect` or `collect-unix.sh` / `collect-windows.ps1` | allowlisted config files of the logged-in user (and all users when run as root or administrator); writes one bundle file where told |
+| customer host | `muster collect`; `collect-unix.sh` / `collect-windows.ps1` to list and redact by hand | allowlisted config files of the logged-in user (and all users when run as root or administrator); `muster collect` writes one bundle file where told |
 | analyst machine | `muster` | tenant directories under `$MUSTER_HOME`; bundles; reports |
 | anywhere | nothing else | no daemon, no port, no network |
 

@@ -26,7 +26,7 @@ lives.
 | Cross-tenant leakage | `os.Root`; per-tenant keys; renderers get one snapshot value | `tenant`, `report` | isolation tests in [tenant-and-msp.md](tenant-and-msp.md) |
 | Collection script altered before use | script digests in `SHA256SUMS` and the release notes; scripts are short and readable | `scripts`, release | `TestScriptsMatchAllowlist`, release checklist |
 | A key on a command line | key only from a file; scripts pipe it through builtins | `cmd`, `scripts` | `TestCLINoKeyOnArgv`, `TestScriptKeyNotInArgv` (scans the script for the key file being passed as an argument to an external tool) |
-| Supply chain | standard library plus two parsers, pinned in `go.sum`; `go mod verify` in CI; no downloads at run time; reproducible builds (`-trimpath`, fixed `-buildid`, `SOURCE_DATE_EPOCH`) | build | `make verify` compares two builds byte for byte |
+| Supply chain | standard library plus two parsers, pinned in `go.sum`; no downloads at run time; reproducible builds (`-trimpath`, fixed `-buildid`, `SOURCE_DATE_EPOCH`) | build | `go mod verify` in `make check`; `make reproducible` compares two builds byte for byte |
 
 ## Build gates
 

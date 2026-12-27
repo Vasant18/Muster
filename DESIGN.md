@@ -716,23 +716,30 @@ The order, what runs in parallel and each part's acceptance criteria are in
 
 | Part | What it is | Release |
 |---|---|---|
-| Foundation | records and stable IDs (with Context), the hostile `Text` type, safe-output helpers (terminal, Markdown, HTML, CSV, shell), the catalogue loader, the injected clock, the import-rule tests | 0.1 |
-| Parsers | one bounded tree from JSON, JSON5/JSONC, YAML, TOML, `.env`, CSV and front matter, with size, depth, alias and time limits | 0.1 |
-| Redaction and scripts | token shapes and key names, the textual pass and its `sh` and PowerShell twins with a differential test, the structural pass, keyed fingerprints | 0.1 |
-| Storage plumbing | bounded walker that never follows links, bundle write/read/verify, tenant layout with `os.Root`, keys and modes, snapshot store | 0.1 |
-| Collectors: Claude family | Claude Code, Claude Desktop, instruction files | 0.1 |
-| Collectors: editors and CLIs | Cursor, VS Code and Copilot, Codex, Gemini CLI, OpenClaw, agent services | 0.1 |
-| Repo and workflow scanner | agent actions in workflows, triggers, permissions, secrets used, frameworks in code | 0.1 |
-| Collect command and kit | `muster collect`, the collection kit, key rotation, scripts generated from the allowlist | 0.1 |
-| Analysis | contexts, capability catalogue and autonomy, trifecta, rules, owners, scoring, standards labels, `rules` command | 0.1 |
-| Census | snapshots, carry-forward, diff, drift, accepted risks, registry comparison from a file, coverage | 0.1 |
-| Reports and exports | HTML, Markdown, JSON, CSV, weekly diff, AgentShield plan | 0.1 |
-| Simulator and evaluation | worlds, ground truth, metrics, fuzz corpus | 0.1 |
-| CLI integration | commands, exit codes, environment | 0.1 |
-| Packaging and docs | Makefile, Docker, tarballs, reproducible build check, README, docs, changelog, security policy | 0.1 |
-| SaaS importers (later) | Entra, Copilot Studio, Google, Slack, GitHub, Okta with header aliases | later |
-| Network importers (later) | Zeek, proxy CSV, VEIL audit, AI domain list | later |
-| MSP view and VEIL seed (later) | `muster msp` summaries; VEIL seed policy export | later |
+| Foundation | records and stable IDs (with Context), the hostile `Text` type, safe-output helpers (terminal, Markdown, HTML, CSV, shell), the catalogue loader, the injected clock, the import-rule tests | 0.1.0 |
+| Parsers | one bounded tree from JSON, JSON5/JSONC, YAML, TOML, `.env`, CSV and front matter, with size, depth, alias and time limits | 0.1.0 |
+| Redaction and scripts | token shapes and key names, the textual pass and its `sh` and PowerShell twins with a differential test, the structural pass, keyed fingerprints | 0.1.0 |
+| Storage plumbing | bounded walker that never follows links, bundle write/read/verify, tenant layout with `os.Root`, keys and modes, snapshot store | 0.1.0 |
+| Collectors: Claude family | Claude Code, Claude Desktop, instruction files | 0.1.0 |
+| Collectors: editors and CLIs | Cursor, VS Code and Copilot, Codex, agent services | 0.1.0 |
+| Repo and workflow scanner | agent actions in workflows, triggers, permissions, secrets used, frameworks in code | 0.1.0 |
+| Collect command and kit | `muster collect`, the collection kit, key rotation, scripts generated from the allowlist | 0.1.0 |
+| Analysis | contexts, capability catalogue and autonomy, trifecta, rules, owners, scoring, standards labels, `rules` command | 0.1.0 |
+| Census | snapshots, carry-forward, diff, drift, accepted risks, registry comparison from a file, coverage | 0.1.0 |
+| Reports and exports | HTML, Markdown, JSON, CSV, weekly diff, AgentShield plan | 0.1.0 |
+| Simulator and evaluation | worlds, ground truth, metrics, fuzz corpus | 0.1.0 |
+| CLI integration | commands, exit codes, environment | 0.1.0 |
+| Packaging and docs | Makefile, Docker, tarballs, reproducible build check, README, docs, changelog, security policy | 0.1.0 |
+| Scripts write bundles; PowerShell checked | the `sh` and PowerShell scripts write whole bundles; the PowerShell twin run in CI | 0.1.1 |
+| Instruction and skill files read | Cursor rules, Copilot instructions, Codex `AGENTS.md` and skills | 0.1.1 |
+| Claude Code settings completed; analysis narrowing; report layout | the settings v0.1.0 does not model, `Read` narrowing and skill versions, IDs that wrap cleanly | 0.1.1 |
+| Gemini CLI and OpenClaw collectors | as in the collectors architecture | 0.2 |
+| SaaS importers | Entra and Google first, then Copilot Studio, Slack, GitHub, Okta, with header aliases | 0.2 |
+| Network importers | Zeek, proxy CSV, VEIL audit, AI domain list | 0.2 |
+| MSP view and VEIL seed | `muster msp` summaries; VEIL seed policy export | 0.2 |
+| Field trial | the census on machines the author did not set up, reviewed by a person | 0.2 |
+| More editors | Windsurf, Cline, Roo Code, Continue, Goose, Zed, JetBrains AI Assistant | 0.3 |
+| Process list, signed bundles, watch mode | a process list as an input, bundles signed and encrypted with KRYPT, scheduled runs that write the diff | 0.3 |
 
 ## What v0.1 covers, and what waits
 
@@ -754,13 +761,22 @@ The order, what runs in parallel and each part's acceptance criteria are in
 - a single tenant, plus the tenant directory layout;
 - the simulator with the host, repo and diff metrics, and the safety tests.
 
-**Later:**
+**Later** (parts, acceptance criteria and status in
+[docs/architecture/build-plan.md](docs/architecture/build-plan.md#after-v010)):
 
-- *v0.2*: SaaS importers (Entra and Google first), network importers, MSP
-  consolidated view, VEIL seed policy.
-- *v0.3*: remaining editor formats, process-list collection, signed bundles with
-  KRYPT, a watch mode that re-collects on a schedule and mails the diff.
-- *Later still*: a hosted multi-tenant console, only if MSPs ask for it.
+- *v0.1.1*: the scripts write whole bundles and the PowerShell one is run in
+  CI; Cursor rules, Copilot instructions, Codex `AGENTS.md` and skills are
+  read; the Claude Code settings v0.1.0 skips are modelled; `Read` narrowing and
+  skill versions in the analysis; report IDs wrap cleanly.
+- *v0.2*: Gemini CLI and OpenClaw collectors, SaaS importers (Entra and Google
+  first), network importers, MSP consolidated view, VEIL seed policy, and a
+  field trial on machines the author did not set up.
+- *v0.3*: more editors, a process list as an input, bundles signed and
+  encrypted with KRYPT, and a watch mode that collects on a schedule and writes
+  the diff to a folder (Muster still opens no connection; sending it is the
+  operator's tool's job).
+- *Later still*: a hosted multi-tenant console, only if MSPs ask for it, as a
+  separate product.
 
 ## Risks, in order
 

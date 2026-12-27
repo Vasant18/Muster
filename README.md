@@ -265,10 +265,13 @@ repository audit; the script tests take about 20 minutes.
 
 ## Status and support
 
-Version 0.1.0, an early release that has had **no independent audit**, and is
-not yet published. It has been run on macOS and Linux (arm64). The amd64 and
+Version 0.1.0, an early release that has had **no independent audit**. It has
+been run on macOS and Linux (arm64). The amd64 and
 Windows binaries are built but have not been run, and neither has the
 PowerShell script. No archive is code-signed.
+
+What comes next, with what each part must prove before it ships, is in the
+[roadmap](docs/architecture/build-plan.md#after-v010).
 
 Report security problems as described in [SECURITY.md](SECURITY.md).
 Changes are in [CHANGELOG.md](CHANGELOG.md), and

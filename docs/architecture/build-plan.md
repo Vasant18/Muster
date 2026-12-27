@@ -68,9 +68,54 @@ the middle groups, about 14–18 sessions of elapsed work.
 - Script digests in the release notes.
 - The repo audit (identity, no build lingo, no paths, no secrets) passes.
 
-## Later releases
+## After v0.1.0
 
-| Release | Parts |
-|---|---|
-| v0.2 | Gemini CLI and OpenClaw collectors; SaaS importers (Entra and Google first, then Copilot Studio, Slack, GitHub, Okta) with header aliases; network importers (Zeek, proxy CSV, VEIL audit, AI domain list) and MS-040, MS-080 to MS-082; `muster msp` summary view; VEIL seed policy export |
-| v0.3 | remaining editor formats; process list as an optional collector input; bundles signed and encrypted with KRYPT; a watch mode that re-collects on a schedule and writes the diff |
+v0.1.0 shipped every part above. The parts below finish what v0.1.0 left
+undone and then add the inputs the design promises. They are built the same
+way: one part per builder session, tests first, a mutation check on every
+rule the part adds, one signed commit per part, and a reviewer who checks the
+part in a fresh clone before it is merged.
+
+A part marked **architecture first** has no page in this folder yet. Its first
+session writes that page (formats with JSON Schemas, records, rules as
+conditions, refusals, the tests that prove each security property) and stops for
+review. Code starts only after the page is merged.
+
+Update the Status column in the same commit that finishes a part.
+
+### v0.1.1: close the gaps of v0.1.0
+
+| Part | Builds | Done when | Needs | Sessions | Status |
+|---|---|---|---|---|---|
+| Scripts write bundles | `collect-unix.sh` and `collect-windows.ps1` write a complete bundle (manifest, digests, notes) from the allowlist, with the same redaction | a script bundle of the fixture home verifies, imports and gives the same census as the binary's bundle (only the collector field differs); the twin test compares the bundle's files byte for byte; a planted difference in either script fails it | — | 2 | not started |
+| PowerShell checked | a CI job on Windows that runs the twin tests under Windows PowerShell 5.1 and PowerShell 7 | both pass in CI; a planted difference in `collect-windows.ps1` fails the job; the README no longer says the script has not been run | Scripts write bundles | 1 | not started |
+| Instruction and skill files read | Cursor rules, Copilot instruction files, Codex `AGENTS.md` and skills interpreted through `collect/instructions` and skill records | fixtures per format; `MS-062` signals and skill records as for Claude Code; "collected but not parsed" gone for these kinds | — | 1 | not started |
+| Claude Code settings completed | `sandbox`, `autoMode` and `skillOverrides`, a plugin's own commands and agents, and the files a plugin loads from its directory | each one changes the context or autonomy as Claude Code reads it; the "not modelled" list in collectors.md is empty or each remaining item says why | — | 1 | not started |
+| Analysis narrowing and skill versions | a `Read(./docs/**)` allow with a deny on everything else read as narrowing to the project; `MS-061` compares declared skill versions | positive and negative fixtures for both; the eight worked examples unchanged | — | 1 | not started |
+| Report layout | long IDs and values wrap at safe points instead of mid-word; the golden reports updated | the HTML report rendered to an image (no browser, no server) shows no split ID; the CSP hash test still passes | — | 1 | not started |
+
+### v0.2: new inputs
+
+| Part | Builds | Done when | Needs | Sessions | Status |
+|---|---|---|---|---|---|
+| Gemini CLI and OpenClaw collectors | the two collectors in [collectors.md](collectors.md), `MS-024`, `MS-090`, `MS-091` | fixtures per version; the deferred notes removed; OpenClaw gateway exposure mutation-checked | — | 2 | not started |
+| SaaS importers: architecture | **architecture first**: `docs/architecture/saas.md` for exports from Entra, Google Workspace, Copilot Studio, Slack, GitHub and Okta: header aliases, records, owner sources, rules `MS-080` to `MS-082` as conditions | the page is merged | — | 1 | not started |
+| SaaS importers: Entra and Google | `muster import-saas` for the first two exports | each rule's positive and negative fixture; hostile CSV and JSON exports refused or noted, never trusted | SaaS importers: architecture | 2 | not started |
+| SaaS importers: the rest | Copilot Studio, Slack, GitHub, Okta | as above, per export | SaaS importers: Entra and Google | 2 | not started |
+| Network importers: architecture | **architecture first**: `docs/architecture/network.md` for Zeek `conn` and `dns` logs, proxy CSV, the VEIL audit log and the AI domain list; `MS-040` as a condition | the page is merged | — | 1 | not started |
+| Network importers | the four importers and `MS-040` | fixtures; hosts matched to collected hosts only by evidence; a log that names another tenant's host is refused | Network importers: architecture | 2 | not started |
+| MSP view | `muster msp`: the per-tenant summary in [tenant-and-msp.md](tenant-and-msp.md) | the isolation tests there pass for the summary; no evidence string and no hostname leaves a tenant unless that tenant allows it | — | 1 | not started |
+| VEIL seed policy | an export of a starting VEIL policy from the census | the policy loads in VEIL's control plane in a test; nothing from evidence reaches it except through `safeout` | — | 1 | not started |
+| Field trial | the census run with consent on machines the author did not set up, and a person's review of each finding | the README's "Measured" section gives both the simulated and the field numbers, with how many machines and who chose them | v0.1.1 | owner | not started |
+
+### v0.3: wider reach
+
+| Part | Builds | Done when | Needs | Sessions | Status |
+|---|---|---|---|---|---|
+| More editors: architecture | **architecture first**: Windsurf, Cline, Roo Code, Continue, Goose, Zed and JetBrains AI Assistant: paths, fields, precedence | the page is merged | — | 1 | not started |
+| More editors | the collectors on that page | fixtures per version; the same review findings checklist as the other collectors | More editors: architecture | 2 | not started |
+| Process list input | an optional process list given to `muster collect` (never read by Muster itself from the OS) that marks agents as running | a hostile process list is bounded and noted; analysis marks `running` only from it | — | 1 | not started |
+| Signed and encrypted bundles | bundles signed and encrypted with KRYPT's format to the tenant's key | `import` refuses an unsigned or wrongly signed bundle when the tenant requires signing; round trip with KRYPT's library at a tagged version | — | 2 | not started |
+| Watch mode | `muster watch`: collect on a schedule given by the operator's scheduler, census, and write the diff to a folder | no network code is added; the diff is written once per run; a missed run is noted, not hidden | — | 1 | not started |
+
+A hosted console for many MSPs is not planned. It would be its own product.

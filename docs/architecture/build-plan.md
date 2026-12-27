@@ -104,6 +104,12 @@ Update the Status column in the same commit that finishes a part.
 | SaaS importers: the rest | Copilot Studio, Slack, GitHub, Okta | as above, per export | SaaS importers: Entra and Google | 2 | not started |
 | Network importers: architecture | **architecture first**: `docs/architecture/network.md` for Zeek `conn` and `dns` logs, proxy CSV, the VEIL audit log and the AI domain list; `MS-040` as a condition | the page is merged | — | 1 | not started |
 | Network importers | the four importers and `MS-040` | fixtures; hosts matched to collected hosts only by evidence; a log that names another tenant's host is refused | Network importers: architecture | 2 | not started |
+| Cloud inventories: architecture | **architecture first**: `docs/architecture/cloud.md` for exported inventories of AWS (Bedrock agents and AgentCore), Azure (AI Foundry agents), Google Cloud (Vertex AI agents) and Kubernetes (workloads running known agent images or frameworks): formats, records, owners, rules | the page is merged | — | 1 | not started |
+| Cloud inventories | the importers on that page | fixtures per provider; a hostile inventory is bounded and noted; an agent seen in the cloud and in code is one record | Cloud inventories: architecture | 2 | not started |
+| Low-code platforms: architecture | **architecture first**: `docs/architecture/lowcode.md` for Agentforce, Zapier and n8n exports | the page is merged | — | 1 | not started |
+| Low-code platforms | the importers on that page | as for the SaaS importers | Low-code platforms: architecture | 2 | not started |
+| Client report | an executive report an MSP hands its client: the risk summary in plain words, the trend since the last report, what changed, what to fix first, and the MSP's own name and logo from the tenant's settings | golden reports; the logo is checked as an image and never inlined from a path outside the tenant; the report still has no scripts and the CSP test passes | — | 1 | not started |
+| SIEM and ticket exports | findings as JSON lines and CEF for a SIEM, and a CSV that ticket systems import, one ticket per finding with its fix | each format golden-tested; hostile text neutralised per format; a finding keeps one stable ID across exports so a ticket is not opened twice | — | 1 | not started |
 | MSP view | `muster msp`: the per-tenant summary in [tenant-and-msp.md](tenant-and-msp.md) | the isolation tests there pass for the summary; no evidence string and no hostname leaves a tenant unless that tenant allows it | — | 1 | not started |
 | VEIL seed policy | an export of a starting VEIL policy from the census | the policy loads in VEIL's control plane in a test; nothing from evidence reaches it except through `safeout` | — | 1 | not started |
 | Field trial | the census run with consent on machines the author did not set up, and a person's review of each finding | the README's "Measured" section gives both the simulated and the field numbers, with how many machines and who chose them | v0.1.1 | owner | not started |
@@ -117,5 +123,20 @@ Update the Status column in the same commit that finishes a part.
 | Process list input | an optional process list given to `muster collect` (never read by Muster itself from the OS) that marks agents as running | a hostile process list is bounded and noted; analysis marks `running` only from it | — | 1 | not started |
 | Signed and encrypted bundles | bundles signed and encrypted with KRYPT's format to the tenant's key | `import` refuses an unsigned or wrongly signed bundle when the tenant requires signing; round trip with KRYPT's library at a tagged version | — | 2 | not started |
 | Watch mode | `muster watch`: collect on a schedule given by the operator's scheduler, census, and write the diff to a folder | no network code is added; the diff is written once per run; a missed run is noted, not hidden | — | 1 | not started |
+
+### v1.0: ready to sell
+
+What a buyer's IT team asks before they install a security tool on their
+machines. Several parts need the owner, an outside reviewer or a customer.
+
+| Part | Builds | Done when | Needs | Sessions | Status |
+|---|---|---|---|---|---|
+| Signed releases | macOS archives signed and notarised, Windows binaries Authenticode-signed, every archive and checksum file signed | a fresh macOS opens the binary without a warning; `signtool verify` passes; the release notes say how to check each signature | owner (developer certificates) | 1 | not started |
+| SBOM and provenance | an SPDX or CycloneDX SBOM per archive and a signed build provenance attestation from CI | the release carries both; a check rebuilds from the tag and matches the provenance | — | 1 | not started |
+| Every platform run | CI runs the tests and a first census on Linux, macOS and Windows, amd64 and arm64 | the README's "built but not run" note is gone | PowerShell checked | 1 | not started |
+| Independent security review | an outside review of the collectors, redaction and bundle handling | the report is published with each finding's fix or reason | owner | owner | not started |
+| Design partners | three to five companies or MSPs run Muster for a month | their findings, with consent, feed the field-trial numbers; what they asked for is in this plan | owner | owner | not started |
+| Support and upgrade policy | `docs/support.md`: supported versions, how long, how schemas migrate, how security fixes reach customers | the page exists and matches what releases do | — | 1 | not started |
+| Data-handling statement | `docs/data-handling.md`: what is collected, what is never collected, where it is stored, how to delete it, for a customer's privacy review | each claim points at the code or test that makes it true | — | 1 | not started |
 
 A hosted console for many MSPs is not planned. It would be its own product.

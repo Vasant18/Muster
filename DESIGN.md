@@ -201,6 +201,37 @@ A class carries an **autonomy** value taken from permission rules: `deny` (block
 tool runs in a mode that skips prompts). An agent in a bypass mode makes every
 reachable class `autonomous`.
 
+## Where agents live, and how Muster finds them
+
+Agents in a company come in four kinds:
+
+- **Built into an app:** Copilot in Microsoft 365, Slack AI, Gemini in Google
+  Workspace, GitHub's coding agent, Agentforce. They run in the vendor's cloud
+  and show only in that vendor's admin consoles and exports.
+- **Made on a platform:** Copilot Studio, Agent Builder, Zapier, n8n, custom
+  GPTs. The platform keeps an inventory that an admin can export.
+- **Built by the company:** code that calls Slack, GitHub or mail. It runs on a
+  server, a VM, in CI, in a cloud account or in Kubernetes. To touch an app it
+  must hold a grant there: an OAuth client, a service account, an installed app.
+- **On a person's machine:** Claude Code, Cursor, Copilot, Codex and the like,
+  with their own settings files.
+
+An agent cannot hide from all three of these views at once, so Muster takes
+all three and joins them into one record per agent:
+
+| View | What it sees | Inputs | Release |
+|---|---|---|---|
+| **Where it runs** | machines, servers, CI pipelines, company code | settings files, service files, workflows, dependency lists | 0.1.0 |
+| **Which identity it uses** | grants in Entra, Google, Slack, GitHub, Okta; the Copilot Studio inventory | admin exports | 0.2 |
+| **What it talks to** | traffic to AI services and MCP servers | Zeek, proxy and VEIL logs | 0.2 |
+| **Where it runs, in the cloud** | agents in AWS, Azure, Google Cloud and Kubernetes | exported cloud inventories | 0.2 |
+| **Made on a platform, beyond Microsoft** | Agentforce, Zapier and n8n agents | platform exports | 0.2 |
+
+Every input is a file that a customer's admin exports or a collector writes.
+Muster never calls a cloud or SaaS API itself: that keeps it offline, keeps the
+customer's credentials out of it, and lets an MSP run it without holding any
+client's admin rights.
+
 ## Collectors
 
 Every collector is a pure function from bytes to records. It never touches the
@@ -737,9 +768,13 @@ The order, what runs in parallel and each part's acceptance criteria are in
 | SaaS importers | Entra and Google first, then Copilot Studio, Slack, GitHub, Okta, with header aliases | 0.2 |
 | Network importers | Zeek, proxy CSV, VEIL audit, AI domain list | 0.2 |
 | MSP view and VEIL seed | `muster msp` summaries; VEIL seed policy export | 0.2 |
+| Cloud inventories | agents in AWS, Azure, Google Cloud and Kubernetes, from exported inventories | 0.2 |
+| Low-code platforms | Agentforce, Zapier and n8n agents, from platform exports | 0.2 |
+| Client report and exports | an executive report an MSP can give its client (summary, trend, its own branding); exports for a SIEM and a ticket system | 0.2 |
 | Field trial | the census on machines the author did not set up, reviewed by a person | 0.2 |
 | More editors | Windsurf, Cline, Roo Code, Continue, Goose, Zed, JetBrains AI Assistant | 0.3 |
 | Process list, signed bundles, watch mode | a process list as an input, bundles signed and encrypted with KRYPT, scheduled runs that write the diff | 0.3 |
+| Ready to sell | signed and notarised releases, SBOM and build provenance, every platform run, an independent security review, design partners, support and upgrade policy, data-handling statement | 1.0 |
 
 ## What v0.1 covers, and what waits
 
@@ -769,12 +804,18 @@ The order, what runs in parallel and each part's acceptance criteria are in
   read; the Claude Code settings v0.1.0 skips are modelled; `Read` narrowing and
   skill versions in the analysis; report IDs wrap cleanly.
 - *v0.2*: Gemini CLI and OpenClaw collectors, SaaS importers (Entra and Google
-  first), network importers, MSP consolidated view, VEIL seed policy, and a
-  field trial on machines the author did not set up.
+  first), network importers, cloud inventories (AWS, Azure, Google Cloud,
+  Kubernetes), low-code platforms (Agentforce, Zapier, n8n), MSP consolidated
+  view, a client report an MSP can hand over, SIEM and ticket exports, VEIL seed
+  policy, and a field trial on machines the author did not set up.
 - *v0.3*: more editors, a process list as an input, bundles signed and
   encrypted with KRYPT, and a watch mode that collects on a schedule and writes
   the diff to a folder (Muster still opens no connection; sending it is the
   operator's tool's job).
+- *v1.0, ready to sell*: signed and notarised releases, an SBOM and build
+  provenance, every platform run, an independent security review, design
+  partners, and the support, upgrade and data-handling documents a buyer's IT
+  team asks for.
 - *Later still*: a hosted multi-tenant console, only if MSPs ask for it, as a
   separate product.
 

@@ -107,6 +107,10 @@ The key is read from the file `MUSTER_COLLECT_KEY` names, else from
 `collect.key` next to the script, as in a collection kit. The tenant is taken
 from `--tenant`, `MUSTER_TENANT` or the name of the kit folder.
 
+`collect-unix.sh` builds the bundle in a work folder under `--out` and removes
+it when it ends. Run as root, give `--out` a folder that no other user owns or
+can write to.
+
 **What a script bundle lacks.** A script redacts line by line. It has no
 structural pass, so a secret that only parsing shows stays in the bundle: a
 token written with escapes, a value under a `<key>` and `<string>` pair in a

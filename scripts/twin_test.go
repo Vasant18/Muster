@@ -2,6 +2,7 @@ package scripts
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -28,6 +29,10 @@ type twin struct {
 
 // shellTwins lists the POSIX shells present on this machine.
 func shellTwins(t testing.TB) []twin {
+	// The shell script is for Unix: a shell found on Windows is not one it runs under.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	tw := []twin{{"sh", []string{"/bin/sh", Unix}}}
 	if p, err := exec.LookPath("dash"); err == nil {
 		tw = append(tw, twin{"dash", []string{p, Unix}})
@@ -53,18 +58,60 @@ const (
 	Windows = "collect-windows.ps1"
 )
 
-func powershellTwin() (twin, bool) {
-	p, err := exec.LookPath("pwsh")
+// powershellEnv names the PowerShell to check with. When it is set, a missing
+// one fails the tests instead of leaving the script unchecked.
+const powershellEnv = "MUSTER_POWERSHELL"
+
+func powershellTwin(t testing.TB) (twin, bool) {
+	asked := os.Getenv(powershellEnv)
+	name := cmp.Or(asked, "pwsh")
+	p, err := exec.LookPath(name)
 	if err != nil {
+		if asked != "" {
+			t.Fatalf("%s names %q, which is not here: %v", powershellEnv, asked, err)
+		}
 		return twin{}, false
 	}
-	return twin{"pwsh", []string{p, "-NoProfile", "-NonInteractive", "-File", Windows}}, true
+	argv := []string{p, "-NoProfile", "-NonInteractive"}
+	if runtime.GOOS == "windows" {
+		argv = append(argv, "-ExecutionPolicy", "Bypass")
+	}
+	return twin{name, append(argv, "-File", Windows)}, true
+}
+
+func isPowerShell(tw twin) bool { return filepath.Ext(tw.argv[len(tw.argv)-1]) == ".ps1" }
+
+// allTwins is every way to run a script here.
+func allTwins(t testing.TB) []twin {
+	tws := shellTwins(t)
+	if ps, ok := powershellTwin(t); ok {
+		tws = append(tws, ps)
+	} else {
+		t.Log("pwsh is not installed: the PowerShell twin is not checked here")
+	}
+	if len(tws) == 0 {
+		t.Skip("nothing here can run a script")
+	}
+	return tws
+}
+
+// environ is this process's environment as a script should get it.
+func environ() []string {
+	env := os.Environ()
+	if runtime.GOOS != "windows" {
+		return env
+	}
+	// PowerShell 7 puts its own module path here, which Windows PowerShell cannot load.
+	return slices.DeleteFunc(env, func(v string) bool {
+		k, _, _ := strings.Cut(v, "=")
+		return strings.EqualFold(k, "PSModulePath")
+	})
 }
 
 // run runs a twin on a file and returns stdout and the exit status.
 func (tw twin) run(keyPath, file string) ([]byte, int, error) {
 	cmd := exec.Command(tw.argv[0], append(tw.argv[1:], "--redact-only", file)...)
-	cmd.Env = append(os.Environ(), "MUSTER_COLLECT_KEY="+keyPath)
+	cmd.Env = append(environ(), "MUSTER_COLLECT_KEY="+keyPath)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
@@ -254,12 +301,7 @@ func TestTwinsAgree(t *testing.T) {
 	}
 	k, keyPath := testKey(t)
 	cases := twinCases(t)
-	tws := shellTwins(t)
-	if ps, ok := powershellTwin(); ok {
-		tws = append(tws, ps)
-	} else {
-		t.Log("pwsh is not installed: the PowerShell twin is not checked here")
-	}
+	tws := allTwins(t)
 	// One limit for every shell: the three shells run side by side and share
 	// the machine, so no shell waits for the slowest case of the one before.
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
@@ -295,13 +337,48 @@ func TestTwinsAgree(t *testing.T) {
 
 // TestPowerShellTwin says plainly when the PowerShell twin was not run.
 func TestPowerShellTwin(t *testing.T) {
-	if _, ok := powershellTwin(); !ok {
+	if _, ok := powershellTwin(t); !ok {
 		t.Skip("pwsh is not installed; TestTwinsAgree checks collect-windows.ps1 wherever it is")
 	}
 }
 
-func TestShellKeyHandling(t *testing.T) {
-	tws := shellTwins(t)
+// TestPowerShellCheckSeesADifference changes a copy of the PowerShell script
+// and requires the comparison to fail, so that a pass means something.
+func TestPowerShellCheckSeesADifference(t *testing.T) {
+	ps, ok := powershellTwin(t)
+	if !ok {
+		t.Skip("pwsh is not installed")
+	}
+	e, err := redact.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, keyPath := testKey(t)
+	script, err := os.ReadFile(Windows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const marker = `return "MUSTER-REDACTED-$c-"`
+	if n := bytes.Count(script, []byte(marker)); n != 1 {
+		t.Fatalf("%d places write the marker, not 1", n)
+	}
+	dir := t.TempDir()
+	changed := filepath.Join(dir, Windows)
+	if err := os.WriteFile(changed, bytes.Replace(script, []byte(marker), []byte(`return "MUSTER-REDACTED-x$c-"`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := twinCase{"in.txt", []byte("api_key: abcd1234\n")}
+	if err := compare(e, k, ps, keyPath, dir, c); err != nil {
+		t.Fatal(err)
+	}
+	ps.argv = append(slices.Clone(ps.argv[:len(ps.argv)-1]), changed)
+	if err := compare(e, k, ps, keyPath, dir, c); err == nil || !strings.Contains(err.Error(), "outputs differ") {
+		t.Errorf("a changed script passed: %v", err)
+	}
+}
+
+func TestScriptKeyHandling(t *testing.T) {
+	tws := allTwins(t)
 	dir := t.TempDir()
 	f := filepath.Join(dir, "in.txt")
 	in := "api_key: abcd1234\n"
@@ -336,7 +413,11 @@ func FuzzRedactTwins(f *testing.F) {
 		f.Fatal(err)
 	}
 	k, keyPath := testKey(f)
-	tw := shellTwins(f)[0]
+	tws := shellTwins(f)
+	if len(tws) == 0 {
+		f.Skip("no POSIX shell")
+	}
+	tw := tws[0]
 	dir := f.TempDir()
 	f.Fuzz(func(t *testing.T, in []byte) {
 		if err := compare(e, k, tw, keyPath, dir, twinCase{"fuzz", in}); err != nil {

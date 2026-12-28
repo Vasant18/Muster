@@ -24,6 +24,13 @@ optional and reports the file version it saw. See
 - **Homes.** Run as an ordinary user: that user's home only. Run as root or
   Administrator: every home under `/Users`, `/home`, `C:\Users` (excluding
   system accounts by a fixed list) and the managed-settings roots.
+- **Owners.** As root or Administrator, a file found through a home is read only
+  where the home's user owns it (`foreign-owner`). On Windows that user is the
+  SID the profile list gives the folder, or else the folder's owner.
+- **Other homes.** A project that a state file names is refused (`other-home`)
+  when, links resolved, it lies in a user's home other than the one holding
+  that state file. User homes are those of the run, the folders under `/Users`,
+  `/home` or `C:\Users`, `/root`, `/var/root` and the Windows profile folders.
 - **Projects.** The collector does not crawl the disk for projects. It reads
   project paths from the tools' own files (`~/.claude.json` `projects`, recent
   workspace lists) and from `--project DIR` flags, and then collects the

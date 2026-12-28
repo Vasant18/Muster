@@ -626,6 +626,18 @@ mu_homes_all() {
 	done
 }
 
+# mu_homes_known prints every folder that is some user's home, links to
+# folders included.
+mu_homes_known() {
+	for mu_d in /Users/.* /Users/* /home/.* /home/* /root /var/root; do
+		[ -d "$mu_d" ] || continue
+		case ${mu_d##*/} in
+		. | .. | Shared | Guest | .localized | lost+found | Public | Default | "Default User" | "All Users") continue ;;
+		esac
+		printf '%s\n' "$mu_d"
+	done
+}
+
 # Writing a bundle. Byte values pass to awk as hex, so no awk has to read a
 # byte above 127.
 mb_awk_hex='function h(x) { return (index("0123456789abcdef", substr(x, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(x, 2, 1)) - 1 }'
@@ -1459,17 +1471,49 @@ mb_open() {
 	[ "$mb_phys" = / ] && mb_phys=
 }
 
+# mb_is_home succeeds if directory $1 is a user's home.
+mb_is_home() {
+	mb_krest=$mb_known
+	while [ -n "$mb_krest" ]; do
+		mb_kh=${mb_krest%%"$mu_nl"*}
+		mb_krest=${mb_krest#*"$mu_nl"}
+		case $mb_kh in -*) mb_kh=./$mb_kh ;; esac
+		[ -n "$mb_kh" ] && [ "$1" -ef "$mb_kh" ] && return 0
+	done
+	return 1
+}
+
+# mb_elsewhere succeeds if the folder at $1, its links resolved, lies in a
+# user's home other than $2.
+mb_elsewhere() {
+	mb_ea=$(CDPATH= cd -P -- "$1" 2>/dev/null && pwd -P) || return 1
+	while :; do
+		case $mb_ea in
+		"" | /) return 1 ;;
+		esac
+		[ "$mb_ea" -ef "$2" ] && return 1
+		mb_is_home "$mb_ea" && return 0
+		mb_ea=${mb_ea%/*}
+	done
+}
+
 # mb_project_place reads the project at $1, named by user $2, whose files
-# user id $3 must own. A project is read once, however often it is named.
+# user id $3 must own. $4 is the home whose state file named it, if one did.
+# A project is read once, however often it is named.
 mb_project_place() {
 	[ -n "$1" ] || return
+	mb_hp=$1
+	case $mb_hp in -*) mb_hp=./$mb_hp ;; esac
+	# Refused before it counts as read: the home it lies in may name it too.
+	if [ -n "${4:-}" ] && [ ! -h "$mb_hp" ] && [ -d "$mb_hp" ] && [ -r "$mb_hp" ] && mb_elsewhere "$mb_hp" "$4"; then
+		mb_skip "$1" other-home
+		return
+	fi
 	mb_clean "$1"
 	case $mb_seen in
 	*"$mu_nl$mb_c$mu_nl"*) return ;;
 	esac
 	mb_seen=$mb_seen$mb_c$mu_nl
-	mb_hp=$1
-	case $mb_hp in -*) mb_hp=./$mb_hp ;; esac
 	if [ -h "$mb_hp" ] || { [ -e "$mb_hp" ] && { [ ! -d "$mb_hp" ] || [ ! -r "$mb_hp" ]; }; }; then
 		mb_skip "$1" project-unreadable
 		return
@@ -1538,8 +1582,9 @@ mb_home() {
 	mb_flush_notes
 	mb_huser=$mb_user
 	mb_huid=$mb_uid
+	mb_hown=$mb_hp
 	while IFS= read -r mb_pdir <&8; do
-		mb_project_place "$mb_pdir" "$mb_huser" "$mb_huid"
+		mb_project_place "$mb_pdir" "$mb_huser" "$mb_huid" "$mb_hown"
 	done 8<"$mb_w/projects"
 }
 
@@ -1772,6 +1817,7 @@ mb_bundle() {
 	for mb_t in files links skipped skiptext later creds notes pnotes users projects; do
 		: >"$mb_w/$mb_t"
 	done
+	mb_known=$mb_homes$(mu_homes_known)$mu_nl
 	set -f
 
 	mb_nfiles=0

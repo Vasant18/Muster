@@ -107,7 +107,8 @@ explain. Then delete `restored` and unset `MUSTER_HOME`.
 | `refused: loose-mode` | A file or `MUSTER_HOME` can be read by group or others | `chmod 600` the file, `chmod 700` the directory |
 | `refused: wrong-tenant` | The bundle was made for another customer, by `muster scan`, or without the collection key | Collect again with the key from the right tenant |
 | `already imported` | The same bundle again | Nothing to do |
-| `skipped …: foreign-owner` | The file belongs to another account | Run as that user, or as root |
+| `skipped …: foreign-owner` | The file belongs to another account than the home it was found through | Give the file back to the home's user, then collect again |
+| `skipped …: other-home` | A user's project list names a folder in another user's home | Collect that home too, or name the folder with `--projects` |
 | `no collection key` | No `--key`, `MUSTER_COLLECT_KEY` or `collect.key` | Pass the key, or use the kit |
 | `no release binaries next to muster` | The kit holds only this platform | See [deploy.md](deploy.md#a-company-of-50) |
 

@@ -185,7 +185,8 @@ function Initialize-Platform {
 
 function Get-FullPath([string]$Path) {
     if ($script:OS -ceq 'windows') {
-        if ([IO.Path]::IsPathRooted($Path)) { return $Path }
+        # IsPathRooted throws in Windows PowerShell on a name Windows forbids.
+        if ($Path -cmatch '\A(?:[\\/]|[\s\S]:)') { return $Path }
     } elseif ($Path.StartsWith('/', $Ordinal)) { return $Path }
     return (Get-Location).ProviderPath.TrimEnd('/') + '/' + $Path
 }
@@ -207,7 +208,7 @@ function Get-Stat([string]$Path) {
             $kind = if ($item.LinkType) { 'link' } else { 'other' }
         } elseif ($a -band [IO.FileAttributes]::Directory) { $kind = 'dir' }
         else { $kind = 'file'; $size = (New-Object IO.FileInfo $Path).Length }
-        return [pscustomobject]@{ Kind = $kind; Ino = [int64]0; Perm = $mode; Uid = [int64]-1; Size = $size }
+        return [pscustomobject]@{ Kind = $kind; Dev = [int64]0; Ino = [int64]0; Perm = $mode; Uid = [int64]-1; Size = $size }
     }
     try { $u = $script:LStat.Invoke($null, [object[]]@($Path)) } catch { return $null }
     switch -CaseSensitive ([string]$u.ItemType) {
@@ -216,7 +217,7 @@ function Get-Stat([string]$Path) {
         'SymbolicLink' { $kind = 'link' }
         default { $kind = 'other' }
     }
-    return [pscustomobject]@{ Kind = $kind; Ino = [int64]$u.Inode; Perm = ([int]$u.Mode -band 511); Uid = [int64]$u.UserId; Size = [int64]$u.Size }
+    return [pscustomobject]@{ Kind = $kind; Dev = [int64]$u.DeviceId; Ino = [int64]$u.Inode; Perm = ([int]$u.Mode -band 511); Uid = [int64]$u.UserId; Size = [int64]$u.Size }
 }
 
 function Test-Searchable([string]$Dir) {
@@ -712,7 +713,8 @@ function Read-Checked($Place, [string]$Path, [string]$Rel, [long]$Max) {
     if ($null -eq $st) { return @{ Why = 'unreadable' } }
     if ($st.Kind -cne 'file') { return @{ Why = 'not-regular' } }
     if ($Place.Uid -ge 0 -and $script:OS -cne 'windows' -and $st.Uid -ne $Place.Uid) { return @{ Why = 'foreign-owner' } }
-    if ($st.Size -gt $Max) { return @{ Why = 'too-large' } }
+    # With Owners, the owner is known only from the open file, and comes first.
+    if ($null -eq $Place.Owners -and $st.Size -gt $Max) { return @{ Why = 'too-large' } }
     $f = $null
     try {
         $f = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite,Delete')
@@ -724,6 +726,11 @@ function Read-Checked($Place, [string]$Path, [string]$Rel, [long]$Max) {
             if (([int]$type.GetField('Mode', $all).GetValue($out[1]) -band 0xF000) -ne 0x8000) { return @{ Why = 'not-regular' } }
             if ([int64]$type.GetField('Ino', $all).GetValue($out[1]) -ne $st.Ino) { return @{ Why = 'changed' } }
             if ($Place.Uid -ge 0 -and [int64]$type.GetField('Uid', $all).GetValue($out[1]) -ne $Place.Uid) { return @{ Why = 'foreign-owner' } }
+        }
+        if ($null -ne $Place.Owners) {
+            if ($PSVersionTable.PSEdition -ceq 'Desktop') { $acl = $f.GetAccessControl() }
+            else { $acl = [IO.FileSystemAclExtensions]::GetAccessControl($f) }
+            if ($Place.Owners -cnotcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { return @{ Why = 'foreign-owner' } }
         }
         $read = New-Object IO.MemoryStream
         $chunk = New-Object byte[] 65536
@@ -741,12 +748,17 @@ function Read-Checked($Place, [string]$Path, [string]$Rel, [long]$Max) {
 
 function Get-Mode([int]$Perm) { return '0' + [Convert]::ToString($Perm, 8).PadLeft(3, [char]'0') }
 
-function Add-Link([string]$Path, [string]$Shown) {
+function Get-LinkTarget([string]$Path) {
     $target = $null
     try { $target = (New-Object IO.FileInfo $Path).LinkTarget } catch { $target = $null }
     if ($null -eq $target) {
         try { $target = [string](@((Get-Item -LiteralPath $Path -Force).Target)[0]) } catch { $target = '' }
     }
+    return $target
+}
+
+function Add-Link([string]$Path, [string]$Shown) {
+    $target = Get-LinkTarget $Path
     $script:Links.Add('{"path":' + (ConvertTo-Json1 $Shown) + ',"target":' + (ConvertTo-Json1 $target) + '}')
     Add-Skip $Shown 'link: not followed'
 }
@@ -797,7 +809,8 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
         }
         if ($name.IndexOf([char]0) -ge 0 -or $Loose.GetByteCount($name) -ge 4096) { continue }
         if ($script:OS -ceq 'windows') {
-            if ($name -cnotmatch '^[\s\S]:[/\\][\s\S]') { continue }
+            if ($name -cnotmatch '^[\x00-\x7F]:[/\\][\s\S]') { continue }
+            $name = $name.Replace('\', '/')
         } elseif (-not $name.StartsWith('/', $Ordinal) -or -not (Get-Clean $name).Equals($name, $Ordinal)) { continue }
         if ($uniq.Contains($name)) { continue }
         if ($uniq.Count -ge $MuMaxProjects) {
@@ -956,13 +969,122 @@ function Get-Base([string]$Full) {
     return $b
 }
 
-# Add-Project reads a project once, however often it is named.
-function Add-Project([string]$Path, [string]$User, [long]$Uid) {
+# A drive, a share or the Unix root: no user's home.
+$MuVolume = '\A(?://[^/]+/[^/]+|[A-Za-z]:)'
+
+# Resolve-Links follows every link in a full path; null when it cannot.
+function Resolve-Links([string]$Path) {
+    $vol = ''
+    if ($script:OS -ceq 'windows') {
+        try { $Path = [IO.Path]::GetFullPath($Path).Replace('\', '/') } catch { return $null }
+        if ($Path -match $MuVolume) { $vol = $Matches[0] }
+    }
+    $done = $vol
+    $hops = 0
+    $rest = New-Object 'Collections.Generic.List[string]'
+    $rest.AddRange([string[]]$Path.Substring($vol.Length).Split([char]'/'))
+    while ($rest.Count -gt 0) {
+        $seg = $rest[0]
+        $rest.RemoveAt(0)
+        if ($seg.Length -eq 0 -or $seg.Equals('.', $Ordinal)) { continue }
+        if ($seg.Equals('..', $Ordinal)) {
+            $i = $done.LastIndexOf([char]'/')
+            if ($i -ge $vol.Length) { $done = $done.Substring(0, $i) }
+            continue
+        }
+        $next = "$done/$seg"
+        $st = Get-Stat $next
+        if ($null -eq $st) { return $null }
+        if ($st.Kind -cne 'link') { $done = $next; continue }
+        $to = Get-LinkTarget $next
+        if (-not $to -or ++$hops -gt 255) { return $null }
+        if ($script:OS -ceq 'windows') { $to = $to.Replace('\', '/') }
+        if ($script:OS -ceq 'windows' -and $to -match $MuVolume) {
+            $vol = $Matches[0]
+            $done = $vol
+            $to = $to.Substring($vol.Length)
+        } elseif ($to.StartsWith('/', $Ordinal)) { $done = $vol }
+        $rest.InsertRange(0, [string[]]$to.Split([char]'/'))
+    }
+    if ($done.Equals($vol, $Ordinal)) { return "$vol/" }
+    return $done
+}
+
+# Get-DirId names the folder a path leads to, the same however it is reached.
+function Get-DirId([string]$Path) {
+    $p = Resolve-Links $Path
+    if ($null -eq $p) { return $null }
+    if ($script:OS -ceq 'windows') {
+        if (-not [IO.Directory]::Exists($p)) { return $null }
+        return $p.TrimEnd([char]'/')
+    }
+    $st = Get-Stat $p
+    if ($null -eq $st -or $st.Kind -cne 'dir') { return $null }
+    return "$($st.Dev):$($st.Ino)"
+}
+
+# Test-Elsewhere reports whether a folder, its links resolved, lies in a user's
+# home other than Own. A folder that cannot be resolved counts as one.
+function Test-Elsewhere([string]$Dir, [string]$Own) {
+    # On Windows a colon names a stream, another spelling of the same folder.
+    if ($script:OS -ceq 'windows' -and $Dir.Substring(2).Contains(':')) { return $true }
+    # Only a folder that would be read is judged; the rest are reported as unreadable.
+    $st = Get-Stat $Dir
+    if ($null -eq $st -or $st.Kind -cne 'dir' -or -not (Test-Readable $Dir)) { return $false }
+    $a = Resolve-Links $Dir
+    $mine = Get-DirId $Own
+    if ($null -eq $a -or $null -eq $mine) { return $true }
+    while (($i = $a.LastIndexOf([char]'/')) -ge 0 -and $a -notmatch ($MuVolume + '?/?\z')) {
+        $id = Get-DirId $a
+        if ($null -eq $id) { return $true }
+        if ($id.Equals($mine, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+        if ($script:Known.Contains($id)) { return $true }
+        $a = $a.Substring(0, $i)
+    }
+    return $false
+}
+
+# Get-Profiles reads the Windows profile list: whose a home folder is.
+function Get-Profiles {
+    if ($script:OS -cne 'windows') { return }
+    $list = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'
+    foreach ($key in @(Get-ChildItem -LiteralPath $list -ErrorAction SilentlyContinue)) {
+        if ($key.PSChildName -cnotmatch '\AS-1-[0-9-]+\z') { continue }
+        $path = $key.GetValue('ProfileImagePath')
+        if ($path -is [string] -and $path) { [pscustomobject]@{ Sid = $key.PSChildName; Path = $path } }
+    }
+}
+
+# Get-HomeOwners is who may own the files of a home: the accounts the profile
+# list gives it to, or else whoever owns the folder.
+function Get-HomeOwners([string]$Full) {
+    $mine = Get-DirId $Full
+    if ($null -eq $mine) { throw 'home cannot be resolved' }
+    $sids = @(foreach ($p in @(Get-Profiles)) {
+        $id = Get-DirId $p.Path
+        if ($null -ne $id -and $id.Equals($mine, [StringComparison]::OrdinalIgnoreCase)) { $p.Sid }
+    })
+    if ($sids.Count -gt 0) { return $sids }
+    return (Get-Acl -LiteralPath $Full -ErrorAction Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value
+}
+
+# Add-Project reads a project once, however often it is named. Own is the home
+# whose state file named it, if one did.
+function Add-Project([string]$Path, [string]$User, [long]$Uid, $Owners, [string]$Own) {
     if (-not $Path) { return }
     if ($script:OS -ceq 'windows') { $Path = $Path.Replace('\', '/') }
-    if (-not $script:Seen.Add((Get-Clean $Path))) { return }
     $full = Get-FullPath $Path
+    # Refused before it counts as read: the home it lies in may name it too.
+    if ($Own -and (Test-Elsewhere $full $Own)) { Add-Skip $Path 'other-home'; return }
+    if (-not $script:Seen.Add((Get-Clean $Path))) { return }
     $st = Get-Stat $full
+    if ($null -eq $st -and $script:OS -ceq 'windows') {
+        # Only a name that nothing is at is silent.
+        try { [void][IO.File]::GetAttributes($full) }
+        catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { }
+        catch { Add-Skip $Path 'project-unreadable' }
+        return
+    }
     if ($null -eq $st) {
         # Nothing there is silent; a way there that is closed is not.
         for ($a = $full; ($i = $a.LastIndexOf([char]'/')) -gt 0; ) {
@@ -981,7 +1103,7 @@ function Add-Project([string]$Path, [string]$User, [long]$Uid) {
     if ($st.Kind -cne 'dir' -or -not (Test-Readable $full)) { Add-Skip $Path 'project-unreadable'; return }
     $project = $Path
     if ($project.EndsWith('/', $Ordinal)) { $project = $project.Substring(0, $project.Length - 1) }
-    Read-Place @{ Base = (Get-Base $full); Disp = "$project/"; User = $User; Project = $project; Uid = $Uid } 'project'
+    Read-Place @{ Base = (Get-Base $full); Disp = "$project/"; User = $User; Project = $project; Uid = $Uid; Owners = $Owners } 'project'
     Save-Notes
 }
 
@@ -1006,16 +1128,23 @@ function Add-Home([string]$Path) {
         if ($null -eq $own) { Add-Skip "~$user" 'home-unreadable'; return }
         $uid = $own.Uid
     }
+    $owners = $null
+    if ($script:Privileged -and $script:OS -ceq 'windows') {
+        try { $owners = @(Get-HomeOwners $full) } catch { Add-Skip "~$user" 'home-unreadable'; return }
+    }
     $script:Users.Add((ConvertTo-Json1 $user))
     $script:Projects.Clear()
-    Read-Place @{ Base = (Get-Base $full); Disp = "~$user/"; User = $user; Project = ''; Uid = $uid } 'home'
+    Read-Place @{ Base = (Get-Base $full); Disp = "~$user/"; User = $user; Project = ''; Uid = $uid; Owners = $owners } 'home'
     Save-Notes
-    foreach ($p in @($script:Projects.ToArray())) { Add-Project $p $user $uid }
+    foreach ($p in @($script:Projects.ToArray())) { Add-Project $p $user $uid $owners $full }
 }
 
+# Folders beside the user homes that belong to no one user.
+$MuNotHomes = @('Shared', 'Guest', '.localized', 'lost+found', 'Public', 'Default', 'Default User', 'All Users')
+
 # Get-AllHomes lists every user home, for a run as root or Administrator.
-function Get-AllHomes {
-    $skip = @('Shared', 'Guest', '.localized', 'lost+found', 'Public', 'Default', 'Default User', 'All Users')
+# Linked also lists links to folders, to know whose a folder is.
+function Get-AllHomes([switch]$Linked) {
     $bases = @('/Users', '/home')
     if ($script:OS -ceq 'windows') { $bases = @('C:/Users') }
     foreach ($base in $bases) {
@@ -1024,11 +1153,11 @@ function Get-AllHomes {
         foreach ($path in $paths) {
             $name = [IO.Path]::GetFileName($path)
             $skipped = $false
-            foreach ($s in $skip) { if ($s.Equals($name, $Ordinal)) { $skipped = $true } }
+            foreach ($s in $MuNotHomes) { if ($s.Equals($name, $Ordinal)) { $skipped = $true } }
             if ($skipped) { continue }
             $st = Get-Stat "$base/$name"
             # A name that cannot be looked at is kept, so that it is reported.
-            if ($null -eq $st -or $st.Kind -ceq 'dir') { "$base/$name" }
+            if ($Linked -or $null -eq $st -or $st.Kind -ceq 'dir') { "$base/$name" }
         }
     }
 }
@@ -1253,6 +1382,15 @@ function New-Bundle($Arguments) {
     $script:Contents = New-Object 'Collections.Generic.List[byte[]]'
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Full = $false
+    # Every folder that is some user's home: the homes of this run, and the machine's.
+    $script:Known = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $every = @($homeList) + @(Get-AllHomes -Linked) + @(Get-Profiles | ForEach-Object { $_.Path })
+    if ($script:OS -cne 'windows') { $every += '/root', '/var/root' }
+    foreach ($h in $every) {
+        if (-not $h) { continue }
+        $id = Get-DirId (Get-FullPath $h)
+        if ($null -ne $id) { [void]$script:Known.Add($id) }
+    }
     $patterns = @($MuShapes | ForEach-Object { $_.Pattern })
     $script:AnyShape = New-Object Text.RegularExpressions.Regex(('(' + ($patterns -join ')|(') + ')'), [Text.RegularExpressions.RegexOptions]::CultureInvariant)
 
@@ -1267,7 +1405,7 @@ function New-Bundle($Arguments) {
         $root = '/'
         if ($script:OS -ceq 'windows') { $root = 'C:/' }
         $script:PNotes.Clear()
-        Read-Place @{ Base = $root; Disp = $root; User = ''; Project = ''; Uid = -1 } 'fixed'
+        Read-Place @{ Base = $root; Disp = $root; User = ''; Project = ''; Uid = -1; Owners = $null } 'fixed'
     }
 
     $hostName = [Net.Dns]::GetHostName()

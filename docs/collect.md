@@ -18,11 +18,17 @@ directory, or to `--out DIR`.
 
 As an ordinary user you collect your own home. As root or Administrator you
 collect every home under `/Users`, `/home` or `C:\Users`, and the system files.
-`--home DIR` picks homes yourself. A file that belongs to someone other than the
-home's owner is skipped, and the bundle says so.
+`--home DIR` picks homes yourself. As root or Administrator, a file in a home,
+or in a project it names, is read only where it belongs to the home's own user;
+any other is skipped, and the bundle says so. On Windows the home's user is the
+one the profile list gives the folder to, or else whoever owns the folder. A
+file that SYSTEM or Administrators own is then skipped too, such as one made in
+an elevated shell.
 
 Project folders come from the list Claude Code keeps in `.claude.json`, up to
-200 per user. Add others with `--projects DIR`.
+200 per user. A listed folder that lies in another user's home, links followed,
+is not read. Add others with `--projects DIR`; those are read as named, whoever
+owns them.
 
 ## A repository
 

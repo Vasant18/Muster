@@ -143,7 +143,7 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 	if err != nil {
 		return collected{}, a.internal(err)
 	}
-	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}}
+	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}, known: a.knownHomes(homes)}
 	for _, h := range homes {
 		c.home(h)
 	}
@@ -152,7 +152,7 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 		if root {
 			uid = -1
 		}
-		c.project(p, "", uid)
+		c.project(p, account{uid: uid})
 	}
 	if root {
 		c.fixed()
@@ -244,22 +244,14 @@ func (a *app) defaultHomes(root bool) ([]string, error) {
 		}
 		return []string{h}, nil
 	}
-	var bases []string
-	skip := []string{"Shared", "Guest", ".localized", "lost+found", "Public", "Default", "Default User", "All Users"}
-	switch a.goos {
-	case "windows":
-		bases = []string{`C:\Users`}
-	default:
-		bases = []string{"/Users", "/home"}
-	}
 	var homes []string
-	for _, b := range bases {
+	for _, b := range homeBases(a.goos) {
 		ents, err := os.ReadDir(b)
 		if err != nil {
 			continue
 		}
 		for _, e := range ents {
-			if e.Type()&fs.ModeSymlink != 0 || !e.IsDir() || slices.Contains(skip, e.Name()) {
+			if e.Type()&fs.ModeSymlink != 0 || !e.IsDir() || slices.Contains(notHomes, e.Name()) {
 				continue
 			}
 			homes = append(homes, filepath.Join(b, e.Name()))
@@ -355,7 +347,16 @@ type collector struct {
 	notes    []string
 	users    []string
 	seen     map[string]bool // projects already read
+	known    []fs.FileInfo   // every user home
 	full     bool
+}
+
+// account is whose files a project must hold, and the home whose state file
+// named it, if one did.
+type account struct {
+	user, home string
+	uid        int
+	owners     []string
 }
 
 // place says where a walker is rooted, for display paths and the manifest.
@@ -374,6 +375,12 @@ func (c *collector) home(dir string) {
 		return
 	}
 	defer w.Close()
+	if c.a.euid == 0 {
+		if w.Owners, err = homeOwners(w, dir); err != nil {
+			c.skip("~"+filepath.Base(dir), "home-unreadable")
+			return
+		}
+	}
 	user := filepath.Base(dir)
 	c.users = append(c.users, user)
 	p := place{w: w, user: user, root: catalog.RootHome, display: func(rel string) string { return "~" + user + "/" + rel }}
@@ -388,7 +395,7 @@ func (c *collector) home(dir string) {
 	})
 	c.walkerNotes(p)
 	for _, pr := range projects {
-		c.project(pr, user, uid)
+		c.project(pr, account{user: user, home: dir, uid: uid, owners: w.Owners})
 	}
 }
 
@@ -412,13 +419,18 @@ func openOwned(dir string, euid int, lim walk.Limits) (*walk.Walker, int, error)
 	return w, uid, err
 }
 
-func (c *collector) project(dir, user string, uid int) {
+func (c *collector) project(dir string, as account) {
 	key := filepath.Clean(dir)
+	// Refused before it counts as read: the home it lies in may name it too.
+	if as.home != "" && elsewhere(dir, as.home, c.known) {
+		c.skip(filepath.ToSlash(dir), "other-home")
+		return
+	}
 	if c.seen[key] {
 		return
 	}
 	c.seen[key] = true
-	w, err := walk.Open(dir, collectLimits(), uid)
+	w, err := walk.Open(dir, collectLimits(), as.uid)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			c.skip(filepath.ToSlash(dir), "project-unreadable")
@@ -426,8 +438,9 @@ func (c *collector) project(dir, user string, uid int) {
 		return
 	}
 	defer w.Close()
+	w.Owners = as.owners
 	base := strings.TrimSuffix(filepath.ToSlash(dir), "/")
-	p := place{w: w, user: user, project: base, root: catalog.RootProject, display: func(rel string) string { return base + "/" + rel }}
+	p := place{w: w, user: as.user, project: base, root: catalog.RootProject, display: func(rel string) string { return base + "/" + rel }}
 	c.entries(p, nil)
 	c.walkerNotes(p)
 }

@@ -128,6 +128,9 @@ func loadModule(root string) (*module, error) {
 	return m, sc.Err()
 }
 
+// Only this file may import unsafe: it asks Windows who owns an open file.
+const unsafeDir, unsafeFile = "internal/walk", "internal/walk/owner_windows.go"
+
 // pkg is a package of the module with its non-test files and imports.
 type pkg struct {
 	rel       string
@@ -319,6 +322,9 @@ func check(root string) ([]string, error) {
 			return nil, err
 		}
 		for _, u := range unsafeUsers {
+			if u == m.path+"/"+unsafeDir {
+				continue
+			}
 			add("binary (%s): %s imports unsafe", t.goos, u)
 		}
 		for imp := range from {
@@ -350,7 +356,7 @@ func checkPackage(m *module, p pkg, add func(string, ...any)) {
 		if fileAccess(imp) && l != cmdLayer && l != edgeLayer && l != toolLayer && l != testOnly {
 			add("%s: imports %s; only cmd/muster, walk, bundle, tenant and store touch files", p.rel, imp)
 		}
-		if imp == "unsafe" {
+		if imp == "unsafe" && p.rel != unsafeDir {
 			add("%s: imports unsafe", p.rel)
 		}
 		if !strings.HasPrefix(imp, m.path+"/") {
@@ -387,6 +393,9 @@ func checkSource(p pkg, add func(string, ...any)) error {
 		f, err := parser.ParseFile(fset, filepath.Join(p.dir, name), nil, parser.SkipObjectResolution)
 		if err != nil {
 			return err
+		}
+		if file := path.Join(p.rel, name); p.rel == unsafeDir && file != unsafeFile && importName(f, "unsafe") != "" {
+			add("%s: imports unsafe", file)
 		}
 		timeName := importName(f, "time")
 		where := func(n ast.Node) string {

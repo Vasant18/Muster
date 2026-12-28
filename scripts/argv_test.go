@@ -19,6 +19,9 @@ var externals = []string{"od", "tr", "sha256sum", "shasum", "openssl", "grep", "
 // arguments, where other users of the machine could read it.
 func TestScriptKeyNotInArgv(t *testing.T) {
 	tws := shellTwins(t)
+	if len(tws) == 0 {
+		t.Skip("no POSIX shell")
+	}
 	dir := t.TempDir()
 	shims := filepath.Join(dir, "bin")
 	os.Mkdir(shims, 0o700)

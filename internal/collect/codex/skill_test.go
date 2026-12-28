@@ -9,6 +9,7 @@ import (
 	"github.com/Vasant18/muster/internal/collect/codex"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/parse"
 	"github.com/Vasant18/muster/internal/testkit/collecttest"
 )
 
@@ -112,6 +113,9 @@ func TestSkillHiddenTextAndRefusal(t *testing.T) {
 	long := "---\nname: a\n---\n" + strings.Repeat("a\n", instructions.MaxBytes)
 	if len(notes(skillFrom(t, long), instructions.ReasonTruncated)) != 1 {
 		t.Error("a cut skill says so")
+	}
+	if len(notes(skillFrom(t, long), parse.NoteCut)) != 1 {
+		t.Error("the parser's note of the cut is lost")
 	}
 }
 

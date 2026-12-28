@@ -207,10 +207,10 @@ the same scope, the record is `ambiguous`.
 |---|---|---|
 | `codex/config` | `~/.codex/config.toml` **[v]**; `<project>/.codex/config.toml` (used by Codex only for trusted projects) **[d]** | user, project |
 | `codex/credentials` (metadata only) | `~/.codex/auth.json` **[t]** | |
+| `codex/instructions` | `~/.codex/AGENTS.md`, `<project>/AGENTS.md`, `AGENTS.override.md` **[v]** | instruction files |
+| `codex/skill` | `~/.codex/skills/*/SKILL.md` **[v]** | user; read as Claude Code skills are |
 
-Not read yet: `~/.codex/AGENTS.md`, `<project>/AGENTS.md`,
-`AGENTS.override.md`, `~/.codex/skills/*/SKILL.md` **[v]** and
-`~/.codex/hooks.json`.
+Not read yet: `~/.codex/hooks.json`.
 
 Fields: `approval_policy` (`untrusted`, `on-request`, `on-failure`, `never`),
 `sandbox_mode` (`read-only`, `workspace-write`, `danger-full-access`),
@@ -314,9 +314,13 @@ read.
 Collected per the tables above (first 64 KiB). The `instructions` collector
 produces no agent; it attaches a `Source` to the agent's context and scans the
 text for `MS-062` signals: zero-width and bidirectional control characters,
-HTML comments containing imperative verbs from a fixed list, lines over
-4,000 characters, and text after 50 blank lines. Digest changes between
-snapshots feed `MS-061`.
+tag characters, HTML and link-reference comments containing imperative verbs
+from a fixed list, hidden HTML elements, lines over 4,000 characters, and text
+after 50 blank lines. A file over the limit says that it was cut (`MS-902`).
+When the bundle shows no agent of that tool, the context is dropped: the file
+does not say the tool is installed. MCP servers declared in a Copilot agent
+file (`.github/agents/`) are counted in an `MS-900` note and not read. Digest
+changes between snapshots feed `MS-061`.
 
 ## Repository scan
 

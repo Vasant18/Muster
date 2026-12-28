@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Cursor rules, Copilot instruction and agent files and Codex `AGENTS.md` are
+  scanned for hidden text, and Codex skills are listed with their declared
+  tools. They were listed as not parsed before. MCP servers declared in a
+  Copilot agent file are reported as not read.
+
 ### Changed
 
 - A scheme word before a token, as in `Authorization: Bearer <token>`, is kept

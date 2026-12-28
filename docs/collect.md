@@ -70,9 +70,14 @@ never copied.
 
 History, transcripts, sessions, todo lists and caches are never read.
 
-Gemini CLI, OpenClaw, Cursor rules, Copilot instruction and agent files, and
-Codex `AGENTS.md` and skills are collected and listed as **not parsed**. Claude
-Desktop extensions are not collected.
+Gemini CLI and OpenClaw files are collected and listed as **not parsed**.
+Claude Desktop extensions are not collected.
+
+`CLAUDE.md`, Cursor rules, Copilot instruction and agent files and `AGENTS.md`
+are scanned for hidden text (the first 64 KiB); what they say is not judged.
+Such a file is tied to its tool only when the bundle also shows that tool's
+configuration or skills. MCP servers declared in a Copilot agent file are
+counted and reported, not read.
 
 ## Check what you send
 

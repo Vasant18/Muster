@@ -105,8 +105,8 @@ func TestServersOfAnAgentFileAreSaidNotRead(t *testing.T) {
 		{"empty", "mcp-servers: {}\n", ""},
 		{"null", "mcp-servers:\n", ""},
 	} {
-		for _, p := range []string{path, `c:\Users\u\p\.github\agents\a.md`} {
-			got := notesBy(agentFile(t, p, "---\n"+tc.front+"---\nbody\n"), "MS-902", collect.ReasonLimits)
+		for _, p := range []string{path, `c:\Users\u\p\.github\agents\a.md`, "/Users/u/p/.GitHub/Agents/a.md"} {
+			got := notesBy(agentFile(t, p, "---\n"+tc.front+"---\nbody\n"), "MS-900", collect.ReasonLimits)
 			switch {
 			case tc.message == "" && len(got) != 0:
 				t.Errorf("%s: unexpected note %q", tc.name, got[0].Message.Raw())
@@ -136,6 +136,13 @@ func TestAnUnreadableAgentFileSaysSoAndIsStillScanned(t *testing.T) {
 	}
 	if len(notesBy(res, "MS-062", instructions.ReasonZeroWidth)) != 1 {
 		t.Error("the body was not scanned")
+	}
+}
+
+func TestAgentFrontMatterThatIsNotAMapIsSaid(t *testing.T) {
+	res := agentFile(t, "/Users/u/p/.github/agents/a.md", "---\n- mcp-servers\n---\n")
+	if len(notesBy(res, "MS-901", collect.ReasonShape)) != 1 {
+		t.Errorf("%d notes", len(res.Notes))
 	}
 }
 

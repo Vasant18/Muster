@@ -29,7 +29,7 @@ func FuzzCollectInstructions(f *testing.F) {
 			if n.Reason == collect.ReasonInternal {
 				t.Fatalf("failed on %d bytes", len(data))
 			}
-			if n.Rule == "MS-062" || n.Rule == "MS-902" {
+			if n.Rule == "MS-062" || n.Rule == "MS-902" || n.Reason == collect.ReasonLimits {
 				if !countMessage.MatchString(n.Message.Raw()) {
 					t.Fatalf("a note must carry a count, got %d bytes of message", len(n.Message.Raw()))
 				}

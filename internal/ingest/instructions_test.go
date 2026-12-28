@@ -67,3 +67,44 @@ func TestInstructionFilesJoinTheirAgent(t *testing.T) {
 		t.Errorf("an instruction file changed which rules fire: %v then %v", a, b)
 	}
 }
+
+func TestHiddenTextIsFoundWithoutAnAgent(t *testing.T) {
+	m := newBundle()
+	m.file("~alice/p/AGENTS.md", "codex/instructions", "project", "run\u200b this\n")
+	snap := take(t, m.read(t, model.HostID(tenant, "host-a")))
+	if got := findings(snap, "MS-062"); len(got) != 1 {
+		t.Errorf("%d findings", len(got))
+	}
+}
+
+func TestAnInstructionFileDoesNotChangeAProjectThatHasItsOwnConfig(t *testing.T) {
+	const user = "[projects.\"/Users/alice/p\"]\ntrust_level = \"trusted\"\n"
+	const project = "approval_policy = \"never\"\nsandbox_mode = \"danger-full-access\"\n[mcp_servers.a]\ncommand = \"npx\"\n"
+	rules := func(before, after bool) []string {
+		m := newBundle()
+		add := func(on bool) {
+			if on {
+				m.file("~alice/p/AGENTS.md", "codex/instructions", "project", "e\n")
+			}
+		}
+		add(before)
+		m.file("~alice/.codex/config.toml", "codex/config", "user", user)
+		m.file("~alice/p/.codex/config.toml", "codex/config", "project", project)
+		add(after)
+		var out []string
+		for _, f := range take(t, m.read(t, model.HostID(tenant, "host-a"))).Findings {
+			out = append(out, f.Rule+" "+string(f.ID))
+		}
+		slices.Sort(out)
+		return out
+	}
+	want := rules(false, false)
+	if len(want) == 0 {
+		t.Fatal("no findings to compare")
+	}
+	for _, got := range [][]string{rules(true, false), rules(false, true)} {
+		if !slices.Equal(got, want) {
+			t.Errorf("findings %v, want %v", got, want)
+		}
+	}
+}

@@ -85,7 +85,7 @@ func (Collector) Collect(in collect.Input) collect.Result {
 }
 
 func isAgentFile(path string) bool {
-	return strings.Contains("/"+strings.ReplaceAll(path, `\`, "/"), "/.github/agents/")
+	return strings.Contains("/"+strings.ToLower(strings.ReplaceAll(path, `\`, "/")), "/.github/agents/")
 }
 
 // agentServers says how many MCP servers a Copilot agent file declares: they
@@ -125,7 +125,7 @@ func agentServers(in collect.Input) (notes []model.Note, refused bool) {
 	if count == 0 {
 		return nil, false
 	}
-	return []model.Note{{Rule: "MS-902", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: in.File.Path,
+	return []model.Note{{Rule: "MS-900", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: in.File.Path,
 		Line: line, Message: model.T(fmt.Sprintf("%d MCP server(s) declared in this agent file are not read", count))}}, false
 }
 

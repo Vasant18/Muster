@@ -65,7 +65,9 @@ command or any other process. All of it lives in `_test.go` files. It asserts:
 - the graph of `./cmd/muster` contains none of `os/exec`, `net`, `net/http`,
   `net/rpc`, `net/smtp`, `crypto/tls`, `plugin`, `syscall/js`, no package
   outside the standard library that imports `unsafe`, and no test-only
-  package; no package of the module imports any of these directly either;
+  package; no package of the module imports any of these directly either.
+  The one exception is `internal/walk/owner_windows.go`, which asks Windows
+  who owns an open file: the standard library has no call for that;
 - only `cmd/muster`, `internal/walk`, `internal/bundle`, `internal/tenant`,
   `internal/store` (and the `scripts/` tooling) import `os`, `os/...`,
   `path/filepath` or `syscall` (`io/fs` interfaces are allowed anywhere:

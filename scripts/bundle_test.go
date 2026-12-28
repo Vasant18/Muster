@@ -621,41 +621,6 @@ func TestScriptBundleNeverOverwrites(t *testing.T) {
 	}
 }
 
-// Run as root, a script reads a home only where the home's owner owns the file.
-func TestScriptBundleRefusesAnotherOwnersFile(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root to give a file another owner")
-	}
-	root := t.TempDir()
-	w := &world{root: root, home: filepath.Join(root, "alice"), key: filepath.Join(root, "collect.key")}
-	put(t, w.key, strings.Repeat("k", 32))
-	mine := filepath.Join(w.home, ".claude", "CLAUDE.md")
-	theirs := filepath.Join(w.home, ".claude", "settings.json")
-	auth := filepath.Join(w.home, ".codex", "auth.json")
-	put(t, mine, "Mine.\n")
-	put(t, theirs, "{}\n")
-	put(t, auth, `{"OPENAI_API_KEY": null}`+"\n")
-	for p, uid := range map[string]int{w.home: 1000, mine: 1000, theirs: 1001, auth: 1001} {
-		if err := os.Chown(p, uid, uid); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, tw := range bundleTwins(t) {
-		t.Run(tw.name, func(t *testing.T) {
-			b, _, _ := w.collect(t, tw, "--home", w.home)
-			n := b.Notes.Raw()
-			if len(b.Files) != 1 || !strings.Contains(n, "skipped ~alice/.claude/settings.json: foreign-owner\n") {
-				t.Errorf("%d files\n%s", len(b.Files), n)
-			}
-			for _, c := range b.Manifest.CredentialFiles {
-				if len(c.JSONKeys) != 0 {
-					t.Errorf("%s was opened", c.Path.Raw())
-				}
-			}
-		})
-	}
-}
-
 // lowered copies the shell script with one limit made small.
 func lowered(t testing.TB, tw twin, name string, value int) twin {
 	t.Helper()

@@ -146,4 +146,8 @@ home, and compares the bundles: every file byte for byte, the manifest apart
 from the collector, and the census after import. It also lowers each count
 limit in a copy of a script and looks for the note. With `-short` it runs only
 `/bin/sh` and PowerShell. The test that another owner's file is refused needs
-root and is skipped otherwise.
+root or an elevated shell and is skipped otherwise. On Windows the temporary
+directory must lie outside `C:\Users`, or the test projects count as part of
+another user's home. Two tests change the machine and run only where it is
+thrown away: one makes a user folder (`MUSTER_THROWAWAY_HOST`), one adds a
+profile list entry (on a GitHub runner).

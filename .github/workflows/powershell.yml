@@ -24,3 +24,8 @@ jobs:
       - run: go test -count=1 -v -timeout 100m ./scripts
         env:
           MUSTER_POWERSHELL: ${{ matrix.powershell }}
+          # Outside C:\Users, where a project would lie in another user's home.
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+          # The runner is thrown away, so a test may make a user folder.
+          MUSTER_THROWAWAY_HOST: 1

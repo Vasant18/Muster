@@ -21,14 +21,18 @@
 - On Windows, `collect-windows.ps1` no longer stops on a project whose name
   Windows does not allow; it reports the project as unreadable. A project
   spelled with both kinds of slash is read once.
+- A project that one user's state file names in another user's home is no longer
+  read, by the binary or the scripts.
+- Run as Administrator on Windows, the binary and `collect-windows.ps1` now
+  check who owns each file under a home, as root does elsewhere.
 
 ### Collection script digests
 
 SHA-256 of the scripts as they stand:
 
 ```
-ee24fa30394a07326217baddd0a6e296bb53a140ce8fffbe663e4e62c9efea0e  collect-unix.sh
-24b6cd7df5a5005451abd0df58942b0950ec5ca4c626033a801786ad27eef453  collect-windows.ps1
+0c1922c7386df8b0fff9acaa44bb0d7f028971557d234ba4d32d0a4c14684707  collect-unix.sh
+5bde76e1ba12df2c1e1c028683db0c2ca410615904cb99f11868bc3a44b00e9f  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

@@ -76,6 +76,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 		"internal/eval: imports test-only internal/testkit/x outside a test",
 		"binary (windows): contains test-only example.com/planted/internal/testkit/x",
 		"internal/parse: imports unsafe",
+		"internal/walk/walk.go: imports unsafe",
 		"binary (darwin): example.com/planted/internal/parse imports unsafe",
 	}
 	for _, w := range want {

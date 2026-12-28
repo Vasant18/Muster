@@ -20,6 +20,7 @@ $MUSTER_HOME/                          0700
           acme-alice-mbp-20270108T091244Z.muster.tgz        0400
           acme-alice-mbp-20270108T091244Z.muster.tgz.sha256 0400
       repos/                           0700  repo bundles, same naming
+      saas/                            0700  SaaS imports, 0400 each (later release)
       snapshots/                       0700
         20270108T100000Z-3f9a0c1d2e4b.json.gz               0400
       accepted.toml                    0600

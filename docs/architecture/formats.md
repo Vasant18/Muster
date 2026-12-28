@@ -20,6 +20,7 @@ applies to the decoded data.
 | `registry.json` | AgentShield's `GET /v1/agents` answer | AgentShield's | `curl` or `veilctl` | `census` |
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
+| `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
 | `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
 
 ## IDs
@@ -248,6 +249,10 @@ fields refused, schema major 1 only):
 | `catalog.json` | `muster.catalog/1.x` | [formats/catalog.schema.json](formats/catalog.schema.json); a match value may name one server only, and a server's `per_tool` classes must be among its `classes` |
 | `standards.json` | `muster.standards/1.x` | `rules`: rule ID → `owasp_agentic`, `owasp_mcp`, `mitre_atlas` label lists |
 | `roles.json` | `muster.roles/1.x` | `roles`: ordered list of `name`, `all` (classes that must be present), `none` (classes that must be absent); the first match wins and the last role matches everything; names are shell-safe words |
+
+A later release adds `scopes.json`, `muster.scopes/1.x`
+([formats/scopes.schema.json](formats/scopes.schema.json)): SaaS permission
+names mapped to capability classes ([saas.md](saas.md)).
 
 Token shapes and key names (Redaction) and `allowlist.json` (collection) are
 added by the parts that own them.

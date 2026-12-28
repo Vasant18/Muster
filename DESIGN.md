@@ -321,15 +321,17 @@ on a laptop that is not the customer's.
 | GitHub app installations JSON | app → agent with permissions → capabilities (`contents:write`, `issues`, `actions`) | OAuth app authorisations unless exported separately |
 | Okta apps JSON | app integration → agent when its type or name matches the agent catalogue | |
 
-*Rules.* Importers use a **header alias table** (`ClientId` = `client_id` =
-`appId`). Unknown columns are listed, not fatal. A scope string maps to a
+*Rules.* Importers use a **header alias table** (`ClientId` = `client_id`; an
+Entra grant's `clientId` is not the app's `appId`). Unknown columns are listed, not fatal. A scope string maps to a
 capability through a catalogue (for example `Mail.Send` → `communicate-out`;
 `Files.ReadWrite.All` → `read-private-data` + `write-data`;
 `https://www.googleapis.com/auth/drive` → the same). Unmapped scopes become
 `unknown-tools` and a finding asking for review.
 *Confidence.* `observed` for grants; `inferred` for "this OAuth client is an
 agent" (decided by a catalogue of known agent products and by name patterns,
-shown with the reason).
+shown with the reason). The exports, files and rules are specified in
+[docs/architecture/saas.md](docs/architecture/saas.md), which holds where it
+differs from this table.
 
 ### Network logs
 

@@ -28,9 +28,9 @@ MS-023  high             A remote server uses plain HTTP or an IP address
 MS-024  medium           A server is trusted: its tools run without asking
         labels: ASI02, AML.T0053
         points: 6 medium
-MS-030  high             The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)
+MS-030  critical / high  The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)
         labels: ASI02, ASI03, AML.T0053
-        points: 15 high
+        points: 20 critical, 15 high
 MS-031  medium           An allow rule matches every command or tool
         labels: ASI02, AML.T0053
         points: 6 medium

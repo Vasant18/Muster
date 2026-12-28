@@ -90,7 +90,8 @@ characters are written as `\uNNNN`.
 ## Accept
 
 `accept` adds one `[[accept]]` table with today's date as `created` and N days
-later as `expires`; what is already in the file stays. An entry a census would
+later as `expires`, and `severity` and `findings` (what it accepts) when the
+latest census holds the finding; what is already in the file stays. An entry a census would
 ignore (unknown rule, not a record ID, more days than `accept_max_days`) is a
 usage error and nothing is written. A file that cannot be read is refused.
 

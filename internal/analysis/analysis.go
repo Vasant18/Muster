@@ -47,6 +47,8 @@ type Accepted struct {
 	Reason  model.Text
 	By      model.Text
 	Expires string // YYYY-MM-DD; empty never expires
+	// Severity is the highest the acceptance covers; nil sets no bound.
+	Severity *model.Severity
 }
 
 // OwnerEntry is one owners.csv row: an OS account or e-mail and its owner.
@@ -231,6 +233,9 @@ func mergeAgent(a, b *model.Agent) {
 	a.Contexts = append(a.Contexts, b.Contexts...)
 	a.Modes = LooserModes(a.Modes, b.Modes)
 	a.SeenRunning = a.SeenRunning || b.SeenRunning
+	if a.ToolVersion.IsZero() {
+		a.ToolVersion = b.ToolVersion
+	}
 }
 
 func mergeContext(a, b *model.Context) {

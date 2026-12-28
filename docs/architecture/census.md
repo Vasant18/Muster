@@ -185,10 +185,26 @@ apply_accepted(findings, accepted, now):
   for f in findings:
       e = first valid entry where e.rule == f.rule and (e.subject == f.subject
           or match(e.match, f))
-      if e and now <= e.expires:  f.state = accepted, f.accepted_by = e
+      if e and f is not what e accepted: f stays open, note "outgrown" (see below)
+      elif e and now <= e.expires:  f.state = accepted, f.accepted_by = e
       elif e:                     f.state = open, f.note = "acceptance expired <date>"
   stale = valid entries that matched no finding
 ```
+
+An acceptance is tied to what was reported. `muster accept` writes, from the
+latest census, the `findings` it accepts (their IDs, which cover the content a
+finding was made from) and their highest `severity`. An entry then reaches only
+those findings, at that severity and below. Anything else with the same rule
+and subject (another list of classifier rules replaced, another setting
+loosened, another hole in the sandbox) stays open with an
+`acceptance-outgrown` notice.
+
+An entry without `findings` is still read: one written by hand, by an earlier
+version, or for a `muster repo` finding, which no census holds. It reaches any
+finding of its rule and subject up to its `severity`, except the ones whose
+content can change under one rule and subject, which only a recorded finding
+can name: an MS-110 about a setting (it carries a `dimension`) and a critical
+MS-030. Accept those again with `muster accept`.
 
 Accepted findings stay in the report in their own section and keep their
 points out of the score. An acceptance never hides a finding from

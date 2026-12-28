@@ -61,7 +61,9 @@ Allowlist **[d][v]**:
 | `claude-code/mcp` | `<project>/.mcp.json` | project |
 | `claude-code/skill` | `~/.claude/skills/*/SKILL.md`, `<project>/.claude/skills/*/SKILL.md` (front matter and first 64 KiB) | user, project |
 | `claude-code/agent` | `~/.claude/agents/*.md`, `<project>/.claude/agents/*.md` | user, project |
-| `claude-code/plugin` | `~/.claude/plugins/**/.claude-plugin/plugin.json` (depth 4) | user |
+| `claude-code/plugin` | `.claude-plugin/plugin.json` under `~/.claude/plugins/` (one to three folders down, and `cache/*/*/*`) and under `~/.claude/skills/*/` or `<project>/.claude/skills/*/` | user, project |
+| `claude-code/plugin-mcp`, `-hooks`, `-lsp`, `-monitors` | `.mcp.json`, `hooks/hooks.json`, `.lsp.json`, `monitors/monitors.json` in a plugin directory (below) | user, project |
+| `claude-code/plugin-command`, `-agent`, `-skill` | `commands/*.md`, `commands/*/*.md`, `agents/*.md`, `agents/*/*.md`, `skills/*/SKILL.md` and a root `SKILL.md` in a plugin directory (first 64 KiB) | user, project |
 | `claude-code/instructions` | `~/.claude/CLAUDE.md`, `<project>/CLAUDE.md`, `<project>/.claude/CLAUDE.md` | user, project |
 | credential (metadata only) | `~/.claude/.credentials.json` | user |
 
@@ -130,14 +132,40 @@ servers defined elsewhere). Analysis treats a subagent mode as an extra
 candidate that can only loosen (see [analysis.md](analysis.md)). A value that
 is not a documented mode is noted (MS-901, `unknown-value`).
 
-**Plugins.** `mcpServers` and `hooks` in `plugin.json` may be inline, a path, or
-a list of both. A path is matched against the files of the bundle (nothing is
-opened): it must stay inside the plugin's directory, be relative, and name a
-file of the same user and scope. A reference that escapes is named, not
-resolved (MS-902, `reference-outside-plugin`); one that was not collected is
-named (MS-902, `referenced-file-not-read`). A plugin always carries a limits
-note: it also loads files from its own directory (such as `.mcp.json`) that the
-bundle does not hold.
+**Plugins.** A plugin directory is `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`
+(installed), `~/.claude/plugins/synced/<name>/`, or a skills directory that has
+a manifest (`~/.claude/skills/<name>/`, `<project>/.claude/skills/<name>/`).
+
+- **Whether it loads.** `enabledPlugins`, by precedence, under the plugin's ID
+  (`name@marketplace`, `name@synced`, `name@skills-dir`). With no entry an
+  installed plugin stays off, a synced one loads, and a skills directory
+  follows its manifest's `defaultEnabled`. A project that alone enables it
+  loads it there alone. It reads as loaded when this cannot be told: no user
+  settings collected, a settings file or `enabledPlugins` that cannot be read,
+  a value that is not `false`, or a manifest key written twice. A plugin that
+  does not load adds a note and nothing else (a secret in its files is still a
+  credential). A manifest found anywhere else under `plugins/` reads as loaded.
+- **Commands and skills.** `allowed-tools` (and a manifest command's
+  `allowedTools`) become allow rules, since those tools run unasked while it is
+  in use; its front matter `hooks` are hooks; its text is scanned for hidden
+  content.
+- **Agents.** Their tools are kept as `subagent_tools`. Claude Code ignores
+  `permissionMode`, `hooks` and `mcpServers` in a plugin agent, so the census
+  does too, and notes them.
+- **Servers and code.** `.mcp.json` servers are active; `hooks/hooks.json`, a
+  mod's `modules`, language servers and monitors are hooks that run commands.
+  Monitors of a repository's plugin do not load.
+- **The manifest.** `mcpServers`, `hooks`, `lspServers` and
+  `experimental.monitors` may be inline, a path, or a list. `commands`,
+  `agents` and `experimental.monitors` replace their default folder or file;
+  `skills` adds to it. A path is matched against the files of the bundle
+  (nothing is opened): it must stay inside the plugin's directory, be relative,
+  and name a file of the same user and scope. A reference that escapes is
+  named, not resolved (MS-902, `reference-outside-plugin`); one that was not
+  collected is named (MS-902, `referenced-file-not-read`).
+
+A plugin reads as carrying scripts (`has_scripts`), since its `bin` folder and
+the files its commands run are not collected.
 
 **Also read.** The `statusLine` command is a hook that runs shell;
 `awsAuthRefresh` is a credential helper like `awsCredentialExport`;
@@ -162,8 +190,52 @@ in one note and do not use up the server cap.
 **Secrets as keys.** A secret written as a map key is a `config-literal`
 credential at that key, and the key is left out of any mode text.
 
-**Not modelled.** `sandbox`, `autoMode` and `skillOverrides` are known keys the
-collector does not read; a plugin's own commands and agents are not collected.
+**Sandbox.** The `sandbox` settings travel as modes and are combined by
+precedence in [analysis.md](analysis.md#claude-codes-sandbox). Lists (excluded
+commands, allowed domains, sockets, write paths) count from every scope.
+`strictAllowlist` counts from user and managed files, `allowManagedDomainsOnly`
+from managed files, and `filesystem.disabled`, `allowAppleEvents`,
+`allowNestedUserNamespaces` and `allowNewRepositories` from user and managed
+files. A value of the wrong kind takes the reading that leaves the sandbox
+weaker, and it is noted (MS-901). So is a key under `sandbox` that the
+collector does not know, which also counts as a way out.
+
+**Auto mode.** `autoMode` only says how the auto mode classifier judges a call,
+so the census keeps what it loosens: `allow` or `environment` entries of the
+user's own, a `soft_deny` or `hard_deny` without `"$defaults"`, an unknown key.
+A value of the wrong kind reads as the loosest thing its key could say. MS-030
+on a context in auto mode names them, and is critical when built-in block rules
+are replaced. Claude Code does not read `autoMode` from project files, so one
+there changes nothing and is reported (MS-033, info). `classifyAllShell` and
+added block rules only tighten: auto mode already counts as running without a
+human, so they change nothing.
+
+**Skill overrides.** A skill that `skillOverrides` sets to `"off"` is not loaded
+in the contexts where that value wins: it gives no untrusted input there, and
+where it is off everywhere it could load, MS-060 keeps it listed as
+information. `"name-only"` and `"user-invocable-only"` still let the skill run,
+so they change nothing. Any other value reads as on and is noted. Names are
+compared exactly as written, and a key with a space at either end is noted and
+turns nothing off. The override
+reaches only a `SKILL.md` in a skills directory (not a plugin's) whose name is
+also its directory's: a skill's author chooses the name, so one that differs
+from its directory, is written twice, or is claimed by two skills hides
+nothing.
+
+**Not modelled**, and why:
+
+| Left out | Why |
+|---|---|
+| A plugin's `bin` folder and scripts | programs, not configuration; the plugin reads as carrying scripts |
+| Output styles, themes, workflows | they change wording, looks or how subagents are arranged, not which tools run or ask |
+| A `settings.json` in a plugin directory | Claude Code's documented plugin layout names none |
+| Components a `marketplace.json` entry adds, and the clones under `plugins/marketplaces/` | catalogues; Claude Code loads the copy in `cache/` |
+| Plugins loaded from elsewhere (`--plugin-dir`, a local-directory marketplace) | no configuration file says where they are; `enabledPlugins` still records them |
+| Commands and agents more than one folder down | the allowlist has no recursive pattern |
+| What a mod's code approves | code is not interpreted; the module is reported as a hook |
+| `disableAutoMode`, `useAutoModeDuringPlan`, `disableSkillShellExecution`, marketplace and plugin-only restrictions | they only tighten, so leaving them out never makes an agent look safer |
+| `allowed-tools` of a user's or project's own skills, and `.claude/commands/` | not read in this version: only plugins' are |
+| The starting mode when `defaultMode` is unset | it depends on the version and the surface; it is read as `default`, though current interactive sessions start in `auto` |
 
 ## Claude Desktop
 

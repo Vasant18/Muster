@@ -38,4 +38,23 @@ const (
 	ModeCIUses                     = "ci_uses"        // every "uses:" value in the job, one per line
 	ModeCIGuard                    = "ci_guard"       // the job's if: condition when it checks the author
 	ModeCIInputPrefix              = "ci_input."      // ci_input.<name> = the agent action's input value
+
+	// Claude Code settings that combine across scopes; analysis applies precedence.
+	ModeSandboxEnabled      = "claude_sandbox_enabled"              // true, false or unknown (malformed)
+	ModeSandboxAutoAllow    = "claude_sandbox_auto_allow"           // sandboxed Bash runs without asking
+	ModeSandboxRetry        = "claude_sandbox_unsandboxed"          // allowUnsandboxedCommands
+	ModeSandboxFailClosed   = "claude_sandbox_fail_if_unavailable"  // no commands run without the sandbox
+	ModeSandboxStrict       = "claude_sandbox_strict_allowlist"     // hosts off the list are refused; user and managed only
+	ModeSandboxManagedHosts = "claude_sandbox_managed_domains_only" // managed only
+	ModeSandboxHosts        = "claude_sandbox_hosts"                // allowed domains and proxies, one per line
+	ModeSandboxOpenings     = "claude_sandbox_openings"             // settings that let commands reach past the sandbox, one per line
+	ModeAutoMode            = "claude_auto_mode"                    // what autoMode loosens in the auto mode classifier, one per line
+	ModeSkillsOff           = "claude_skills_off"                   // skillOverrides "off", one name per line
+	ModeSkillsOn            = "claude_skills_on"                    // skillOverrides of any other value, one name per line
 )
+
+// AllSkills in claude_skills_on stands for an override map that could not be read.
+const AllSkills = "*"
+
+// AutoModeReplaces ends a claude_auto_mode line that drops built-in block rules.
+const AutoModeReplaces = "replaces the built-in rules"

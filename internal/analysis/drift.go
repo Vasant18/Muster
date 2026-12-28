@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -28,7 +30,7 @@ func (w *world) holdDrift(prev *world) {
 		}
 		w.findings = append(w.findings, model.Finding{Common: model.Common{ID: f.ID, Kind: model.KindFinding,
 			Tenant: w.tenant, Confidence: f.Confidence, Evidence: f.Evidence}, Rule: f.Rule, Subject: f.Subject,
-			Severity: f.Severity, Labels: w.cat.Labels(f.Rule).All(), Explanation: f.Explanation,
+			Dimension: f.Dimension, Severity: f.Severity, Labels: w.cat.Labels(f.Rule).All(), Explanation: f.Explanation,
 			Points: w.in.Weights.points(f.Rule, f.Severity, ""), State: model.StateOpen, Opened: f.Opened})
 	}
 }
@@ -44,7 +46,7 @@ func (w *world) stillDrifted(prev *world, f model.Finding) bool {
 		if f.Subject.Kind() == model.KindPermission {
 			return w.present(f.Subject)
 		}
-		return w.noStricter(prev, f.Subject)
+		return w.noStricter(prev, f.Subject, f.Dimension)
 	case "MS-112":
 		now, was := w.server(f.Subject), prev.server(f.Subject)
 		return now != nil && was != nil && pinRank(now.Pin) >= pinRank(was.Pin)
@@ -68,7 +70,9 @@ func (w *world) server(id model.ID) *model.McpServer {
 	return nil
 }
 
-func (w *world) noStricter(prev *world, id model.ID) bool {
+// noStricter: what the finding reported is no stricter than in the last
+// snapshot. A finding with no dimension predates them and reported a mode.
+func (w *world) noStricter(prev *world, id model.ID, dimension string) bool {
 	c, pc := w.ctxBy[id], prev.ctxBy[id]
 	if c == nil || pc == nil {
 		return false
@@ -77,18 +81,51 @@ func (w *world) noStricter(prev *world, id model.ID) bool {
 	if a == nil || pa == nil {
 		return false
 	}
-	for _, name := range driftModeNames {
+	modeHeld := func(name string) bool {
 		now, was := effectiveMode(a, c, name), effectiveMode(pa, pc, name)
-		if now != was && !looser(name, was, now) {
-			return false
-		}
+		return now == was || looser(name, was, now)
 	}
-	if a.Tool == "codex" {
+	sandboxHeld := func() bool {
 		now, nv := codexSandboxRank(a, c)
 		was, wv := codexSandboxRank(pa, pc)
 		return nv == wv || now > was
 	}
-	return true
+	// A finding for one thing added is held while that thing is there.
+	if h, ok := strings.CutPrefix(dimension, dimSandbox+":"); ok {
+		now := w.claudeRank(a, c)
+		return now.open == 2 || slices.ContainsFunc(now.holes, func(x string) bool { return digest(x) == h })
+	}
+	if line, ok := strings.CutPrefix(dimension, dimAutoMode+":"); ok {
+		return slices.Contains(autoModeLoosens(a, c), line)
+	}
+	switch dimension {
+	case model.ModePermission, model.ModeApproval:
+		return modeHeld(dimension)
+	case model.ModeSandbox:
+		return sandboxHeld()
+	case dimAutoAllow:
+		now := w.claudeRank(a, c)
+		return now.autoAllow && now.bash == model.Autonomous
+	case "":
+		return modeHeld(model.ModePermission) && modeHeld(model.ModeApproval) && (a.Tool != "codex" || sandboxHeld())
+	}
+	return true // a dimension this version does not know is not closed by it
+}
+
+// The dimensions of MS-110 that are not a mode's name.
+const (
+	dimSandbox   = "claude_sandbox"
+	dimAutoAllow = "claude_sandbox_auto_allow_bash"
+	dimAutoMode  = "claude_auto_mode"
+)
+
+// emitDrift records an MS-110 with the setting it is about.
+func (w *world) emitDrift(dimension string, subject model.ID, expl string, ev []model.Evidence, keys ...string) {
+	n := len(w.findings)
+	w.emit("MS-110", subject, model.High, "", expl, ev, keys...)
+	if len(w.findings) > n {
+		w.findings[n].Dimension = dimension
+	}
 }
 
 var driftModeNames = []string{model.ModePermission, model.ModeApproval}
@@ -153,20 +190,88 @@ func (w *world) driftModes(prev *world) {
 			for _, name := range driftModeNames {
 				nv, wv := effectiveMode(a, c, name), effectiveMode(pa, pc, name)
 				if looser(name, wv, nv) {
-					w.emit("MS-110", c.ID, model.High, "", fmt.Sprintf("%s became looser: %s to %s", name, wv, nv),
+					w.emitDrift(name, c.ID, fmt.Sprintf("%s became looser: %s to %s", name, wv, nv),
 						append(modeEvidence(pa, name), modeEvidence(a, name)...), name, wv, nv)
 				}
+			}
+			if a.Tool == "claude-code" {
+				w.driftClaudeSandbox(prev, a, pa, c, pc)
+				w.driftAutoMode(a, pa, c, pc)
 			}
 			if a.Tool == "codex" {
 				nr, nv := codexSandboxRank(a, c)
 				wr, wv := codexSandboxRank(pa, pc)
 				if nr > wr {
-					w.emit("MS-110", c.ID, model.High, "", fmt.Sprintf("sandbox became looser: %s to %s", wv, nv),
+					w.emitDrift(model.ModeSandbox, c.ID, fmt.Sprintf("sandbox became looser: %s to %s", wv, nv),
 						append(modeEvidence(pa, model.ModeSandbox), modeEvidence(a, model.ModeSandbox)...), "sandbox", wv, nv)
 				}
 			}
 		}
 	}
+}
+
+type sandboxRank struct {
+	open      int // 0 shut, 1 on with a way out, 2 off
+	autoAllow bool
+	bash      model.Autonomy
+	anyBash   bool // every command ran without asking
+	holes     []string
+}
+
+func (w *world) claudeRank(a *model.Agent, c *model.Context) sandboxRank {
+	ca := &ctxAnalysis{c: &model.Context{Common: c.Common, Agent: c.Agent, Project: c.Project}, a: a, product: a.Tool}
+	w.contextParts(ca)
+	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow, bash: ca.autonomy(toolRef{names: []string{"Bash"}}), anyBash: ca.bashUnrestricted(), holes: ca.sandbox.holes}
+	switch ca.sandbox.state {
+	case model.SandboxWorkspaceWriteNoNetwork:
+		r.open = 0
+	case model.SandboxWorkspaceWrite:
+		r.open = 1
+	}
+	return r
+}
+
+// driftClaudeSandbox: the sandbox was opened or taken away, or began to run
+// commands without asking. Each is its own finding, closed on its own.
+func (w *world) driftClaudeSandbox(prev *world, a, pa *model.Agent, c, pc *model.Context) {
+	now, was := w.claudeRank(a, c), prev.claudeRank(pa, pc)
+	ev := append(slices.Clone(pa.Evidence), a.Evidence...)
+	// One finding for each thing that now lets a command out and did not before.
+	var added []string
+	switch {
+	case now.open == 2:
+		if was.open < 2 {
+			added = []string{"turned off"}
+		}
+	case was.open < 2:
+		added = slices.DeleteFunc(slices.Clone(now.holes), func(h string) bool { return slices.Contains(was.holes, h) })
+	}
+	for _, h := range added {
+		dim := dimSandbox + ":" + digest(h)
+		w.emitDrift(dim, c.ID, "sandbox became looser: "+h, ev, dim)
+	}
+	if now.autoAllow && now.bash == model.Autonomous && !was.anyBash {
+		w.emitDrift(dimAutoAllow, c.ID, "sandboxed commands now run without asking", ev, dimAutoAllow)
+	}
+}
+
+// driftAutoMode: each way autoMode loosens the classifier that is new.
+func (w *world) driftAutoMode(a, pa *model.Agent, c, pc *model.Context) {
+	was := autoModeLoosens(pa, pc)
+	for _, l := range autoModeLoosens(a, c) {
+		if slices.Contains(was, l) {
+			continue
+		}
+		dim := dimAutoMode + ":" + l
+		w.emitDrift(dim, c.ID, "autoMode loosens the classifier further: "+l,
+			append(slices.Clone(pa.Evidence), a.Evidence...), dim)
+	}
+}
+
+// digest names a thing from a file without carrying its text.
+func digest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:8])
 }
 
 func defaulted(name, v string) string {

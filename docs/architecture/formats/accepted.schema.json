@@ -92,6 +92,17 @@
           "expires": {
             "type": "string",
             "format": "date"
+          },
+          "severity": {
+            "enum": ["info", "low", "medium", "high", "critical"]
+          },
+          "findings": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^fnd_[0-9a-f]{12}$"
+            }
           }
         }
       }

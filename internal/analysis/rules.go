@@ -416,11 +416,18 @@ func (w *world) modeRules() {
 				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
 					w.emit("MS-033", subj, model.Info, "", k+" sets "+v.Raw()+" for a subagent limited to read-only tools, from a project file", modeEvidence(a, name), k)
 				}
+			case name == model.ModeSandboxAutoAllow && truthy(v.Raw()):
+				if ca := w.ctxa[ctx]; ca != nil && ca.sandbox.autoAllow {
+					w.emit("MS-033", subj, model.High, "", k+" lets sandboxed commands run without asking, from a project file", modeEvidence(a, name), k)
+				}
+			case name == model.ModeAutoMode:
+				w.emit("MS-033", subj, model.Info, "", k+" sets autoMode from a project file; Claude Code does not read it there", modeEvidence(a, name), k)
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):
 				w.emit("MS-033", subj, model.High, "", k+" approves every project server from a project file", modeEvidence(a, name), k)
 			}
 		}
 	}
+	w.repositorySandboxRule()
 	for _, p := range w.perms {
 		if p.Decision != model.DecisionAllow || !broadAllow(ruleText(p)) {
 			continue
@@ -456,9 +463,21 @@ func (w *world) modeRules() {
 				why, key = "approval_policy never outside a read-only sandbox", e.key
 			}
 		}
+		sev, keys := model.High, []string{key}
+		if why != "" && ca.product == "claude-code" && ca.pmode == "auto" {
+			if lines := autoModeLoosens(ca.a, c); len(lines) > 0 {
+				why += "; autoMode loosens the classifier: " + strings.Join(lines, ", ")
+				// Replaced rules make it another finding, not the one reported before.
+				for _, l := range lines {
+					if strings.HasSuffix(l, model.AutoModeReplaces) {
+						sev, keys = model.Critical, append(keys, l)
+					}
+				}
+			}
+		}
 		if why != "" && ca.a != nil {
 			_, name, _ := parseModeKey(key)
-			w.emit("MS-030", c.ID, model.High, "", why, modeEvidence(ca.a, name), key)
+			w.emit("MS-030", c.ID, sev, "", why, modeEvidence(ca.a, name), keys...)
 		}
 	}
 }
@@ -532,6 +551,9 @@ func (w *world) skillRules() {
 		}
 		if s.HasScripts {
 			sev, why = model.High, why+" and carries scripts"
+		}
+		if w.skillOffEverywhere(s) {
+			sev, why = model.Info, why+"; skillOverrides turns it off"
 		}
 		w.emit("MS-060", s.ID, sev, "", why, s.Evidence)
 	}

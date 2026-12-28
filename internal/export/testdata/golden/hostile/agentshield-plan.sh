@@ -10,7 +10,7 @@ set -eu
 # agt_9aa5deb22867 @SUM(1+1) on hst_59e040fea34b, owner +cmd|' /C calc'!A0@example.com
 # name in the configuration: =HYPERLINK("http://evil.example.com","x")
 # evidence: | pipe | table |:3; MS-001 critical
-# mode permission_mode: line1 line2 # Injected heading 
+# mode permission_mode: (see the report)
 # suggested role: developer-assistant (from capabilities: read-private-data, ingest-untrusted, communicate-out, execute-code)
 # skipped: name has characters outside the safe set
 

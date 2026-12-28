@@ -134,6 +134,7 @@ const (
 	NoticeAcceptInvalid   = "acceptance-invalid"
 	NoticeAcceptExpired   = "acceptance-expired"
 	NoticeAcceptStale     = "acceptance-stale"
+	NoticeAcceptOutgrown  = "acceptance-outgrown"
 	NoticeRegistryOff     = "registry-not-compared"
 	NoticeMapMissing      = "registry-map-missing"
 	NoticeMapDisabled     = "registry-map-disabled"

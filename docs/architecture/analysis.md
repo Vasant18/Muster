@@ -25,6 +25,11 @@ a key without a scope is user scope. The names are constants in
 | `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | Claude Code, as written |
 | `subagent_permission_mode`, `subagent_permission_mode_readonly` | Claude Code subagent definitions: the `permissionMode` of one that can write or run code (its `tools` list is absent or names such a tool), or of one limited to read-only tools. Keyed per scope and context like the others. They are extra candidates that can only loosen, never overridden by scope precedence |
 | `subagent_tools` | one `name: tools` line per subagent definition; evidence only |
+| `claude_sandbox_enabled` | `true`, `false`, or `unknown` when it was written as anything else |
+| `claude_sandbox_auto_allow`, `claude_sandbox_unsandboxed`, `claude_sandbox_fail_if_unavailable`, `claude_sandbox_strict_allowlist`, `claude_sandbox_managed_domains_only` | Claude Code `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands`, `failIfUnavailable`, `network.strictAllowlist`, `network.allowManagedDomainsOnly` |
+| `claude_sandbox_hosts`, `claude_sandbox_openings` | allowed domains and proxies; other settings that let a command out. One per line |
+| `claude_auto_mode` | what `autoMode` loosens in the auto mode classifier, one per line |
+| `claude_skills_off`, `claude_skills_on` | names that `skillOverrides` sets to `off`, or to anything else, one per line |
 | `additionalDirectories` | Claude Code `permissions.additionalDirectories`, one path per line; evidence only |
 | `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
 | `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
@@ -37,7 +42,8 @@ Parsers apply the managed allow and deny lists for servers when they fill
 `active_servers`. `MS-062` and `MS-900` to `MS-904` come from `Note`s; a
 `Source` whose parse state is refused, not parsed, too large or binary and has
 no note raises `MS-900` itself. Two records with the same ID are merged:
-every candidate value counts and a setting keeps its looser value.
+every candidate value counts and a setting keeps its looser value; a list
+keeps every item (`claude_skills_off` only the names every reading has).
 
 ```
 Run(records, catalog, weights, accepted):
@@ -136,6 +142,7 @@ Rules for every server, catalogued or not:
 autonomy(context, tool):
   if a deny rule matches tool:                  return deny
   if mode in {bypassPermissions, never-ask*, trust-flag(server)}: return autonomous
+  if tool is Claude Code's Bash and the sandbox auto-allows and mode != plan: return autonomous
   if an ask rule matches tool:                  return ask
   if an allow rule matches tool:                return autonomous
   if mode == acceptEdits and tool in write-data tools: return autonomous
@@ -216,6 +223,50 @@ absolute, home or variable paths) and the agent has no credential record at
 all. Muster never assumes a narrowing it cannot see; a `Read(./docs/**)`
 allow with a deny on everything else is not yet read as a narrowing.
 
+### Claude Code's sandbox
+
+The sandbox holds only the commands of the Bash tool. It shuts their way out
+(`Context.sandbox = workspace-write-no-network`) only when every one of these
+holds after precedence (managed, local, project, user):
+
+- `enabled` and `failIfUnavailable` are `true`. Without the second, commands
+  run unsandboxed where the sandbox cannot start, and a file scan cannot tell
+  where that is;
+- `allowUnsandboxedCommands` is `false` (unset means `true`; a `false` in the
+  user's settings holds against a project's `true`);
+- hosts off the allow list are refused: `strictAllowlist` or the managed
+  `allowManagedDomainsOnly`;
+- no allowed domain, proxy, excluded command, socket, Mach service, local
+  binding, extra write path or weakening switch is set, and no allow rule adds
+  one (`WebFetch(domain:…)`, or `Edit` of a `~` or `//` path). Under the
+  managed lock only managed domains and proxies count;
+- no `permissions.additionalDirectories` entry or `Edit` allow rule reaches
+  outside the project. In a rule, `//x` is absolute and `/x` is relative to the
+  settings file's own place: inside the project for a project or local file,
+  outside it for the user's (`~/.claude`) and managed ones.
+
+Otherwise an enabled sandbox is `workspace-write`, and one that is set off is
+`none`. A stdio server's own code runs outside it, and so do Claude Code's
+other tools, so the `sandboxed_no_network` score modifier applies to Claude
+Code only when no context has X = yes.
+
+With `autoAllowBashIfSandboxed`, Bash runs without asking, past a bare ask
+rule and in `dontAsk` mode. Unset, it was on before version 2.1.324, so it
+reads as on unless the state file shows that version or a later one.
+
+MS-110 also fires when this sandbox is opened or removed, or when auto-allow
+begins to run Bash commands without asking where some command asked or was
+refused before; a rule that allows only some commands does not hide it. These are
+two findings, and each stays open until its own setting is tightened: an
+MS-110 carries the `dimension` it reported (a mode, the sandbox, auto-allow)
+and nothing else closes it. A project or local file that turns auto-allow on is
+MS-033.
+
+Where a setting is a list, each thing added is its own finding, held exactly
+while that thing is there: every new hole in the sandbox (`claude_sandbox:` and
+a digest of it, held too while the sandbox is off), and every new way `autoMode`
+loosens the classifier (`claude_auto_mode:` and the line).
+
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs
 are `yes`, medium otherwise.
@@ -252,15 +303,15 @@ positive and negative fixtures named in the table are in
 | MS-022 | remote server with `auth = none` (plain `http` or `ws` with no header, OAuth block, helper or secret in the URL; over TLS it is `unknown`, since the tool may sign in when asked) and host not loopback | high | the URL | `localhost`, OAuth block present |
 | MS-023 | remote server with scheme `http` and host not loopback, or host is an IP literal | high | the URL | `http://127.0.0.1:…` |
 | MS-024 | server `trust = true` (Gemini) or equivalent auto-approve-all-tools setting | medium | the key | — |
-| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
+| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high; critical in auto mode when user or managed `autoMode` replaces the built-in block rules, which makes it another finding | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
-| MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
+| MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), `sandbox.autoAllowBashIfSandboxed` where the sandbox is on, `sandbox.enabled` that turns on a sandbox which auto-allows, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
 | MS-041 | agent with confidence `declared` or `observed` and registry status `unknown` (only after a registry comparison) | medium | the agent's first evidence | registry not loaded: rule does not run, report says "not compared" |
 | MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
 | MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |
 | MS-051 | hook defined in project or local scope | high | the hook and file | user-scope hook |
-| MS-060 | skill or plugin whose source is not on the allow list (`skill_sources_allowed` in tenant and catalogue), or unknown; +1 severity step when `has_scripts` | medium / high | the skill directory | allowed marketplace, no scripts |
+| MS-060 | skill or plugin whose source is not on the allow list (`skill_sources_allowed` in tenant and catalogue), or unknown; +1 severity step when `has_scripts` | medium / high; info when `skillOverrides` turns it off everywhere it could load | the skill directory | allowed marketplace, no scripts |
 | MS-061 | skill or instruction file whose digest changed since the previous snapshot while its declared version (if any) did not | medium | old and new digests | first snapshot (no previous) |
 | MS-062 | instruction file with zero-width or bidi controls, an HTML comment containing an imperative from the list, a line over 4,000 bytes, or text after 50 blank lines | medium | line numbers | a normal long Markdown table line under 4,000 bytes |
 | MS-070 | ci-agent job: trigger set ∩ untrusted ≠ ∅, and (job references any `secrets.*` other than `GITHUB_TOKEN`, or effective token permission includes a write) | critical; high when a recognised guard (`author_association` check, `allowed_non_write_users` not `*`) is present | trigger, secret refs, permissions | trusted trigger only (`push`, `schedule`, `workflow_dispatch`) |
@@ -325,7 +376,7 @@ Default points (overridable in `weights.toml`):
 | MS-001 | 40 critical, 30 high |
 | MS-002 | 20 high, 12 medium |
 | MS-070, MS-072, MS-090 | 35 |
-| MS-010, MS-011, MS-022, MS-023, MS-030 | 15 |
+| MS-010, MS-011, MS-022, MS-023, MS-030 | 15; MS-030 critical 20 |
 | MS-020 | 12 stdio, 8 remote |
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
 | MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |

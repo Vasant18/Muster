@@ -16,6 +16,9 @@ import (
 // file text, and no note says the collector itself broke.
 func FuzzCollectClaudeCode(f *testing.F) {
 	base := load(f, nil)
+	plugin := []file{userSettings(`{"enabledPlugins":{"tool@mp":true},"sandbox":{"enabled":true},"autoMode":{"allow":["x"]},"skillOverrides":{"a":"off"}}`),
+		manifest(cached, `{"name":"tool","commands":{"x":{"content":"c","allowedTools":["Bash"]}},"lspServers":"./.lsp.json"}`)}
+	base = append(base, bundleOf(f, append(plugin, components(cached)...)...)...)
 	for i, in := range base {
 		if in.Text != nil {
 			f.Add(uint8(i), in.Text)

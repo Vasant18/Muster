@@ -189,7 +189,12 @@ func (p *plan) block(o *strings.Builder, a *model.Agent, cat *catalog.Catalog, u
 	}
 	slices.Sort(keys)
 	for _, k := range keys {
-		o.WriteString("# mode " + comment(k) + ": " + safeout.ShellComment(a.Modes[k]) + "\n")
+		// free text stays in the report: a person runs this file
+		v, ok := safeout.ShellWord(a.Modes[k])
+		if !ok {
+			v = "(see the report)"
+		}
+		o.WriteString("# mode " + comment(k) + ": " + v + "\n")
 	}
 	classes := p.classes[a.ID]
 	role := cat.RoleFor(classes)

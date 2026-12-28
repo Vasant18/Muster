@@ -102,6 +102,10 @@ type Walker struct {
 	lim  Limits
 	uid  int
 
+	// Owners, when not nil, are the accounts, as Windows SIDs, whose files may
+	// be read. It has no use elsewhere, where Open takes the user id.
+	Owners []string
+
 	// OnOpen, when set, is called with the relative path of every file or
 	// directory the walker opens. Tests use it as an open log.
 	OnOpen func(rel string)
@@ -126,6 +130,16 @@ func Open(dir string, lim Limits, expectUID int) (*Walker, error) {
 		return nil, err
 	}
 	return &Walker{root: r, lim: lim.withDefaults(), uid: expectUID}, nil
+}
+
+// Owner is the SID that owns the start directory, on Windows.
+func (w *Walker) Owner() (string, error) {
+	f, err := w.root.Open(".")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return fileOwner(f)
 }
 
 // Close releases the root.
@@ -265,7 +279,8 @@ func (w *Walker) ReadFile(rel string, max int64) ([]byte, Entry, error) {
 	if w.uid >= 0 && e.UID >= 0 && e.UID != w.uid {
 		return nil, e, w.refuse(ReasonForeignOwner, rel)
 	}
-	if e.Size > max {
+	// With Owners, the owner is known only from the open file, and comes first.
+	if w.Owners == nil && e.Size > max {
 		return nil, e, w.refuse(ReasonTooLarge, rel)
 	}
 	if w.OnOpen != nil {
@@ -284,6 +299,15 @@ func (w *Walker) ReadFile(rel string, max int64) ([]byte, Entry, error) {
 	// handle then names another file, and this check refuses it.
 	if !os.SameFile(lfi, ofi) || !ofi.Mode().IsRegular() {
 		return nil, e, w.refuse(ReasonChanged, rel)
+	}
+	if w.Owners != nil {
+		sid, err := fileOwner(f)
+		if err != nil {
+			return nil, e, w.refuse(ReasonUnreadable, rel)
+		}
+		if !slices.Contains(w.Owners, sid) {
+			return nil, e, w.refuse(ReasonForeignOwner, rel)
+		}
 	}
 	data, err := io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {

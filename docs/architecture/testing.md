@@ -120,8 +120,11 @@ the list below, in a copy of the tree.
 
 `go test -short ./...` runs the metric and safety tests over worlds on
 `small-office` only, and the twin test with 150 generated files instead of
-2,000. `make check` runs everything. There is no CI yet, so nothing runs unless
-someone runs it.
+2,000. `make check` runs everything.
+
+The one CI job, `.github/workflows/powershell.yml`, runs the `scripts` tests on
+Windows, once under Windows PowerShell 5.1 and once under PowerShell 7. Nothing
+else runs unless someone runs it.
 
 ## Twin test
 
@@ -130,11 +133,21 @@ plus the hostile lines), runs `collect-unix.sh`'s redaction function on it
 under `sh`, and under `dash` and `bash --posix` when present, runs the Go
 textual pass on it, and compares bytes. It does the same for
 `collect-windows.ps1` on a machine with `pwsh`; elsewhere it says so and that
-twin goes unchecked. Only the `sed` of the machine that runs it is covered.
+twin goes unchecked. `MUSTER_POWERSHELL` names another PowerShell, and then a
+missing one fails the tests. A changed copy of the PowerShell script must fail
+the comparison. Only the `sed` of the machine that runs it is covered.
+
+On Windows the POSIX shells are left out, and so are the fixtures Windows has no
+way to make: pipes, and names holding quotes, backslashes or control
+characters.
 
 `scripts/bundle_test.go` has each script and the binary collect the same made-up
 home, and compares the bundles: every file byte for byte, the manifest apart
 from the collector, and the census after import. It also lowers each count
 limit in a copy of a script and looks for the note. With `-short` it runs only
 `/bin/sh` and PowerShell. The test that another owner's file is refused needs
-root and is skipped otherwise.
+root or an elevated shell and is skipped otherwise. On Windows the temporary
+directory must lie outside `C:\Users`, or the test projects count as part of
+another user's home. Two tests change the machine and run only where it is
+thrown away: one makes a user folder (`MUSTER_THROWAWAY_HOST`), one adds a
+profile list entry (on a GitHub runner).

@@ -14,13 +14,21 @@
 - `muster collect` notes in the bundle when a count limit left matching files,
   projects or key names out.
 
+### Fixed
+
+- On Windows, `muster collect` run as Administrator collects every home, as the
+  documentation says; before, it read only the Administrator's own.
+- On Windows, `collect-windows.ps1` no longer stops on a project whose name
+  Windows does not allow; it reports the project as unreadable. A project
+  spelled with both kinds of slash is read once.
+
 ### Collection script digests
 
 SHA-256 of the scripts as they stand:
 
 ```
 ee24fa30394a07326217baddd0a6e296bb53a140ce8fffbe663e4e62c9efea0e  collect-unix.sh
-df5d14051a9ae1a172186668242646b6c315a3da3d8c2825ba823436907e52fe  collect-windows.ps1
+24b6cd7df5a5005451abd0df58942b0950ec5ca4c626033a801786ad27eef453  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

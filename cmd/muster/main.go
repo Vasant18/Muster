@@ -63,7 +63,7 @@ func newApp(stdout, stderr io.Writer) *app {
 		exe:      os.Executable,
 		userHome: os.UserHomeDir,
 		hostname: os.Hostname,
-		euid:     os.Geteuid(),
+		euid:     effectiveUID(),
 		goos:     runtime.GOOS, goarch: runtime.GOARCH,
 	}
 }

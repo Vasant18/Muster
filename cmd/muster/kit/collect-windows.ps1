@@ -185,7 +185,8 @@ function Initialize-Platform {
 
 function Get-FullPath([string]$Path) {
     if ($script:OS -ceq 'windows') {
-        if ([IO.Path]::IsPathRooted($Path)) { return $Path }
+        # IsPathRooted throws in Windows PowerShell on a name Windows forbids.
+        if ($Path -cmatch '\A(?:[\\/]|[\s\S]:)') { return $Path }
     } elseif ($Path.StartsWith('/', $Ordinal)) { return $Path }
     return (Get-Location).ProviderPath.TrimEnd('/') + '/' + $Path
 }
@@ -797,7 +798,8 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
         }
         if ($name.IndexOf([char]0) -ge 0 -or $Loose.GetByteCount($name) -ge 4096) { continue }
         if ($script:OS -ceq 'windows') {
-            if ($name -cnotmatch '^[\s\S]:[/\\][\s\S]') { continue }
+            if ($name -cnotmatch '^[\x00-\x7F]:[/\\][\s\S]') { continue }
+            $name = $name.Replace('\', '/')
         } elseif (-not $name.StartsWith('/', $Ordinal) -or -not (Get-Clean $name).Equals($name, $Ordinal)) { continue }
         if ($uniq.Contains($name)) { continue }
         if ($uniq.Count -ge $MuMaxProjects) {
@@ -963,6 +965,13 @@ function Add-Project([string]$Path, [string]$User, [long]$Uid) {
     if (-not $script:Seen.Add((Get-Clean $Path))) { return }
     $full = Get-FullPath $Path
     $st = Get-Stat $full
+    if ($null -eq $st -and $script:OS -ceq 'windows') {
+        # Only a name that nothing is at is silent.
+        try { [void][IO.File]::GetAttributes($full) }
+        catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { }
+        catch { Add-Skip $Path 'project-unreadable' }
+        return
+    }
     if ($null -eq $st) {
         # Nothing there is silent; a way there that is closed is not.
         for ($a = $full; ($i = $a.LastIndexOf([char]'/')) -gt 0; ) {

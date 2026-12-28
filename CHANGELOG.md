@@ -12,6 +12,11 @@
   text as well as the body, including hidden characters spelled as YAML
   escapes.
 - A report names the file of a finding about a file.
+- Copilot's `.github/instructions/*.instructions.md` files are collected, and so
+  are Cursor rules up to two folders deep inside `.cursor/rules/` and in the
+  `.cursor/rules/` of a folder up to two levels below a project's root. That
+  search passes over `node_modules` and home folders, and is not made in a
+  project that is a home folder. Deeper rules are not collected.
 
 ### Changed
 
@@ -42,8 +47,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-0c1922c7386df8b0fff9acaa44bb0d7f028971557d234ba4d32d0a4c14684707  collect-unix.sh
-5bde76e1ba12df2c1e1c028683db0c2ca410615904cb99f11868bc3a44b00e9f  collect-windows.ps1
+82a20433bbf69690741ee1117658f54baeff2f25df3c809511f934482e7acf93  collect-unix.sh
+79bf63796806780e74df6ec13b0f81453270074687a0a18679fc750de1c99369  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

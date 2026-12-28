@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -357,6 +357,58 @@
         "windows"
       ],
       "root": "project",
+      "path": ".cursor/rules/*/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cursor/rules/*/*/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "*/.cursor/rules/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "*/*/.cursor/rules/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
       "path": ".cursorrules",
       "scope": "project",
       "format": "text",
@@ -517,6 +569,19 @@
       ],
       "root": "project",
       "path": ".github/copilot-instructions.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "copilot/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".github/instructions/*.instructions.md",
       "scope": "project",
       "format": "text",
       "size": "instructions"

@@ -35,7 +35,10 @@ optional and reports the file version it saw. See
   project paths from the tools' own files (`~/.claude.json` `projects`, recent
   workspace lists) and from `--project DIR` flags, and then collects the
   allowlisted project files under each (bounded: at most 200 projects per user,
-  most recently used first).
+  most recently used first). Nested Cursor rules are looked for at fixed
+  depths, not by crawling: `node_modules` and home folders are passed over,
+  links are not followed, a project that is a home folder is not searched, and a
+  file reached from two projects is collected once.
 - **Unknown keys** are kept in a `extras` map on the record (names only, never
   values), listed in the report's evidence quality section, and counted
   (`MS-901` when a file has a top-level key the parser does not know at all and
@@ -184,7 +187,7 @@ limits note.
 | Kind | Path | Scope |
 |---|---|---|
 | `cursor/mcp` | `~/.cursor/mcp.json`; `<project>/.cursor/mcp.json` **[d]** | user, project (project wins on the same name) |
-| `cursor/rules` | `<project>/.cursor/rules/*` (64 KiB each), `<project>/.cursorrules` **[t]** | instruction files |
+| `cursor/rules` | `<project>/.cursor/rules/*`, up to two folders deep inside it and in the `.cursor/rules/` of folders up to two levels below the project (64 KiB each), `<project>/.cursorrules` **[t]** | instruction files |
 
 `mcpServers` entries: `command,args,env,envFile,url,headers,auth` **[d]**.
 `envFile` target is recorded as a path; the file is collected only if it is on
@@ -202,7 +205,7 @@ Muster does not read; autonomy is `unknown`, and the trifecta treats
 | `copilot/mcp` | `~/.copilot/mcp-config.json`, `<project>/.mcp.json` **[d]** | `mcpServers` |
 | `copilot/config` | `~/.copilot/config.json` **[v]** | read only for top-level key names; a token-shaped value means a plaintext login (`Credential`) |
 | credential (metadata only) | `~/.config/github-copilot/hosts.json`, `apps.json` **[t]** | |
-| `copilot/instructions` | `<project>/.github/copilot-instructions.md`, `<project>/.github/agents/*.md` **[t]** | instruction files |
+| `copilot/instructions` | `<project>/.github/copilot-instructions.md`, `<project>/.github/instructions/*.instructions.md`, `<project>/.github/agents/*.md` **[t]** | instruction files |
 
 `${input:id}` references are recorded as prompted secrets (not literals).
 Both generations of file are read; when both define the same server name in

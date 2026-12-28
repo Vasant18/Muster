@@ -95,6 +95,7 @@ Update the Status column in the same commit that finishes a part.
 | Report layout | long IDs and values wrap at safe points instead of mid-word; the golden reports updated | the HTML report rendered to an image (no browser, no server) shows no split ID; the CSP hash test still passes | — | 1 | not started |
 | Skill folder contents | bundles carry the names of the files in a skill folder, so "has scripts" works, Claude Code skills included | a skill with a script beside `SKILL.md` is listed as having scripts from both the binary's bundle and the scripts' bundle; hostile file names are not opened and leave only through `safeout` | — | 1 | not started |
 | MCP servers in Copilot agent files | the servers declared in `.github/agents/` files are read, not only counted | each becomes a server record that the server rules judge; secrets in them are redacted; the `MS-900` note for them is gone | — | 1 | not started |
+| Hidden text in repository instruction files | `muster repo` scans `CLAUDE.md`, `AGENTS.md`, rules and skills for hidden text | A repository with hidden text in each of those files reports it, naming the file | Instruction and skill files read | 1 | not started |
 
 ### v0.2: new inputs
 

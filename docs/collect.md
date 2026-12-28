@@ -65,9 +65,16 @@ units in `/etc/systemd/system`, and property lists in `/Library/LaunchDaemons`.
 
 Project files: `.claude/` settings, skills and agents, `.mcp.json`, `CLAUDE.md`,
 `.cursor/mcp.json`, Cursor rules, `.vscode/mcp.json` and `settings.json`,
-`.github/copilot-instructions.md`, `.github/agents/*.md`, `.codex/config.toml`,
+`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`,
+`.github/agents/*.md`, `.codex/config.toml`,
 `AGENTS.md`, `.gemini/settings.json`, `GEMINI.md`, `skills/*/SKILL.md` and
 Compose files.
+
+Cursor rules are read in the project's `.cursor/rules/` and up to two folders
+deep inside it, and in the `.cursor/rules/` of any folder one or two levels
+below the project's root. Rules deeper than that are not collected. The search
+for those folders passes over `node_modules` and home folders, follows no link,
+and is not made at all in a project that is itself a home folder.
 
 Credential files (`.claude/.credentials.json`, `.codex/auth.json`, the Copilot
 `hosts.json` and `apps.json`, the Gemini credential and `.env` files) are

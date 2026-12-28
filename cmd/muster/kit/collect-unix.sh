@@ -134,6 +134,10 @@ linux	home	.config/Claude/claude_desktop_config.json	claude-desktop/config	user	
 darwin,linux,windows	home	.cursor/mcp.json	cursor/mcp	user	json	config	content
 darwin,linux,windows	project	.cursor/mcp.json	cursor/mcp	project	json	config	content
 darwin,linux,windows	project	.cursor/rules/*	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	.cursor/rules/*/*	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	.cursor/rules/*/*/*	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	*/.cursor/rules/*	cursor/rules	project	text	instructions	content
+darwin,linux,windows	project	*/*/.cursor/rules/*	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.cursorrules	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.vscode/mcp.json	vscode/mcp	project	json	config	content
 darwin	home	Library/Application Support/Code/User/mcp.json	vscode/mcp	user	json	config	content
@@ -148,6 +152,7 @@ darwin,linux,windows	home	.copilot/config.json	copilot/config	user	json	config	c
 darwin,linux,windows	home	.config/github-copilot/hosts.json	copilot/credentials	user	json	config	metadata
 darwin,linux,windows	home	.config/github-copilot/apps.json	copilot/credentials	user	json	config	metadata
 darwin,linux,windows	project	.github/copilot-instructions.md	copilot/instructions	project	text	instructions	content
+darwin,linux,windows	project	.github/instructions/*.instructions.md	copilot/instructions	project	text	instructions	content
 darwin,linux,windows	project	.github/agents/*.md	copilot/instructions	project	front-matter	instructions	content
 darwin,linux,windows	home	.codex/config.toml	codex/config	user	toml	config	content
 darwin,linux,windows	project	.codex/config.toml	codex/config	project	toml	config	content
@@ -1218,6 +1223,11 @@ mb_file() {
 		return
 		;;
 	esac
+	# A folder that is a project of its own is reached from the one above too.
+	case $mb_taken in
+	*"$mu_nl$mb_shown$mu_nl"*) return ;;
+	esac
+	mb_taken=$mb_taken$mb_shown$mu_nl
 	if [ "$mb_kind" = link ]; then
 		mb_link "$mb_shown"
 		return
@@ -1318,7 +1328,8 @@ mb_keys() {
 }
 
 # mb_glob adds to the next list the entries of directory $1 whose names match
-# $2; more segments, $3, mean that only directories do.
+# $2; more segments, $3, mean that only directories do. With $4 set, the
+# search passes over node_modules and homes.
 mb_glob() {
 	mb_gname=${1:-.}
 	mb_a=${mb_base:-/}
@@ -1381,6 +1392,10 @@ mb_glob() {
 		[ -d "$mb_e" ] && [ ! -h "$mb_e" ] && mb_isdir=1
 		if [ -n "$3" ]; then
 			[ $mb_isdir = 1 ] || continue
+			if [ "$4" = 1 ]; then
+				[ "$mb_name" != node_modules ] || continue
+				mb_is_home "$mb_e" && continue
+			fi
 		else
 			[ $mb_isdir = 0 ] || continue
 		fi
@@ -1392,6 +1407,7 @@ mb_glob() {
 mb_expand() {
 	mb_erest=$1
 	mb_capped=0
+	mb_lead=1
 	printf '\n' >"$mb_w/list"
 	while [ -n "$mb_erest" ]; do
 		case $mb_erest in
@@ -1404,10 +1420,11 @@ mb_expand() {
 			mb_erest=
 			;;
 		esac
+		[ "$mb_eseg" = '*' ] || mb_lead=0
 		: >"$mb_w/next"
 		while IFS= read -r mb_cur <&4; do
 			case $mb_eseg in
-			*\**) mb_glob "$mb_cur" "$mb_eseg" "$mb_erest" ;;
+			*\**) mb_glob "$mb_cur" "$mb_eseg" "$mb_erest" "$mb_lead" ;;
 			*) printf '%s\n' "${mb_cur:+$mb_cur/}$mb_eseg" >>"$mb_w/next" ;;
 			esac
 		done 4<"$mb_w/list"
@@ -1422,6 +1439,11 @@ mb_expand() {
 
 # mb_entry handles allowlist path $1 in the place.
 mb_entry() {
+	# A leading "*" marks an entry that looks for nested folders.
+	case $1 in
+	'*/'*) [ $mb_nested = 1 ] || return ;;
+	*) [ $mb_nested = 0 ] || return ;;
+	esac
 	mb_expand "$1"
 	if [ $mb_capped = 1 ]; then
 		mb_t=${mb_disp%/}
@@ -1533,6 +1555,26 @@ mb_project_place() {
 		if [ -e "$mb_a" ] && { [ ! -d "$mb_a" ] || [ ! -x "$mb_a" ]; }; then
 			mb_skip "$1" project-unreadable
 		fi
+		return
+	fi
+	mb_open "$mb_hp"
+	mb_project=${1%/}
+	mb_disp=$mb_project/
+	mb_user=$2
+	mb_uid=$3
+	mb_place project
+	mb_flush_notes
+	# Nested folders are searched for later, and never in a home.
+	mb_is_home "$mb_hp" || printf '%s\n%s\n%s\n' "$3" "$2" "$1" >>"$mb_w/nested"
+}
+
+# mb_nested_place searches the folders below the project at $1, once every
+# project has had its own files read. $2 and $3 are as in mb_project_place.
+mb_nested_place() {
+	mb_hp=$1
+	case $mb_hp in -*) mb_hp=./$mb_hp ;; esac
+	if [ -h "$mb_hp" ] || [ ! -d "$mb_hp" ] || [ ! -r "$mb_hp" ]; then
+		mb_skip "$1" project-unreadable
 		return
 	fi
 	mb_open "$mb_hp"
@@ -1825,6 +1867,9 @@ mb_bundle() {
 	mb_ncred=0
 	mb_full=0
 	mb_seen=$mu_nl
+	mb_taken=$mu_nl
+	mb_nested=0
+	: >"$mb_w/nested"
 	read -r mb_at mb_stamp mb_epoch <<MUSTER_NOW
 $(date -u '+%Y-%m-%dT%H:%M:%SZ %Y%m%dT%H%M%SZ %s')
 MUSTER_NOW
@@ -1840,6 +1885,11 @@ MUSTER_HOMES
 	done 9<<MUSTER_PROJECTS
 $mb_projects
 MUSTER_PROJECTS
+	mb_nested=1
+	while IFS= read -r mb_nuid <&9 && IFS= read -r mb_nuser <&9 && IFS= read -r mb_pdir <&9; do
+		mb_nested_place "$mb_pdir" "$mb_nuser" "$mb_nuid"
+	done 9<"$mb_w/nested"
+	mb_nested=0
 	[ "$mb_root" = 1 ] && mb_fixed
 
 	mb_manifest >"$mb_w/manifest"

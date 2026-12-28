@@ -149,6 +149,10 @@ func (e AllowEntry) check() error {
 			return fmt.Errorf("segment %q", s)
 		}
 	}
+	// A leading "*" searches a tree, which only a project may be.
+	if segs[0] == "*" && e.Root != RootProject {
+		return fmt.Errorf("a %s path cannot start with %q", e.Root, "*")
+	}
 	if strings.Contains(segs[len(segs)-1], "*") && e.Credential {
 		return fmt.Errorf("a credential entry names one file")
 	}

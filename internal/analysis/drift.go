@@ -85,7 +85,7 @@ func (w *world) noStricter(prev *world, id model.ID) bool {
 	}
 	if a.Tool == "claude-code" {
 		now, was := w.claudeRank(a, c), prev.claudeRank(pa, pc)
-		return now.open <= was.open && (was.autoAllow || !now.autoAllow)
+		return now.open >= was.open && (now.autoAllow || !was.autoAllow)
 	}
 	if a.Tool == "codex" {
 		now, nv := codexSandboxRank(a, c)

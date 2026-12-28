@@ -145,6 +145,18 @@ func TestScriptBundleRefusesAProjectInAnotherHome(t *testing.T) {
 	} else if runtime.GOOS != "windows" {
 		t.Fatal(err)
 	}
+	// A link that leads to no one's home is followed.
+	common, shortcut := filepath.Join(w.root, "common"), filepath.Join(alice, "shortcut")
+	put(t, filepath.Join(common, "inner", "CLAUDE.md"), "By a shortcut.\n")
+	named := []string{work, shared, filepath.Join(shortcut, "inner")}
+	keeps := []string{"alice Alice works here.", "alice Nobody's home.", "bob Bob's own.", "alice By a shortcut."}
+	if runtime.GOOS == "windows" {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", shortcut, common).CombinedOutput(); err != nil {
+			t.Fatalf("mklink: %v\n%s", err, out)
+		}
+	} else if err := os.Symlink(common, shortcut); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "windows" {
 		junction := filepath.Join(alice, "junction")
 		if out, err := exec.Command("cmd", "/c", "mklink", "/J", junction, filepath.Join(bob, "private")).CombinedOutput(); err != nil {
@@ -160,7 +172,7 @@ func TestScriptBundleRefusesAProjectInAnotherHome(t *testing.T) {
 		refused = append(refused, other)
 		put(t, filepath.Join(bob, "private", "CLAUDE.md"), "By another case.\n")
 	}
-	put(t, filepath.Join(alice, ".claude.json"), state(append([]string{work, shared}, refused...)...))
+	put(t, filepath.Join(alice, ".claude.json"), state(append(named, refused...)...))
 	put(t, filepath.Join(bob, ".claude.json"), state(secret))
 
 	var want *bundle.Bundle
@@ -168,7 +180,7 @@ func TestScriptBundleRefusesAProjectInAnotherHome(t *testing.T) {
 		t.Run(tw.name, func(t *testing.T) {
 			b, _, _ := w.collect(t, tw, "--home", alice, "--home", bob)
 			n, got := b.Notes.Raw(), read(b)
-			for _, keep := range []string{"alice Alice works here.", "alice Nobody's home.", "bob Bob's own."} {
+			for _, keep := range keeps {
 				if !slices.Contains(got, keep) {
 					t.Errorf("not collected: %s\n%q\n%s", keep, got, n)
 				}

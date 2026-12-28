@@ -28,8 +28,9 @@ the program reads flags, the environment or the clock.
 | `muster eval WORLD [--out FILE]` | run the whole pipeline on a world and print metrics against truth | built-in world | stdout, or FILE with `--out` |
 | `muster version` | version, commit, date, catalogue and collector versions (`muster --version` prints the first three on one line) | — | stdout |
 
-Later releases add `muster msp`, `muster net KIND FILE` and
-`muster import-saas VENDOR --account ID KIND=FILE...` ([saas.md](saas.md)).
+Later releases add `muster msp`, `muster net KIND FILE`,
+`muster import-saas VENDOR --account ID KIND=FILE...` ([saas.md](saas.md)) and
+`muster import-cloud PROVIDER --account ID KIND=FILE...` ([cloud.md](cloud.md)).
 
 Every command except `collect`, `scan`, `verify`, `rules`, `sim`, `eval` and
 `version` needs a tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant

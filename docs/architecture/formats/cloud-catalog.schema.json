@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/cloud-catalog.schema.json",
+  "title": "Muster cloud permission catalogue (cloud-permissions.json)",
+  "type": "object",
+  "required": ["schema", "permissions", "signals"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.cloud-catalog/1\\.[0-9]+$"},
+    "permissions": {"type": "array", "maxItems": 5000, "items": {"$ref": "#/$defs/permission"}},
+    "signals": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/signal"}}
+  },
+  "$defs": {
+    "permission": {
+      "type": "object",
+      "required": ["provider", "action", "classes", "admin", "secrets", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {"enum": ["aws", "azure", "gcp", "kubernetes"]},
+        "action": {"type": "string", "minLength": 1, "maxLength": 200, "description": "An AWS or Azure action, an Azure or Google Cloud role name, a Kubernetes verb and resource, or a platform tool type"},
+        "classes": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Empty for a grant that gives no ability that is reported",
+          "items": {"enum": ["read-private-data", "ingest-untrusted", "communicate-out", "execute-code", "write-data", "manage-identity", "persist"]}
+        },
+        "admin": {"type": "boolean"},
+        "secrets": {"type": "boolean"},
+        "source": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500}
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": ["framework", "env_prefixes", "command_words"],
+      "additionalProperties": false,
+      "properties": {
+        "framework": {"type": "string", "minLength": 1, "maxLength": 100},
+        "env_prefixes": {"type": "array", "uniqueItems": true, "maxItems": 50, "items": {"type": "string", "minLength": 3, "maxLength": 100}},
+        "command_words": {"type": "array", "uniqueItems": true, "maxItems": 50, "items": {"type": "string", "minLength": 3, "maxLength": 100}}
+      }
+    }
+  }
+}

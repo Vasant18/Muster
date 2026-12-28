@@ -416,6 +416,8 @@ func (w *world) modeRules() {
 				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
 					w.emit("MS-033", subj, model.Info, "", k+" sets "+v.Raw()+" for a subagent limited to read-only tools, from a project file", modeEvidence(a, name), k)
 				}
+			case name == model.ModeAutoMode:
+				w.emit("MS-033", subj, model.Info, "", k+" sets autoMode from a project file; Claude Code does not read it there", modeEvidence(a, name), k)
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):
 				w.emit("MS-033", subj, model.High, "", k+" approves every project server from a project file", modeEvidence(a, name), k)
 			}
@@ -456,9 +458,18 @@ func (w *world) modeRules() {
 				why, key = "approval_policy never outside a read-only sandbox", e.key
 			}
 		}
+		sev := model.High
+		if why != "" && ca.product == "claude-code" && ca.pmode == "auto" {
+			if lines := autoModeLoosens(ca.a, c); len(lines) > 0 {
+				why += "; autoMode loosens the classifier: " + strings.Join(lines, ", ")
+				if slices.ContainsFunc(lines, func(l string) bool { return strings.HasSuffix(l, model.AutoModeReplaces) }) {
+					sev = model.Critical
+				}
+			}
+		}
 		if why != "" && ca.a != nil {
 			_, name, _ := parseModeKey(key)
-			w.emit("MS-030", c.ID, model.High, "", why, modeEvidence(ca.a, name), key)
+			w.emit("MS-030", c.ID, sev, "", why, modeEvidence(ca.a, name), key)
 		}
 	}
 }

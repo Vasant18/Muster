@@ -109,3 +109,17 @@ func atLeast(v string, want ...int) bool {
 	}
 	return true
 }
+
+// autoModeLoosens lists what the user's and managed autoMode settings loosen.
+// Claude Code does not read autoMode from project files.
+func autoModeLoosens(a *model.Agent, c *model.Context) (lines []string) {
+	es := modes(a, c, model.ModeAutoMode)
+	slices.SortFunc(es, func(x, y modeEntry) int { return strings.Compare(x.key, y.key) })
+	for _, e := range es {
+		if e.scope == model.ScopeManaged || e.scope == model.ScopeUser {
+			lines = append(lines, strings.Split(e.val, "\n")...)
+		}
+	}
+	slices.Sort(lines)
+	return slices.Compact(lines)
+}

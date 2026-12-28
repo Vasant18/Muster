@@ -172,8 +172,18 @@ files. A value of the wrong kind takes the reading that leaves the sandbox
 weaker, and it is noted (MS-901). So is a key under `sandbox` that the
 collector does not know, which also counts as a way out.
 
-**Not modelled.** `autoMode` and `skillOverrides` are known keys the
-collector does not read; a plugin's own commands and agents are not collected.
+**Auto mode.** `autoMode` only says how the auto mode classifier judges a call,
+so the census keeps what it loosens: `allow` or `environment` entries of the
+user's own, a `soft_deny` or `hard_deny` without `"$defaults"`, an unknown key.
+A value of the wrong kind reads as the loosest thing its key could say. MS-030
+on a context in auto mode names them, and is critical when built-in block rules
+are replaced. Claude Code does not read `autoMode` from project files, so one
+there changes nothing and is reported (MS-033, info). `classifyAllShell` and
+added block rules only tighten: auto mode already counts as running without a
+human, so they change nothing.
+
+**Not modelled.** `skillOverrides` is a known key the collector does not read;
+a plugin's own commands and agents are not collected.
 
 ## Claude Desktop
 

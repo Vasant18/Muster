@@ -8,6 +8,10 @@ package model
 //	"managed.disableBypassPermissionsMode" = "disable"
 //	"project.permission_mode@ctx_0123456789ab" = "acceptEdits"
 //	"ci_triggers" = "issue_comment\npush"
+//
+// AutoModeReplaces ends a claude_auto_mode line that drops built-in block rules.
+const AutoModeReplaces = "replaces the built-in rules"
+
 const (
 	ModePermission                 = "permission_mode"              // claude-code defaultMode; gemini approval mode (default, auto_edit, yolo)
 	ModeApproval                   = "approval_policy"              // codex: untrusted, on-request, on-failure, never
@@ -48,4 +52,5 @@ const (
 	ModeSandboxManagedHosts = "claude_sandbox_managed_domains_only" // managed only
 	ModeSandboxHosts        = "claude_sandbox_hosts"                // allowed domains and proxies, one per line
 	ModeSandboxOpenings     = "claude_sandbox_openings"             // settings that let commands reach past the sandbox, one per line
+	ModeAutoMode            = "claude_auto_mode"                    // what autoMode loosens in the auto mode classifier, one per line
 )

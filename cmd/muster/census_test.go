@@ -48,6 +48,13 @@ func latestSnapshot(t *testing.T, ta *testApp) (*census.Snapshot, []byte) {
 // laptopBundle is one machine's bundle collected at the given time.
 func laptopBundle(t *testing.T, ta *testApp, at time.Time, settings string) string {
 	t.Helper()
+	return oneFileBundle(t, ta, at, bundle.File{Path: model.T("~bob/.claude/settings.json"), Kind: "claude-code/settings",
+		Scope: "user", User: model.T("bob"), Mode: "0600"}, settings)
+}
+
+// oneFileBundle is that machine's bundle holding one file.
+func oneFileBundle(t *testing.T, ta *testApp, at time.Time, file bundle.File, content string) string {
+	t.Helper()
 	h, _ := ta.home()
 	tn, _ := h.Open("acme")
 	key, _ := tn.Key()
@@ -58,10 +65,9 @@ func laptopBundle(t *testing.T, ta *testApp, at time.Time, settings string) stri
 		CollectionKeyID: tenant.KeyID(key), CollectedAt: at.Format(time.RFC3339),
 		Host:   bundle.Host{Hostname: model.T("bob-laptop"), OS: "linux"},
 		Limits: bundle.ManifestLimits{MaxFile: 1 << 20, MaxFiles: 10, MaxDepth: 4},
-		Files: []bundle.File{{Path: model.T("~bob/.claude/settings.json"), Kind: "claude-code/settings",
-			Scope: "user", User: model.T("bob"), Mode: "0600"}}}
+		Files:  []bundle.File{file}}
 	var buf bytes.Buffer
-	sum, err := bundle.Write(&buf, m, []byte("script\n"), [][]byte{[]byte(settings)})
+	sum, err := bundle.Write(&buf, m, []byte("script\n"), [][]byte{[]byte(content)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -351,7 +351,7 @@ func TestSandboxAutoAllowDefaultFollowsTheVersion(t *testing.T) {
 	unset := userSettings(`{"sandbox":{"enabled":true}}`)
 	for v, want := range map[string]model.Autonomy{
 		"2.1.324": model.Ask, "2.2.0": model.Ask, "3.0.0": model.Ask,
-		"2.1.323": model.Autonomous, "2.0.999": model.Autonomous, "junk": model.Autonomous, "2.1": model.Autonomous,
+		"2.1.323": model.Autonomous, "2.1.x": model.Autonomous, "2.0.999": model.Autonomous, "junk": model.Autonomous, "2.1": model.Autonomous,
 	} {
 		if got := analyse(t, unset, state(v)).autonomy(t, "", model.ExecuteCode); got != want {
 			t.Errorf("version %q: %s, want %s", v, got, want)
@@ -467,6 +467,16 @@ func TestAUsersSlashPathIsOutsideTheProject(t *testing.T) {
 		a := analyse(t, userSettings(sandboxDoc(closedSandbox)), f)
 		if c := a.context(t, projKey); c.Sandbox != model.SandboxWorkspaceWriteNoNetwork {
 			t.Errorf("%s: from the project, %q", f.body, c.Sandbox)
+		}
+	}
+}
+
+// Under a managed strict allowlist, only what cannot be read keeps the way out.
+func TestANetworkThatCannotBeReadIsAHoleByItself(t *testing.T) {
+	lock := managedSettings(`{"sandbox":{"network":{"strictAllowlist":true}}}`)
+	for _, patch := range []string{`"network":"off"`, `"network":[1]`} {
+		if c := analyse(t, lock, userSettings(with(t, patch))).context(t, ""); !exfil(c) {
+			t.Errorf("%s: read as shut", patch)
 		}
 	}
 }

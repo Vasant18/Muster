@@ -49,7 +49,7 @@ func sandboxOf(a *model.Agent, c *model.Context, perms []*model.Permission) clau
 	}
 	s.autoAllow = value(model.ModeSandboxAutoAllow, unset) != "false"
 	s.state = model.SandboxWorkspaceWrite
-	if enabled == "true" && len(s.holes) == 0 {
+	if len(s.holes) == 0 {
 		s.state = model.SandboxWorkspaceWriteNoNetwork
 	}
 	return s

@@ -192,6 +192,9 @@ func TestAPaddedOverrideHidesNothing(t *testing.T) {
 		if len(a.findings("MS-901")) == 0 {
 			t.Errorf("%q: no note", key)
 		}
+		if off := modes(a.census)["user."+model.ModeSkillsOff]; off != "" {
+			t.Errorf("%q: kept as turned off: %q", key, off)
+		}
 	}
 	// Not even beside a real one.
 	a := analyse(t, userSettings(quietWith(`{"other":"off"," notes":"off","more":"off"}`)), skillFile("notes", "notes"))
@@ -216,5 +219,12 @@ func TestOverrideNamesAreComparedAsWritten(t *testing.T) {
 		if f.Rule == "MS-060" && f.Severity == model.Info {
 			t.Errorf("a padded name matched: %s", f.Explanation.Raw())
 		}
+	}
+}
+
+func TestAnOverrideMapThatCannotBeReadTurnsNothingOff(t *testing.T) {
+	a := analyse(t, userSettings(quietWith(`{"notes":"off"}`)), projectSettings(`{"skillOverrides":["notes"]}`), skillFile("notes", "notes"))
+	if a.loads(t, "", "notes") || !a.loads(t, projKey, "notes") {
+		t.Error("the project's map may turn it on again, so there it loads")
 	}
 }

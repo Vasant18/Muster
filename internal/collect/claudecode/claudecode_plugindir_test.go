@@ -68,6 +68,11 @@ var componentHooks = []string{"./guard.sh", "./stop.sh", "gopls serve", "tail -f
 func TestWhatAPluginLoadsFromItsDirectoryIsRead(t *testing.T) {
 	for _, with := range [][]file{{manifest(cached, `{"name":"tool"}`)}, nil} {
 		a := analyse(t, append(append([]file{userSettings(toolOn)}, with...), components(cached)...)...)
+		for _, s := range of[*model.Skill](a.census) {
+			if !s.HasScripts {
+				t.Errorf("its bin folder is unseen, so it reads as carrying scripts: %q", s.Name.Raw())
+			}
+		}
 		if got := active(a.census, ctxID("")); !slices.Equal(got, []string{"plug-srv"}) {
 			t.Errorf("servers: %v", got)
 		}

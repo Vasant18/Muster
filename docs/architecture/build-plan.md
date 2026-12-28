@@ -93,6 +93,8 @@ Update the Status column in the same commit that finishes a part.
 | Claude Code settings completed | `sandbox`, `autoMode` and `skillOverrides`, a plugin's own commands and agents, and the files a plugin loads from its directory | each one changes the context or autonomy as Claude Code reads it; the "not modelled" list in collectors.md is empty or each remaining item says why | — | 1 | not started |
 | Analysis narrowing and skill versions | a `Read(./docs/**)` allow with a deny on everything else read as narrowing to the project; `MS-061` compares declared skill versions | positive and negative fixtures for both; the eight worked examples unchanged | — | 1 | not started |
 | Report layout | long IDs and values wrap at safe points instead of mid-word; the golden reports updated | the HTML report rendered to an image (no browser, no server) shows no split ID; the CSP hash test still passes | — | 1 | not started |
+| Skill folder contents | bundles carry the names of the files in a skill folder, so "has scripts" works, Claude Code skills included | a skill with a script beside `SKILL.md` is listed as having scripts from both the binary's bundle and the scripts' bundle; hostile file names are not opened and leave only through `safeout` | — | 1 | not started |
+| MCP servers in Copilot agent files | the servers declared in `.github/agents/` files are read, not only counted | each becomes a server record that the server rules judge; secrets in them are redacted; the `MS-900` note for them is gone | — | 1 | not started |
 
 ### v0.2: new inputs
 

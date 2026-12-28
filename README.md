@@ -133,7 +133,7 @@ pin becomes a finding of its own.
 
 | Tool | Files | State |
 |---|---|---|
-| Claude Code | settings (user, project, managed), `.claude.json`, `.mcp.json`, `CLAUDE.md`, skills, subagents, plugins | ready |
+| Claude Code | settings (user, project, managed) with the sandbox, auto mode and skill overrides; `.claude.json`, `.mcp.json`, `CLAUDE.md`, skills, subagents; plugins and what each loads | ready |
 | Claude Desktop | `claude_desktop_config.json` | early |
 | Cursor | `mcp.json` | early |
 | VS Code | `mcp.json`, `settings.json` | early |

@@ -66,9 +66,7 @@ func (s *sandbox) read(m *parse.Node) {
 		case k == "enabled" || k == "autoAllowBashIfSandboxed" || k == "allowUnsandboxedCommands" || k == "failIfUnavailable":
 			s.flag(k, n, ptr)
 		case k == "excludedCommands":
-			if s.list(n, ptr) {
-				s.opening = append(s.opening, k)
-			}
+			s.opening = append(s.opening, s.items(n, ptr, k)...)
 		case slices.Contains(openingFlags, k) || slices.Contains(openingOwnerFlags, k):
 			if s.on(n, ptr) && (owner || slices.Contains(openingFlags, k)) {
 				s.opening = append(s.opening, k)
@@ -95,24 +93,14 @@ func (s *sandbox) network(m *parse.Node, ptr string) {
 		switch {
 		case n.Kind == parse.Null:
 		case k == "allowedDomains":
-			if s.list(n, at) {
-				names := []string{k}
-				for _, it := range n.Items {
-					if v, ok := it.Str(); ok {
-						names = append(names, v)
-					}
-				}
-				s.hosts = append(s.hosts, names...)
-			}
+			s.hosts = append(s.hosts, s.items(n, at, k)...)
 		case k == "httpProxyPort" || k == "socksProxyPort":
 			if n.Kind != parse.Number {
 				s.b.shape(s.t, n, at, "number")
 			}
-			s.hosts = append(s.hosts, k)
+			s.hosts = append(s.hosts, k+": "+oneLine(n.Value))
 		case k == "allowUnixSockets" || k == "allowMachLookup":
-			if s.list(n, at) {
-				s.opening = append(s.opening, k)
-			}
+			s.opening = append(s.opening, s.items(n, at, k)...)
 		case k == "allowAllUnixSockets" || k == "allowLocalBinding":
 			if s.on(n, at) {
 				s.opening = append(s.opening, k)
@@ -137,9 +125,7 @@ func (s *sandbox) filesystem(m *parse.Node, ptr string) {
 		switch {
 		case n.Kind == parse.Null:
 		case k == "allowWrite":
-			if s.list(n, at) {
-				s.opening = append(s.opening, k)
-			}
+			s.opening = append(s.opening, s.items(n, at, k)...)
 		case k == "disabled":
 			if s.on(n, at) && (s.scope == model.ScopeUser || s.scope == model.ScopeManaged) {
 				s.opening = append(s.opening, "filesystem.disabled")
@@ -168,15 +154,26 @@ func (s *sandbox) on(n *parse.Node, ptr string) bool {
 	return on
 }
 
-// list reports whether a list that opens the sandbox may hold anything.
-func (s *sandbox) list(n *parse.Node, ptr string) bool {
+// items gives one line for each thing a list that opens the sandbox may hold,
+// so that analysis can tell one added from those already there.
+func (s *sandbox) items(n *parse.Node, ptr, name string) []string {
 	if n.Kind != parse.List {
 		s.b.shape(s.t, n, ptr, "list")
-		return true
+		return []string{name}
 	}
 	s.b.listOfStrings(s.t, n, ptr)
-	return len(n.Items) > 0
+	var out []string
+	for _, it := range n.Items {
+		if v, ok := it.Str(); ok {
+			out = append(out, name+": "+oneLine(v))
+		} else {
+			out = append(out, name)
+		}
+	}
+	return out
 }
+
+func oneLine(v string) string { return strings.ReplaceAll(v, "\n", " ") }
 
 func (s *sandbox) unknown(n *parse.Node, ptr, name string) {
 	if s.t == s.b.targets[0] {

@@ -14,6 +14,7 @@ import (
 type claudeSandbox struct {
 	state     model.Sandbox // "" when no file says anything about it
 	autoAllow bool          // sandboxed Bash runs without asking
+	holes     []string      // each thing that lets a command out, whether or not it is on
 }
 
 var sandboxModes = []string{model.ModeSandboxEnabled, model.ModeSandboxAutoAllow, model.ModeSandboxRetry, model.ModeSandboxFailClosed,
@@ -36,6 +37,7 @@ func sandboxOf(a *model.Agent, c *model.Context, perms []*model.Permission) clau
 		return e.scope == model.ScopeManaged && norm(e.val) == "true"
 	})
 	enabled := value(model.ModeSandboxEnabled, "false")
+	s.holes = sandboxHoles(a, c, perms, managedHosts, value)
 	if enabled == "false" {
 		s.state = model.SandboxNone
 		return s
@@ -47,22 +49,41 @@ func sandboxOf(a *model.Agent, c *model.Context, perms []*model.Permission) clau
 	}
 	s.autoAllow = value(model.ModeSandboxAutoAllow, unset) != "false"
 	s.state = model.SandboxWorkspaceWrite
-	closed := enabled == "true" &&
-		value(model.ModeSandboxFailClosed, "false") == "true" &&
-		!retries(a, c) &&
-		(managedHosts || value(model.ModeSandboxStrict, "false") == "true") &&
-		len(modes(a, c, model.ModeSandboxOpenings)) == 0 &&
-		!slices.ContainsFunc(modes(a, c, model.ModeSandboxHosts), func(e modeEntry) bool {
-			return !managedHosts || e.scope == model.ScopeManaged
-		}) &&
-		!slices.ContainsFunc(perms, func(p *model.Permission) bool { return widensSandbox(p, managedHosts) }) &&
-		!slices.ContainsFunc(modes(a, c, model.ModeAdditionalDirs), func(e modeEntry) bool {
-			return slices.ContainsFunc(strings.Split(e.val, "\n"), outsideProject)
-		})
-	if closed {
+	if enabled == "true" && len(s.holes) == 0 {
 		s.state = model.SandboxWorkspaceWriteNoNetwork
 	}
 	return s
+}
+
+// sandboxHoles lists what keeps an enabled sandbox from shutting the way out.
+func sandboxHoles(a *model.Agent, c *model.Context, perms []*model.Permission, managedHosts bool,
+	value func(name, unset string) string) []string {
+	var holes []string
+	add := func(when bool, what string) {
+		if when {
+			holes = append(holes, what)
+		}
+	}
+	each := func(name, what string, counts func(modeEntry, string) bool) {
+		for _, e := range modes(a, c, name) {
+			for _, l := range strings.Split(e.val, "\n") {
+				add(counts == nil || counts(e, l), what+l)
+			}
+		}
+	}
+	on := value(model.ModeSandboxEnabled, "false")
+	add(on != "true" && on != "false", "enabled cannot be read")
+	add(value(model.ModeSandboxFailClosed, "false") != "true", "commands run unsandboxed where the sandbox cannot start")
+	add(retries(a, c), "a command may be run again outside it")
+	add(!managedHosts && value(model.ModeSandboxStrict, "false") != "true", "a host off the allow list is not refused")
+	each(model.ModeSandboxOpenings, "", nil)
+	each(model.ModeSandboxHosts, "", func(e modeEntry, _ string) bool { return !managedHosts || e.scope == model.ScopeManaged })
+	each(model.ModeAdditionalDirs, "working directory ", func(_ modeEntry, l string) bool { return outsideProject(l) })
+	for _, p := range perms {
+		add(widensSandbox(p, managedHosts), "allow rule "+ruleText(p))
+	}
+	slices.Sort(holes)
+	return slices.Compact(holes)
 }
 
 // retries says whether a command may be run again outside the sandbox. A false

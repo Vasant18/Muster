@@ -262,8 +262,10 @@ MS-110 carries the `dimension` it reported (a mode, the sandbox, auto-allow)
 and nothing else closes it. A project or local file that turns auto-allow on is
 MS-033.
 
-MS-110 also fires when `autoMode` loosens the classifier in a way it did not
-before (dimension `claude_auto_mode`).
+Where a setting is a list, each thing added is its own finding, held exactly
+while that thing is there: every new hole in the sandbox (`claude_sandbox:` and
+a digest of it, held too while the sandbox is off), and every new way `autoMode`
+loosens the classifier (`claude_auto_mode:` and the line).
 
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs

@@ -323,3 +323,63 @@ func TestLoosenedAutoModeIsDrift(t *testing.T) {
 		}
 	}
 }
+
+// explained is the MS-110 of a result whose explanation holds text.
+func explained(r analysis.Result, text string) model.ID {
+	for _, f := range r.Findings {
+		if f.Rule == "MS-110" && strings.Contains(f.Explanation.Raw(), text) {
+			return f.ID
+		}
+	}
+	return ""
+}
+
+func TestEachAddedThingIsItsOwnFindingHeldWhileItExists(t *testing.T) {
+	sb := func(excluded, domains string) string {
+		return with(t, `"excludedCommands":[`+excluded+`],"network":{"allowedDomains":[`+domains+`]}`)
+	}
+	auto := func(body string) string { return `{"permissions":{"defaultMode":"auto"},"autoMode":{` + body + `}}` }
+	for name, tc := range map[string]struct {
+		was, first, second    string // the second adds another thing
+		onlySecond, onlyFirst string // one of the two removed again
+		firstText, secondText string
+	}{
+		"excluded commands": {sb(``, ``), sb(`"curl *"`, ``), sb(`"curl *","docker *"`, ``), sb(`"docker *"`, ``), sb(`"curl *"`, ``), "curl *", "docker *"},
+		"allowed domains":   {sb(``, ``), sb(``, `"a.example"`), sb(``, `"a.example","b.example"`), sb(``, `"b.example"`), sb(``, `"a.example"`), "a.example", "b.example"},
+		"two kinds":         {sb(``, ``), sb(`"curl *"`, ``), sb(`"curl *"`, `"a.example"`), sb(``, `"a.example"`), sb(`"curl *"`, ``), "curl *", "a.example"},
+		"classifier rules":  {auto(``), auto(`"soft_deny":[]`), auto(`"soft_deny":[],"hard_deny":[]`), auto(`"hard_deny":[]`), auto(`"soft_deny":[]`), "soft_deny", "hard_deny"},
+	} {
+		s := snapshots(t, tc.was, tc.first, tc.second)
+		one, two := explained(s[1], tc.firstText), explained(s[2], tc.secondText)
+		if one == "" || two == "" || one == two {
+			t.Errorf("%s: each thing added is a finding: %q %q", name, one, two)
+			continue
+		}
+		for next, want := range map[string][2]bool{tc.onlySecond: {false, true}, tc.onlyFirst: {true, false}, tc.was: {false, false}, tc.second: {true, true}} {
+			ids := driftIDs(snapshots(t, tc.was, tc.first, tc.second, next, next)[4])
+			if got := [2]bool{slices.Contains(ids, one), slices.Contains(ids, two)}; got != want {
+				t.Errorf("%s -> %s: open %v, want %v", name, next, got, want)
+			}
+		}
+	}
+}
+
+func TestEveryKindOfHoleIsReportedWhenAdded(t *testing.T) {
+	base := with(t, `"excludedCommands":["curl *"]`)
+	perms := func(add string) string { return strings.Replace(base, `"deny":`, add+`,"deny":`, 1) }
+	for name, next := range map[string]string{
+		"a socket":            with(t, `"excludedCommands":["curl *"],"network":{"allowUnixSockets":["/s.sock"]}`),
+		"a write path":        with(t, `"excludedCommands":["curl *"],"filesystem":{"allowWrite":["~/x"]}`),
+		"a proxy":             with(t, `"excludedCommands":["curl *"],"network":{"httpProxyPort":9}`),
+		"a weakening switch":  with(t, `"excludedCommands":["curl *"],"enableWeakerNestedSandbox":true`),
+		"retries":             with(t, `"excludedCommands":["curl *"],"allowUnsandboxedCommands":true`),
+		"not failing closed":  with(t, `"excludedCommands":["curl *"],"failIfUnavailable":false`),
+		"hosts not refused":   with(t, `"excludedCommands":["curl *"],"network":{"strictAllowlist":false}`),
+		"a fetch rule":        perms(`"allow":["WebFetch(domain:x.example)"]`),
+		"a working directory": perms(`"additionalDirectories":["/etc"]`),
+	} {
+		if got := stepIDs(t, base, next); len(got) != 1 {
+			t.Errorf("%s: %d findings", name, len(got))
+		}
+	}
+}

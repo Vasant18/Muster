@@ -1,9 +1,10 @@
 package analysis
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -89,16 +90,19 @@ func (w *world) noStricter(prev *world, id model.ID, dimension string) bool {
 		was, wv := codexSandboxRank(pa, pc)
 		return nv == wv || now > was
 	}
+	// A finding for one thing added is held while that thing is there.
+	if h, ok := strings.CutPrefix(dimension, dimSandbox+":"); ok {
+		now := w.claudeRank(a, c)
+		return now.open == 2 || slices.ContainsFunc(now.holes, func(x string) bool { return digest(x) == h })
+	}
+	if line, ok := strings.CutPrefix(dimension, dimAutoMode+":"); ok {
+		return slices.Contains(autoModeLoosens(a, c), line)
+	}
 	switch dimension {
 	case model.ModePermission, model.ModeApproval:
 		return modeHeld(dimension)
 	case model.ModeSandbox:
 		return sandboxHeld()
-	case dimSandbox:
-		return w.claudeRank(a, c).open >= prev.claudeRank(pa, pc).open
-	case dimAutoMode:
-		now := autoModeLoosens(a, c)
-		return !slices.ContainsFunc(autoModeLoosens(pa, pc), func(l string) bool { return !slices.Contains(now, l) })
 	case dimAutoAllow:
 		now := w.claudeRank(a, c)
 		return now.autoAllow && now.bash == model.Autonomous
@@ -211,12 +215,13 @@ type sandboxRank struct {
 	autoAllow bool
 	bash      model.Autonomy
 	anyBash   bool // every command ran without asking
+	holes     []string
 }
 
 func (w *world) claudeRank(a *model.Agent, c *model.Context) sandboxRank {
 	ca := &ctxAnalysis{c: &model.Context{Common: c.Common, Agent: c.Agent, Project: c.Project}, a: a, product: a.Tool}
 	w.contextParts(ca)
-	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow, bash: ca.autonomy(toolRef{names: []string{"Bash"}}), anyBash: ca.bashUnrestricted()}
+	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow, bash: ca.autonomy(toolRef{names: []string{"Bash"}}), anyBash: ca.bashUnrestricted(), holes: ca.sandbox.holes}
 	switch ca.sandbox.state {
 	case model.SandboxWorkspaceWriteNoNetwork:
 		r.open = 0
@@ -231,22 +236,42 @@ func (w *world) claudeRank(a *model.Agent, c *model.Context) sandboxRank {
 func (w *world) driftClaudeSandbox(prev *world, a, pa *model.Agent, c, pc *model.Context) {
 	now, was := w.claudeRank(a, c), prev.claudeRank(pa, pc)
 	ev := append(slices.Clone(pa.Evidence), a.Evidence...)
-	if now.open > was.open {
-		w.emitDrift(dimSandbox, c.ID, "sandbox became looser", ev, dimSandbox, strconv.Itoa(was.open), strconv.Itoa(now.open))
+	// One finding for each thing that now lets a command out and did not before.
+	var added []string
+	switch {
+	case now.open == 2:
+		if was.open < 2 {
+			added = []string{"turned off"}
+		}
+	case was.open < 2:
+		added = slices.DeleteFunc(slices.Clone(now.holes), func(h string) bool { return slices.Contains(was.holes, h) })
+	}
+	for _, h := range added {
+		dim := dimSandbox + ":" + digest(h)
+		w.emitDrift(dim, c.ID, "sandbox became looser: "+h, ev, dim)
 	}
 	if now.autoAllow && now.bash == model.Autonomous && !was.anyBash {
 		w.emitDrift(dimAutoAllow, c.ID, "sandboxed commands now run without asking", ev, dimAutoAllow)
 	}
 }
 
-// driftAutoMode: autoMode loosens the classifier in a way it did not before.
+// driftAutoMode: each way autoMode loosens the classifier that is new.
 func (w *world) driftAutoMode(a, pa *model.Agent, c, pc *model.Context) {
 	was := autoModeLoosens(pa, pc)
-	added := slices.DeleteFunc(autoModeLoosens(a, c), func(l string) bool { return slices.Contains(was, l) })
-	if len(added) > 0 {
-		w.emitDrift(dimAutoMode, c.ID, "autoMode loosens the classifier further: "+strings.Join(added, ", "),
-			append(slices.Clone(pa.Evidence), a.Evidence...), dimAutoMode, strings.Join(added, "\n"))
+	for _, l := range autoModeLoosens(a, c) {
+		if slices.Contains(was, l) {
+			continue
+		}
+		dim := dimAutoMode + ":" + l
+		w.emitDrift(dim, c.ID, "autoMode loosens the classifier further: "+l,
+			append(slices.Clone(pa.Evidence), a.Evidence...), dim)
 	}
+}
+
+// digest names a thing from a file without carrying its text.
+func digest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:8])
 }
 
 func defaulted(name, v string) string {

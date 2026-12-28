@@ -1689,8 +1689,8 @@
         },
         "dimension": {
           "type": "string",
-          "maxLength": 64,
-          "description": "MS-110: the setting that became looser"
+          "maxLength": 128,
+          "description": "MS-110: the setting that became looser, and the one thing added where it is a list"
         },
         "points": {
           "type": "number"

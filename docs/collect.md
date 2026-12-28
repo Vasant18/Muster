@@ -19,7 +19,8 @@ directory, or to `--out DIR`.
 As an ordinary user you collect your own home. As root or Administrator you
 collect every home under `/Users`, `/home` or `C:\Users`, and the system files.
 `--home DIR` picks homes yourself. A file that belongs to someone other than the
-home's owner is skipped, and the bundle says so.
+home's owner is skipped, and the bundle says so. On Windows the owner of a file
+is not checked.
 
 Project folders come from the list Claude Code keeps in `.claude.json`, up to
 200 per user. Add others with `--projects DIR`.

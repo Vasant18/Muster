@@ -262,7 +262,7 @@ registration commands. Muster never runs it. Anything else can read
 [docs/architecture/](docs/architecture/) the formats, commands and test plan,
 and [docs/research.md](docs/research.md) the research behind them.
 `make check` runs vet, tests, safety tests, fuzzing, a format check and a
-repository audit; the script tests take about 20 minutes.
+repository audit; the script tests take about 60 minutes on a Mac.
 
 ## Status and support
 

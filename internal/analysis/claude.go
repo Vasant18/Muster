@@ -91,8 +91,15 @@ func widensSandbox(p *model.Permission, managedHosts bool) bool {
 	case strings.EqualFold(r.tool, "WebFetch"):
 		return strings.HasPrefix(strings.ToLower(r.spec), "domain:") && (!managedHosts || p.Scope == model.ScopeManaged)
 	case strings.EqualFold(r.tool, "Edit"):
-		// In a rule "/x" is from the project, and "//x" from the root.
-		return r.hasSpec && (strings.HasPrefix(r.spec, "//") || outsideProject(strings.TrimPrefix(r.spec, "/")))
+		// "//x" is from the root. "/x" is from the settings file's own place: the
+		// project for a project or local file, ~/.claude for the user's.
+		spec := r.spec
+		if p.Scope == model.ScopeProject || p.Scope == model.ScopeLocal {
+			if !strings.HasPrefix(spec, "//") {
+				spec = strings.TrimPrefix(spec, "/")
+			}
+		}
+		return r.hasSpec && outsideProject(spec)
 	}
 	return false
 }

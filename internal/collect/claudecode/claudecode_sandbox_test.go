@@ -3,6 +3,7 @@ package claudecode_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Vasant18/muster/internal/analysis"
@@ -426,6 +427,46 @@ func TestAWriteOutsideTheProjectOpensTheSandbox(t *testing.T) {
 	for _, perms := range []string{`"additionalDirectories":[]`, `"additionalDirectories":["docs","./lib"]`} {
 		if c := analyse(t, userSettings(doc(perms))).context(t, ""); c.Sandbox != model.SandboxWorkspaceWriteNoNetwork {
 			t.Errorf("%s stays inside: %q", perms, c.Sandbox)
+		}
+	}
+}
+
+func TestEveryDirectoryListCounts(t *testing.T) {
+	in, out := `"additionalDirectories":["docs"]`, `"additionalDirectories":["/etc"]`
+	for name, perms := range map[string]string{
+		"a key written twice":            `{` + in + `,` + out + `,"deny":["WebFetch","WebSearch"]}`,
+		"a key written twice, reversed":  `{` + out + `,` + in + `,"deny":["WebFetch","WebSearch"]}`,
+		"two permissions maps":           `{` + in + `,"deny":["WebFetch","WebSearch"]},"permissions":{` + out + `}`,
+		"two permissions maps, reversed": `{` + out + `,"deny":["WebFetch","WebSearch"]},"permissions":{` + in + `}`,
+	} {
+		a := analyse(t, userSettings(`{"permissions":`+perms+`,"sandbox":{`+closedSandbox+`}}`))
+		if c := a.context(t, ""); c.Sandbox != model.SandboxWorkspaceWrite {
+			t.Errorf("%s: %q", name, c.Sandbox)
+		}
+		if got := modes(a.census)["user."+model.ModeAdditionalDirs]; !strings.Contains(got, "docs") || !strings.Contains(got, "/etc") {
+			t.Errorf("%s: evidence keeps %q", name, got)
+		}
+	}
+}
+
+func TestAUsersSlashPathIsOutsideTheProject(t *testing.T) {
+	doc := func(rule string) string {
+		return `{"permissions":{"allow":[` + rule + `],"deny":["WebSearch","WebFetch"]},"sandbox":{` + closedSandbox + `}}`
+	}
+	// In the user's and managed settings "/x" is under the settings' own folder.
+	for _, files := range [][]file{
+		{userSettings(doc(`"Edit(/**)"`))},
+		{userSettings(doc(`"Edit(/src/**)"`))},
+		{userSettings(sandboxDoc(closedSandbox)), managedSettings(`{"permissions":{"allow":["Edit(/x)"]}}`)},
+	} {
+		if c := analyse(t, files...).context(t, ""); c.Sandbox != model.SandboxWorkspaceWrite {
+			t.Errorf("%s: %q", files[len(files)-1].body, c.Sandbox)
+		}
+	}
+	for _, f := range []file{projectSettings(`{"permissions":{"allow":["Edit(/src/**)"]}}`), localSettings(`{"permissions":{"allow":["Edit(/**)"]}}`)} {
+		a := analyse(t, userSettings(sandboxDoc(closedSandbox)), f)
+		if c := a.context(t, projKey); c.Sandbox != model.SandboxWorkspaceWriteNoNetwork {
+			t.Errorf("%s: from the project, %q", f.body, c.Sandbox)
 		}
 	}
 }

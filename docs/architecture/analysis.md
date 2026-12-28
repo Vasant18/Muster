@@ -42,7 +42,8 @@ Parsers apply the managed allow and deny lists for servers when they fill
 `active_servers`. `MS-062` and `MS-900` to `MS-904` come from `Note`s; a
 `Source` whose parse state is refused, not parsed, too large or binary and has
 no note raises `MS-900` itself. Two records with the same ID are merged:
-every candidate value counts and a setting keeps its looser value.
+every candidate value counts and a setting keeps its looser value; a list
+keeps every item (`claude_skills_off` only the names every reading has).
 
 ```
 Run(records, catalog, weights, accepted):
@@ -240,7 +241,9 @@ holds after precedence (managed, local, project, user):
   one (`WebFetch(domain:…)`, or `Edit` of a `~` or `//` path). Under the
   managed lock only managed domains and proxies count;
 - no `permissions.additionalDirectories` entry or `Edit` allow rule reaches
-  outside the project.
+  outside the project. In a rule, `//x` is absolute and `/x` is relative to the
+  settings file's own place: inside the project for a project or local file,
+  outside it for the user's (`~/.claude`) and managed ones.
 
 Otherwise an enabled sandbox is `workspace-write`, and one that is set off is
 `none`. A stdio server's own code runs outside it, and so do Claude Code's

@@ -121,7 +121,8 @@ func TestSkillHiddenTextAndRefusal(t *testing.T) {
 
 func TestSkillSecretInFrontMatter(t *testing.T) {
 	fp := strings.Repeat("e", 12)
-	res := skillFrom(t, "---\nname: a\ntoken: MUSTER-REDACTED-l32-"+fp+"\n---\n")
+	placeholder := "MUSTER-REDACTED-l32-" + fp
+	res := skillFrom(t, "---\nname: a\ntoken: "+placeholder+"\n---\n")
 	cr := collecttest.Kinds[*model.Credential](res.Records)
 	if len(cr) != 1 || cr[0].Fingerprint != fp {
 		t.Errorf("%d credentials", len(cr))

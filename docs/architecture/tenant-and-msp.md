@@ -21,10 +21,12 @@ $MUSTER_HOME/                          0700
           acme-alice-mbp-20270108T091244Z.muster.tgz.sha256 0400
       repos/                           0700  repo bundles, same naming
       saas/                            0700  SaaS imports, 0400 each (later release)
+      cloud/                           0700  cloud imports, 0400 each (later release)
       snapshots/                       0700
         20270108T100000Z-3f9a0c1d2e4b.json.gz               0400
       accepted.toml                    0600
       owners.csv                       0600
+      code-links.csv                   0600  optional; cloud agent to repository (later release)
       weights.toml                     0600  optional
       catalog.local.toml               0600  optional; not read by this release
       registry.json                    0600  optional; AgentShield export as loaded

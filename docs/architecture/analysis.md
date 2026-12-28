@@ -281,7 +281,9 @@ positive and negative fixtures named in the table are in
 
 Network and SaaS rules (`MS-040`, `MS-080`, `MS-081`, `MS-082`) keep the
 conditions in `DESIGN.md` and are specified with their importers in a later
-release. The SaaS rules are written out in [saas.md](saas.md).
+release. The SaaS rules are written out in [saas.md](saas.md). The cloud rules
+(`MS-083`, `MS-084`, `MS-085`) and the owner order of cloud agents are in
+[cloud.md](cloud.md).
 
 **Looseness order** (MS-110): Claude Code modes `plan` < `default` <
 `acceptEdits` < `dontAsk` (stricter for unlisted, listed separately) < `auto`

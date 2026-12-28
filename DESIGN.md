@@ -333,6 +333,12 @@ shown with the reason). The exports, files and rules are specified in
 [docs/architecture/saas.md](docs/architecture/saas.md), which holds where it
 differs from this table.
 
+### Cloud inventories
+
+Agents in AWS, Azure, Google Cloud and Kubernetes are read from inventories that
+a customer's administrator exports. The exports, files and rules are specified
+in [docs/architecture/cloud.md](docs/architecture/cloud.md).
+
 ### Network logs
 
 *Reads.* Zeek `dns.log` / `conn.log` / `ssl.log` (TSV and JSON), common proxy

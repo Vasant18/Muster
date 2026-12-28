@@ -21,6 +21,8 @@ applies to the decoded data.
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
+| `cloud/<ts>-<provider>-<d>.json.gz` (later release) | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
+| `code-links.csv` (later release) | CSV, header `agent,repo` | [cloud.md](cloud.md) | people | `census` |
 | `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
 
 ## IDs
@@ -252,7 +254,10 @@ fields refused, schema major 1 only):
 
 A later release adds `scopes.json`, `muster.scopes/1.x`
 ([formats/scopes.schema.json](formats/scopes.schema.json)): SaaS permission
-names mapped to capability classes ([saas.md](saas.md)).
+names mapped to capability classes ([saas.md](saas.md)). It also adds
+`cloud-permissions.json`, `muster.cloud-catalog/1.x`
+([formats/cloud-catalog.schema.json](formats/cloud-catalog.schema.json)): cloud
+and cluster actions mapped to the same classes ([cloud.md](cloud.md)).
 
 Token shapes and key names (Redaction) and `allowlist.json` (collection) are
 added by the parts that own them.

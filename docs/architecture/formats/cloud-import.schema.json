@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/cloud-import.schema.json",
+  "title": "Muster cloud import (tenants/<slug>/cloud/*.json.gz, uncompressed)",
+  "type": "object",
+  "required": ["schema", "tenant", "provider", "account", "locations", "exported_at", "imported_at", "partial", "files", "rules_not_evaluated", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.cloud-import/1\\.[0-9]+$"},
+    "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+    "provider": {"enum": ["aws", "azure", "gcp", "kubernetes"]},
+    "account": {"type": "string", "minLength": 1, "maxLength": 253},
+    "locations": {"type": "array", "uniqueItems": true, "maxItems": 10000, "items": {"type": "string", "maxLength": 253}},
+    "exported_at": {"type": "string", "format": "date-time"},
+    "imported_at": {"type": "string", "format": "date-time"},
+    "partial": {"type": "boolean"},
+    "files": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/input_file"}},
+    "rules_not_evaluated": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["rule", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"enum": ["MS-022", "MS-023", "MS-083", "MS-084", "MS-085", "MS-090"]},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agents": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/agent"}},
+        "tools": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/tool"}},
+        "grants": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/grant"}},
+        "secrets": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/secret"}},
+        "endpoints": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/endpoint"}},
+        "creators": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/creator"}}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "maxLength": 65536},
+    "texts": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/text"}},
+    "file": {"type": "integer", "minimum": 0, "maximum": 31},
+    "unreadable": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 100}},
+    "tristate": {"enum": ["yes", "no", "unknown"]},
+    "input_file": {
+      "type": "object",
+      "required": ["kind", "sha256", "size", "rows", "partial"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["aws-agents", "aws-agent-aliases", "aws-action-groups", "aws-agent-knowledge-bases", "aws-agent-collaborators", "aws-runtimes", "aws-gateways", "aws-gateway-targets", "aws-lambda-functions", "aws-roles", "aws-tags", "aws-events", "azure-accounts", "azure-projects", "azure-agents", "azure-role-assignments", "azure-role-definitions", "gcp-project", "gcp-agents", "gcp-assets", "gcp-policy", "gcp-roles", "gcp-events", "k8s-namespaces", "k8s-workloads", "k8s-serviceaccounts", "k8s-rbac", "k8s-network", "k8s-custom", "k8s-pod-identity"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0, "maximum": 67108864},
+        "rows": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "pages": {"type": "integer", "minimum": 1},
+        "unknown_fields": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 200}},
+        "partial": {"type": "boolean"}
+      }
+    },
+    "identity": {
+      "type": "object",
+      "required": ["id", "how"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "how": {"enum": ["role", "tool", "workload-identity"]},
+        "resolved": {"$ref": "#/$defs/tristate"},
+        "mounted": {"$ref": "#/$defs/tristate"}
+      }
+    },
+    "owner_tag": {
+      "type": "object",
+      "required": ["key", "value", "from"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"enum": ["owner", "muster-owner", "contact"]},
+        "value": {"$ref": "#/$defs/text"},
+        "from": {"enum": ["resource", "role", "namespace", "project", "account"]}
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["file", "resource", "type", "name", "location"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "resource": {"$ref": "#/$defs/text"},
+        "type": {"enum": ["bedrock-agent", "agentcore-runtime", "agentcore-gateway", "azure-foundry", "vertex-agent-engine", "workload", "custom-agent"]},
+        "name": {"$ref": "#/$defs/text"},
+        "location": {"$ref": "#/$defs/text"},
+        "state": {"enum": ["enabled", "disabled", "unknown"]},
+        "workload_kind": {"$ref": "#/$defs/text"},
+        "namespace": {"$ref": "#/$defs/text"},
+        "images": {"$ref": "#/$defs/texts"},
+        "signals": {"type": "array", "maxItems": 200, "description": "Matched signals only, never command arguments", "items": {"type": "string", "maxLength": 200}},
+        "env_names": {"$ref": "#/$defs/texts"},
+        "secret_refs": {"$ref": "#/$defs/texts"},
+        "identities": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/identity"}},
+        "owner_tags": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/owner_tag"}},
+        "repo": {"$ref": "#/$defs/text"},
+        "host_network": {"$ref": "#/$defs/tristate"}
+      }
+    },
+    "tool": {
+      "type": "object",
+      "required": ["file", "agent", "kind", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "agent": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["function", "mcp", "openapi", "code", "browser", "search", "knowledge", "memory", "agent", "other"]},
+        "name": {"$ref": "#/$defs/text"},
+        "type": {"$ref": "#/$defs/text"},
+        "endpoint": {"$ref": "#/$defs/text"},
+        "auth": {"enum": ["none", "key", "oauth", "iam", "unknown"]},
+        "approval": {"enum": ["ask", "none", "unknown"]},
+        "identity": {"$ref": "#/$defs/text"},
+        "enabled": {"$ref": "#/$defs/tristate"}
+      }
+    },
+    "grant": {
+      "type": "object",
+      "required": ["file", "identity", "action", "resource"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "identity": {"$ref": "#/$defs/text"},
+        "action": {"$ref": "#/$defs/text"},
+        "resource": {"$ref": "#/$defs/text"},
+        "conditional": {"type": "boolean"},
+        "negated": {"type": "boolean"},
+        "policy": {"$ref": "#/$defs/text"}
+      }
+    },
+    "secret": {
+      "type": "object",
+      "required": ["file", "agent", "key_name", "kind_guess", "length_class", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "agent": {"$ref": "#/$defs/text"},
+        "key_name": {"$ref": "#/$defs/text"},
+        "kind_guess": {"type": "string", "maxLength": 100},
+        "length_class": {"type": "string", "maxLength": 40},
+        "fingerprint": {"type": "string", "maxLength": 200}
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["file", "agent", "authentication", "exposure"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "agent": {"$ref": "#/$defs/text"},
+        "authentication": {"enum": ["none", "key", "oauth", "iam", "unknown"]},
+        "exposure": {"enum": ["public", "cluster", "unknown"]}
+      }
+    },
+    "creator": {
+      "type": "object",
+      "required": ["file", "resource", "user"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "resource": {"$ref": "#/$defs/text"},
+        "user": {"$ref": "#/$defs/text"},
+        "time": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

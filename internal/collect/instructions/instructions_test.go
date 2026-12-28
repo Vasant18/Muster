@@ -136,7 +136,7 @@ func TestCollectMakesSourceAndContext(t *testing.T) {
 		t.Fatal("claims its own kind")
 	}
 	other := in.File
-	other.Kind = "codex/instructions"
+	other.Kind = "codex/config"
 	if c.Claims(other) {
 		t.Error("does not claim another tool's file")
 	}

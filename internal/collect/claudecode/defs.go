@@ -18,16 +18,8 @@ import (
 // instruction file does.
 func (b *builder) frontMatter() *parse.Node {
 	b.format = parse.FrontMatter
-	var tree *parse.Tree
-	var refusal *model.Note
-	body, offset := []byte(nil), 0
-	if b.in.Text != nil {
-		tree, refusal, body, offset = instructions.FrontMatterBody(b.in.Text)
-	}
-	if b.in.Tree != nil {
-		tree, refusal = b.in.Tree, nil
-	}
-	b.res.Notes = append(b.res.Notes, instructions.Scan(b.in, body, offset)...)
+	tree, refusal, notes := instructions.Definition(b.in)
+	b.res.Notes = append(b.res.Notes, notes...)
 	if refusal != nil {
 		n := *refusal
 		n.Source, n.Path = b.src, b.in.File.Path
@@ -45,61 +37,14 @@ func (b *builder) frontMatter() *parse.Node {
 // skill reads SKILL.md: its name, its declared tools, and whether the
 // directory holds anything besides Markdown (scripts it may run).
 func (b *builder) skill() {
-	root := b.frontMatter()
-	dir := parentDir(b.in.File.Path.Raw())
-	name := str(root.Get("name"))
-	if strings.TrimSpace(name) == "" {
-		name = dir[strings.LastIndexByte(dir, '/')+1:]
+	sf := instructions.ReadSkill(b.in.File, b.frontMatter())
+	if sf.BadTools != nil && len(b.targets) > 0 {
+		b.shape(b.targets[0], sf.BadTools, "/allowed-tools", "list or string")
 	}
-	scripts := false
-	for _, s := range b.in.File.Siblings {
-		n := strings.ToLower(s.Raw())
-		if n != "skill.md" && !strings.HasSuffix(n, ".md") {
-			scripts = true
-		}
-	}
-	if n := root.Get("allowed-tools"); n != nil && n.Kind != parse.List && n.Kind != parse.String && len(b.targets) > 0 {
-		b.shape(b.targets[0], n, "/allowed-tools", "list or string")
-	}
-	tools := toolList(root.Get("allowed-tools"))
 	for _, t := range b.targets {
-		s := &model.Skill{Name: model.T(name), Dir: model.T(dir), Digest: b.in.File.SHA256, HasScripts: scripts,
-			DeclaredTools: model.Texts(tools...), Agent: t.agent.ID}
-		s.Common = t.c.Common(model.SkillID(b.in.Tenant, t.agent.ID, dir, b.in.File.SHA256), model.KindSkill, t.c.Ev(0, ""))
-		s.Ambiguous = root.Ambiguous("name") || root.Ambiguous("allowed-tools")
-		b.add(s)
+		id := model.SkillID(b.in.Tenant, t.agent.ID, sf.Dir, b.in.File.SHA256)
+		b.add(sf.Record(t.c.Common(id, model.KindSkill, t.c.Ev(0, "")), b.in.File.SHA256, t.agent.ID))
 	}
-}
-
-// toolList reads allowed-tools written as a list or as one string of names
-// separated by commas or spaces (a parenthesised specifier stays whole).
-func toolList(n *parse.Node) []string {
-	if n == nil {
-		return nil
-	}
-	if n.Kind == parse.List {
-		return mcpconf.StrList(n)
-	}
-	s, ok := n.Str()
-	if !ok {
-		return nil
-	}
-	var out []string
-	depth, start := 0, 0
-	for i, r := range s + "," {
-		switch {
-		case r == '(':
-			depth++
-		case r == ')' && depth > 0:
-			depth--
-		case (r == ',' || r == ' ') && depth == 0:
-			if t := strings.TrimSpace(s[start:min(i, len(s))]); t != "" {
-				out = append(out, t)
-			}
-			start = i + 1
-		}
-	}
-	return out
 }
 
 // subagentKeys are the front matter keys of a subagent definition this
@@ -150,7 +95,7 @@ func (b *builder) agentDef() {
 				}
 				continue
 			}
-			if tools := toolList(n); len(tools) > 0 {
+			if tools := instructions.ToolList(n); len(tools) > 0 {
 				b.mode(t, key(model.ModeSubagentTools), str(root.Get("name"))+": "+strings.Join(tools, ", "))
 			}
 		}
@@ -187,7 +132,7 @@ func (b *builder) subagentCanAct(root *parse.Node) bool {
 	for _, n := range lists {
 		switch n.Kind {
 		case parse.String:
-			names = append(names, toolList(n)...)
+			names = append(names, instructions.ToolList(n)...)
 		case parse.List:
 			for _, it := range n.Items {
 				v, ok := scalar(it)

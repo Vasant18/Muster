@@ -3,5 +3,6 @@
   {"file": "project-config.toml", "path": "/Users/fixture/src/shop/.codex/config.toml", "kind": "codex/config", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
   {"file": "untrusted-project-config.toml", "path": "/Users/fixture/src/scratch/.codex/config.toml", "kind": "codex/config", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/scratch"},
   {"file": "unknown-project-config.toml", "path": "/Users/fixture/src/new/.codex/config.toml", "kind": "codex/config", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/new"},
-  {"file": "auth.json", "path": "/Users/fixture/.codex/auth.json", "kind": "codex/credentials", "scope": "user", "user": "fixture", "mode": "0644", "metadata": true, "json_keys": ["OPENAI_API_KEY", "tokens", "last_refresh"]}
+  {"file": "auth.json", "path": "/Users/fixture/.codex/auth.json", "kind": "codex/credentials", "scope": "user", "user": "fixture", "mode": "0644", "metadata": true, "json_keys": ["OPENAI_API_KEY", "tokens", "last_refresh"]},
+  {"file": "skill-SKILL.md", "path": "/Users/fixture/.codex/skills/deploy-check/SKILL.md", "kind": "codex/skill", "scope": "user", "user": "fixture", "siblings": ["SKILL.md", "check.sh"]}
 ]

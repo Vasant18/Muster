@@ -1,12 +1,16 @@
-// Package instructions reads instruction files (CLAUDE.md and the like):
-// it never interprets them, it only looks for text a person reading the file
-// would not see (MS-062) and ties the file to the context it steers.
+// Package instructions reads instruction files (CLAUDE.md, Cursor rules,
+// Copilot instruction and agent files, AGENTS.md): it never interprets them, it
+// only looks for text a person reading the file would not see (MS-062) and ties
+// the file to the context it steers. It also holds what the collectors share for
+// skill and subagent definitions.
 package instructions
 
 import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -16,7 +20,7 @@ import (
 
 const (
 	name    = "instructions"
-	version = "1"
+	version = "2"
 )
 
 // Limits of the scan (collectors.md, "Instruction files").
@@ -38,23 +42,28 @@ const (
 	ReasonTruncated   = "truncated" // MS-902: only the first MaxBytes were read
 )
 
-// Collector reads Claude Code instruction files.
+// Collector reads instruction files.
 type Collector struct{}
 
 func (Collector) Name() string    { return name }
 func (Collector) Version() string { return version }
 
-// Claims takes Claude Code's instruction files.
-func (Collector) Claims(f collect.File) bool { return f.Kind == "claude-code/instructions" }
+// kinds are the instruction files read; the part before the slash is the tool.
+var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions"}
 
-// Collect makes the file's Source, attaches it to its context and adds a
-// note per hidden-text signal.
+// Claims takes the instruction files of each tool.
+func (Collector) Claims(f collect.File) bool { return slices.Contains(kinds, f.Kind) }
+
+// Collect makes the file's Source, attaches it to its tool's context and adds a
+// note per hidden-text signal. No agent is recorded: the file does not show that
+// the tool is installed.
 func (Collector) Collect(in collect.Input) collect.Result {
 	var res collect.Result
 	src := collect.Source(in, name, version, "instructions", nil, false)
 	res.Records = append(res.Records, src)
+	tool, _, _ := strings.Cut(in.File.Kind, "/")
 	user := in.File.User.Raw()
-	agent := model.AgentID(in.Tenant, in.Host, "claude-code", user, "user")
+	agent := model.AgentID(in.Tenant, in.Host, tool, user, "user")
 	project := ""
 	if in.File.Scope == "project" || in.File.Scope == "local" {
 		project = collect.FileProject(in.File, user)
@@ -65,7 +74,59 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		Evidence: []model.Evidence{{Source: src.ID, Path: in.File.Path}}}
 	res.Records = append(res.Records, c)
 	res.Notes = append(res.Notes, Scan(in, in.Text, 0)...)
+	if in.File.Kind == "copilot/instructions" && isAgentFile(in.File.Path.Raw()) {
+		notes, refused := agentServers(in)
+		res.Notes = append(res.Notes, notes...)
+		if refused {
+			src.Parse = model.ParseRefused
+		}
+	}
 	return res
+}
+
+func isAgentFile(path string) bool {
+	return strings.Contains("/"+strings.ReplaceAll(path, `\`, "/"), "/.github/agents/")
+}
+
+// agentServers says how many MCP servers a Copilot agent file declares: they
+// are not read, and a census that left them out silently would hide them.
+func agentServers(in collect.Input) (notes []model.Note, refused bool) {
+	if in.Text == nil {
+		return nil, false
+	}
+	tree, refusal, _, _ := FrontMatterBody(in.Text)
+	if refusal != nil {
+		n := *refusal
+		n.Source, n.Path = collect.SourceID(in), in.File.Path
+		return []model.Note{n}, true
+	}
+	if tree == nil || tree.Root == nil || tree.Root.Kind == parse.Null {
+		return nil, false
+	}
+	if tree.Root.Kind != parse.Map {
+		return []model.Note{collect.ShapeNote(in, "", tree.Root.Line, "map")}, false
+	}
+	count, line := 0, 0
+	for _, n := range slices.Concat(tree.Root.All("mcp-servers"), tree.Root.All("mcpServers")) {
+		switch n.Kind {
+		case parse.Null:
+			continue
+		case parse.Map:
+			count += len(n.Entries)
+		case parse.List:
+			count += len(n.Items)
+		default:
+			count++
+		}
+		if line == 0 {
+			line = n.Line
+		}
+	}
+	if count == 0 {
+		return nil, false
+	}
+	return []model.Note{{Rule: "MS-902", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: in.File.Path,
+		Line: line, Message: model.T(fmt.Sprintf("%d MCP server(s) declared in this agent file are not read", count))}}, false
 }
 
 // imperative lists the verbs that make a hidden comment an instruction.

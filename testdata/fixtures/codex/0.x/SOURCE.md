@@ -19,5 +19,6 @@ redaction placeholders with made-up fingerprints.
 - `untrusted-project-config.toml`: the project the user marked untrusted, with a
   planted server. Codex ignores it.
 - `unknown-project-config.toml`: a project the user config does not mention.
+- `skill-SKILL.md`: a user skill with a script beside it (listed in `siblings`).
 - `files.json` maps each file to the bundle entry it stands for; the
   credential file has metadata only, as in a bundle.

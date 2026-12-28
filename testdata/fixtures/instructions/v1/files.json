@@ -1,0 +1,8 @@
+[
+  {"file": "cursor-rule.mdc", "path": "/Users/fixture/src/shop/.cursor/rules/go.mdc", "kind": "cursor/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "cursorrules", "path": "/Users/fixture/src/shop/.cursorrules", "kind": "cursor/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "copilot-instructions.md", "path": "/Users/fixture/src/shop/.github/copilot-instructions.md", "kind": "copilot/instructions", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "release.agent.md", "path": "/Users/fixture/src/shop/.github/agents/release.md", "kind": "copilot/instructions", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "project-AGENTS.md", "path": "/Users/fixture/src/shop/AGENTS.md", "kind": "codex/instructions", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "user-AGENTS.md", "path": "/Users/fixture/.codex/AGENTS.md", "kind": "codex/instructions", "scope": "user", "user": "fixture"}
+]

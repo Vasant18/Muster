@@ -463,18 +463,21 @@ func (w *world) modeRules() {
 				why, key = "approval_policy never outside a read-only sandbox", e.key
 			}
 		}
-		sev := model.High
+		sev, keys := model.High, []string{key}
 		if why != "" && ca.product == "claude-code" && ca.pmode == "auto" {
 			if lines := autoModeLoosens(ca.a, c); len(lines) > 0 {
 				why += "; autoMode loosens the classifier: " + strings.Join(lines, ", ")
-				if slices.ContainsFunc(lines, func(l string) bool { return strings.HasSuffix(l, model.AutoModeReplaces) }) {
-					sev = model.Critical
+				// Replaced rules make it another finding, not the one reported before.
+				for _, l := range lines {
+					if strings.HasSuffix(l, model.AutoModeReplaces) {
+						sev, keys = model.Critical, append(keys, l)
+					}
 				}
 			}
 		}
 		if why != "" && ca.a != nil {
 			_, name, _ := parseModeKey(key)
-			w.emit("MS-030", c.ID, sev, "", why, modeEvidence(ca.a, name), key)
+			w.emit("MS-030", c.ID, sev, "", why, modeEvidence(ca.a, name), keys...)
 		}
 	}
 }

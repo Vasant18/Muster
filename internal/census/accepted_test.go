@@ -217,3 +217,35 @@ func TestAcceptanceLastDayCountsDayAfterDoesNot(t *testing.T) {
 		t.Errorf("the expiry must be listed: %+v", s.Notices)
 	}
 }
+
+func TestAnAcceptanceCoversNoHigherSeverityThanItNames(t *testing.T) {
+	sk := idsOf("a", base()).skill
+	now := take(t, opts(t0), oneLaptop(), nil)
+	sev := skillFinding(t, now).Severity
+	if sev != model.Medium && sev != model.High {
+		t.Fatalf("the finding under test is %s", sev.Name())
+	}
+	accepting := func(severity string) *Snapshot {
+		target := subject(sk)
+		if severity != "" {
+			target += "\nseverity = \"" + severity + "\""
+		}
+		return take(t, withAccepted(t0, acceptFile(t, entry("MS-060", target, "2026-12-01", "2026-12-17"))), oneLaptop(), nil)
+	}
+	for severity, want := range map[string]model.FindingState{
+		"": model.StateAccepted, "critical": model.StateAccepted, "high": model.StateAccepted, "low": model.StateOpen, "info": model.StateOpen,
+	} {
+		s := accepting(severity)
+		if got := skillFinding(t, s).State; got != want {
+			t.Errorf("severity %q: %s, want %s", severity, got, want)
+		}
+		outgrown := len(noticesOf(s, NoticeAcceptOutgrown))
+		if (want == model.StateOpen) != (outgrown == 1) || len(noticesOf(s, NoticeAcceptStale)) != 0 {
+			t.Errorf("severity %q: %+v", severity, s.Notices)
+		}
+	}
+	bad := accepting("severe")
+	if len(noticesOf(bad, NoticeAcceptInvalid)) != 1 || skillFinding(t, bad).State != model.StateOpen {
+		t.Errorf("a severity that is not one: %+v", bad.Notices)
+	}
+}

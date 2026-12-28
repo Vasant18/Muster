@@ -237,3 +237,89 @@ func TestARepositoryThatTurnsOnAnAutoAllowingSandboxIsReported(t *testing.T) {
 		}
 	}
 }
+
+const (
+	autoKept     = `{"permissions":{"defaultMode":"auto"}}`
+	autoReplaced = `{"permissions":{"defaultMode":"auto"},"autoMode":{"soft_deny":[]}}`
+	autoBoth     = `{"permissions":{"defaultMode":"auto"},"autoMode":{"soft_deny":[],"hard_deny":[]}}`
+	autoAdded    = `{"permissions":{"defaultMode":"auto"},"autoMode":{"allow":["deploys"]}}`
+)
+
+func userMS030(t testing.TB, r analysis.Result) model.Finding {
+	t.Helper()
+	for _, f := range r.Findings {
+		if f.Rule == "MS-030" && f.Subject == ctxID("") {
+			return f
+		}
+	}
+	t.Fatal("no MS-030")
+	return model.Finding{}
+}
+
+// accepting analyses a document with an earlier finding accepted.
+func accepting(t testing.TB, doc string, acc analysis.Accepted) model.Finding {
+	t.Helper()
+	cat, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs := run(t, bundleOf(t, userSettings(doc))).recs
+	return userMS030(t, analysis.Run(analysis.Input{Records: recs, Catalog: cat, Accepted: []analysis.Accepted{acc}}))
+}
+
+func TestAnAcceptanceDoesNotCoverReplacedClassifierRules(t *testing.T) {
+	was := userMS030(t, snapshots(t, autoKept)[0])
+	high := model.High
+	byID := analysis.Accepted{Finding: was.ID}
+	bySubject := analysis.Accepted{Rule: "MS-030", Subject: was.Subject, Severity: &high}
+	for name, acc := range map[string]analysis.Accepted{"by ID": byID, "by rule and subject": bySubject} {
+		if f := accepting(t, autoKept, acc); f.State != model.StateAccepted {
+			t.Errorf("%s: what was accepted stays accepted", name)
+		}
+		if f := accepting(t, autoReplaced, acc); f.State != model.StateOpen || f.Severity != model.Critical {
+			t.Errorf("%s: %s %s", name, f.State, f.Severity.Name())
+		}
+	}
+	if userMS030(t, snapshots(t, autoReplaced)[0]).ID == userMS030(t, snapshots(t, autoBoth)[0]).ID {
+		t.Error("replacing another list is another finding")
+	}
+	if userMS030(t, snapshots(t, autoAdded)[0]).ID != was.ID {
+		t.Error("an added exception keeps the finding's identity")
+	}
+	if f := userMS030(t, snapshots(t, autoReplaced)[0]); f.Points <= was.Points {
+		t.Errorf("a critical MS-030 weighs more: %v and %v", f.Points, was.Points)
+	}
+}
+
+func TestLoosenedAutoModeIsDrift(t *testing.T) {
+	for name, tc := range map[string]struct {
+		was, now string
+		want     bool
+	}{
+		"rules replaced":         {autoKept, autoReplaced, true},
+		"a second list":          {autoReplaced, autoBoth, true},
+		"an exception added":     {autoKept, autoAdded, true},
+		"nothing":                {autoReplaced, autoReplaced, false},
+		"rules restored":         {autoReplaced, autoKept, false},
+		"one list restored":      {autoBoth, autoReplaced, false},
+		"before auto mode is on": {`{}`, `{"autoMode":{"soft_deny":[]}}`, true},
+	} {
+		s := snapshots(t, tc.was, tc.now)
+		if got := len(driftIDs(s[1])) > 0; got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	for name, tc := range map[string]struct {
+		was, drifted, next string
+		want               bool
+	}{
+		"unchanged":          {autoKept, autoReplaced, autoReplaced, true},
+		"loosened further":   {autoKept, autoReplaced, autoBoth, true},
+		"restored":           {autoKept, autoReplaced, autoKept, false},
+		"swapped for adding": {autoKept, autoReplaced, autoAdded, false},
+	} {
+		if got := held(t, tc.was, tc.drifted, tc.next); got != tc.want {
+			t.Errorf("%s: held %v, want %v", name, got, tc.want)
+		}
+	}
+}

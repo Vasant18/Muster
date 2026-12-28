@@ -47,6 +47,8 @@ type Accepted struct {
 	Reason  model.Text
 	By      model.Text
 	Expires string // YYYY-MM-DD; empty never expires
+	// Severity is the highest the acceptance covers; nil sets no bound.
+	Severity *model.Severity
 }
 
 // OwnerEntry is one owners.csv row: an OS account or e-mail and its owner.

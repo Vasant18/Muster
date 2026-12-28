@@ -41,6 +41,7 @@ reason = "Reviewed with the owner"
 by = "bob@example.com"
 created = 2027-01-08
 expires = 2027-04-08
+severity = "` + first.Severity.Name() + `"
 `
 	if got := string(read(t, path)); got != want {
 		t.Errorf("accepted.toml:\n%s", got)

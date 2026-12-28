@@ -185,10 +185,18 @@ apply_accepted(findings, accepted, now):
   for f in findings:
       e = first valid entry where e.rule == f.rule and (e.subject == f.subject
           or match(e.match, f))
-      if e and now <= e.expires:  f.state = accepted, f.accepted_by = e
+      if e and f.severity > e.covers: f stays open, note "accepted up to <severity>"
+      elif e and now <= e.expires:  f.state = accepted, f.accepted_by = e
       elif e:                     f.state = open, f.note = "acceptance expired <date>"
   stale = valid entries that matched no finding
 ```
+
+An entry covers its `severity` and below. `muster accept` writes the severity
+the finding has in the latest census. An entry that names none (written by
+hand, or for a `muster repo` finding, which no census holds) covers any
+severity, except that an MS-030 turned critical by replaced `autoMode` rules
+must be named. A finding that has grown past its entry stays open with an
+`acceptance-outgrown` notice.
 
 Accepted findings stay in the report in their own section and keep their
 points out of the score. An acceptance never hides a finding from

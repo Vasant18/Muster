@@ -92,6 +92,9 @@
           "expires": {
             "type": "string",
             "format": "date"
+          },
+          "severity": {
+            "enum": ["info", "low", "medium", "high", "critical"]
           }
         }
       }

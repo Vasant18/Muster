@@ -96,6 +96,9 @@ func (w *world) noStricter(prev *world, id model.ID, dimension string) bool {
 		return sandboxHeld()
 	case dimSandbox:
 		return w.claudeRank(a, c).open >= prev.claudeRank(pa, pc).open
+	case dimAutoMode:
+		now := autoModeLoosens(a, c)
+		return !slices.ContainsFunc(autoModeLoosens(pa, pc), func(l string) bool { return !slices.Contains(now, l) })
 	case dimAutoAllow:
 		now := w.claudeRank(a, c)
 		return now.autoAllow && now.bash == model.Autonomous
@@ -109,6 +112,7 @@ func (w *world) noStricter(prev *world, id model.ID, dimension string) bool {
 const (
 	dimSandbox   = "claude_sandbox"
 	dimAutoAllow = "claude_sandbox_auto_allow_bash"
+	dimAutoMode  = "claude_auto_mode"
 )
 
 // emitDrift records an MS-110 with the setting it is about.
@@ -188,6 +192,7 @@ func (w *world) driftModes(prev *world) {
 			}
 			if a.Tool == "claude-code" {
 				w.driftClaudeSandbox(prev, a, pa, c, pc)
+				w.driftAutoMode(a, pa, c, pc)
 			}
 			if a.Tool == "codex" {
 				nr, nv := codexSandboxRank(a, c)
@@ -231,6 +236,16 @@ func (w *world) driftClaudeSandbox(prev *world, a, pa *model.Agent, c, pc *model
 	}
 	if now.autoAllow && now.bash == model.Autonomous && !was.anyBash {
 		w.emitDrift(dimAutoAllow, c.ID, "sandboxed commands now run without asking", ev, dimAutoAllow)
+	}
+}
+
+// driftAutoMode: autoMode loosens the classifier in a way it did not before.
+func (w *world) driftAutoMode(a, pa *model.Agent, c, pc *model.Context) {
+	was := autoModeLoosens(pa, pc)
+	added := slices.DeleteFunc(autoModeLoosens(a, c), func(l string) bool { return slices.Contains(was, l) })
+	if len(added) > 0 {
+		w.emitDrift(dimAutoMode, c.ID, "autoMode loosens the classifier further: "+strings.Join(added, ", "),
+			append(slices.Clone(pa.Evidence), a.Evidence...), dimAutoMode, strings.Join(added, "\n"))
 	}
 }
 

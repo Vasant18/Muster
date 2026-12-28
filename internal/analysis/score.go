@@ -23,7 +23,7 @@ func DefaultWeights() Weights {
 		"MS-001/critical": 40, "MS-001/high": 30,
 		"MS-002/high": 20, "MS-002/medium": 12,
 		"MS-070": 35, "MS-072": 35, "MS-090": 35,
-		"MS-010": 15, "MS-011": 15, "MS-022": 15, "MS-023": 15, "MS-030": 15,
+		"MS-010": 15, "MS-011": 15, "MS-022": 15, "MS-023": 15, "MS-030": 15, "MS-030/critical": 20,
 		"MS-020/stdio": 12, "MS-020": 8,
 		"MS-021": 10, "MS-051": 10, "MS-091": 10, "MS-110": 10, "MS-111": 10, "MS-112": 10,
 		"MS-100": 10, "MS-041": 10,
@@ -123,7 +123,8 @@ func (w *world) applyAccepted() {
 		f := &w.findings[i]
 		for _, acc := range w.in.Accepted {
 			match := (acc.Finding != "" && acc.Finding == f.ID) || (acc.Finding == "" && acc.Rule == f.Rule && acc.Subject == f.Subject)
-			if !match || (acc.Expires != "" && day != "" && acc.Expires < day) {
+			outgrown := acc.Severity != nil && f.Severity > *acc.Severity
+			if !match || outgrown || (acc.Expires != "" && day != "" && acc.Expires < day) {
 				continue
 			}
 			f.State = model.StateAccepted

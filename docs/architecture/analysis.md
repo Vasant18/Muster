@@ -259,6 +259,9 @@ MS-110 carries the `dimension` it reported (a mode, the sandbox, auto-allow)
 and nothing else closes it. A project or local file that turns auto-allow on is
 MS-033.
 
+MS-110 also fires when `autoMode` loosens the classifier in a way it did not
+before (dimension `claude_auto_mode`).
+
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs
 are `yes`, medium otherwise.
@@ -295,7 +298,7 @@ positive and negative fixtures named in the table are in
 | MS-022 | remote server with `auth = none` (plain `http` or `ws` with no header, OAuth block, helper or secret in the URL; over TLS it is `unknown`, since the tool may sign in when asked) and host not loopback | high | the URL | `localhost`, OAuth block present |
 | MS-023 | remote server with scheme `http` and host not loopback, or host is an IP literal | high | the URL | `http://127.0.0.1:…` |
 | MS-024 | server `trust = true` (Gemini) or equivalent auto-approve-all-tools setting | medium | the key | — |
-| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high; critical in auto mode when user or managed `autoMode` replaces the built-in block rules | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
+| MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high; critical in auto mode when user or managed `autoMode` replaces the built-in block rules, which makes it another finding | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
 | MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), `sandbox.autoAllowBashIfSandboxed` where the sandbox is on, `sandbox.enabled` that turns on a sandbox which auto-allows, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
@@ -366,7 +369,7 @@ Default points (overridable in `weights.toml`):
 | MS-001 | 40 critical, 30 high |
 | MS-002 | 20 high, 12 medium |
 | MS-070, MS-072, MS-090 | 35 |
-| MS-010, MS-011, MS-022, MS-023, MS-030 | 15 |
+| MS-010, MS-011, MS-022, MS-023, MS-030 | 15; MS-030 critical 20 |
 | MS-020 | 12 stdio, 8 remote |
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
 | MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |

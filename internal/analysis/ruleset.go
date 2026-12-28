@@ -28,7 +28,7 @@ var Rules = []RuleInfo{
 	{"MS-022", "high", "A remote server has no authentication"},
 	{"MS-023", "high", "A remote server uses plain HTTP or an IP address"},
 	{"MS-024", "medium", "A server is trusted: its tools run without asking"},
-	{"MS-030", "high", "The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)"},
+	{"MS-030", "critical / high", "The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)"},
 	{"MS-031", "medium", "An allow rule matches every command or tool"},
 	{"MS-032", "medium", "Managed settings can be undone: hooks turned off, or bypass mode not disabled"},
 	{"MS-033", "high / info", "A project file tries to loosen permissions"},

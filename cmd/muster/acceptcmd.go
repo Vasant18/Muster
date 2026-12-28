@@ -13,6 +13,7 @@ import (
 	"github.com/Vasant18/muster/internal/census"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/tenant"
 )
 
 const acceptedFile = "accepted.toml"
@@ -60,8 +61,9 @@ func (a *app) acceptCmd(args []string) int {
 	}
 
 	today := a.clock.Now().UTC()
+	severity := latestSeverity(t, rest[0], model.ID(rest[1]))
 	entry := census.Acceptance{Rule: rest[0], Subject: model.ID(rest[1]), Reason: model.T(*reason), By: model.T(*by),
-		Created: today.Format(time.DateOnly), Expires: today.AddDate(0, 0, min(*days, 100000)).Format(time.DateOnly)}
+		Severity: severity, Created: today.Format(time.DateOnly), Expires: today.AddDate(0, 0, min(*days, 100000)).Format(time.DateOnly)}
 	if why := entry.Check(today, set.AcceptMaxDays); why != "" {
 		a.say("not accepted: %s", term(why))
 		return exitUsage
@@ -72,6 +74,10 @@ func (a *app) acceptCmd(args []string) int {
 	data = fmt.Appendf(data, "\n[[accept]]\nrule = %s\nsubject = %s\nreason = %s\nby = %s\ncreated = %s\nexpires = %s\n",
 		safeout.TOMLString(model.T(entry.Rule)), safeout.TOMLString(model.T(string(entry.Subject))),
 		safeout.TOMLString(entry.Reason), safeout.TOMLString(entry.By), entry.Created, entry.Expires)
+
+	if entry.Severity != "" {
+		data = fmt.Appendf(data, "severity = %s\n", safeout.TOMLString(model.T(entry.Severity)))
+	}
 
 	// A file that lists accept in another form cannot take one more table.
 	after, err := census.ParseAccepted(data)
@@ -85,4 +91,26 @@ func (a *app) acceptCmd(args []string) int {
 	fmt.Fprintf(a.stdout, "accepted %s on %s until %s; the next census applies it\n",
 		term(entry.Rule), term(string(entry.Subject)), entry.Expires)
 	return exitOK
+}
+
+// latestSeverity is the severity the finding has in the latest census, "" when
+// there is no census that holds it.
+func latestSeverity(t *tenant.Tenant, rule string, subject model.ID) string {
+	st, done, err := snapshots(t)
+	if err != nil {
+		return ""
+	}
+	defer done()
+	snap, err := latestCensus(st)
+	if err != nil || snap == nil {
+		return ""
+	}
+	worst := ""
+	high := model.Info
+	for _, f := range snap.Findings {
+		if f.Rule == rule && f.Subject == subject && f.Severity >= high {
+			worst, high = f.Severity.Name(), f.Severity
+		}
+	}
+	return worst
 }

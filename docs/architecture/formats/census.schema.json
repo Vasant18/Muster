@@ -1687,6 +1687,11 @@
           "maxLength": 1048576,
           "description": "hostile text from evidence; escaped by safeout on output"
         },
+        "dimension": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "MS-110: the setting that became looser"
+        },
         "points": {
           "type": "number"
         },

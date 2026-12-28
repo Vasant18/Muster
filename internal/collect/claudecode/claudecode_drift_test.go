@@ -125,3 +125,51 @@ func TestARepositoryThatAutoAllowsIsReported(t *testing.T) {
 		t.Error("managed settings keep it off")
 	}
 }
+
+// ids are the MS-110 of one step.
+func stepIDs(t testing.TB, was, now string) []model.ID { return driftIDs(snapshots(t, was, now)[1]) }
+
+func TestAModeFindingStaysOpenWhenTheSandboxTightens(t *testing.T) {
+	closed := sandboxDoc(closedSandbox)
+	opened := with(t, `"excludedCommands":["curl *"]`)
+	mode := func(doc, m string) string { return strings.Replace(doc, `"deny":`, `"defaultMode":"`+m+`","deny":`, 1) }
+	was, drifted := mode(opened, "default"), mode(opened, "acceptEdits")
+	if !held(t, was, drifted, mode(closed, "acceptEdits")) {
+		t.Error("shutting the sandbox does not undo a loosened permission mode")
+	}
+	if held(t, was, drifted, mode(opened, "default")) {
+		t.Error("restoring the mode closes its finding")
+	}
+}
+
+func TestEachSandboxLooseningClosesOnItsOwn(t *testing.T) {
+	closed := sandboxDoc(closedSandbox)
+	opened := with(t, `"excludedCommands":["curl *"]`)
+	auto := with(t, `"autoAllowBashIfSandboxed":true`)
+	openedAuto := with(t, `"excludedCommands":["curl *"],"autoAllowBashIfSandboxed":true`)
+	both := stepIDs(t, closed, openedAuto)
+	openID, autoID := stepIDs(t, closed, opened), stepIDs(t, closed, auto)
+	if len(both) != 2 || len(openID) != 1 || len(autoID) != 1 || openID[0] == autoID[0] {
+		t.Fatalf("two loosenings, two findings: %v, opened %v, auto %v", both, openID, autoID)
+	}
+	for name, tc := range map[string]struct {
+		next       string
+		open, asks bool // which finding stays
+	}{
+		"unchanged":        {openedAuto, true, true},
+		"auto-allow off":   {opened, true, false},
+		"shut":             {auto, false, true},
+		"shut and off":     {closed, false, false},
+		"Bash denied":      {strings.Replace(openedAuto, `"deny":[`, `"deny":["Bash",`, 1), true, false},
+		"and once carried": {openedAuto, true, true},
+	} {
+		s := snapshots(t, closed, openedAuto, openedAuto, tc.next)
+		last := driftIDs(s[3])
+		if got := slices.Contains(last, openID[0]); got != tc.open {
+			t.Errorf("%s: sandbox finding open %v", name, got)
+		}
+		if got := slices.Contains(last, autoID[0]); got != tc.asks {
+			t.Errorf("%s: auto-allow finding open %v", name, got)
+		}
+	}
+}

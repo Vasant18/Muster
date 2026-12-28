@@ -227,6 +227,7 @@ type Finding struct {
 	Common
 	Rule        string       `json:"rule"`
 	Subject     ID           `json:"subject"`
+	Dimension   string       `json:"dimension,omitempty"` // MS-110: which setting became looser
 	Severity    Severity     `json:"severity"`
 	Labels      []string     `json:"labels,omitempty"`
 	Explanation Text         `json:"explanation,omitzero"`

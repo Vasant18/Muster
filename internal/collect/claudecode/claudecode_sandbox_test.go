@@ -401,3 +401,31 @@ func TestLoosenedSandboxIsDrift(t *testing.T) {
 		}
 	}
 }
+
+func TestAWriteOutsideTheProjectOpensTheSandbox(t *testing.T) {
+	doc := func(perms string) string {
+		return `{"permissions":{"deny":["WebFetch","WebSearch"],` + perms + `},"sandbox":{` + closedSandbox + `}}`
+	}
+	for name, perms := range map[string]string{
+		"the home as a working directory":  `"additionalDirectories":["~"]`,
+		"an absolute working directory":    `"additionalDirectories":["/etc"]`,
+		"a directory above the project":    `"additionalDirectories":["../other"]`,
+		"a windows directory":              `"additionalDirectories":["C:\\Users"]`,
+		"a variable":                       `"additionalDirectories":["$HOME"]`,
+		"an edit rule that climbs out":     `"allow":["Edit(../**)"]`,
+		"an edit rule through a directory": `"allow":["Edit(src/../../x)"]`,
+	} {
+		if c := analyse(t, userSettings(doc(perms))).context(t, ""); c.Sandbox != model.SandboxWorkspaceWrite {
+			t.Errorf("%s: %q", name, c.Sandbox)
+		}
+		a := analyse(t, userSettings(sandboxDoc(closedSandbox)), projectSettings(`{"permissions":{`+perms+`}}`))
+		if c := a.context(t, projKey); c.Sandbox != model.SandboxWorkspaceWrite {
+			t.Errorf("%s from a project file: %q", name, c.Sandbox)
+		}
+	}
+	for _, perms := range []string{`"additionalDirectories":[]`, `"additionalDirectories":["docs","./lib"]`} {
+		if c := analyse(t, userSettings(doc(perms))).context(t, ""); c.Sandbox != model.SandboxWorkspaceWriteNoNetwork {
+			t.Errorf("%s stays inside: %q", perms, c.Sandbox)
+		}
+	}
+}

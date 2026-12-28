@@ -55,7 +55,10 @@ func sandboxOf(a *model.Agent, c *model.Context, perms []*model.Permission) clau
 		!slices.ContainsFunc(modes(a, c, model.ModeSandboxHosts), func(e modeEntry) bool {
 			return !managedHosts || e.scope == model.ScopeManaged
 		}) &&
-		!slices.ContainsFunc(perms, func(p *model.Permission) bool { return widensSandbox(p, managedHosts) })
+		!slices.ContainsFunc(perms, func(p *model.Permission) bool { return widensSandbox(p, managedHosts) }) &&
+		!slices.ContainsFunc(modes(a, c, model.ModeAdditionalDirs), func(e modeEntry) bool {
+			return slices.ContainsFunc(strings.Split(e.val, "\n"), outsideProject)
+		})
 	if closed {
 		s.state = model.SandboxWorkspaceWriteNoNetwork
 	}
@@ -88,9 +91,19 @@ func widensSandbox(p *model.Permission, managedHosts bool) bool {
 	case strings.EqualFold(r.tool, "WebFetch"):
 		return strings.HasPrefix(strings.ToLower(r.spec), "domain:") && (!managedHosts || p.Scope == model.ScopeManaged)
 	case strings.EqualFold(r.tool, "Edit"):
-		return strings.HasPrefix(r.spec, "~") || strings.HasPrefix(r.spec, "//")
+		// In a rule "/x" is from the project, and "//x" from the root.
+		return r.hasSpec && (strings.HasPrefix(r.spec, "//") || outsideProject(strings.TrimPrefix(r.spec, "/")))
 	}
 	return false
+}
+
+// outsideProject: a path that may lie outside the project. Claude Code lets
+// sandboxed commands write to the directories it is given.
+func outsideProject(p string) bool {
+	p = strings.TrimSpace(p)
+	return strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`) || strings.HasPrefix(p, "~") || strings.HasPrefix(p, "$") ||
+		strings.HasPrefix(p, "%") || strings.Contains(p, ":") ||
+		slices.Contains(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }), "..")
 }
 
 // atLeast compares a "major.minor.patch" version; a value that is not one is older.

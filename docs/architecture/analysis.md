@@ -238,7 +238,9 @@ holds after precedence (managed, local, project, user):
 - no allowed domain, proxy, excluded command, socket, Mach service, local
   binding, extra write path or weakening switch is set, and no allow rule adds
   one (`WebFetch(domain:…)`, or `Edit` of a `~` or `//` path). Under the
-  managed lock only managed domains and proxies count.
+  managed lock only managed domains and proxies count;
+- no `permissions.additionalDirectories` entry or `Edit` allow rule reaches
+  outside the project.
 
 Otherwise an enabled sandbox is `workspace-write`, and one that is set off is
 `none`. A stdio server's own code runs outside it, and so do Claude Code's

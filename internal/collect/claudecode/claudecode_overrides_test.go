@@ -123,6 +123,11 @@ func TestSkillOverridesFollowPrecedence(t *testing.T) {
 	if !a.loads(t, "", "notes") {
 		t.Error("conflicting blocks")
 	}
+	// The order does not decide it.
+	a = analyse(t, userSettings(quietWith(`{"notes":"on","notes":"off"}`)), skillFile("notes", "notes"))
+	if !a.loads(t, "", "notes") {
+		t.Error("conflicting values, off written last")
+	}
 }
 
 func TestAProjectSkillTurnedOffByItsProject(t *testing.T) {

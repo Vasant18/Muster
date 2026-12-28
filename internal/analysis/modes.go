@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -199,6 +200,25 @@ func modeRank(name, v string) int {
 	return -1
 }
 
+// listModes hold one item per line; every item of every reading counts.
+var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandboxHosts: true, model.ModeSandboxOpenings: true,
+	model.ModeAutoMode: true, model.ModeSkillsOn: true, model.ModeSubagentTools: true, model.ModeTerminalAutoApprove: true,
+	model.ModeEditsAutoApprove: true, model.ModeURLsAutoApprove: true, model.ModeTrustedFolders: true, model.ModeCITriggers: true,
+	model.ModeCISecrets: true, model.ModeCIUses: true}
+
+func union(a, b string) string {
+	l := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)
+	slices.Sort(l)
+	return strings.Join(slices.Compact(l), "\n")
+}
+
+func both(a, b string) string {
+	other := strings.Split(b, "\n")
+	l := slices.DeleteFunc(strings.Split(a, "\n"), func(s string) bool { return !slices.Contains(other, s) })
+	slices.Sort(l)
+	return strings.Join(slices.Compact(l), "\n")
+}
+
 // LooserModes adds the settings of o to m, keeping the looser value of one that
 // both set.
 func LooserModes(m, o map[string]model.Text) map[string]model.Text {
@@ -208,6 +228,15 @@ func LooserModes(m, o map[string]model.Text) map[string]model.Text {
 		// Two readings that differ: the sandbox may or may not be on.
 		if ok && name == model.ModeSandboxEnabled && norm(old.Raw()) != norm(v.Raw()) {
 			m[k] = model.T("unknown")
+			continue
+		}
+		if ok && listModes[name] {
+			m[k] = model.T(union(old.Raw(), v.Raw()))
+			continue
+		}
+		if ok && name == model.ModeSkillsOff {
+			// Off only where every reading turns it off.
+			m[k] = model.T(both(old.Raw(), v.Raw()))
 			continue
 		}
 		if !ok || looserMode(name, v.Raw(), old.Raw()) {

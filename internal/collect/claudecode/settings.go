@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -42,6 +43,7 @@ func (b *builder) settings() {
 			suffix = "@" + string(c.ID)
 		}
 		key := func(name string) string { return string(scope) + "." + name + suffix }
+		var extra []string // the additional directories of every permissions map
 		for pi, perms := range root.All("permissions") {
 			if perms.Kind != parse.Map {
 				b.shape(t, perms, "/permissions", "map")
@@ -56,10 +58,15 @@ func (b *builder) settings() {
 				}
 			}
 			for _, list := range perms.All("additionalDirectories") {
-				if dirs := b.listOfStrings(t, list, "/permissions/additionalDirectories"); len(dirs) > 0 {
-					b.mode(t, key(model.ModeAdditionalDirs), strings.Join(dirs, "\n"))
+				for _, d := range b.listOfStrings(t, list, "/permissions/additionalDirectories") {
+					if !slices.Contains(extra, d) {
+						extra = append(extra, d)
+					}
 				}
 			}
+		}
+		if len(extra) > 0 {
+			b.mode(t, key(model.ModeAdditionalDirs), strings.Join(extra, "\n"))
 		}
 		for _, f := range flags {
 			for _, n := range root.All(f) {

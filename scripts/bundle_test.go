@@ -7,13 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -64,10 +65,13 @@ func newWorld(t testing.TB) *world {
 
 	put(t, filepath.Join(home, ".claude", "settings.json"),
 		`{"env": {"ANTHROPIC_API_KEY": "`+tok("anthropic", 1)+`", "EDITOR": "vim"}, "permissions": {"allow": ["Bash(ls)"]}}`+"\n")
+	// A state file holds paths with forward slashes, on Windows too.
+	at, pr := filepath.ToSlash(root), filepath.ToSlash(project)
 	put(t, filepath.Join(home, ".claude.json"),
-		`{"projects": {"/nowhere/first": {}}, "note": "a \"quoted\" {brace", "projects": {"`+project+`": {"mcpServers": {}, "projects": {"/nested/no": 1}}, `+
-			`"relative/nope": {}, "`+strings.Repeat("../", 32)+strings.TrimPrefix(root, "/")+`/src/relative": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}, "`+root+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
-	// A project written as a relative or unclean path is not read, though it leads to a file.
+		`{"projects": {"/nowhere/first": {}}, "note": "a \"quoted\" {brace", "projects": {"`+pr+`": {"mcpServers": {}, "projects": {"/nested/no": 1}}, `+
+			`"`+strings.ReplaceAll(pr, "/", `\\`)+`": {}, "`+at+`/src/a|b": {}, "`+at+`/src/ctl\u0001": {}, "`+at+`/src/q?": {}, "`+at+`/src/gone/under": {}, `+
+			`"relative/nope": {}, "`+strings.Repeat("../", 32)+strings.TrimPrefix(at, "/")+`/src/relative": {}, "/not/clean/../x": {}, "`+at+`/src/gone": {}, "`+at+`/src/caf\\u00e9": {}, "`+at+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
+	// A relative project is not read, nor on Unix an unclean one, though it leads to a file.
 	put(t, filepath.Join(root, "src", "relative", "AGENTS.md"), "Not collected.\n")
 	put(t, filepath.Join(root, "src", "unclean", "AGENTS.md"), "Not collected.\n")
 	put(t, filepath.Join(root, "src", "café", "AGENTS.md"), "Speak French.\n")
@@ -85,7 +89,13 @@ func newWorld(t testing.TB) *world {
 	put(t, filepath.Join(project, ".gemini", ".env"), "A.B-c=1\r\nexport   D=2\r\n")
 	put(t, filepath.Join(home, ".claude", ".credentials.json"), "not json {")
 	put(t, filepath.Join(home, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: ships it\n---\nRun the deploy.\n")
-	for _, name := range []string{"a b", `q"uote`, `back\slash`, "é", "[x]", "-dash", ".dot", "tab\there", "Upper", "ctl\x01"} {
+	skills := []string{"a b", "é", "[x]", "-dash", ".dot", "Upper"}
+	dangling := "dangling-target"
+	if runtime.GOOS != "windows" { // Windows has no file of these names
+		skills = append(skills, `q"uote`, `back\slash`, "tab\there", "ctl\x01")
+		dangling = "dangling\ttarget"
+	}
+	for _, name := range skills {
 		dir := filepath.Join(home, ".claude", "skills", name)
 		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: s\n---\n")
 	}
@@ -103,25 +113,36 @@ func newWorld(t testing.TB) *world {
 	// Things a collector must record or refuse, never follow or open.
 	put(t, filepath.Join(home, "elsewhere.json"), "{}\n")
 	symlink(t, filepath.Join(home, "elsewhere.json"), filepath.Join(home, ".cursor", "mcp.json"))
-	symlink(t, "dangling\ttarget", filepath.Join(home, ".copilot", "config.json"))
+	symlink(t, dangling, filepath.Join(home, ".copilot", "config.json"))
 	put(t, filepath.Join(root, "outside", "mcp.json"), "{\"outside\": true}\n")
 	symlink(t, filepath.Join(root, "outside"), filepath.Join(project, ".vscode"))
 	symlink(t, filepath.Join(root, "outside"), filepath.Join(home, ".codex", "skills"))
 	if err := os.MkdirAll(filepath.Join(project, "GEMINI.md"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mkfifo(filepath.Join(project, "AGENTS.override.md"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	mkfifo(t, filepath.Join(project, "AGENTS.override.md"))
 	put(t, filepath.Join(home, ".gemini", "GEMINI.md"), "locked\n")
 	os.Chmod(filepath.Join(home, ".gemini", "GEMINI.md"), 0)
 	put(t, filepath.Join(home, ".ssh", "id_ed25519"), "not on the allowlist "+secret(tokens.Fill(30, tokens.Alpha, 9))+"\n")
 	return w
 }
 
+// windowsSystem is what a program on Windows needs to start at all.
+var windowsSystem = []string{"SystemRoot", "SystemDrive", "windir", "TEMP", "TMP", "PATHEXT", "COMSPEC", "PROCESSOR_ARCHITECTURE",
+	"NUMBER_OF_PROCESSORS", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "ALLUSERSPROFILE", "PUBLIC", "COMPUTERNAME", "LOCALAPPDATA", "APPDATA"}
+
 // env is the whole environment of a collector run.
 func (w *world) env(extra ...string) []string {
-	return append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "TMPDIR=" + os.TempDir()}, extra...)
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "TMPDIR=" + os.TempDir()}
+	if runtime.GOOS == "windows" {
+		env = append(env, "USERPROFILE="+w.home)
+		for _, name := range windowsSystem {
+			if v, ok := os.LookupEnv(name); ok {
+				env = append(env, name+"="+v)
+			}
+		}
+	}
+	return append(env, extra...)
 }
 
 type result struct {
@@ -162,10 +183,13 @@ func bundleTwins(t testing.TB) []twin {
 	tws := shellTwins(t)
 	// A bundle takes seconds under each shell; the full run covers the others.
 	if testing.Short() {
-		tws = tws[:1]
+		tws = tws[:min(1, len(tws))]
 	}
-	if ps, ok := powershellTwin(); ok {
+	if ps, ok := powershellTwin(t); ok {
 		tws = append(tws, ps)
+	}
+	if len(tws) == 0 {
+		t.Skip("nothing here can run a script")
 	}
 	for i := range tws {
 		tws[i] = absolute(t, tws[i])
@@ -197,7 +221,7 @@ func readBundle(t testing.TB, dir string) *bundle.Bundle {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fi.Mode().Perm() != 0o600 {
+		if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 			t.Errorf("%s has mode %v", filepath.Base(p), fi.Mode().Perm())
 		}
 	}
@@ -219,7 +243,7 @@ func (w *world) collect(t testing.TB, tw twin, args ...string) (*bundle.Bundle, 
 		t.Fatalf("%s: exit %d: %s", tw.name, r.code, r.stderr)
 	}
 	for _, dir := range []string{made, out} {
-		if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+		if fi, err := os.Stat(dir); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
 			t.Errorf("%s: %v %v", dir, fi.Mode().Perm(), err)
 		}
 	}
@@ -233,6 +257,9 @@ func musterBinary(t testing.TB) string {
 		t.Skip("no go tool to build the binary with")
 	}
 	bin := filepath.Join(t.TempDir(), "muster")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	if out, err := exec.Command(gobin, "build", "-o", bin, "../cmd/muster").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
@@ -285,7 +312,7 @@ func sameBundle(t testing.TB, who string, got, want *bundle.Bundle) {
 }
 
 func kindOf(tw twin) string {
-	if tw.name == "pwsh" {
+	if isPowerShell(tw) {
 		return "script-ps1"
 	}
 	return "script-sh"
@@ -306,6 +333,13 @@ func TestTwinBundlesAgree(t *testing.T) {
 	if len(want.Files) < 20 || len(want.Manifest.CredentialFiles) < 4 || len(want.Manifest.Links) < 3 {
 		t.Fatalf("the fixture is too thin: %s", comparable(want.Manifest))
 	}
+	if runtime.GOOS == "windows" {
+		for _, name := range []string{"a|b", "ctl\x01", "q?"} {
+			if !strings.Contains(want.Notes.Raw(), "/src/"+name+": project-unreadable\n") {
+				t.Errorf("the binary says nothing of the project %q:\n%s", name, want.Notes.Raw())
+			}
+		}
+	}
 	for _, tw := range bundleTwins(t) {
 		t.Run(tw.name, func(t *testing.T) {
 			got, gotOut, res := w.collect(t, tw, args...)
@@ -319,7 +353,7 @@ func TestTwinBundlesAgree(t *testing.T) {
 				t.Errorf("name %s", filepath.Base(onlyBundle(t, gotOut)))
 			}
 			lines := strings.Split(res.stdout, "\n")
-			if len(lines) != 3 || lines[0] != onlyBundle(t, gotOut) || lines[1] != "sha256 "+got.SHA256 {
+			if len(lines) != 3 || filepath.ToSlash(lines[0]) != filepath.ToSlash(onlyBundle(t, gotOut)) || lines[1] != "sha256 "+got.SHA256 {
 				t.Errorf("stdout %q", res.stdout)
 			}
 			for _, msg := range []string{"reading ~alice/.claude/settings.json\n", "skipped ~alice/.cursor/mcp.json: link: not followed\n", "collection key id ", "files, "} {
@@ -416,6 +450,9 @@ func snapshot(t testing.TB, env []string) string {
 // PowerShell cannot open a name that is not UTF-8 and has to say so; the shell
 // script reads it as the binary does.
 func TestScriptBundleNameThatIsNotUTF8(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows names are UTF-16")
+	}
 	w := newWorld(t)
 	for _, name := range []string{"bad\xffutf8", "bad\ufffdutf8"} {
 		dir := filepath.Join(w.home, ".claude", "skills", name)
@@ -433,7 +470,7 @@ func TestScriptBundleNameThatIsNotUTF8(t *testing.T) {
 	for _, tw := range bundleTwins(t) {
 		t.Run(tw.name, func(t *testing.T) {
 			got, _, _ := w.collect(t, tw, "--home", w.home)
-			if tw.name != "pwsh" {
+			if !isPowerShell(tw) {
 				sameBundle(t, tw.name, got, want)
 				return
 			}
@@ -497,8 +534,30 @@ func acme(t testing.TB, w *world, bin string) (home, key string) {
 func cloneHome(t testing.TB, src string) string {
 	t.Helper()
 	dst := filepath.Join(t.TempDir(), "muster")
-	if out, err := exec.Command("cp", "-Rp", src, dst).CombinedOutput(); err != nil {
-		t.Fatalf("cp: %v %s", err, out)
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.Mkdir(to, info.Mode().Perm())
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, data, info.Mode().Perm())
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return dst
 }
@@ -630,7 +689,7 @@ func TestScriptBundleReportsEveryLimit(t *testing.T) {
 	twins := bundleTwins(t)
 	// The shells run the same script, so one of them stands for all.
 	for i, tw := range twins {
-		if i == 0 || tw.name == "pwsh" {
+		if i == 0 || isPowerShell(tw) {
 			t.Run(tw.name, func(t *testing.T) { everyLimit(t, w, tw) })
 		}
 	}
@@ -686,7 +745,7 @@ func everyLimit(t *testing.T, w *world, tw twin) {
 	})
 }
 
-func TestShellBundleRefusesBadRequests(t *testing.T) {
+func TestScriptBundleRefusesBadRequests(t *testing.T) {
 	w := newWorld(t)
 	loose := filepath.Join(w.root, "loose.key")
 	put(t, loose, strings.Repeat("k", 32))
@@ -694,15 +753,14 @@ func TestShellBundleRefusesBadRequests(t *testing.T) {
 	linked := filepath.Join(w.root, "linked.key")
 	symlink(t, w.key, linked)
 	fifo := filepath.Join(w.root, "fifo.key")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	piped := mkfifo(t, fifo)
 	for _, tw := range bundleTwins(t) {
 		t.Run(tw.name, func(t *testing.T) {
-			for name, c := range map[string]struct {
+			type request struct {
 				key  string
 				args []string
-			}{
+			}
+			requests := map[string]request{
 				"loose key":            {loose, nil},
 				"linked key":           {linked, nil},
 				"pipe for a key":       {fifo, nil},
@@ -711,7 +769,14 @@ func TestShellBundleRefusesBadRequests(t *testing.T) {
 				"line break in a path": {w.key, []string{"--projects", "/src/a\nb"}},
 				"unknown flag":         {w.key, []string{"--force"}},
 				"missing value":        {w.key, []string{"--projects"}},
-			} {
+			}
+			if !piped {
+				delete(requests, "pipe for a key")
+			}
+			if runtime.GOOS == "windows" { // the script cannot read who else may open a file there
+				delete(requests, "loose key")
+			}
+			for name, c := range requests {
 				out := filepath.Join(t.TempDir(), "out")
 				argv := append(slices.Clone(tw.argv), "--home", w.home, "--out", out)
 				r := runIn(t, w.env("MUSTER_COLLECT_KEY="+c.key), append(argv, c.args...)...)
@@ -768,6 +833,9 @@ func TestScriptBundleEnvironment(t *testing.T) {
 			put(t, copyPath, string(script))
 			put(t, filepath.Join(kit, "collect.key"), strings.Repeat("k", 32))
 			argv[len(argv)-1] = copyPath
+			if runtime.GOOS == "windows" { // an Administrator would otherwise read every home
+				argv = append(argv, "--home", w.home)
+			}
 			for tenant, env := range map[string][]string{"beta": nil, "gamma": {"MUSTER_TENANT=gamma"}} {
 				out := filepath.Join(t.TempDir(), "out")
 				r := runIn(t, w.env(env...), append(slices.Clone(argv), "--out", out)...)

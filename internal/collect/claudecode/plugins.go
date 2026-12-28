@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 )
@@ -154,7 +155,7 @@ func (b *builder) preApproved(t *target, c *model.Context, n *parse.Node, ptr st
 	if scope == model.ScopeUser && !c.Project.IsZero() {
 		scope = model.ScopeLocal // a plugin one project enables pre-approves there alone
 	}
-	for i, rule := range toolList(n) {
+	for i, rule := range instructions.ToolList(n) {
 		b.permission(t, c, scope, model.DecisionAllow, rule, b.in.File.Path.Raw(), ptr+"/"+itoa(i), n.Line, false)
 	}
 }

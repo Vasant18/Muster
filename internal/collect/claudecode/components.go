@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -233,7 +234,7 @@ func (b *builder) pluginAgent(t *target, c *model.Context, plugin string, root *
 			b.shape(t, n, "/tools", "list or string")
 			continue
 		}
-		if tools := toolList(n); len(tools) > 0 {
+		if tools := instructions.ToolList(n); len(tools) > 0 {
 			b.mode(t, string(b.scope())+"."+model.ModeSubagentTools+suffix, plugin+":"+name+": "+strings.Join(tools, ", "))
 		}
 	}

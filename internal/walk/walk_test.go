@@ -122,8 +122,11 @@ func TestWalkRaceSwapToLink(t *testing.T) {
 		}
 	}()
 	counts := map[string]int{}
-	deadline := time.Now().Add(1500 * time.Millisecond)
-	for time.Now().Before(deadline) {
+	// Reads go on for a while, then until both states were seen: a loaded
+	// machine may run the swapper rarely.
+	start := time.Now()
+	for time.Since(start) < 1500*time.Millisecond ||
+		(counts["ok"] == 0 || counts[ReasonLink] == 0) && time.Since(start) < time.Minute {
 		data, _, err := w.ReadFile("f", 0)
 		if err != nil {
 			counts[reason(err)]++
@@ -132,7 +135,7 @@ func TestWalkRaceSwapToLink(t *testing.T) {
 		if string(data) != "safe" {
 			stop.Store(true)
 			wg.Wait()
-			t.Fatalf("read %q through a swapped-in link", data)
+			t.Fatalf("link check failed: read %q through a swapped-in link", data)
 		}
 		counts["ok"]++
 	}
@@ -140,12 +143,12 @@ func TestWalkRaceSwapToLink(t *testing.T) {
 	wg.Wait()
 	for r := range counts {
 		if !slices.Contains([]string{"ok", ReasonLink, ReasonChanged, ReasonUnreadable}, r) {
-			t.Errorf("unexpected outcome %q", r)
+			t.Errorf("outcome check failed: unexpected outcome %q", r)
 		}
 	}
 	t.Logf("outcomes: %v", counts)
 	if counts["ok"] == 0 || counts[ReasonLink] == 0 {
-		t.Errorf("swap loop did not exercise both states: %v", counts)
+		t.Errorf("both-states check failed: the file and the link were not both seen in a minute: %v", counts)
 	}
 }
 

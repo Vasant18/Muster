@@ -1,0 +1,784 @@
+package scripts
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/Vasant18/muster/internal/bundle"
+	"github.com/Vasant18/muster/internal/testkit/tokens"
+)
+
+// world is a fixture home with one project. secrets must never reach anything
+// a collector writes or prints.
+type world struct {
+	root, home, project, key string
+	secrets                  []string
+}
+
+func put(t testing.TB, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func symlink(t testing.TB, target, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newWorld(t testing.TB) *world {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("these tests run as an ordinary user")
+	}
+	root := t.TempDir()
+	w := &world{root: root, home: filepath.Join(root, "home", "alice"), project: filepath.Join(root, "src", "my app")}
+	secret := func(s string) string { w.secrets = append(w.secrets, s); return s }
+	tok := func(shape string, n int) string { return secret(tokens.Shapes[shape].Good(n)) }
+	home, project := w.home, w.project
+
+	w.key = filepath.Join(root, "kit-acme-20270101T000000Z", "collect.key")
+	put(t, w.key, strings.Repeat("k", 32))
+
+	put(t, filepath.Join(home, ".claude", "settings.json"),
+		`{"env": {"ANTHROPIC_API_KEY": "`+tok("anthropic", 1)+`", "EDITOR": "vim"}, "permissions": {"allow": ["Bash(ls)"]}}`+"\n")
+	put(t, filepath.Join(home, ".claude.json"),
+		`{"projects": {"/nowhere/first": {}}, "note": "a \"quoted\" {brace", "projects": {"`+project+`": {"mcpServers": {}, "projects": {"/nested/no": 1}}, `+
+			`"relative/nope": {}, "`+strings.Repeat("../", 32)+strings.TrimPrefix(root, "/")+`/src/relative": {}, "/not/clean/../x": {}, "`+filepath.Join(root, "src", "gone")+`": {}, "`+filepath.Join(root, "src", "caf\\u00e9")+`": {}, "`+root+`/src/./unclean": {}}, "mcpServers": {}}`+"\n")
+	// A project written as a relative or unclean path is not read, though it leads to a file.
+	put(t, filepath.Join(root, "src", "relative", "AGENTS.md"), "Not collected.\n")
+	put(t, filepath.Join(root, "src", "unclean", "AGENTS.md"), "Not collected.\n")
+	put(t, filepath.Join(root, "src", "café", "AGENTS.md"), "Speak French.\n")
+	put(t, filepath.Join(project, ".mcp.json"),
+		`{"mcpServers": {"x": {"url": "https://example.com/mcp", "headers": {"Authorization": "Bearer `+tok("openai-project", 3)+`"}}}}`+"\n")
+	put(t, filepath.Join(project, "CLAUDE.md"), "Be careful.\r\nNo final newline: "+tok("gitlab", 4))
+	put(t, filepath.Join(project, ".cursorrules"), "binary \x00 rules\n")
+	put(t, filepath.Join(project, "AGENTS.md"), "")
+	put(t, filepath.Join(home, ".codex", "config.toml"), "model = \"o4\"\n[mcp_servers.lab]\ncommand = \"lab\"\nenv = { GITLAB_TOKEN = \""+tok("gitlab", 5)+"\" }\n")
+	put(t, filepath.Join(home, ".codex", "auth.json"),
+		`{"OPENAI_API_KEY": "`+tok("openai-legacy", 6)+`", "tokens": {"id_token": "x", "list": [{"deep": 1}]}, "a\tb": null, "`+tok("github-classic", 7)+`": true, "`+strings.Repeat("n", 129)+`": 1, "caf\u00e9": -1.5e3, "q\"uo\\te": 1, 's"q': 2}`+"\n")
+	pem1, pem2 := secret(tokens.Fill(40, tokens.Alpha, 11)), secret(tokens.Fill(40, tokens.Alpha, 12))
+	put(t, filepath.Join(home, ".gemini", ".env"), "# comment\n\n  export GEMINI_API_KEY="+tok("google-api", 8)+"\nPEM=\""+
+		tokens.Begin("")+"\n"+pem1+"=\n"+pem2+"=abc\n\\\" still=inside\n"+tokens.End("")+"\"\nSINGLE='x=y'\nbad line\n1BAD=x\nAFTER = yes\nOPEN=\"never closed\nLAST=1\n")
+	put(t, filepath.Join(project, ".gemini", ".env"), "A.B-c=1\r\nexport   D=2\r\n")
+	put(t, filepath.Join(home, ".claude", ".credentials.json"), "not json {")
+	put(t, filepath.Join(home, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: ships it\n---\nRun the deploy.\n")
+	for _, name := range []string{"a b", `q"uote`, `back\slash`, "é", "[x]", "-dash", ".dot", "tab\there", "Upper", "ctl\x01"} {
+		dir := filepath.Join(home, ".claude", "skills", name)
+		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: s\n---\n")
+	}
+	put(t, filepath.Join(home, ".claude", "skills", "empty-dir", "other.md"), "x\n")
+	put(t, filepath.Join(home, ".claude", "skills", "a-file"), "x\n")
+	put(t, filepath.Join(home, ".claude", "agents", ".hidden.md"), "---\nname: h\n---\n")
+	put(t, filepath.Join(home, ".claude", "agents", "one.md"), "---\nname: o\n---\n")
+	symlink(t, "one.md", filepath.Join(home, ".claude", "agents", "two.md"))
+	put(t, filepath.Join(home, ".claude", "plugins", "p", ".claude-plugin", "plugin.json"), "{\"name\": \"p\"}\n")
+	put(t, filepath.Join(home, ".claude", "plugins", "a", "b", "c", ".claude-plugin", "plugin.json"), "{\"name\": \"c\"}\n")
+	put(t, filepath.Join(home, ".claude", "CLAUDE.md"), strings.Repeat("a line of instructions\n", 4000))
+	put(t, filepath.Join(home, ".codex", "AGENTS.md"), strings.Repeat("y", 70000))
+	put(t, filepath.Join(project, "compose.prod.yml"), "\ufeffservices:\r\n  a:\r\n    environment:\r\n      DB_PASSWORD: "+secret("pw-"+tokens.Fill(14, tokens.Alpha, 13))+"\r\n")
+
+	// Things a collector must record or refuse, never follow or open.
+	put(t, filepath.Join(home, "elsewhere.json"), "{}\n")
+	symlink(t, filepath.Join(home, "elsewhere.json"), filepath.Join(home, ".cursor", "mcp.json"))
+	symlink(t, "dangling\ttarget", filepath.Join(home, ".copilot", "config.json"))
+	put(t, filepath.Join(root, "outside", "mcp.json"), "{\"outside\": true}\n")
+	symlink(t, filepath.Join(root, "outside"), filepath.Join(project, ".vscode"))
+	symlink(t, filepath.Join(root, "outside"), filepath.Join(home, ".codex", "skills"))
+	if err := os.MkdirAll(filepath.Join(project, "GEMINI.md"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(project, "AGENTS.override.md"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(home, ".gemini", "GEMINI.md"), "locked\n")
+	os.Chmod(filepath.Join(home, ".gemini", "GEMINI.md"), 0)
+	put(t, filepath.Join(home, ".ssh", "id_ed25519"), "not on the allowlist "+secret(tokens.Fill(30, tokens.Alpha, 9))+"\n")
+	return w
+}
+
+// env is the whole environment of a collector run.
+func (w *world) env(extra ...string) []string {
+	return append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "TMPDIR=" + os.TempDir()}, extra...)
+}
+
+type result struct {
+	stdout, stderr string
+	code           int
+}
+
+func runIn(t testing.TB, env []string, argv ...string) result {
+	t.Helper()
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = env
+	cmd.Dir = t.TempDir()
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	err := cmd.Run()
+	var ee *exec.ExitError
+	switch {
+	case errors.As(err, &ee):
+		return result{out.String(), errb.String(), ee.ExitCode()}
+	case err != nil:
+		t.Fatal(err)
+	}
+	return result{out.String(), errb.String(), 0}
+}
+
+// absolute makes the script path of a twin usable from any directory.
+func absolute(t testing.TB, tw twin) twin {
+	argv := slices.Clone(tw.argv)
+	p, err := filepath.Abs(argv[len(argv)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	argv[len(argv)-1] = p
+	return twin{tw.name, argv}
+}
+
+func bundleTwins(t testing.TB) []twin {
+	tws := shellTwins(t)
+	// A bundle takes seconds under each shell; the full run covers the others.
+	if testing.Short() {
+		tws = tws[:1]
+	}
+	if ps, ok := powershellTwin(); ok {
+		tws = append(tws, ps)
+	}
+	for i := range tws {
+		tws[i] = absolute(t, tws[i])
+	}
+	return tws
+}
+
+func onlyBundle(t testing.TB, dir string) string {
+	t.Helper()
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range ents {
+		names = append(names, e.Name())
+	}
+	if len(names) != 2 || names[1] != names[0]+".sha256" || !bundle.ValidName(names[0]) {
+		t.Fatalf("the output folder holds %q, not one bundle and its digest", names)
+	}
+	return filepath.Join(dir, names[0])
+}
+
+func readBundle(t testing.TB, dir string) *bundle.Bundle {
+	t.Helper()
+	path := onlyBundle(t, dir)
+	for _, p := range []string{path, path + ".sha256"} {
+		fi, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s has mode %v", filepath.Base(p), fi.Mode().Perm())
+		}
+	}
+	b, checked, err := bundle.ReadFile(path, bundle.DefaultLimits())
+	if err != nil || !checked {
+		t.Fatalf("verify %s: %v checked=%v", filepath.Base(path), err, checked)
+	}
+	return b
+}
+
+// collect runs a twin in bundle mode and returns the verified bundle.
+func (w *world) collect(t testing.TB, tw twin, args ...string) (*bundle.Bundle, string, result) {
+	t.Helper()
+	made := filepath.Join(t.TempDir(), "made")
+	out := filepath.Join(made, "out")
+	argv := append(slices.Clone(tw.argv), "--out", out)
+	r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append(argv, args...)...)
+	if r.code != 0 {
+		t.Fatalf("%s: exit %d: %s", tw.name, r.code, r.stderr)
+	}
+	for _, dir := range []string{made, out} {
+		if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v %v", dir, fi.Mode().Perm(), err)
+		}
+	}
+	return readBundle(t, out), out, r
+}
+
+func musterBinary(t testing.TB) string {
+	t.Helper()
+	gobin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("no go tool to build the binary with")
+	}
+	bin := filepath.Join(t.TempDir(), "muster")
+	if out, err := exec.Command(gobin, "build", "-o", bin, "../cmd/muster").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	return bin
+}
+
+// comparable drops the fields that may differ between the binary's bundle and
+// a script's: who collected, when, and the replacement counts.
+func comparable(m bundle.Manifest) string {
+	m.Collector = bundle.Collector{}
+	m.CollectedAt = ""
+	m.Files = slices.Clone(m.Files)
+	for i := range m.Files {
+		m.Files[i].Redactions = nil
+	}
+	b, err := json.MarshalIndent(m, "", " ")
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+func firstDifference(a, b string) string {
+	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
+	for i := range min(len(al), len(bl)) {
+		if al[i] != bl[i] {
+			return fmt.Sprintf("line %d: %q, not %q", i+1, al[i], bl[i])
+		}
+	}
+	return fmt.Sprintf("%d lines, not %d", len(al), len(bl))
+}
+
+// sameBundle requires the script's bundle to hold what the binary's holds.
+func sameBundle(t testing.TB, who string, got, want *bundle.Bundle) {
+	t.Helper()
+	if g, w := comparable(got.Manifest), comparable(want.Manifest); g != w {
+		t.Errorf("%s: manifest differs at %s", who, firstDifference(g, w))
+	}
+	for i := range min(len(got.Files), len(want.Files)) {
+		if !bytes.Equal(got.Files[i], want.Files[i]) {
+			t.Errorf("%s: %s differs at %s", who, want.Manifest.Files[i].Path.Raw(), firstDifference(string(got.Files[i]), string(want.Files[i])))
+		}
+	}
+	// The first line names the collector.
+	_, gotNotes, _ := strings.Cut(got.Notes.Raw(), "\n")
+	_, wantNotes, _ := strings.Cut(want.Notes.Raw(), "\n")
+	if gotNotes != wantNotes {
+		t.Errorf("%s: notes differ at %s\n%s", who, firstDifference(gotNotes, wantNotes), gotNotes)
+	}
+}
+
+func kindOf(tw twin) string {
+	if tw.name == "pwsh" {
+		return "script-ps1"
+	}
+	return "script-sh"
+}
+
+// TestTwinBundlesAgree collects one fixture home with the binary and with each
+// script and requires the same bundle.
+func TestTwinBundlesAgree(t *testing.T) {
+	w := newWorld(t)
+	bin := musterBinary(t)
+	args := []string{"--home", w.home + "/", "--projects", w.project + "/"}
+	out := filepath.Join(t.TempDir(), "out")
+	r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append([]string{bin, "collect", "--out", out}, args...)...)
+	if r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := readBundle(t, out)
+	if len(want.Files) < 20 || len(want.Manifest.CredentialFiles) < 4 || len(want.Manifest.Links) < 3 {
+		t.Fatalf("the fixture is too thin: %s", comparable(want.Manifest))
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			got, gotOut, res := w.collect(t, tw, args...)
+			sameBundle(t, tw.name, got, want)
+			c := got.Manifest.Collector
+			if c.Kind != kindOf(tw) || c.Catalog != want.Manifest.Collector.Catalog || c.Version != c.Catalog ||
+				"textual+structural/"+strings.TrimPrefix(c.Redaction.Raw(), "textual/") != want.Manifest.Collector.Redaction.Raw() {
+				t.Errorf("collector %+v", c)
+			}
+			if filepath.Base(onlyBundle(t, gotOut))[:5] != "acme-" {
+				t.Errorf("name %s", filepath.Base(onlyBundle(t, gotOut)))
+			}
+			lines := strings.Split(res.stdout, "\n")
+			if len(lines) != 3 || lines[0] != onlyBundle(t, gotOut) || lines[1] != "sha256 "+got.SHA256 {
+				t.Errorf("stdout %q", res.stdout)
+			}
+			for _, msg := range []string{"reading ~alice/.claude/settings.json\n", "skipped ~alice/.cursor/mcp.json: link: not followed\n", "collection key id ", "files, "} {
+				if msg == "collection key id " {
+					msg = "collection key " + want.Manifest.CollectionKeyID + "\n"
+				}
+				if !strings.Contains(res.stderr, msg) {
+					t.Errorf("stderr lacks %q:\n%s", msg, res.stderr)
+				}
+			}
+			if strings.Count(res.stderr, "\n") != strings.Count(r.stderr, "\n") {
+				t.Errorf("the binary says\n%s\nthe script says\n%s", r.stderr, res.stderr)
+			}
+			noSecrets(t, w, got, onlyBundle(t, gotOut), res)
+		})
+	}
+}
+
+func noSecrets(t testing.TB, w *world, b *bundle.Bundle, path string, r result) {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range w.secrets {
+		for _, probe := range []string{s, s[4:min(20, len(s))]} {
+			for where, text := range map[string]string{"the bundle": string(whole), "stdout": r.stdout, "stderr": r.stderr} {
+				if strings.Contains(text, probe) {
+					t.Errorf("secret %d is in %s", i, where)
+				}
+			}
+		}
+	}
+}
+
+var recordHash = regexp.MustCompile(`"hash": "[0-9a-f]{64}"`)
+
+var stamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z`)
+
+// snapshot returns the census just taken, without its times and without the
+// name and digest of the bundle it read.
+func snapshot(t testing.TB, env []string) string {
+	t.Helper()
+	var dir string
+	for _, e := range env {
+		if v, ok := strings.CutPrefix(e, "MUSTER_HOME="); ok {
+			dir = v
+		}
+	}
+	paths, _ := filepath.Glob(filepath.Join(dir, "tenants", "acme", "snapshots", "*.json.gz"))
+	if len(paths) != 1 {
+		t.Fatalf("snapshots %v", paths)
+	}
+	f, err := os.Open(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.NewDecoder(z).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	inputs, _ := doc["inputs"].([]any)
+	if len(inputs) != 1 {
+		t.Fatalf("inputs %v", doc["inputs"])
+	}
+	in := inputs[0].(map[string]any)
+	delete(in, "bundle")
+	delete(in, "sha256")
+	if n, _ := in["files_read"].(float64); n < 20 {
+		t.Fatalf("the census read %v files", in["files_read"])
+	}
+	b, err := json.MarshalIndent(doc, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A record's hash covers its times, which differ from run to run.
+	return recordHash.ReplaceAllString(stamp.ReplaceAllString(string(b), "T"), `"hash": "H"`)
+}
+
+// PowerShell cannot open a name that is not UTF-8 and has to say so; the shell
+// script reads it as the binary does.
+func TestScriptBundleNameThatIsNotUTF8(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"bad\xffutf8", "bad\ufffdutf8"} {
+		dir := filepath.Join(w.home, ".claude", "skills", name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Skip("this file system refuses names that are not UTF-8")
+		}
+		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: s\n---\n")
+	}
+	bin := musterBinary(t)
+	out := filepath.Join(t.TempDir(), "out")
+	if r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), bin, "collect", "--home", w.home, "--out", out); r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := readBundle(t, out)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			got, _, _ := w.collect(t, tw, "--home", w.home)
+			if tw.name != "pwsh" {
+				sameBundle(t, tw.name, got, want)
+				return
+			}
+			if len(got.Files) != len(want.Files)-1 || !strings.Contains(got.Notes.Raw(), "note bad-path: ~alice/.claude/skills\n") {
+				t.Errorf("%d files, not %d\n%s", len(got.Files), len(want.Files)-1, got.Notes.Raw())
+			}
+		})
+	}
+}
+
+// TestScriptBundleCensus imports the binary's bundle and each script's and
+// requires the same census.
+func TestScriptBundleCensus(t *testing.T) {
+	w := newWorld(t)
+	bin := musterBinary(t)
+	tenantHome, key := acme(t, w, bin)
+	w.key = key
+	census := func(t *testing.T, path string) string {
+		env := w.env("MUSTER_HOME=" + cloneHome(t, tenantHome))
+		if r := runIn(t, env, bin, "import", "--tenant", "acme", path); r.code != 0 {
+			t.Fatalf("import: exit %d: %s", r.code, r.stderr)
+		}
+		if r := runIn(t, env, bin, "census", "--tenant", "acme"); r.code != 0 {
+			t.Fatalf("census: exit %d: %s%s", r.code, r.stdout, r.stderr)
+		}
+		return snapshot(t, env)
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	if r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), bin, "collect", "--home", w.home, "--out", out); r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := census(t, onlyBundle(t, out))
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			_, gotOut, _ := w.collect(t, tw, "--home", w.home)
+			if got := census(t, onlyBundle(t, gotOut)); got != want {
+				t.Errorf("census differs at %s", firstDifference(got, want))
+			}
+		})
+	}
+}
+
+// acme creates a tenant and returns its data folder and the key from its kit.
+func acme(t testing.TB, w *world, bin string) (home, key string) {
+	t.Helper()
+	home, out := filepath.Join(t.TempDir(), "muster"), t.TempDir()
+	env := w.env("MUSTER_HOME=" + home)
+	for _, args := range [][]string{{"tenant", "init", "acme", "--name", "Acme"}, {"tenant", "kit", "--tenant", "acme", "--out", out}} {
+		if r := runIn(t, env, append([]string{bin}, args...)...); r.code != 0 {
+			t.Fatalf("%v: exit %d: %s", args, r.code, r.stderr)
+		}
+	}
+	keys, _ := filepath.Glob(filepath.Join(out, "kit-acme-*", "collect.key"))
+	if len(keys) != 1 {
+		t.Fatalf("kit keys %v", keys)
+	}
+	return home, keys[0]
+}
+
+// cloneHome copies a tenant's data folder, so each import starts from nothing.
+func cloneHome(t testing.TB, src string) string {
+	t.Helper()
+	dst := filepath.Join(t.TempDir(), "muster")
+	if out, err := exec.Command("cp", "-Rp", src, dst).CombinedOutput(); err != nil {
+		t.Fatalf("cp: %v %s", err, out)
+	}
+	return dst
+}
+
+// TestScriptBundleLeavesEscapedSecretsToImport records the one difference
+// from the binary: a script has no structural pass, so import finds what only
+// that pass sees.
+func TestScriptBundleLeavesEscapedSecretsToImport(t *testing.T) {
+	w := newWorld(t)
+	bin := musterBinary(t)
+	gh := tokens.Shapes["github-classic"].Good(21)
+	put(t, filepath.Join(w.home, ".claude.json"), `{"mcpServers": {"gh": {"command": "run \u0067`+gh[1:]+`"}}}`+"\n")
+	tenantHome, key := acme(t, w, bin)
+	w.key = key
+	_, out, _ := w.collect(t, bundleTwins(t)[0], "--home", w.home)
+	env := w.env("MUSTER_HOME=" + tenantHome)
+	r := runIn(t, env, bin, "import", "--tenant", "acme", onlyBundle(t, out))
+	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "MS-903") {
+		t.Errorf("exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// A link or a file already at the bundle's name is left as it is.
+func TestScriptBundleNeverOverwrites(t *testing.T) {
+	w := newWorld(t)
+	host, err := os.Hostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(w.root, "victim")
+	put(t, victim, "keep\n")
+	for _, tw := range bundleTwins(t) {
+		for _, kind := range []string{"file", "link", "digest link"} {
+			t.Run(tw.name+" "+kind, func(t *testing.T) {
+				out := t.TempDir()
+				var planted []string
+				for i := range 120 {
+					name := filepath.Join(out, bundle.Name("local", host, time.Now().Add(time.Duration(i)*time.Second)))
+					switch kind {
+					case "file":
+						put(t, name, "keep\n")
+					case "link":
+						symlink(t, victim, name)
+					default:
+						name += ".sha256"
+						symlink(t, victim, name)
+					}
+					planted = append(planted, name)
+				}
+				r := runIn(t, w.env(), append(slices.Clone(tw.argv), "--home", w.home, "--out", out)...)
+				if r.code != 1 {
+					t.Errorf("exit %d: %s", r.code, r.stderr)
+				}
+				for _, p := range append(planted, victim) {
+					if b, err := os.ReadFile(p); err != nil || string(b) != "keep\n" {
+						t.Fatalf("%s was changed: %v", p, err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Run as root, a script reads a home only where the home's owner owns the file.
+func TestScriptBundleRefusesAnotherOwnersFile(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to give a file another owner")
+	}
+	root := t.TempDir()
+	w := &world{root: root, home: filepath.Join(root, "alice"), key: filepath.Join(root, "collect.key")}
+	put(t, w.key, strings.Repeat("k", 32))
+	mine := filepath.Join(w.home, ".claude", "CLAUDE.md")
+	theirs := filepath.Join(w.home, ".claude", "settings.json")
+	auth := filepath.Join(w.home, ".codex", "auth.json")
+	put(t, mine, "Mine.\n")
+	put(t, theirs, "{}\n")
+	put(t, auth, `{"OPENAI_API_KEY": null}`+"\n")
+	for p, uid := range map[string]int{w.home: 1000, mine: 1000, theirs: 1001, auth: 1001} {
+		if err := os.Chown(p, uid, uid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, tw, "--home", w.home)
+			n := b.Notes.Raw()
+			if len(b.Files) != 1 || !strings.Contains(n, "skipped ~alice/.claude/settings.json: foreign-owner\n") {
+				t.Errorf("%d files\n%s", len(b.Files), n)
+			}
+			for _, c := range b.Manifest.CredentialFiles {
+				if len(c.JSONKeys) != 0 {
+					t.Errorf("%s was opened", c.Path.Raw())
+				}
+			}
+		})
+	}
+}
+
+// lowered copies the shell script with one limit made small.
+func lowered(t testing.TB, tw twin, name string, value int) twin {
+	t.Helper()
+	argv := slices.Clone(tw.argv)
+	script := argv[len(argv)-1]
+	b, err := os.ReadFile(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, equals := "", "="
+	if filepath.Ext(script) == ".ps1" {
+		before, equals = "$", " = "
+		words := strings.Split(strings.TrimPrefix(name, "mu_"), "_")
+		for i, word := range words {
+			words[i] = strings.ToUpper(word[:1]) + word[1:]
+		}
+		name = "Mu" + strings.Join(words, "")
+	}
+	re := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(before+name+equals) + `[0-9]+$`)
+	if !re.Match(b) {
+		t.Fatalf("no limit %s in the script", name)
+	}
+	p := filepath.Join(t.TempDir(), filepath.Base(script))
+	put(t, p, string(re.ReplaceAllLiteral(b, fmt.Appendf(nil, "%s%s%s%d", before, name, equals, value))))
+	argv[len(argv)-1] = p
+	return twin{tw.name, argv}
+}
+
+func TestScriptBundleReportsEveryLimit(t *testing.T) {
+	w := newWorld(t)
+	twins := bundleTwins(t)
+	// The shells run the same script, so one of them stands for all.
+	for i, tw := range twins {
+		if i == 0 || tw.name == "pwsh" {
+			t.Run(tw.name, func(t *testing.T) { everyLimit(t, w, tw) })
+		}
+	}
+}
+
+func everyLimit(t *testing.T, w *world, tw twin) {
+	notes := func(t *testing.T, name string, value int) (*bundle.Bundle, string) {
+		b, _, _ := w.collect(t, lowered(t, tw, name, value), "--home", w.home)
+		return b, b.Notes.Raw()
+	}
+	t.Run("files", func(t *testing.T) {
+		b, n := notes(t, "mu_max_files", 3)
+		if len(b.Files) != 3 || !strings.Contains(n, "note the bundle holds at most 3 files; the rest were not read\n") {
+			t.Errorf("%d files\n%s", len(b.Files), n)
+		}
+	})
+	t.Run("matches", func(t *testing.T) {
+		if _, n := notes(t, "mu_max_matches", 2); !strings.Contains(n, "note too-many matches of .claude/skills/*/SKILL.md: ") {
+			t.Error(n)
+		}
+	})
+	t.Run("projects", func(t *testing.T) {
+		if _, n := notes(t, "mu_max_projects", 1); !strings.Contains(n, "note too-many projects in ~alice/.claude.json: ") {
+			t.Error(n)
+		}
+	})
+	t.Run("keys", func(t *testing.T) {
+		b, n := notes(t, "mu_max_keys", 1)
+		if !strings.Contains(n, "note too-many keys in ~alice/.codex/auth.json: ") {
+			t.Error(n)
+		}
+		for _, c := range b.Manifest.CredentialFiles {
+			if len(c.JSONKeys) > 1 {
+				t.Errorf("%s: %d keys", c.Path.Raw(), len(c.JSONKeys))
+			}
+		}
+	})
+	t.Run("directory", func(t *testing.T) {
+		if _, n := notes(t, "mu_max_entries", 2); !strings.Contains(n, "note too-many: ~alice/.claude/skills\n") {
+			t.Error(n)
+		}
+	})
+	t.Run("size", func(t *testing.T) {
+		b, n := notes(t, "mu_max_file", 40)
+		if !strings.Contains(n, "skipped ~alice/.claude/settings.json: too-large\n") {
+			t.Error(n)
+		}
+		for i, f := range b.Files {
+			if len(f) > 40 && !bytes.Contains(f, []byte("MUSTER-REDACTED-")) {
+				t.Errorf("%s: %d bytes", b.Manifest.Files[i].Path.Raw(), len(f))
+			}
+		}
+	})
+}
+
+func TestShellBundleRefusesBadRequests(t *testing.T) {
+	w := newWorld(t)
+	loose := filepath.Join(w.root, "loose.key")
+	put(t, loose, strings.Repeat("k", 32))
+	os.Chmod(loose, 0o640)
+	linked := filepath.Join(w.root, "linked.key")
+	symlink(t, w.key, linked)
+	fifo := filepath.Join(w.root, "fifo.key")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			for name, c := range map[string]struct {
+				key  string
+				args []string
+			}{
+				"loose key":            {loose, nil},
+				"linked key":           {linked, nil},
+				"pipe for a key":       {fifo, nil},
+				"tenant":               {w.key, []string{"--tenant", "Bad Slug"}},
+				"tenant path":          {w.key, []string{"--tenant", "../up"}},
+				"line break in a path": {w.key, []string{"--projects", "/src/a\nb"}},
+				"unknown flag":         {w.key, []string{"--force"}},
+				"missing value":        {w.key, []string{"--projects"}},
+			} {
+				out := filepath.Join(t.TempDir(), "out")
+				argv := append(slices.Clone(tw.argv), "--home", w.home, "--out", out)
+				r := runIn(t, w.env("MUSTER_COLLECT_KEY="+c.key), append(argv, c.args...)...)
+				if r.code != 2 {
+					t.Errorf("%s: exit %d %s", name, r.code, r.stderr)
+				}
+				if ents, _ := os.ReadDir(out); len(ents) != 0 {
+					t.Errorf("%s: something was written", name)
+				}
+			}
+		})
+	}
+}
+
+// TestScriptBundleWithoutKeyIsSalted also covers a home that cannot be read
+// and terminal control characters in a name.
+func TestScriptBundleWithoutKeyIsSalted(t *testing.T) {
+	w := newWorld(t)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "out")
+			bad := filepath.Join(w.root, "home", "b\x1bob")
+			r := runIn(t, w.env(), append(slices.Clone(tw.argv), "--home", bad, "--home", w.home, "--out", out)...)
+			if r.code != 0 {
+				t.Fatalf("exit %d: %s", r.code, r.stderr)
+			}
+			b := readBundle(t, out)
+			if b.Manifest.CollectionKeyID != "none" || b.Manifest.Tenant != "local" {
+				t.Errorf("key %q tenant %q", b.Manifest.CollectionKeyID, b.Manifest.Tenant)
+			}
+			if !strings.Contains(r.stderr, "no collection key: fingerprints in this bundle link only with each other") {
+				t.Error(r.stderr)
+			}
+			if !strings.Contains(b.Notes.Raw(), ": home-unreadable\n") || strings.Contains(r.stderr+r.stdout, "\x1b") {
+				t.Errorf("%q", r.stderr)
+			}
+		})
+	}
+}
+
+// TestScriptBundleEnvironment covers the variables a script reads instead of
+// flags, and a key kept beside the script.
+func TestScriptBundleEnvironment(t *testing.T) {
+	w := newWorld(t)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			kit := filepath.Join(t.TempDir(), "kit-beta-20270101T000000Z")
+			argv := slices.Clone(tw.argv)
+			script, err := os.ReadFile(argv[len(argv)-1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			copyPath := filepath.Join(kit, filepath.Base(argv[len(argv)-1]))
+			put(t, copyPath, string(script))
+			put(t, filepath.Join(kit, "collect.key"), strings.Repeat("k", 32))
+			argv[len(argv)-1] = copyPath
+			for tenant, env := range map[string][]string{"beta": nil, "gamma": {"MUSTER_TENANT=gamma"}} {
+				out := filepath.Join(t.TempDir(), "out")
+				r := runIn(t, w.env(env...), append(slices.Clone(argv), "--out", out)...)
+				if r.code != 0 {
+					t.Fatalf("exit %d: %s", r.code, r.stderr)
+				}
+				m := readBundle(t, out).Manifest
+				if m.Tenant != tenant || m.CollectionKeyID == "none" || len(m.Host.Users) != 1 || m.Host.Users[0].Raw() != "alice" {
+					t.Errorf("tenant %q key %q users %v", m.Tenant, m.CollectionKeyID, m.Host.Users)
+				}
+			}
+		})
+	}
+}

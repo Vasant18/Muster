@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"flag"
@@ -379,7 +380,10 @@ func (c *collector) home(dir string) {
 	var projects []string
 	c.entries(p, func(e catalog.AllowEntry, rel string, raw []byte) {
 		if e.Kind == "claude-code/state" && rel == ".claude.json" {
-			projects = projectsOf(raw, c.a.goos)
+			var more bool
+			if projects, more = projectsOf(raw, c.a.goos); more {
+				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read", p.display(rel), maxProjectsPerUser))
+			}
 		}
 	})
 	c.walkerNotes(p)
@@ -462,7 +466,12 @@ func (c *collector) entries(p place, seen func(catalog.AllowEntry, string, []byt
 }
 
 func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.AllowEntry, string, []byte)) {
-	for _, rel := range expand(p.w, e.Path) {
+	paths, capped := expand(p.w, e.Path)
+	if capped {
+		dir := cmp.Or(strings.TrimSuffix(p.display(""), "/"), "/")
+		c.notes = append(c.notes, fmt.Sprintf("too-many matches of %s: only the first %d under %s were read", e.Path, maxGlobMatches, dir))
+	}
+	for _, rel := range paths {
 		if c.full {
 			return
 		}
@@ -471,8 +480,8 @@ func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.Allow
 }
 
 // expand turns an allowlist path into the paths that exist, reading only
-// directory listings for its "*" segments.
-func expand(w *walk.Walker, pattern string) []string {
+// directory listings for its "*" segments; capped says matches were left out.
+func expand(w *walk.Walker, pattern string) (paths []string, capped bool) {
 	segs := strings.Split(pattern, "/")
 	cur := []string{""}
 	for i, s := range segs {
@@ -498,11 +507,11 @@ func expand(w *walk.Walker, pattern string) []string {
 			})
 		}
 		if len(next) > maxGlobMatches {
-			next = next[:maxGlobMatches]
+			next, capped = next[:maxGlobMatches], true
 		}
 		cur = next
 	}
-	return cur
+	return cur, capped
 }
 
 func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(catalog.AllowEntry, string, []byte)) {
@@ -575,12 +584,14 @@ func (c *collector) credential(p place, e catalog.AllowEntry, rel, shown string,
 		if data, _, err := p.w.ReadFile(rel, 1<<20); err == nil {
 			if res := parse.Parse(f, data, parse.ConfigLimits(c.a.clock)); res.Tree != nil && res.Tree.Root.Kind == parse.Map {
 				for _, en := range res.Tree.Root.Entries {
-					if len(cf.JSONKeys) >= maxKeyNames {
+					if len(en.Key) > 128 || c.eng.MatchesShape([]byte(en.Key)) {
+						continue
+					}
+					if len(cf.JSONKeys) == maxKeyNames {
+						c.notes = append(c.notes, fmt.Sprintf("too-many keys in %s: only the first %d are listed", shown, maxKeyNames))
 						break
 					}
-					if len(en.Key) <= 128 && !c.eng.MatchesShape([]byte(en.Key)) {
-						cf.JSONKeys = append(cf.JSONKeys, model.T(en.Key))
-					}
+					cf.JSONKeys = append(cf.JSONKeys, model.T(en.Key))
 				}
 			}
 			clear(data)
@@ -628,18 +639,17 @@ func cutAtLine(b []byte, max int) []byte {
 }
 
 // projectsOf lists the project directories named in a .claude.json, in file
-// order, at most maxProjectsPerUser. A name that is not a clean absolute path
-// is ignored.
-func projectsOf(raw []byte, goos string) []string {
+// order, at most maxProjectsPerUser; more says one was left out. A name that is
+// not a clean absolute path is ignored.
+func projectsOf(raw []byte, goos string) (out []string, more bool) {
 	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
 	if res.Tree == nil {
-		return nil
+		return nil, false
 	}
 	pm := res.Tree.Root.Get("projects")
 	if pm == nil || pm.Kind != parse.Map {
-		return nil
+		return nil, false
 	}
-	var out []string
 	for _, e := range pm.Entries {
 		p := e.Key
 		ok := len(p) < 4096 && !strings.ContainsRune(p, 0)
@@ -648,12 +658,13 @@ func projectsOf(raw []byte, goos string) []string {
 		} else {
 			ok = ok && strings.HasPrefix(p, "/") && path.Clean(p) == p
 		}
-		if ok && !slices.Contains(out, p) {
-			out = append(out, filepath.FromSlash(p))
+		if !ok || slices.Contains(out, filepath.FromSlash(p)) {
+			continue
 		}
 		if len(out) == maxProjectsPerUser {
-			break
+			return out, true
 		}
+		out = append(out, filepath.FromSlash(p))
 	}
-	return out
+	return out, false
 }

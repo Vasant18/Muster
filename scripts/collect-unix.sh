@@ -1,21 +1,25 @@
 #!/bin/sh
 # collect-unix.sh: Muster's collection script for macOS, Linux and BSD.
 #
-# It reads agent configuration files and redacts secrets before anything is
-# written. The redaction here is a twin of the binary's textual pass: for the
-# same file and key both produce the same bytes, which scripts/twin_test.go
-# checks. Only POSIX sh, grep, awk, sort, od, tr, wc and a SHA-256 tool are
-# used.
+# It reads agent configuration files, redacts secrets and writes a bundle.
+# The redaction here is a twin of the binary's textual pass, and the bundle a
+# twin of the binary's bundle without its structural pass; scripts/*_test.go
+# compare them. Only POSIX sh and standard tools are used: awk, cat, cut,
+# date, grep, gzip, head, id, ls, mkdir, od, readlink, rm, sed, sort, tr,
+# uname, wc and a SHA-256 tool.
 #
+#   sh collect-unix.sh [--home DIR]... [--projects DIR]... [--tenant SLUG] [--out DIR]
+#                                           write a bundle and its digest
 #   sh collect-unix.sh --redact-only FILE   print FILE redacted to stdout
 #   sh collect-unix.sh --list [--home DIR]... [--projects DIR]... [--os darwin|linux]
 #                                           print every path it would read; read nothing
 #
-# MUSTER_COLLECT_KEY names a file holding the collection key (32 raw bytes).
-# Without it a random salt is drawn for this run, so fingerprints link only
-# within one run.
+# MUSTER_COLLECT_KEY names a file holding the collection key (32 raw bytes);
+# without it, collect.key next to the script is used. With neither, a random
+# salt is drawn, so fingerprints link only within one run. MUSTER_TENANT names
+# the tenant when --tenant does not.
 #
-# Exit status: 0 done, 2 usage or key error, 3 file not copied.
+# Exit status: 0 done, 1 not written, 2 usage or key error, 3 file not copied.
 
 set -u
 LC_ALL=C
@@ -27,7 +31,20 @@ mu_cr=$(printf '\r')
 mu_tab=$(printf '\t')
 mu_bom=$(printf '\357\273\277')
 
+# The limits of a bundle, the same as the binary's.
+mu_max_file=8388608
+mu_max_files=5000
+mu_max_matches=500
+mu_max_projects=200
+mu_max_keys=128
+mu_max_entries=5000
+
 # BEGIN GENERATED: redaction data (go generate ./scripts)
+mu_catalog_version='1'
+mu_rules_version='1'
+mu_schema='muster.bundle/1.0'
+mu_instruction_bytes=65536
+
 mu_shapes() {
 	cat <<'MUSTER_SHAPES'
 anthropic	whole	sk-ant-[A-Za-z0-9_-]{20,}
@@ -217,7 +234,7 @@ mu_pads() {
 	done
 }
 
-mu_init_key() {
+mu_find_sha() {
 	mu_sha_tool=
 	for mu_t in sha256sum shasum openssl; do
 		if command -v "$mu_t" >/dev/null 2>&1; then
@@ -225,18 +242,62 @@ mu_init_key() {
 			break
 		fi
 	done
-	mu_salted=0
+}
+
+mu_key_bad() {
+	mu_die "the key file named by $mu_key_from cannot be used: $1"
+}
+
+# mu_find_key sets mu_key_path to the key file, or leaves it empty.
+mu_find_key() {
+	mu_key_path=
+	mu_key_from=MUSTER_COLLECT_KEY
 	if [ -n "${MUSTER_COLLECT_KEY:-}" ]; then
-		[ -f "$MUSTER_COLLECT_KEY" ] && [ -r "$MUSTER_COLLECT_KEY" ] ||
-			mu_die "cannot read the collection key file named by MUSTER_COLLECT_KEY"
-		mu_khex=$(od -An -tx1 -v "$MUSTER_COLLECT_KEY" | tr -d ' \n')
+		mu_key_path=$MUSTER_COLLECT_KEY
+	else
+		case $0 in
+		*/*) mu_t=${0%/*} ;;
+		*) mu_t=. ;;
+		esac
+		if [ -e "$mu_t/collect.key" ] || [ -h "$mu_t/collect.key" ]; then
+			mu_key_from="collect.key next to the script"
+			case $mu_t in
+			/*) ;;
+			*) mu_t=./$mu_t ;;
+			esac
+			mu_t=$(CDPATH= cd -- "$mu_t" && pwd) || mu_key_bad key-unreadable
+			mu_key_path=$mu_t/collect.key
+		fi
+	fi
+}
+
+# mu_init_key loads the key, or draws a salt for this run only.
+mu_init_key() {
+	mu_find_sha
+	mu_find_key
+	mu_salted=0
+	if [ -n "$mu_key_path" ]; then
+		case $mu_key_path in
+		/*) mu_kf=$mu_key_path ;;
+		*) mu_kf=./$mu_key_path ;;
+		esac
+		[ -h "$mu_kf" ] && mu_key_bad key-not-regular
+		[ -e "$mu_kf" ] || mu_key_bad key-unreadable
+		[ -f "$mu_kf" ] || mu_key_bad key-not-regular
+		case $(ls -ld "$mu_kf") in
+		-???------*) ;;
+		*) mu_key_bad key-readable-by-others ;;
+		esac
+		[ -r "$mu_kf" ] || mu_key_bad key-unreadable
+		mu_khex=$(od -An -tx1 -v -N65 <"$mu_kf" | tr -d ' \n')
+		mu_klen=$((${#mu_khex} / 2))
+		if [ "$mu_klen" -lt 1 ] || [ "$mu_klen" -gt 64 ]; then
+			mu_key_bad key-length
+		fi
 	else
 		mu_khex=$(od -An -tx1 -v -N32 /dev/urandom | tr -d ' \n')
 		mu_salted=1
-	fi
-	mu_klen=$((${#mu_khex} / 2))
-	if [ "$mu_klen" -lt 1 ] || [ "$mu_klen" -gt 64 ]; then
-		mu_die "a collection key is 1 to 64 bytes"
+		[ "${#mu_khex}" -eq 64 ] || mu_die "no random bytes for a salt"
 	fi
 	[ -n "$mu_sha_tool" ] && mu_pads "$mu_khex"
 }
@@ -556,18 +617,1216 @@ mu_list_root() {
 
 # mu_homes_all prints every user home, for a run as root.
 mu_homes_all() {
-	for mu_d in /Users/* /home/*; do
+	for mu_d in /Users/.* /Users/* /home/.* /home/*; do
 		[ -d "$mu_d" ] && [ ! -h "$mu_d" ] || continue
 		case ${mu_d##*/} in
-		Shared | Guest | .localized | lost+found) continue ;;
+		. | .. | Shared | Guest | .localized | lost+found | Public | Default | "Default User" | "All Users") continue ;;
 		esac
 		printf '%s\n' "$mu_d"
 	done
 }
 
-mu_usage="usage: collect-unix.sh --redact-only FILE | --list [--home DIR]... [--projects DIR]... [--os darwin|linux]"
+# Writing a bundle. Byte values pass to awk as hex, so no awk has to read a
+# byte above 127.
+mb_awk_hex='function h(x) { return (index("0123456789abcdef", substr(x, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(x, 2, 1)) - 1 }'
+
+mb_awk_term=$mb_awk_hex'
+{ for (i = 1; i <= NF; i++) { c = h($i); if (c >= 32 && c < 127) printf "%c", c; else printf "\\x%s", $i } }'
+
+# The output is a printf format made only of octal escapes.
+mb_awk_json=$mb_awk_hex'
+function o(c) { printf "\\%03o", c }
+function esc(x) { o(92); o(x) }
+function cont(j) { return b[j] >= 128 && b[j] <= 191 }
+function seq(i, c, d) {
+	c = b[i]; d = b[i + 1]
+	if (c >= 194 && c <= 223) return cont(i + 1) ? 2 : 0
+	if (c == 224) return (d >= 160 && d <= 191 && cont(i + 2)) ? 3 : 0
+	if ((c >= 225 && c <= 236) || c == 238 || c == 239) return (cont(i + 1) && cont(i + 2)) ? 3 : 0
+	if (c == 237) return (d >= 128 && d <= 159 && cont(i + 2)) ? 3 : 0
+	if (c == 240) return (d >= 144 && d <= 191 && cont(i + 2) && cont(i + 3)) ? 4 : 0
+	if (c >= 241 && c <= 243) return (cont(i + 1) && cont(i + 2) && cont(i + 3)) ? 4 : 0
+	if (c == 244) return (d >= 128 && d <= 143 && cont(i + 2) && cont(i + 3)) ? 4 : 0
+	return 0
+}
+{ for (i = 1; i <= NF; i++) b[++n] = h($i) }
+END {
+	o(34)
+	for (i = 1; i <= n; i++) {
+		c = b[i]
+		if (c == 34 || c == 92) esc(c)
+		else if (c == 10) esc(110)
+		else if (c == 13) esc(114)
+		else if (c == 9) esc(116)
+		else if (c < 32) { esc(117); o(48); o(48); o(48 + int(c / 16)); o(c % 16 < 10 ? 48 + c % 16 : 87 + c % 16) }
+		else if (c < 128) o(c)
+		else {
+			len = seq(i)
+			if (len) { for (k = 0; k < len; k++) o(b[i + k]); i += len - 1 }
+			else { o(239); o(191); o(189) }
+		}
+	}
+	o(34)
+}'
+
+# mb_json sets mb_j to $1 as a JSON string.
+mb_json() {
+	case $1 in
+	*[!\ -~]* | *'"'* | *\\*)
+		mb_j=$(printf '%s' "$1" | od -An -tx1 -v | awk "$mb_awk_json")
+		mb_j=$(printf "$mb_j")
+		;;
+	*) mb_j=\"$1\" ;;
+	esac
+}
+
+# mb_say prints a line about the run, with nothing a terminal would act on.
+mb_say() {
+	case $1 in
+	*[!\ -~]*) printf 'muster: %s\n' "$(printf '%s' "$1" | od -An -tx1 -v | awk "$mb_awk_term")" >&2 ;;
+	*) printf 'muster: %s\n' "$1" >&2 ;;
+	esac
+}
+
+mb_note() {
+	printf '%s\n' "$1" >>"$mb_w/notes"
+}
+
+# mb_skip records that path $1 was not copied, for reason $2.
+mb_skip() {
+	mb_json "$1"
+	mb_t=$mb_j
+	mb_json "$2"
+	printf '{"path":%s,"reason":%s}\n' "$mb_t" "$mb_j" >>"$mb_w/skipped"
+	mb_nskip=$((mb_nskip + 1))
+	printf 'skipped %s: %s\n' "$1" "$2" >>"$mb_w/skiptext"
+	[ "$2" = "credential-file: metadata only" ] && return
+	printf 'skipped %s: %s\n' "$1" "$2" >>"$mb_w/later"
+}
+
+# mb_clean sets mb_c to path $1 without empty, "." and ".." segments.
+mb_clean() {
+	mb_cabs=
+	case $1 in /*) mb_cabs=/ ;; esac
+	mb_crest=$1/
+	mb_c=
+	while [ -n "$mb_crest" ]; do
+		mb_cseg=${mb_crest%%/*}
+		mb_crest=${mb_crest#*/}
+		case $mb_cseg in
+		"" | .) ;;
+		..)
+			case $mb_c in
+			"") [ -n "$mb_cabs" ] || mb_c=.. ;;
+			.. | */..) mb_c=$mb_c/.. ;;
+			*/*) mb_c=${mb_c%/*} ;;
+			*) mb_c= ;;
+			esac
+			;;
+		*) mb_c=${mb_c:+$mb_c/}$mb_cseg ;;
+		esac
+	done
+	mb_c=$mb_cabs$mb_c
+	[ -n "$mb_c" ] || mb_c=.
+}
+
+mb_valid_slug() {
+	case $1 in
+	"" | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*) return 1 ;;
+	esac
+	[ ${#1} -le 40 ]
+}
+
+# mb_find_tenant sets mb_tenant from --tenant, MUSTER_TENANT or the kit's
+# directory name, in that order.
+mb_find_tenant() {
+	[ -n "$mb_tenant" ] || mb_tenant=${MUSTER_TENANT:-}
+	if [ -z "$mb_tenant" ] && [ -n "$mu_key_path" ]; then
+		mb_clean "$mu_key_path"
+		case $mb_c in
+		*/*)
+			mb_t=${mb_c%/*}
+			mb_t=${mb_t##*/}
+			case $mb_t in
+			kit-*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z)
+				mb_t=${mb_t#kit-}
+				mb_t=${mb_t%-*}
+				mb_valid_slug "$mb_t" && mb_tenant=$mb_t
+				;;
+			esac
+			;;
+		esac
+	fi
+	[ -n "$mb_tenant" ] || mb_tenant=local
+	mb_valid_slug "$mb_tenant" || mu_die "a tenant slug is 1 to 40 of a-z, 0-9 and -"
+}
+
+# mb_awk_scan reads JSON5 and prints nothing unless the whole document is
+# good. Mode keys lists the top object's keys, as JSON strings in MB_OUT and
+# as plain text in MB_RAW. Mode projects writes, as printf formats, the keys
+# of the last "projects" object.
+mb_awk_scan='
+function fail() { bad = 1 }
+function hexval(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+function fmt(s, i, c, x) {
+	for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); x = x ((c in ord) ? sprintf("\\%03o", ord[c]) : c) }
+	return x
+}
+function take(s, i, c) {
+	if (hi) { hi = 0; putu(65533) }
+	if (s == "" || !cap) return
+	len += length(s)
+	if (len > 4200) return
+	r = r s
+	if (mode == "projects") f = f fmt(s)
+	if (s ~ /[\001-\037"\\]/)
+		for (i = 1; i <= length(s); i++) {
+			c = substr(s, i, 1)
+			if (c == "\"" || c == "\\") j = j "\\" c
+			else j = j (((c in ord) && ord[c] < 32) ? sprintf("\\u%04x", ord[c]) : c)
+		}
+	else j = j s
+}
+function putc(code, c) {
+	if (!cap || ++len > 4200) return
+	if (code == 0) nul = 1
+	if (code == 10) nl = 1
+	c = sprintf("%c", code)
+	if (mode == "projects") f = f sprintf("\\%03o", code)
+	if (code == 34 || code == 92) j = j "\\" c
+	else if (code < 32) j = j sprintf("\\u%04x", code)
+	else j = j c
+	r = r ((code == 0 || code == 10 || code == 13) ? " " : c)
+}
+function putu(cp, n, a) {
+	if (!cap) return
+	n = (cp < 2048) ? 2 : (cp < 65536) ? 3 : 4
+	len += n
+	if (len > 4200) return
+	r = r "\002"
+	if (cp < 65536) j = j sprintf("\\u%04x", cp)
+	else j = j sprintf("\\u%04x\\u%04x", 55296 + int((cp - 65536) / 1024), 56320 + (cp - 65536) % 1024)
+	if (mode != "projects") return
+	if (n == 2) f = f sprintf("\\%03o\\%03o", 192 + int(cp / 64), 128 + cp % 64)
+	else if (n == 3) f = f sprintf("\\%03o\\%03o\\%03o", 224 + int(cp / 4096), 128 + int(cp / 64) % 64, 128 + cp % 64)
+	else f = f sprintf("\\%03o\\%03o\\%03o\\%03o", 240 + int(cp / 262144), 128 + int(cp / 4096) % 64, 128 + int(cp / 64) % 64, 128 + cp % 64)
+}
+function uni(cp) {
+	if (hi) {
+		if (cp >= 56320 && cp <= 57343) { cp = 65536 + (hi - 55296) * 1024 + cp - 56320; hi = 0; putu(cp); return }
+		hi = 0; putu(65533)
+	}
+	if (cp >= 55296 && cp <= 56319) { hi = cp; return }
+	if (cp >= 56320 && cp <= 57343) cp = 65533
+	if (cp < 128) putc(cp); else putu(cp)
+}
+function escape(c) {
+	st = "str"
+	if (c == "u") { st = "hex"; need = 4; acc = 0; return }
+	if (c == "x") { st = "hex"; need = 2; acc = 0; return }
+	if (c == "\n") return
+	if (c == "\r") { st = "crlf"; return }
+	if (c ~ /[1-9]/) { fail(); return }
+	if (c == "n") uni(10)
+	else if (c == "t") uni(9)
+	else if (c == "r") uni(13)
+	else if (c == "b") uni(8)
+	else if (c == "f") uni(12)
+	else if (c == "v") uni(11)
+	else if (c == "0") uni(0)
+	else take(c)
+}
+function startstr(c) {
+	st = "str"; q = c
+	len = 0; r = ""; j = ""; f = ""; nul = 0; nl = 0; hi = 0
+	cap = (ps == "K" && (depth == 1 || (depth == 2 && under)))
+}
+function key(isword) {
+	if (depth == 1) {
+		isproj = (r == "projects" && len == 8)
+		if (mode == "projects" && isproj) np = 0
+		if (mode == "keys" && stack[1] == "{" && len <= 128) { np++; oj[np] = "\"" j "\""; orw[np] = r }
+	} else if (depth == 2 && under && mode == "projects") {
+		if (nl) { np++; oj[np] = "!newline" }
+		else if (!nul && len < 4096) { np++; oj[np] = f }
+	}
+}
+function count() { if (++values > 200000) fail() }
+function after() { ps = depth ? "N" : "END" }
+function punct(c) {
+	if (c == "{" || c == "[") {
+		if (ps != "V" && ps != "E") { fail(); return }
+		if (mode == "projects" && depth == 1 && isproj && c == "{") under = 1
+		count()
+		stack[++depth] = c
+		if (depth > 64) fail()
+		ps = (c == "{") ? "K" : "E"
+	} else if (c == "}" || c == "]") {
+		if ((c == "}" && (stack[depth] != "{" || (ps != "K" && ps != "N"))) || (c == "]" && (stack[depth] != "[" || (ps != "E" && ps != "N")))) { fail(); return }
+		depth--
+		if (depth < 2) under = 0
+		after()
+	} else if (c == ":") {
+		if (ps != "C") fail()
+		else ps = "V"
+	} else {
+		if (ps != "N") fail()
+		else ps = (stack[depth] == "{") ? "K" : "E"
+	}
+}
+function endstr() {
+	st = ""
+	if (hi) { hi = 0; putu(65533) }
+	if (ps == "K") { key(); ps = "C" }
+	else if (ps == "V" || ps == "E") { count(); after() }
+	else fail()
+}
+function endword(w) {
+	st = ""; w = word
+	if (ps == "K") {
+		if (w ~ /^[0-9+.-]/) { fail(); return }
+		len = 0; r = ""; j = ""; f = ""; nul = 0; nl = 0
+		cap = (depth == 1 || (depth == 2 && under))
+		take(w)
+		key(); ps = "C"
+	} else if (ps == "V" || ps == "E") {
+		if (w != "true" && w != "false" && w != "null" && w !~ /^[+-]?(Infinity|NaN)$/ && w !~ /^[+-]?0[xX][0-9a-fA-F]+$/ && w !~ /^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/) { fail(); return }
+		count(); after()
+	} else fail()
+}
+function inword(c) { if (st != "word") { st = "word"; word = "" }; if (length(word) <= 4200) word = word c }
+function feed(s, n, i, c, t) {
+	n = length(s); i = 1
+	while (i <= n && !bad) {
+		if (st == "str") {
+			t = substr(s, i)
+			if (!match(t, /["\047\\\r\n]/)) { take(t); return }
+			if (RSTART > 1) take(substr(t, 1, RSTART - 1))
+			i += RSTART - 1; c = substr(s, i, 1); i++
+			if (c == q) endstr()
+			else if (c == "\\") st = "esc"
+			else if (c == "\r" || c == "\n") fail()
+			else take(c)
+			continue
+		}
+		c = substr(s, i, 1); i++
+		if (st == "esc") { escape(c); continue }
+		if (st == "crlf") { st = "str"; if (c != "\n") i--; continue }
+		if (st == "hex") {
+			if (hexval(c) < 0) { fail(); continue }
+			acc = acc * 16 + hexval(c)
+			if (--need == 0) { st = "str"; uni(acc) }
+			continue
+		}
+		if (st == "lc") { if (c == "\n" || c == "\r") st = ""; continue }
+		if (st == "bc") { if (prev == "*" && c == "/") st = ""; prev = c; continue }
+		if (st == "slash") {
+			if (c == "/") st = "lc"
+			else if (c == "*") { st = "bc"; prev = "" }
+			else fail()
+			continue
+		}
+		if (st == "uw") {
+			uw = uw c
+			if (length(uw) < uwn) continue
+			st = uwback
+			if (uw in isws) { if (st == "word") endword() }
+			else inword(uw)
+			continue
+		}
+		if (c in lead) { uwback = st; st = "uw"; uw = c; uwn = lead[c]; continue }
+		if (c !~ /[A-Za-z0-9_$.+-]/ && st == "word") endword()
+		if (c ~ /[A-Za-z0-9_$.+-]/) inword(c)
+		else if (c == " " || c == "\t" || c == "\n" || c == "\r" || c == "\013" || c == "\014") continue
+		else if (c == "\"" || c == "\047") startstr(c)
+		else if (c == "/") st = "slash"
+		else if (index("{}[]:,", c)) punct(c)
+		else if (!(c in ord)) inword(c)
+		else fail()
+	}
+}
+BEGIN {
+	mode = ENVIRON["MB_MODE"]; out = ENVIRON["MB_OUT"]; raw = ENVIRON["MB_RAW"]; bom = ENVIRON["MB_BOM"]
+	for (i = 1; i < 128; i++) ord[sprintf("%c", i)] = i
+	n = split(ENVIRON["MB_SPACES"], sp, " ")
+	for (i = 1; i <= n; i++) { isws[sp[i]] = 1; lead[substr(sp[i], 1, 1)] = length(sp[i]) }
+	ps = "V"; st = ""
+}
+{
+	line = $0
+	if (NR == 1 && substr(line, 1, length(bom)) == bom) line = substr(line, length(bom) + 1)
+	line = line "\n"
+	m = length(line)
+	for (p = 1; p <= m && !bad; p += 1024) feed(substr(line, p, 1024))
+}
+END {
+	if (bad || ps != "END" || (st != "" && st != "lc")) exit
+	for (i = 1; i <= np; i++) {
+		print oj[i] > out
+		if (mode == "keys") print orw[i] > raw
+	}
+}'
+
+# The whitespace JSON5 allows beyond ASCII, as UTF-8.
+mb_spaces=$(printf '\302\240 \357\273\277 \341\232\200 \342\200\200 \342\200\201 \342\200\202 \342\200\203 \342\200\204 \342\200\205 \342\200\206 \342\200\207 \342\200\210 \342\200\211 \342\200\212 \342\200\250 \342\200\251 \342\200\257 \342\201\237 \343\200\200')
+
+# mb_scan_json scans JSON file $1 in mode $2, "keys" or "projects".
+mb_scan_json() {
+	: >"$mb_w/scan"
+	: >"$mb_w/scan.raw"
+	MB_MODE=$2 MB_OUT=$mb_w/scan MB_RAW=$mb_w/scan.raw MB_BOM=$mu_bom MB_SPACES=$mb_spaces awk "$mb_awk_scan" <"$1"
+}
+
+# mb_awk_env lists the names a .env file sets, reading it as the binary does.
+mb_awk_env='
+{ L[NR] = $0 }
+END {
+	bom = ENVIRON["MB_BOM"]; out = ENVIRON["MB_OUT"]; raw = ENVIRON["MB_RAW"]
+	for (n = 1; n <= NR; n++) {
+		s = L[n]; sub(/\r$/, "", s)
+		if (n == 1 && substr(s, 1, length(bom)) == bom) s = substr(s, length(bom) + 1)
+		sub(/^[ \t]+/, "", s)
+		if (substr(s, 1, 7) == "export ") { s = substr(s, 8); sub(/^[ \t]+/, "", s) }
+		if (s == "" || substr(s, 1, 1) == "#") continue
+		e = index(s, "=")
+		if (e < 2) continue
+		k = substr(s, 1, e - 1); sub(/[ \t]+$/, "", k)
+		if (k !~ /^[A-Za-z_][A-Za-z0-9_.-]*$/) continue
+		v = substr(s, e + 1); sub(/^[ \t]+/, "", v)
+		c = substr(v, 1, 1)
+		if (c == "\047") { if (!index(substr(v, 2), "\047")) continue }
+		else if (c == "\"") {
+			# An unclosed quote can only happen once: a later one would close it.
+			t = substr(v, 2); gsub(/\\./, "", t)
+			for (m = n; !index(t, "\""); ) {
+				if (++m > NR) break
+				t = L[m]; gsub(/\\./, "", t)
+			}
+			if (m > NR) continue
+			n = m
+		}
+		if (length(k) <= 128) { print "\"" k "\"" > out; print k > raw }
+	}
+}'
+
+mb_scan_env() {
+	: >"$mb_w/scan"
+	: >"$mb_w/scan.raw"
+	MB_OUT=$mb_w/scan MB_RAW=$mb_w/scan.raw MB_BOM=$mu_bom awk "$mb_awk_env" <"$1"
+}
+
+# A place is a home, a project or the file system root: mb_base opens it,
+# mb_disp names it, mb_phys is its physical path and mb_uid, unless -1, must
+# own what is read.
+
+mb_walknote() {
+	printf '%s\n' "$1" >>"$mb_w/pnotes"
+}
+
+mb_refuse() {
+	mb_skip "$1" "$2"
+	mb_walknote "$2: $1"
+}
+
+# mb_lstat looks at path $1 of the place without following a link. It sets
+# mb_p and mb_kind and returns 0, returns 1 when there is nothing, and 2 with
+# mb_why when the path is refused.
+mb_lstat() {
+	mb_d=${mb_base:-/}
+	mb_lrest=$1
+	while :; do
+		case $mb_lrest in
+		*/*) ;;
+		*) break ;;
+		esac
+		mb_seg=${mb_lrest%%/*}
+		mb_lrest=${mb_lrest#*/}
+		[ -x "$mb_d" ] || { mb_why=unreadable; return 2; }
+		mb_d=${mb_d%/}/$mb_seg
+		[ -h "$mb_d" ] && { mb_why=link; return 2; }
+		[ -e "$mb_d" ] || return 1
+		[ -d "$mb_d" ] || { mb_why=not-regular; return 2; }
+	done
+	[ -x "$mb_d" ] || { mb_why=unreadable; return 2; }
+	mb_p=${mb_d%/}/$mb_lrest
+	if [ -h "$mb_p" ]; then
+		mb_kind=link
+	elif [ ! -e "$mb_p" ]; then
+		return 1
+	elif [ -d "$mb_p" ]; then
+		mb_kind=dir
+	elif [ -f "$mb_p" ]; then
+		mb_kind=file
+	else
+		mb_kind=other
+	fi
+}
+
+# mb_stat sets mb_sino, mb_sperm, mb_suid and mb_ssize for path $1.
+mb_stat() {
+	mb_t=$(ls -lnid "$1" 2>/dev/null) || return 1
+	read -r mb_sino mb_sperm mb_snl mb_suid mb_sgid mb_ssize mb_srest <<MUSTER_STAT
+$mb_t
+MUSTER_STAT
+}
+
+# mb_stat_meta also sets mb_mode and mb_mtime.
+mb_stat_meta() {
+	mb_stat "$1" || return 1
+	mb_mrest=${mb_sperm#?}
+	mb_mode=0
+	for mb_t in 1 2 3; do
+		mb_triad=${mb_mrest%"${mb_mrest#???}"}
+		mb_mrest=${mb_mrest#???}
+		mb_digit=0
+		case $mb_triad in r??) mb_digit=4 ;; esac
+		case $mb_triad in ?w?) mb_digit=$((mb_digit + 2)) ;; esac
+		case $mb_triad in ??[xst]) mb_digit=$((mb_digit + 1)) ;; esac
+		mb_mode=$mb_mode$mb_digit
+	done
+	mb_mtime=$(date -u -r "$1" '+%Y-%m-%dT%H:%M:%SZ')
+}
+
+# mb_read copies the regular file mb_p, at path $1 of the place and at most $3
+# bytes long, into $2, after checking that it is the file mb_stat looked at.
+mb_read() {
+	case $1 in
+	*/*) mb_rexp=$mb_phys/${1%/*} ;;
+	*) mb_rexp=${mb_phys:-/} ;;
+	esac
+	(
+		CDPATH= cd -P -- "${mb_p%/*}/" || exit 1
+		mb_pwd=$(pwd -P)
+		if [ "$mb_pwd" != "$mb_rexp" ]; then
+			[ "$mu_os" = darwin ] &&
+				[ "$(printf '%s' "$mb_pwd" | tr A-Z a-z)" = "$(printf '%s' "$mb_rexp" | tr A-Z a-z)" ] || exit 21
+		fi
+		mb_rn=./${mb_p##*/}
+		[ -h "$mb_rn" ] && exit 22
+		[ -f "$mb_rn" ] || exit 23
+		[ -r "$mb_rn" ] || exit 1
+		{
+			mb_t=$(ls -lniLd /dev/fd/0) || exit 1
+			read -r mb_fino mb_fperm mb_fnl mb_fuid mb_frest <<MUSTER_STAT
+$mb_t
+MUSTER_STAT
+			case $mb_fperm in
+			-*) ;;
+			*) exit 23 ;;
+			esac
+			[ "$mb_fino" = "$mb_sino" ] || exit 21
+			[ "$mb_uid" -lt 0 ] || [ "$mb_fuid" = "$mb_uid" ] || exit 24
+			head -c $(($3 + 1)) >"$2" || exit 1
+		} <"$mb_rn" || exit $?
+	) 2>/dev/null
+	case $? in
+	0) ;;
+	21) mb_why=changed && return 1 ;;
+	22) mb_why=link && return 1 ;;
+	23) mb_why=not-regular && return 1 ;;
+	24) mb_why=foreign-owner && return 1 ;;
+	*) mb_why=unreadable && return 1 ;;
+	esac
+	[ "$(wc -c <"$2")" -le "$3" ] || { mb_why=too-large && return 1; }
+}
+
+# mb_load reads the file at path $1 of the place into $2, at most $3 bytes,
+# or sets mb_why.
+mb_load() {
+	mb_stat "$mb_p" || { mb_why=unreadable && return 1; }
+	[ "$mb_kind" = file ] || { mb_why=not-regular && return 1; }
+	[ "$mb_uid" -lt 0 ] || [ "$mb_suid" = "$mb_uid" ] || { mb_why=foreign-owner && return 1; }
+	[ "$mb_ssize" -le "$3" ] || { mb_why=too-large && return 1; }
+	mb_read "$1" "$2" "$3"
+}
+
+mb_link() {
+	mb_t=$(readlink "$mb_p" && printf x)
+	mb_t=${mb_t%x}
+	mb_json "${mb_t%"$mu_nl"}"
+	mb_target=$mb_j
+	mb_json "$1"
+	printf '{"path":%s,"target":%s}\n' "$mb_j" "$mb_target" >>"$mb_w/links"
+	mb_skip "$1" "link: not followed"
+}
+
+# mb_state_projects adds the projects named in the state file $1.
+mb_state_projects() {
+	mb_scan_json "$mb_w/raw" projects
+	mb_np=0
+	mb_uniq=$mu_nl
+	while IFS= read -r mb_pl <&6; do
+		if [ "$mb_pl" = "!newline" ]; then
+			mb_note "bad-path: a project name with a line break in $1"
+			continue
+		fi
+		mb_pp=$(printf "$mb_pl" && printf x)
+		mb_pp=${mb_pp%x}
+		case $mb_pp in
+		/*) ;;
+		*) continue ;;
+		esac
+		mb_clean "$mb_pp"
+		[ "$mb_c" = "$mb_pp" ] || continue
+		case $mb_uniq in
+		*"$mu_nl$mb_pp$mu_nl"*) continue ;;
+		esac
+		if [ "$mb_np" -ge "$mu_max_projects" ]; then
+			mb_note "too-many projects in $1: only the first $mu_max_projects were read"
+			break
+		fi
+		mb_uniq=$mb_uniq$mb_pp$mu_nl
+		mb_np=$((mb_np + 1))
+		printf '%s\n' "$mb_pp" >>"$mb_w/projects"
+	done 6<"$mb_w/scan"
+}
+
+# mb_user_fields sets mb_t to the user and project members of a file entry.
+mb_user_fields() {
+	mb_fields=
+	if [ -n "$mb_user" ]; then
+		mb_json "$mb_user"
+		mb_fields="\"user\":$mb_j,"
+	fi
+	if [ -n "$mb_project" ]; then
+		mb_json "$mb_project"
+		mb_fields="$mb_fields\"project\":$mb_j,"
+	fi
+}
+
+# mb_file takes the file at path $1 of the place, if it may be copied, for the
+# allowlist entry in mb_fkind, mb_fscope, mb_ffmt, mb_fsize and mb_fread.
+mb_file() {
+	mb_shown=$mb_disp$1
+	mb_lstat "$1"
+	case $? in
+	1) return ;;
+	2)
+		mb_refuse "$mb_shown" "$mb_why"
+		return
+		;;
+	esac
+	if [ "$mb_kind" = link ]; then
+		mb_link "$mb_shown"
+		return
+	fi
+	if [ "$mb_fread" = metadata ]; then
+		mb_credential "$1"
+		return
+	fi
+	if [ "$mb_nfiles" -ge "$mu_max_files" ]; then
+		mb_full=1
+		mb_note "the bundle holds at most $mu_max_files files; the rest were not read"
+		return
+	fi
+	mb_say "reading $mb_shown"
+	mb_load "$1" "$mb_w/raw" "$mu_max_file" || {
+		: >"$mb_w/raw"
+		mb_refuse "$mb_shown" "$mb_why"
+		return
+	}
+	if [ "$mb_fkind" = claude-code/state ] && [ "$1" = .claude.json ] && mu_text_ok "$mb_w/raw"; then
+		mb_state_projects "$mb_shown"
+	fi
+	mu_redact_file "$mb_w/raw" || {
+		: >"$mb_w/raw"
+		case $mu_why in
+		"not UTF-8 text") mb_skip "$mb_shown" not-text ;;
+		*) mb_skip "$mb_shown" redaction-unstable ;;
+		esac
+		return
+	}
+	: >"$mb_w/raw"
+	mb_nfiles=$((mb_nfiles + 1))
+	mb_copy=$mb_w/content/$(printf '%06d' "$mb_nfiles")
+	printf '%s' "$mu_t" >"$mb_copy"
+	mb_truncated=
+	if [ "$mb_fsize" = instructions ] && [ "$(wc -c <"$mb_copy")" -gt "$mu_instruction_bytes" ]; then
+		head -c "$mu_instruction_bytes" "$mb_copy" >"$mb_w/cut"
+		mb_lines=$(wc -l <"$mb_w/cut")
+		if [ $mb_lines -gt 0 ]; then
+			head -n $mb_lines "$mb_w/cut" >"$mb_copy"
+		else
+			cat "$mb_w/cut" >"$mb_copy"
+		fi
+		mb_truncated=',"truncated":true'
+	fi
+	mb_stat_meta "$mb_p"
+	mb_user_fields
+	mb_json "$mb_shown"
+	printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s}\n' \
+		"$mb_nfiles" "$mb_j" "$mb_fkind" "$mb_fscope" "$mb_fields" "$(mu_sha <"$mb_copy")" \
+		"$(($(wc -c <"$mb_copy")))" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated" >>"$mb_w/files"
+}
+
+# mb_credential records a credential file: its metadata and the names of its
+# keys, never a value.
+mb_credential() {
+	mb_stat_meta "$mb_p" || {
+		mb_refuse "$mb_shown" unreadable
+		return
+	}
+	mb_cmeta="\"mode\":\"$mb_mode\",\"uid\":$mb_suid,\"size\":$mb_ssize,\"mtime\":\"$mb_mtime\""
+	mb_jkeys=
+	case $mb_ffmt in
+	json | json5 | env)
+		mb_cmax=1048576
+		[ "$mu_max_file" -lt $mb_cmax ] && mb_cmax=$mu_max_file
+		if ! mb_load "$1" "$mb_w/raw" $mb_cmax; then
+			mb_walknote "$mb_why: $mb_shown"
+		elif mu_text_ok "$mb_w/raw"; then
+			if [ "$mb_ffmt" = env ]; then
+				mb_scan_env "$mb_w/raw"
+			else
+				mb_scan_json "$mb_w/raw" keys
+			fi
+			mb_keys
+		fi
+		: >"$mb_w/raw"
+		;;
+	esac
+	mb_json "$mb_shown"
+	printf '{"path":%s,%s%s}\n' "$mb_j" "$mb_cmeta" "$mb_jkeys" >>"$mb_w/creds"
+	mb_ncred=$((mb_ncred + 1))
+	mb_skip "$mb_shown" "credential-file: metadata only"
+}
+
+# mb_keys sets mb_jkeys from the last scan, leaving out names that look like
+# secrets themselves.
+mb_keys() {
+	grep -aEn -e "$mu_any" "$mb_w/scan.raw" | cut -d: -f1 >"$mb_w/drop"
+	MB_DROP=$mb_w/drop awk 'BEGIN { d = ENVIRON["MB_DROP"]; while ((getline l < d) > 0) drop[l] = 1 }
+		!(FNR in drop)' <"$mb_w/scan" >"$mb_w/keys"
+	: >"$mb_w/scan.raw"
+	if [ "$(wc -l <"$mb_w/keys")" -gt "$mu_max_keys" ]; then
+		mb_note "too-many keys in $mb_shown: only the first $mu_max_keys are listed"
+	fi
+	mb_t=$(head -n "$mu_max_keys" "$mb_w/keys" | tr '\n' ,)
+	[ -n "$mb_t" ] && mb_jkeys=",\"json_keys\":[${mb_t%,}]"
+}
+
+# mb_glob adds to the next list the entries of directory $1 whose names match
+# $2; more segments, $3, mean that only directories do.
+mb_glob() {
+	mb_gname=${1:-.}
+	mb_a=${mb_base:-/}
+	if [ -n "$1" ]; then
+		mb_lstat "$1"
+		case $? in
+		1) return ;;
+		2)
+			mb_walknote "$mb_why: $mb_disp$1"
+			return
+			;;
+		esac
+		if [ "$mb_kind" != dir ]; then
+			mb_walknote "not-regular: $mb_disp$1"
+			return
+		fi
+		mb_a=$mb_p
+	fi
+	if [ ! -r "$mb_a" ]; then
+		mb_walknote "unreadable: $mb_disp$mb_gname"
+		return
+	fi
+	: >"$mb_w/names"
+	set +f
+	for mb_e in "${mb_a%/}"/* "${mb_a%/}"/.*; do
+		set -f
+		mb_name=${mb_e##*/}
+		case $mb_name in
+		. | ..) continue ;;
+		esac
+		if [ -x "$mb_a" ]; then
+			[ -e "$mb_e" ] || [ -h "$mb_e" ] || continue
+		fi
+		case $mb_name in
+		*"$mu_nl"*)
+			mb_walknote "bad-path: $mb_disp$mb_gname"
+			continue
+			;;
+		esac
+		printf '%s\n' "$mb_name" >>"$mb_w/names"
+	done
+	set -f
+	sort "$mb_w/names" >"$mb_w/sorted"
+	if [ "$(wc -l <"$mb_w/sorted")" -gt "$mu_max_entries" ]; then
+		mb_walknote "too-many: $mb_disp$mb_gname"
+		head -n "$mu_max_entries" "$mb_w/sorted" >"$mb_w/names"
+		cat "$mb_w/names" >"$mb_w/sorted"
+	fi
+	while IFS= read -r mb_name <&5; do
+		if [ ! -x "$mb_a" ]; then
+			mb_walknote "unreadable: $mb_disp${1:+$1/}$mb_name"
+			continue
+		fi
+		case $mb_name in
+		$2) ;;
+		*) continue ;;
+		esac
+		mb_e=${mb_a%/}/$mb_name
+		mb_isdir=0
+		[ -d "$mb_e" ] && [ ! -h "$mb_e" ] && mb_isdir=1
+		if [ -n "$3" ]; then
+			[ $mb_isdir = 1 ] || continue
+		else
+			[ $mb_isdir = 0 ] || continue
+		fi
+		printf '%s\n' "${1:+$1/}$mb_name" >>"$mb_w/next"
+	done 5<"$mb_w/sorted"
+}
+
+# mb_expand lists the paths of the place that allowlist path $1 names.
+mb_expand() {
+	mb_erest=$1
+	mb_capped=0
+	printf '\n' >"$mb_w/list"
+	while [ -n "$mb_erest" ]; do
+		case $mb_erest in
+		*/*)
+			mb_eseg=${mb_erest%%/*}
+			mb_erest=${mb_erest#*/}
+			;;
+		*)
+			mb_eseg=$mb_erest
+			mb_erest=
+			;;
+		esac
+		: >"$mb_w/next"
+		while IFS= read -r mb_cur <&4; do
+			case $mb_eseg in
+			*\**) mb_glob "$mb_cur" "$mb_eseg" "$mb_erest" ;;
+			*) printf '%s\n' "${mb_cur:+$mb_cur/}$mb_eseg" >>"$mb_w/next" ;;
+			esac
+		done 4<"$mb_w/list"
+		if [ "$(wc -l <"$mb_w/next")" -gt "$mu_max_matches" ]; then
+			head -n "$mu_max_matches" "$mb_w/next" >"$mb_w/list"
+			mb_capped=1
+		else
+			cat "$mb_w/next" >"$mb_w/list"
+		fi
+	done
+}
+
+# mb_entry handles allowlist path $1 in the place.
+mb_entry() {
+	mb_expand "$1"
+	if [ $mb_capped = 1 ]; then
+		mb_t=${mb_disp%/}
+		mb_note "too-many matches of $1: only the first $mu_max_matches under ${mb_t:-/} were read"
+	fi
+	while IFS= read -r mb_rel <&7; do
+		[ $mb_full = 0 ] || return
+		mb_file "$mb_rel"
+	done 7<"$mb_w/list"
+}
+
+# mb_place reads every allowlist entry of root $1 in the place.
+mb_place() {
+	: >"$mb_w/pnotes"
+	while IFS="$mu_tab" read -r mb_aos mb_aroot mb_apath mb_fkind mb_fscope mb_ffmt mb_fsize mb_fread <&3; do
+		case ,$mb_aos, in
+		*",$mu_os,"*) ;;
+		*) continue ;;
+		esac
+		[ "$mb_aroot" = "$1" ] || continue
+		if [ "$1" = fixed ]; then
+			mb_apath=${mb_apath#/}
+		fi
+		mb_entry "$mb_apath"
+		[ "$1" = fixed ] && mb_flush_notes
+	done 3<<MUSTER_ENTRIES
+$(mu_allow)
+MUSTER_ENTRIES
+}
+
+mb_flush_notes() {
+	cat "$mb_w/pnotes" >>"$mb_w/notes"
+	: >"$mb_w/pnotes"
+}
+
+# mb_open sets mb_base and mb_phys for the place at directory $1.
+mb_open() {
+	mb_base=$1
+	while :; do
+		case $mb_base in
+		?*/) mb_base=${mb_base%/} ;;
+		*) break ;;
+		esac
+	done
+	[ "$mb_base" = / ] && mb_base=
+	mb_phys=$(CDPATH= cd -P -- "$1" 2>/dev/null && pwd -P)
+	[ "$mb_phys" = / ] && mb_phys=
+}
+
+# mb_project_place reads the project at $1, named by user $2, whose files
+# user id $3 must own. A project is read once, however often it is named.
+mb_project_place() {
+	[ -n "$1" ] || return
+	mb_clean "$1"
+	case $mb_seen in
+	*"$mu_nl$mb_c$mu_nl"*) return ;;
+	esac
+	mb_seen=$mb_seen$mb_c$mu_nl
+	mb_hp=$1
+	case $mb_hp in -*) mb_hp=./$mb_hp ;; esac
+	if [ -h "$mb_hp" ] || { [ -e "$mb_hp" ] && { [ ! -d "$mb_hp" ] || [ ! -r "$mb_hp" ]; }; }; then
+		mb_skip "$1" project-unreadable
+		return
+	fi
+	if [ ! -e "$mb_hp" ]; then
+		# Nothing there is silent; a way there that is closed is not.
+		mb_a=$mb_hp
+		while :; do
+			case $mb_a in
+			*/*) mb_a=${mb_a%/*} ;;
+			*) mb_a=. ;;
+			esac
+			[ -n "$mb_a" ] || mb_a=/
+			case $mb_a in . | /) break ;; esac
+			[ -e "$mb_a" ] && break
+		done
+		if [ -e "$mb_a" ] && { [ ! -d "$mb_a" ] || [ ! -x "$mb_a" ]; }; then
+			mb_skip "$1" project-unreadable
+		fi
+		return
+	fi
+	mb_open "$mb_hp"
+	mb_project=${1%/}
+	mb_disp=$mb_project/
+	mb_user=$2
+	mb_uid=$3
+	mb_place project
+	mb_flush_notes
+}
+
+# mb_home reads the home at $1 and the projects its state file names.
+mb_home() {
+	mb_h=$1
+	while :; do
+		case $mb_h in
+		?*/) mb_h=${mb_h%/} ;;
+		*) break ;;
+		esac
+	done
+	case $mb_h in
+	/) mb_user=/ ;;
+	"") mb_user=. ;;
+	*) mb_user=${mb_h##*/} ;;
+	esac
+	mb_hp=$1
+	case $mb_hp in -*) mb_hp=./$mb_hp ;; esac
+	if [ -h "$mb_hp" ] || [ ! -d "$mb_hp" ] || [ ! -r "$mb_hp" ]; then
+		mb_skip "~$mb_user" home-unreadable
+		return
+	fi
+	mb_uid=$mb_myuid
+	if [ "$mb_root" = 1 ]; then
+		mb_stat "${mb_hp%/}/." || {
+			mb_skip "~$mb_user" home-unreadable
+			return
+		}
+		mb_uid=$mb_suid
+	fi
+	mb_open "$mb_hp"
+	mb_json "$mb_user"
+	printf '%s\n' "$mb_j" >>"$mb_w/users"
+	mb_project=
+	mb_disp="~$mb_user/"
+	: >"$mb_w/projects"
+	mb_place home
+	mb_flush_notes
+	mb_huser=$mb_user
+	mb_huid=$mb_uid
+	while IFS= read -r mb_pdir <&8; do
+		mb_project_place "$mb_pdir" "$mb_huser" "$mb_huid"
+	done 8<"$mb_w/projects"
+}
+
+# mb_fixed reads the fixed paths: managed settings and system services.
+mb_fixed() {
+	mb_base=
+	mb_phys=
+	mb_disp=/
+	mb_user=
+	mb_project=
+	mb_uid=-1
+	: >"$mb_w/pnotes"
+	mb_place fixed
+}
+
+# mb_join prints the lines of file $1 joined by commas.
+mb_join() {
+	mb_sep=
+	while IFS= read -r mb_jl; do
+		printf '%s%s' "$mb_sep" "$mb_jl"
+		mb_sep=,
+	done <"$1"
+}
+
+mb_manifest() {
+	mb_hostname=$(uname -n)
+	mb_machine=
+	if [ "$mu_os" = linux ] && [ "$(uname -s)" = Linux ] &&
+		[ -f /etc/machine-id ] && [ ! -h /etc/machine-id ] && [ -r /etc/machine-id ] &&
+		[ "$(wc -c </etc/machine-id)" -le 256 ]; then
+		mb_machine=$(tr -d '\000' </etc/machine-id)
+		case $mb_machine in
+		*[!0123456789abcdef]*) mb_machine= ;;
+		esac
+		[ ${#mb_machine} -eq 32 ] || mb_machine=
+	fi
+	mb_hos=$mu_os
+	case $(uname -s) in
+	Darwin | Linux) ;;
+	*) mb_hos=other ;;
+	esac
+	mb_arch=$(uname -m)
+	case $mb_arch in
+	x86_64 | amd64) mb_arch=amd64 ;;
+	aarch64 | arm64) mb_arch=arm64 ;;
+	i?86) mb_arch=386 ;;
+	arm*) mb_arch=arm ;;
+	esac
+	if [ "$mb_root" = 1 ]; then
+		mb_ranas=root
+	else
+		mb_clean "${HOME:-}"
+		mb_ranas=${mb_c##*/}
+		[ -n "${HOME:-}" ] || mb_ranas=
+	fi
+	printf '{"schema":"%s","tenant":"%s","bundle_kind":"host",' "$mu_schema" "$mb_tenant"
+	printf '"collector":{"kind":"script-sh","version":"%s","catalog":"%s","redaction":"textual/%s"},' \
+		"$mu_catalog_version" "$mu_catalog_version" "$mu_rules_version"
+	mb_json "$mb_hostname"
+	printf '"collection_key_id":"%s","collected_at":"%s","host":{"hostname":%s,' "$mb_key_id" "$mb_at" "$mb_j"
+	if [ -n "$mb_machine" ]; then
+		printf '"machine_id":"%s","machine_id_present":true,' "$mb_machine"
+	else
+		printf '"machine_id_present":false,'
+	fi
+	mb_json "$mb_arch"
+	printf '"os":"%s","arch":%s' "$mb_hos" "$mb_j"
+	if [ -s "$mb_w/users" ]; then
+		printf ',"users":['
+		mb_join "$mb_w/users"
+		printf ']'
+	fi
+	if [ -n "$mb_ranas" ]; then
+		mb_json "$mb_ranas"
+		printf ',"ran_as":%s' "$mb_j"
+	fi
+	printf '},"limits":{"max_file":%s,"max_files":%s,"max_depth":12},"files":[' "$mu_max_file" "$mu_max_files"
+	mb_join "$mb_w/files"
+	printf ']'
+	if [ -s "$mb_w/links" ]; then
+		printf ',"links":['
+		mb_join "$mb_w/links"
+		printf ']'
+	fi
+	printf ',"skipped":['
+	mb_join "$mb_w/skipped"
+	printf ']'
+	if [ -s "$mb_w/creds" ]; then
+		printf ',"credential_files":['
+		mb_join "$mb_w/creds"
+		printf ']'
+	fi
+	printf '}\n'
+}
+
+mb_zero() {
+	[ "$1" -eq 0 ] || head -c "$1" /dev/zero
+}
+
+# mb_member prints the tar member named $1 holding file $2, and adds its
+# length to the file of lengths.
+mb_member() {
+	mb_size=$(($(wc -c <"$2")))
+	mb_pad=$(((512 - mb_size % 512) % 512))
+	{
+		printf '%s' "$1"
+		mb_zero $((100 - ${#1}))
+		printf '0000400\0000000000\0000000000\000%011o\000%011o\000' "$mb_size" "$mb_epoch"
+	} >"$mb_w/h1"
+	{
+		printf 0
+		mb_zero 100
+		printf 'ustar\00000'
+		mb_zero 64
+		printf '0000000\0000000000\000'
+		mb_zero 167
+	} >"$mb_w/h2"
+	mb_check=$(cat "$mb_w/h1" "$mb_w/h2" | od -An -tu1 -v |
+		awk '{ for (i = 1; i <= NF; i++) s += $i } END { printf "%06o", s + 256 }')
+	cat "$mb_w/h1"
+	printf '%s\000 ' "$mb_check"
+	cat "$mb_w/h2" "$2"
+	mb_zero $mb_pad
+	echo $((512 + mb_size + mb_pad)) >>"$mb_w/lengths"
+}
+
+mb_tar() {
+	mb_member bundle.json "$mb_w/manifest"
+	mb_member notes.txt "$mb_w/notestext"
+	mb_i=1
+	while [ $mb_i -le $mb_nfiles ]; do
+		mb_t=$(printf '%06d' $mb_i)
+		mb_member "files/$mb_t" "$mb_w/content/$mb_t"
+		mb_i=$((mb_i + 1))
+	done
+	mb_zero 1024
+}
+
+# mb_save writes the archive and its digest, and never over another file.
+mb_save() {
+	: >"$mb_w/lengths"
+	mb_tar >"$mb_w/tar"
+	mb_want=$(awk '{ s += $1 } END { print s + 1024 }' "$mb_w/lengths")
+	[ "$(wc -c <"$mb_w/tar")" -eq "$mb_want" ] || mu_die "cannot write the bundle: the archive is short" 1
+	mb_dest=${mb_outp%/}/$mb_name
+	for mb_t in "$mb_dest" "$mb_dest.sha256"; do
+		if [ -e "$mb_t" ] || [ -h "$mb_t" ]; then
+			mu_die "cannot write $mb_name: the file exists" 1
+		fi
+	done
+	(
+		set -C
+		gzip -n -9 -c <"$mb_w/tar" >"$mb_dest"
+	) || mu_die "cannot write $mb_name" 1
+	mb_sum=$(mu_sha <"$mb_dest")
+	(
+		set -C
+		printf '%s  %s\n' "$mb_sum" "$mb_name" >"$mb_dest.sha256"
+	) || mu_die "cannot write $mb_name.sha256" 1
+}
+
+# mb_bundle collects into a bundle; its arguments are the command line.
+mb_bundle() {
+	mb_homes=
+	mb_projects=
+	mb_tenant=
+	mb_out=.
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--home | --projects | --tenant | --out) ;;
+		*) mu_die "$mu_usage" ;;
+		esac
+		[ $# -ge 2 ] || mu_die "$mu_usage"
+		case $2 in
+		*"$mu_nl"*) mu_die "a line break in the value of $1" ;;
+		esac
+		case $1 in
+		--home) mb_homes=$mb_homes$2$mu_nl ;;
+		--projects) mb_projects=$mb_projects$2$mu_nl ;;
+		--tenant) mb_tenant=$2 ;;
+		--out) mb_out=$2 ;;
+		esac
+		shift 2
+	done
+	mu_os_name
+	mb_myuid=$(id -u)
+	mb_root=0
+	[ "$mb_myuid" = 0 ] && mb_root=1
+	if [ -z "$mb_homes" ]; then
+		if [ "$mb_root" = 1 ]; then
+			mb_homes=$(mu_homes_all)$mu_nl
+		else
+			[ -n "${HOME:-}" ] || mu_die "HOME is not set: give --home"
+			mb_homes=$HOME$mu_nl
+		fi
+	fi
+	mu_find_sha
+	[ -n "$mu_sha_tool" ] || mu_die "no SHA-256 tool: sha256sum, shasum or openssl is needed"
+	for mb_t in gzip date awk od; do
+		command -v "$mb_t" >/dev/null 2>&1 || mu_die "no $mb_t: it is needed to write a bundle"
+	done
+	mu_init_key
+	mb_key_id=none
+	if [ "$mu_salted" = 1 ]; then
+		mb_say "no collection key: fingerprints in this bundle link only with each other"
+	else
+		mb_t=$({
+			printf 'muster key id\000'
+			cat "$mu_kf"
+		} | mu_sha)
+		mb_key_id=${mb_t%"${mb_t#????????????????}"}
+		mb_say "collection key $mb_key_id"
+	fi
+	mb_find_tenant
+	mu_any=$(mu_shapes | cut -f3 | awk '{ printf "%s(%s)", (NR > 1 ? "|" : ""), $0 }')
+
+	umask 077
+	mb_outp=$mb_out
+	case $mb_outp in
+	"") mu_die "$mu_usage" ;;
+	-*) mb_outp=./$mb_outp ;;
+	esac
+	mkdir -p "$mb_outp" || mu_die "cannot make the directory named by --out" 1
+	mb_w=$(CDPATH= cd -- "$mb_outp" && pwd) || mu_die "cannot open the directory named by --out" 1
+	mb_w=$mb_w/.muster-work-$$
+	mkdir "$mb_w" || mu_die "cannot make a work directory under --out" 1
+	trap 'rm -rf "$mb_w"' EXIT
+	trap 'exit 1' HUP INT TERM
+	mkdir "$mb_w/content" || mu_die "cannot make a work directory under --out" 1
+	for mb_t in files links skipped skiptext later creds notes pnotes users projects; do
+		: >"$mb_w/$mb_t"
+	done
+	set -f
+
+	mb_nfiles=0
+	mb_nskip=0
+	mb_ncred=0
+	mb_full=0
+	mb_seen=$mu_nl
+	read -r mb_at mb_stamp mb_epoch <<MUSTER_NOW
+$(date -u '+%Y-%m-%dT%H:%M:%SZ %Y%m%dT%H%M%SZ %s')
+MUSTER_NOW
+	while IFS= read -r mb_hdir <&9; do
+		[ -n "$mb_hdir" ] && mb_home "$mb_hdir"
+	done 9<<MUSTER_HOMES
+$mb_homes
+MUSTER_HOMES
+	while IFS= read -r mb_pdir <&9; do
+		mb_uid=$mb_myuid
+		[ "$mb_root" = 1 ] && mb_uid=-1
+		mb_project_place "$mb_pdir" "" "$mb_uid"
+	done 9<<MUSTER_PROJECTS
+$mb_projects
+MUSTER_PROJECTS
+	[ "$mb_root" = 1 ] && mb_fixed
+
+	mb_manifest >"$mb_w/manifest"
+	{
+		printf 'Collected by muster %s\n' "$mu_catalog_version"
+		cat "$mb_w/skiptext"
+		awk '!s[$0]++ { print "note " $0 }' "$mb_w/notes"
+	} >"$mb_w/notestext"
+	mb_hpart=$(uname -n | tr ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz |
+		sed 's/[^abcdefghijklmnopqrstuvwxyz0123456789][^abcdefghijklmnopqrstuvwxyz0123456789]*/-/g; s/^-//' | head -c 40)
+	mb_hpart=${mb_hpart%-}
+	[ -n "$mb_hpart" ] || mb_hpart=host
+	mb_name=$mb_tenant-$mb_hpart-$mb_stamp.muster.tgz
+	mb_save
+	while IFS= read -r mb_t <&9; do
+		mb_say "$mb_t"
+	done 9<"$mb_w/later"
+	mb_say "$mb_nfiles files, $mb_nskip skipped, $mb_ncred credential files (metadata only)"
+	mb_clean "$mb_out/$mb_name"
+	case $mb_c in
+	*[!\ -~]*) mb_c=$(printf '%s' "$mb_c" | od -An -tx1 -v | awk "$mb_awk_term") ;;
+	esac
+	printf '%s\nsha256 %s\n' "$mb_c" "$mb_sum"
+}
+
+mu_usage="usage: collect-unix.sh [--home DIR]... [--projects DIR]... [--tenant SLUG] [--out DIR]
+       collect-unix.sh --redact-only FILE
+       collect-unix.sh --list [--home DIR]... [--projects DIR]... [--os darwin|linux]"
 
 case ${1:-} in
+-h | --help)
+	printf '%s\n' "$mu_usage"
+	;;
 --redact-only)
 	[ $# -eq 2 ] || mu_die "$mu_usage"
 	[ -f "$2" ] && [ -r "$2" ] || mu_die "cannot read $2"
@@ -615,6 +1874,6 @@ case ${1:-} in
 	exit 0
 	;;
 *)
-	mu_die "$mu_usage"
+	mb_bundle "$@"
 	;;
 esac

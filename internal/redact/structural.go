@@ -87,8 +87,9 @@ func replacement(raw, value string, k Key) []byte {
 
 var wholePlaceholder = regexp.MustCompile(`^` + PlaceholderPrefix + `l(8|16|32|64|128|x)-(b[0-9a-f]{11}|[0-9a-f]{12}|none)$`)
 
-var schemeAndVariable = regexp.MustCompile(`^([Bb]earer|[Tt]oken|[Bb]asic) ` +
-	`(\$\{(env:|input:)[A-Za-z_][A-Za-z0-9_.-]*\}|\$\{[A-Za-z_][A-Za-z0-9_.]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\{env:[A-Za-z_][A-Za-z0-9_]*\})$`)
+var schemeAndNoSecret = regexp.MustCompile(`^([Bb]earer|[Tt]oken|[Bb]asic) ` +
+	`(\$\{(env:|input:)[A-Za-z_][A-Za-z0-9_.-]*\}|\$\{[A-Za-z_][A-Za-z0-9_.]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\{env:[A-Za-z_][A-Za-z0-9_]*\}|` +
+	PlaceholderPrefix + `l(8|16|32|64|128|x)-(b[0-9a-f]{11}|[0-9a-f]{12}|none))$`)
 
 func (e *Engine) secretValue(v StringValue, k Key) bool {
 	if wholePlaceholder.MatchString(v.Value) {
@@ -96,7 +97,7 @@ func (e *Engine) secretValue(v StringValue, k Key) bool {
 	}
 	// The line pass stops at a space or comma: the rest of the secret follows.
 	cut := strings.HasPrefix(v.Value, PlaceholderPrefix)
-	if v.Key != "" && e.IsSecretKey(v.Key) && (cut || !e.KeepValue(v.Value) && !schemeAndVariable.MatchString(v.Value)) {
+	if v.Key != "" && e.IsSecretKey(v.Key) && (cut || !e.KeepValue(v.Value) && !schemeAndNoSecret.MatchString(v.Value)) {
 		return true
 	}
 	return e.carriesSecret(v.Value, k)

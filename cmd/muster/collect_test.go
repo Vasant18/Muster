@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -419,4 +420,44 @@ func scriptBundleOf(t *testing.T, ta *testApp, path, kind, content string) strin
 		t.Fatal(err)
 	}
 	return filepath.Join(dir, name)
+}
+
+func TestCollectReportsEveryCountLimit(t *testing.T) {
+	for _, over := range []int{0, 1} {
+		ta := newTestApp(t)
+		ta.initAcme(t)
+		home := filepath.Join(ta.dir, "home", "alice")
+		for i := range maxGlobMatches + over {
+			write(t, filepath.Join(home, ".claude", "skills", fmt.Sprintf("s%04d", i), "SKILL.md"), "x\n")
+		}
+		var projects, keys []string
+		for i := range maxProjectsPerUser + over {
+			projects = append(projects, fmt.Sprintf(`"/none/p%d": {}`, i))
+		}
+		for i := range maxKeyNames + over {
+			keys = append(keys, fmt.Sprintf(`"k%d": 1`, i))
+		}
+		// A repeated or unusable entry past the limit is not one left out.
+		projects = append(projects, `"/none/p0": {}`, `"relative": {}`)
+		keys = append(keys, `"`+strings.Repeat("n", 129)+`": 1`)
+		write(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(projects, ", ")+"}}\n")
+		write(t, filepath.Join(home, ".codex", "auth.json"), "{"+strings.Join(keys, ", ")+"}\n")
+		out := filepath.Join(ta.dir, "bundles")
+		if c := ta.do("collect", "--tenant", "acme", "--out", out); c != exitOK {
+			t.Fatalf("exit %d: %s", c, ta.err.String())
+		}
+		b, _, err := bundle.ReadFile(onlyBundle(t, out), bundle.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"note too-many matches of .claude/skills/*/SKILL.md: only the first 500 under ~alice were read\n",
+			"note too-many projects in ~alice/.claude.json: only the first 200 were read\n",
+			"note too-many keys in ~alice/.codex/auth.json: only the first 128 are listed\n",
+		} {
+			if got := strings.Contains(b.Notes.Raw(), want); got != (over == 1) {
+				t.Errorf("%d over: note %q written=%v", over, want, got)
+			}
+		}
+	}
 }

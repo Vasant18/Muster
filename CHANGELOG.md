@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A scheme word before a token, as in `Authorization: Bearer <token>`, is kept
+  and only the token is replaced. Such a credential now carries the fingerprint
+  of the token, so it matches the same token written elsewhere; the first
+  census after upgrading reports it as changed.
+- `collect-unix.sh` and `collect-windows.ps1` write a bundle, as
+  `muster collect` does. They redact line by line; `muster import` does the
+  structural pass for them.
+- `muster collect` notes in the bundle when a count limit left matching files,
+  projects or key names out.
+
+### Collection script digests
+
+SHA-256 of the scripts as they stand:
+
+```
+ee24fa30394a07326217baddd0a6e296bb53a140ce8fffbe663e4e62c9efea0e  collect-unix.sh
+df5d14051a9ae1a172186668242646b6c315a3da3d8c2825ba823436907e52fe  collect-windows.ps1
+```
+
 ## v0.1.0 - 2026-12-27
 
 The first release. It is an early release and has had no independent audit.

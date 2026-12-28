@@ -87,19 +87,46 @@ it. Send the bundle and its digest by different channels.
 
 ## The scripts
 
-`collect-unix.sh` and `collect-windows.ps1` are for people who want to read
-what a collector does before running a binary. They **do not write bundles**.
+`collect-unix.sh` and `collect-windows.ps1` are for machines where the binary
+cannot run, and for people who want to read what a collector does before they
+run it. They write the same bundle as `muster collect`: the same files from the
+same homes and projects, redacted the same way, with a manifest and notes.
 
 ```
+sh collect-unix.sh [--home DIR]... [--projects DIR]... [--tenant SLUG] [--out DIR]
+pwsh -File collect-windows.ps1 [--home DIR]... [--projects DIR]... [--tenant SLUG] [--out DIR]
 sh collect-unix.sh --list
 sh collect-unix.sh --redact-only FILE
 ```
 
-The first prints the paths it would read. The second prints one file as it would
-look in a bundle; set `MUSTER_COLLECT_KEY` to the key file to get the same
-fingerprints. The shell script's redaction is tested to match the binary's
-textual pass byte for byte. The PowerShell script takes the same two options
-and **has not been run**.
+`--list` prints the paths it would read and reads nothing. `--redact-only`
+prints one file as it would look in a bundle. The PowerShell script takes the
+same options.
+
+The key is read from the file `MUSTER_COLLECT_KEY` names, else from
+`collect.key` next to the script, as in a collection kit. The tenant is taken
+from `--tenant`, `MUSTER_TENANT` or the name of the kit folder.
+
+`collect-unix.sh` builds the bundle in a work folder under `--out` and removes
+it when it ends. Run as root, give `--out` a folder that no other user owns or
+can write to.
+
+**What a script bundle lacks.** A script redacts line by line. It has no
+structural pass, so a secret that only parsing shows stays in the bundle: a
+token written with escapes, a value under a `<key>` and `<string>` pair in a
+property list, an `Environment=` line in a systemd unit. `muster import` runs
+that pass before it stores anything, removes what it finds and reports MS-903.
+The secret has still left the machine inside the bundle. Use the binary where
+you can.
+
+| Script | Needs | Has been run on |
+|---|---|---|
+| `collect-unix.sh` | `sh`, `awk`, `od`, `gzip`, and `sha256sum`, `shasum` or `openssl` | macOS and Linux |
+| `collect-windows.ps1` | on Windows, Windows PowerShell 5.1 or PowerShell 7; elsewhere, PowerShell 7.3 or newer | PowerShell 7 on Linux only. **Never on Windows** |
+
+PowerShell cannot open a file or folder whose name is not UTF-8. It leaves it
+out and adds a `bad-path` note to the bundle; `collect-unix.sh` and the binary
+read it.
 
 ## Tool versions behind each collector
 

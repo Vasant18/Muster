@@ -12,7 +12,7 @@ import (
 
 // externals are the programs collect-unix.sh may start. Each is replaced by
 // a shim that logs its arguments and then runs the real program.
-var externals = []string{"od", "tr", "sha256sum", "shasum", "openssl", "grep", "awk", "sort", "cut", "wc", "cat", "uname", "id", "printf", "sed", "head", "env"}
+var externals = []string{"od", "tr", "sha256sum", "shasum", "openssl", "grep", "awk", "sort", "cut", "wc", "cat", "uname", "id", "printf", "sed", "head", "env", "ls", "date", "gzip", "mkdir", "rm", "readlink"}
 
 // TestScriptKeyNotInArgv runs the shell script with every external program
 // shimmed, and fails if the key, in raw or hex form, reaches any program's
@@ -50,6 +50,17 @@ func TestScriptKeyNotInArgv(t *testing.T) {
 		out, err := cmd.Output()
 		if err != nil || !strings.Contains(string(out), "MUSTER-REDACTED-") {
 			t.Fatalf("%s: %v %q", tw.name, err, out)
+		}
+		// A bundle run hashes the key for its id and reads it for every
+		// fingerprint; none of that may show either.
+		home := filepath.Join(t.TempDir(), "home")
+		os.MkdirAll(filepath.Join(home, ".claude"), 0o700)
+		os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte("{\"env\": {\"api_key\": \"abcdefgh12345678\"}}\n"), 0o600)
+		cmd = exec.Command(tw.argv[0], append(absolute(t, tw).argv[1:], "--home", home, "--out", t.TempDir())...)
+		cmd.Env = []string{"PATH=" + shims, "MUSTER_COLLECT_KEY=" + keyPath, "LC_ALL=C"}
+		cmd.Dir = t.TempDir()
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "1 files") {
+			t.Fatalf("%s: bundle: %v %q", tw.name, err, out)
 		}
 		logged, err := os.ReadFile(logf)
 		if err != nil || len(logged) == 0 {

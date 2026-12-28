@@ -9,9 +9,6 @@ written into a bundle**, in two passes (why: [decisions.md](decisions.md)).
 | textual | binary and both scripts (the **twins**), identical output | token shapes anywhere; `key: value` forms; private-key blocks; URL credentials; secret query parameters |
 | structural | binary at collection; analyst side at ingest of a script bundle | parse the redacted text; any string under a secret-like key or matching a token shape that survived is replaced too, map keys included |
 
-The scripts in this release redact one file at a time and do not write bundles.
-What this page says about script bundles is how they will be handled.
-
 Credential files (`auth.json`, `.credentials.json`, `oauth_creds.json`,
 `hosts.json`, `*.env` outside projects) are **never copied**: only metadata
 and top-level key names (see [formats.md](formats.md)).
@@ -131,8 +128,9 @@ For each line, in this order, the first matching form wins:
   `vault:`), placeholders, `true`, `false`, `null`, `none`, values made only
   of `*` or `x`, and values shorter than 4 bytes. A scheme word on its own
   (`Bearer`, `Basic`, `Token`) is kept too, and the structural pass keeps a
-  scheme word followed by one variable and nothing else, as in
-  `Bearer ${TOKEN}`.
+  scheme word followed by one variable or one placeholder and nothing else, as
+  in `Bearer ${TOKEN}`. The placeholder then carries the fingerprint of the
+  token itself, so it matches the same token written elsewhere.
 
 Known gaps, written in the report's limits: a secret that contains a space or
 a quote is cut at that character (the rest is then caught only by the

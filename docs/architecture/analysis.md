@@ -249,8 +249,10 @@ With `autoAllowBashIfSandboxed`, Bash runs without asking, past a bare ask
 rule and in `dontAsk` mode. Unset, it was on before version 2.1.324, so it
 reads as on unless the state file shows that version or a later one.
 
-MS-110 also fires when this sandbox is opened or removed, or begins to
-auto-allow.
+MS-110 also fires when this sandbox is opened or removed, or when auto-allow
+makes Bash run without asking where it asked or was refused before. It stays
+open until the sandbox or auto-allow is tightened. A project or local file that
+turns auto-allow on is MS-033.
 
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs
@@ -291,7 +293,7 @@ positive and negative fixtures named in the table are in
 | MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high; critical in auto mode when user or managed `autoMode` replaces the built-in block rules | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
-| MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
+| MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), `sandbox.autoAllowBashIfSandboxed` where the sandbox is on, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
 | MS-041 | agent with confidence `declared` or `observed` and registry status `unknown` (only after a registry comparison) | medium | the agent's first evidence | registry not loaded: rule does not run, report says "not compared" |
 | MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
 | MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |

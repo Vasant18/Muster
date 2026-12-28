@@ -179,12 +179,13 @@ func (w *world) driftModes(prev *world) {
 type sandboxRank struct {
 	open      int // 0 shut, 1 on with a way out, 2 off
 	autoAllow bool
+	bash      model.Autonomy
 }
 
 func (w *world) claudeRank(a *model.Agent, c *model.Context) sandboxRank {
 	ca := &ctxAnalysis{c: &model.Context{Common: c.Common, Agent: c.Agent, Project: c.Project}, a: a, product: a.Tool}
 	w.contextParts(ca)
-	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow}
+	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow, bash: ca.autonomy(toolRef{names: []string{"Bash"}})}
 	switch ca.sandbox.state {
 	case model.SandboxWorkspaceWriteNoNetwork:
 		r.open = 0
@@ -202,7 +203,7 @@ func (w *world) driftClaudeSandbox(prev *world, a, pa *model.Agent, c, pc *model
 	if now.open > was.open {
 		what = append(what, "sandbox became looser")
 	}
-	if now.autoAllow && !was.autoAllow && was.open < 2 {
+	if now.autoAllow && now.bash == model.Autonomous && was.bash != model.Autonomous {
 		what = append(what, "sandboxed commands now run without asking")
 	}
 	if len(what) == 0 {

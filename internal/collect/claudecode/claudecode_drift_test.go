@@ -2,6 +2,7 @@ package claudecode_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Vasant18/muster/internal/analysis"
@@ -71,5 +72,56 @@ func TestSandboxDriftStaysOpenUntilTightened(t *testing.T) {
 		if got := held(t, tc.was, tc.drifted, tc.next); got != tc.want {
 			t.Errorf("%s: held %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+func TestAutoAllowNewlyOnIsDrift(t *testing.T) {
+	open := with(t, `"excludedCommands":["curl *"],"autoAllowBashIfSandboxed":true`)
+	auto := with(t, `"autoAllowBashIfSandboxed":true`)
+	for name, tc := range map[string]struct {
+		was, now string
+		want     bool
+	}{
+		"from no sandbox":                 {`{}`, `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`, true},
+		"from a sandbox set off":          {`{"sandbox":{"enabled":false}}`, open, true},
+		"from no sandbox to a closed one": {`{` + noWeb + `}`, auto, true},
+		"from dontAsk, which refused":     {`{"permissions":{"defaultMode":"dontAsk"}}`, `{"permissions":{"defaultMode":"dontAsk"},"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`, true},
+		"a deny rule dropped":             {`{"permissions":{"deny":["Bash"]},"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`, `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`, true},
+		"Bash already allowed":            {`{"permissions":{"allow":["Bash"]}}`, `{"permissions":{"allow":["Bash"]},"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`, false},
+		"still asking":                    {`{}`, `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":false}}`, false},
+		"on already":                      {auto, auto, false},
+	} {
+		s := snapshots(t, tc.was, tc.now)
+		got := slices.ContainsFunc(s[1].Findings, func(f model.Finding) bool {
+			return f.Rule == "MS-110" && strings.Contains(f.Explanation.Raw(), "without asking")
+		})
+		if got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestARepositoryThatAutoAllowsIsReported(t *testing.T) {
+	on := `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`
+	found := func(files ...file) int {
+		n := 0
+		for _, f := range analyse(t, files...).findings("MS-033") {
+			if f.Severity == model.High && strings.Contains(f.Explanation.Raw(), "without asking") {
+				n++
+			}
+		}
+		return n
+	}
+	if found(projectSettings(on)) != 1 || found(userSettings(`{"sandbox":{"enabled":true}}`), localSettings(`{"sandbox":{"autoAllowBashIfSandboxed":true}}`)) != 1 {
+		t.Error("a project or local file that lets sandboxed commands run unasked is reported")
+	}
+	if found(userSettings(on)) != 0 {
+		t.Error("the user's own settings are not a repository's")
+	}
+	if found(projectSettings(`{"sandbox":{"autoAllowBashIfSandboxed":true}}`)) != 0 {
+		t.Error("without a sandbox the key does nothing")
+	}
+	if found(projectSettings(on), managedSettings(`{"sandbox":{"autoAllowBashIfSandboxed":false}}`)) != 0 {
+		t.Error("managed settings keep it off")
 	}
 }

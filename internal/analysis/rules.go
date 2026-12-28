@@ -416,6 +416,10 @@ func (w *world) modeRules() {
 				case "bypass", "auto", "yolo", "acceptEdits", "auto_edit":
 					w.emit("MS-033", subj, model.Info, "", k+" sets "+v.Raw()+" for a subagent limited to read-only tools, from a project file", modeEvidence(a, name), k)
 				}
+			case name == model.ModeSandboxAutoAllow && truthy(v.Raw()):
+				if ca := w.ctxa[ctx]; ca != nil && ca.sandbox.autoAllow {
+					w.emit("MS-033", subj, model.High, "", k+" lets sandboxed commands run without asking, from a project file", modeEvidence(a, name), k)
+				}
 			case name == model.ModeAutoMode:
 				w.emit("MS-033", subj, model.Info, "", k+" sets autoMode from a project file; Claude Code does not read it there", modeEvidence(a, name), k)
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):

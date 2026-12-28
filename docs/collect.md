@@ -47,7 +47,7 @@ Paths are under a home folder.
 
 | Tool | Paths |
 |---|---|
-| Claude Code | `.claude/settings.json`, `.claude.json`, `.claude/CLAUDE.md`, `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, plugin manifests under `.claude/plugins/` |
+| Claude Code | `.claude/settings.json`, `.claude.json`, `.claude/CLAUDE.md`, `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, plugin manifests under `.claude/plugins/` and the skills folders, and each plugin's `.mcp.json`, `hooks/hooks.json`, `.lsp.json`, `monitors/monitors.json`, `commands/`, `agents/` and `skills/` |
 | Claude Desktop | `claude_desktop_config.json` |
 | Cursor | `.cursor/mcp.json` |
 | VS Code | `Code/User/mcp.json` and `settings.json` |

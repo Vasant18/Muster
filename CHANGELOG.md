@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Claude Code's `sandbox`, `autoMode` and `skillOverrides` settings are read.
+- What a plugin loads from its own directory is collected and read: its
+  servers, hooks, language servers, monitors, commands, skills and agents.
+  Installed plugins (`plugins/cache`) were not collected before.
+
 ### Changed
 
 - A scheme word before a token, as in `Authorization: Bearer <token>`, is kept
@@ -13,6 +20,11 @@
   structural pass for them.
 - `muster collect` notes in the bundle when a count limit left matching files,
   projects or key names out.
+- A plugin that no settings file enables no longer adds servers or hooks.
+- `muster accept` records the findings it accepts and their severity, and an
+  acceptance reaches only those. An entry written before this keeps working,
+  except for an MS-110 about a setting and a critical MS-030: accept those
+  again.
 
 ### Fixed
 
@@ -31,8 +43,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-0c1922c7386df8b0fff9acaa44bb0d7f028971557d234ba4d32d0a4c14684707  collect-unix.sh
-5bde76e1ba12df2c1e1c028683db0c2ca410615904cb99f11868bc3a44b00e9f  collect-windows.ps1
+8330d7e209a0df7e7ec5bad0dfa38fe2d833fa546a9d18b946d8cd2af67e6d1e  collect-unix.sh
+4048f867c3db8b53db1bd06683d2b74aa721404ea9a97e490a95e87e7875804e  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

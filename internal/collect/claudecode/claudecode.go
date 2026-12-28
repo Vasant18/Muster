@@ -35,6 +35,20 @@ const (
 	KindCredentials = "claude-code/credentials"
 )
 
+// The files a plugin loads from its directory.
+const (
+	KindPluginMCP      = "claude-code/plugin-mcp"
+	KindPluginHooks    = "claude-code/plugin-hooks"
+	KindPluginLSP      = "claude-code/plugin-lsp"
+	KindPluginMonitors = "claude-code/plugin-monitors"
+	KindPluginCommand  = "claude-code/plugin-command"
+	KindPluginAgent    = "claude-code/plugin-agent"
+	KindPluginSkill    = "claude-code/plugin-skill"
+)
+
+var componentKinds = []string{KindPluginMCP, KindPluginHooks, KindPluginLSP, KindPluginMonitors, KindPluginCommand,
+	KindPluginAgent, KindPluginSkill}
+
 // maxUsers bounds the OS users one system file is attributed to.
 const maxUsers = 500
 
@@ -49,7 +63,7 @@ func (Collector) Claims(f collect.File) bool {
 	case KindSettings, KindManagedMCP, KindState, KindMCP, KindSkill, KindAgentDef, KindPlugin, KindCredentials:
 		return true
 	}
-	return false
+	return slices.Contains(componentKinds, f.Kind)
 }
 
 // Collect never fails: a file it cannot read becomes a Source and a note.
@@ -72,6 +86,8 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		b.plugin()
 	case KindCredentials:
 		b.credentials()
+	default:
+		b.component()
 	}
 	return b.done()
 }

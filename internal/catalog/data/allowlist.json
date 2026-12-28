@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -223,6 +223,539 @@
       "scope": "user",
       "format": "json",
       "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/.claude-plugin/plugin.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/.claude-plugin/plugin.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/.claude-plugin/plugin.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/.mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/hooks/hooks.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-lsp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/.lsp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-monitors",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/monitors/monitors.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/commands/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/commands/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/agents/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/agents/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/cache/*/*/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/.mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/hooks/hooks.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-lsp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/.lsp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-monitors",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/monitors/monitors.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/commands/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/commands/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/agents/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/agents/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/plugins/synced/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/.mcp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/hooks/hooks.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-lsp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/.lsp.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-monitors",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/monitors/monitors.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/commands/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/commands/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/agents/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/agents/*/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".claude/skills/*/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/.mcp.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/hooks/hooks.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-lsp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/.lsp.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-monitors",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/monitors/monitors.json",
+      "scope": "project",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/commands/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-command",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/commands/*/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/agents/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-agent",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/agents/*/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "claude-code/plugin-skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".claude/skills/*/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
     },
     {
       "kind": "claude-code/instructions",

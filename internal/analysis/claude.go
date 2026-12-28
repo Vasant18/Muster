@@ -165,13 +165,15 @@ func (w *world) skillOff(c *model.Context, s *model.Skill) bool {
 	}
 	// The highest scope that names the skill decides; within one, on wins.
 	off, on := 0, 0
+	// The values are read as written: trimming one would change a name.
+	names := func(e modeEntry) []string { return strings.Split(a.Modes[e.key].Raw(), "\n") }
 	for _, e := range modes(a, c, model.ModeSkillsOff) {
-		if slices.Contains(strings.Split(e.val, "\n"), name) {
+		if slices.Contains(names(e), name) {
 			off = max(off, scopeRank(e.scope))
 		}
 	}
 	for _, e := range modes(a, c, model.ModeSkillsOn) {
-		if l := strings.Split(e.val, "\n"); slices.Contains(l, name) || slices.Contains(l, model.AllSkills) {
+		if l := names(e); slices.Contains(l, name) || slices.Contains(l, model.AllSkills) {
 			on = max(on, scopeRank(e.scope))
 		}
 	}

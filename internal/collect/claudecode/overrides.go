@@ -35,11 +35,13 @@ func (b *builder) skillOverrides(t *target, nodes []*parse.Node, key func(string
 		}
 		for _, e := range m.Entries {
 			v, ok := e.Value.Str()
-			if e.Value.Kind != parse.Null && (!ok || !slices.Contains(overrideValues, v)) && t == b.targets[0] {
+			padded := strings.TrimSpace(e.Key) != e.Key
+			if (padded || e.Value.Kind != parse.Null && (!ok || !slices.Contains(overrideValues, v))) && t == b.targets[0] {
 				b.res.Notes = append(b.res.Notes, model.Note{Rule: "MS-901", Reason: collect.ReasonUnknownValue, Source: b.src,
 					Path: b.in.File.Path, Line: e.Value.Line, Pointer: model.T("/skillOverrides")})
 			}
-			if _, secret := mcpconf.FindPlaceholder(e.Key); secret || strings.Contains(e.Key, "\n") {
+			// A padded name is no skill's, and must not read as one.
+			if _, secret := mcpconf.FindPlaceholder(e.Key); secret || padded || strings.Contains(e.Key, "\n") {
 				continue
 			}
 			seen(e.Key, v == "off")

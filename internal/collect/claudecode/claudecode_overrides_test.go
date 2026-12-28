@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Vasant18/muster/internal/analysis"
+	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/model"
 )
 
@@ -174,5 +176,45 @@ func TestASkillCannotTakeAnOverriddenName(t *testing.T) {
 	a = analyse(t, userSettings(quietWith(`{"notes":"off"}`)), twice)
 	if got := a.skillFinding(t); len(got) != 1 || got[0] == model.Info {
 		t.Errorf("an ambiguous name: %v", got)
+	}
+}
+
+// Names are compared as written: a padded key is not the skill's name.
+func TestAPaddedOverrideHidesNothing(t *testing.T) {
+	for _, key := range []string{" notes", "notes ", "\tnotes", "notes\\t", "\\u00a0notes", "notes\\r"} {
+		a := analyse(t, userSettings(quietWith(`{"`+key+`":"off"}`)), skillFile("notes", "notes"))
+		if got := a.skillFinding(t); len(got) != 1 || got[0] == model.Info {
+			t.Errorf("%q: %v", key, got)
+		}
+		if !a.loads(t, "", "notes") {
+			t.Errorf("%q: the skill still loads", key)
+		}
+		if len(a.findings("MS-901")) == 0 {
+			t.Errorf("%q: no note", key)
+		}
+	}
+	// Not even beside a real one.
+	a := analyse(t, userSettings(quietWith(`{"other":"off"," notes":"off","more":"off"}`)), skillFile("notes", "notes"))
+	if !a.loads(t, "", "notes") {
+		t.Error("padded in the middle of the list")
+	}
+}
+
+// The analysis compares the names it is given exactly too.
+func TestOverrideNamesAreComparedAsWritten(t *testing.T) {
+	recs := run(t, bundleOf(t, userSettings(quiet), skillFile("notes", "notes"))).recs
+	for _, r := range recs {
+		if a, ok := r.(*model.Agent); ok {
+			a.Modes["user."+model.ModeSkillsOff] = model.T(" notes \nother")
+		}
+	}
+	cat, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range analysis.Run(analysis.Input{Records: recs, Catalog: cat}).Findings {
+		if f.Rule == "MS-060" && f.Severity == model.Info {
+			t.Errorf("a padded name matched: %s", f.Explanation.Raw())
+		}
 	}
 }

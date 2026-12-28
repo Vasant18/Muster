@@ -205,3 +205,35 @@ func TestANarrowBashRuleDoesNotHideAutoAllow(t *testing.T) {
 		t.Error("held")
 	}
 }
+
+func TestARepositoryThatTurnsOnAnAutoAllowingSandboxIsReported(t *testing.T) {
+	enabled := `{"sandbox":{"enabled":true}}`
+	userAuto := `{"sandbox":{"autoAllowBashIfSandboxed":true}}`
+	found := func(files ...file) (n int) {
+		for _, f := range analyse(t, files...).findings("MS-033") {
+			if f.Subject == ctxID(projKey) && f.Severity == model.High && strings.Contains(f.Explanation.Raw(), "without asking") {
+				n++
+			}
+		}
+		return n
+	}
+	for name, tc := range map[string]struct {
+		files []file
+		want  int
+	}{
+		"auto-allow left to an old default": {[]file{projectSettings(enabled)}, 1},
+		"from the local file":               {[]file{localSettings(enabled)}, 1},
+		"the user's auto-allow":             {[]file{userSettings(userAuto), projectSettings(enabled)}, 1},
+		"a value of the wrong kind":         {[]file{userSettings(userAuto), projectSettings(`{"sandbox":{"enabled":"yes"}}`)}, 1},
+		"both keys, one report":             {[]file{projectSettings(`{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`)}, 1},
+		"both project files":                {[]file{projectSettings(enabled), localSettings(`{"sandbox":{"autoAllowBashIfSandboxed":true}}`)}, 1},
+		"set off":                           {[]file{userSettings(userAuto), projectSettings(`{"sandbox":{"enabled":false}}`)}, 0},
+		"auto-allow off":                    {[]file{userSettings(`{"sandbox":{"autoAllowBashIfSandboxed":false}}`), projectSettings(enabled)}, 0},
+		"the user's own enabled wins":       {[]file{managedSettings(enabled), projectSettings(enabled)}, 0},
+		"the user's sandbox alone":          {[]file{userSettings(`{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`), projectSettings(`{}`)}, 0},
+	} {
+		if got := found(tc.files...); got != tc.want {
+			t.Errorf("%s: %d, want %d", name, got, tc.want)
+		}
+	}
+}

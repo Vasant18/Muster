@@ -203,3 +203,24 @@ func (ca *ctxAnalysis) bashUnrestricted() bool {
 	}
 	return covers(model.DecisionAllow, true) && !covers(model.DecisionAsk, false)
 }
+
+// repositorySandboxRule is MS-033 for a project or local file that turns on a
+// sandbox whose commands then run without asking. A file that sets the
+// auto-allow key itself is reported for that.
+func (w *world) repositorySandboxRule() {
+	repository := func(e modeEntry) bool { return e.scope == model.ScopeProject || e.scope == model.ScopeLocal }
+	for _, c := range w.contexts {
+		ca := w.ctxa[c.ID]
+		if ca.a == nil || !ca.sandbox.autoAllow {
+			continue
+		}
+		on, ok := mode(ca.a, c, model.ModeSandboxEnabled)
+		if !ok || !repository(on) || slices.ContainsFunc(modes(ca.a, c, model.ModeSandboxAutoAllow), func(e modeEntry) bool {
+			return repository(e) && truthy(e.val)
+		}) {
+			continue
+		}
+		w.emit("MS-033", c.ID, model.High, "", on.key+" turns on a sandbox whose commands run without asking, from a project file",
+			modeEvidence(ca.a, model.ModeSandboxEnabled), on.key)
+	}
+}

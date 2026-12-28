@@ -427,6 +427,7 @@ func (w *world) modeRules() {
 			}
 		}
 	}
+	w.repositorySandboxRule()
 	for _, p := range w.perms {
 		if p.Decision != model.DecisionAllow || !broadAllow(ruleText(p)) {
 			continue

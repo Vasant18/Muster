@@ -45,8 +45,10 @@ The kinds that need it are `aws-agent-aliases` and `aws-agent-knowledge-bases`
 (`of` is the agent ID), `aws-tags` (the ARN), `azure-agents` (the project's
 resource ID) and `gcp-agents` (the location). Pages are grouped by `of`.
 
-Export files hold environment values and role policies. Run the steps in a new,
-empty folder, keep it private, and delete it after the import.
+Export files hold environment values, which are often secrets, and role
+policies. Each provider's steps therefore start with `umask 077` and a new
+folder, so only the person running them can read the files. Delete the folder
+once the import has succeeded.
 
 ## Account binding
 
@@ -330,10 +332,11 @@ and the runtimes and gateways of Amazon Bedrock AgentCore.
 
 ### Export steps
 
-In a new, empty folder, with `R` set to one region. Repeat for each region, and
+With `R` set to one region. Repeat for each region, and
 give all the files to one command.
 
 ```sh
+umask 077 && mkdir muster-aws && cd muster-aws
 export AWS_DEFAULT_OUTPUT=json AWS_PAGER=""
 for a in $(aws bedrock-agent list-agents --region $R --query 'agentSummaries[].agentId' --output text); do
   aws bedrock-agent get-agent --region $R --agent-id $a >> aws-agents.json
@@ -499,10 +502,10 @@ are not read.
 
 ### Export steps
 
-In a new, empty folder, signed in with `az login`, with the subscription
-selected.
+Signed in with `az login`, with the subscription selected.
 
 ```sh
+umask 077 && mkdir muster-azure && cd muster-azure
 az account show -o json > account.json        # the subscription ID for --account
 az cognitiveservices account list -o json > azure-accounts.json
 # for each account A in resource group G
@@ -630,12 +633,15 @@ The API resource is still `reasoningEngines`.
 
 ### Export steps
 
-In a new, empty folder, with `P` the project ID and `L` one region. Repeat the
+With `P` the project ID and `L` one region. Repeat the
 second step for each region.
 
 ```sh
+umask 077 && mkdir muster-gcp && cd muster-gcp
 gcloud projects describe $P --format=json > gcp-project.json
-printf '{"of":"%s","response":%s}\n' $L "$(curl -sS -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+# the token goes to curl on standard input, never on a command line
+printf '{"of":"%s","response":%s}\n' $L "$(gcloud auth print-access-token |
+  sed 's/^/Authorization: Bearer /' | curl -sS -H @- \
   "https://$L-aiplatform.googleapis.com/v1/projects/$P/locations/$L/reasoningEngines?pageSize=100")" >> gcp-agents.json
 # while nextPageToken is present, repeat with &pageToken=<token>
 gcloud asset search-all-resources --scope=projects/$P \
@@ -752,9 +758,10 @@ Workloads of one cluster that run a known agent or an agent framework.
 
 ### Export steps
 
-In a new, empty folder, with the context set to the cluster.
+With the context set to the cluster.
 
 ```sh
+umask 077 && mkdir muster-kubernetes && cd muster-kubernetes
 kubectl get namespaces -o json > k8s-namespaces.json
 kubectl get deployments,statefulsets,daemonsets,jobs,cronjobs,replicasets,pods --all-namespaces -o json > k8s-workloads.json
 kubectl get serviceaccounts --all-namespaces -o json > k8s-serviceaccounts.json

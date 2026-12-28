@@ -187,8 +187,10 @@ in the contexts where that value wins: it gives no untrusted input there, and
 where it is off everywhere it could load, MS-060 keeps it listed as
 information. `"name-only"` and `"user-invocable-only"` still let the skill run,
 so they change nothing. Any other value reads as on and is noted. The override
-reaches only a `SKILL.md` in a skills directory (not a plugin's), by the
-skill's name, and a name that two skills claim hides neither.
+reaches only a `SKILL.md` in a skills directory (not a plugin's) whose name is
+also its directory's: a skill's author chooses the name, so one that differs
+from its directory, is written twice, or is claimed by two skills hides
+nothing.
 
 **Not modelled.** A plugin's own commands and agents are not collected.
 

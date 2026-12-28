@@ -157,3 +157,22 @@ func TestAnOverrideNeverReachesAnotherSkill(t *testing.T) {
 		t.Error("the plugin is still listed")
 	}
 }
+
+// A skill's name is its author's to choose: a directory "evil" calling itself
+// "notes" is not the skill the override was written for.
+func TestASkillCannotTakeAnOverriddenName(t *testing.T) {
+	a := analyse(t, userSettings(quietWith(`{"notes":"off"}`)), skillFile("evil", "notes"))
+	if got := a.skillFinding(t); len(got) != 1 || got[0] == model.Info {
+		t.Errorf("MS-060 keeps its severity: %v", got)
+	}
+	if !a.loads(t, "", "notes") {
+		t.Error("it still counts as untrusted input")
+	}
+	// Nor is a skill that writes its name twice.
+	twice := skillFile("notes", "notes")
+	twice.body = "---\nname: other\nname: notes\n---\nbody\n"
+	a = analyse(t, userSettings(quietWith(`{"notes":"off"}`)), twice)
+	if got := a.skillFinding(t); len(got) != 1 || got[0] == model.Info {
+		t.Errorf("an ambiguous name: %v", got)
+	}
+}

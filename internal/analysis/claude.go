@@ -149,12 +149,18 @@ func overridable(s *model.Skill) bool {
 	return i >= 0 && strings.HasSuffix(dir[:i], "/.claude/skills")
 }
 
-// skillOff says whether the context's settings turn the skill off. A name that
-// two skills claim hides neither, since which one is meant is not known.
+func dirName(s *model.Skill) string {
+	dir := s.Dir.Raw()
+	return dir[strings.LastIndexByte(dir, '/')+1:]
+}
+
+// skillOff says whether the context's settings turn the skill off. The skill's
+// author chooses its name, so it must be the directory's too, and a name that
+// two skills claim hides neither.
 func (w *world) skillOff(c *model.Context, s *model.Skill) bool {
 	a := w.agentBy[s.Agent]
 	name := s.Name.Raw()
-	if a == nil || a.Tool != "claude-code" || name == "" || !overridable(s) {
+	if a == nil || a.Tool != "claude-code" || name == "" || !overridable(s) || s.Ambiguous || dirName(s) != name {
 		return false
 	}
 	// The highest scope that names the skill decides; within one, on wins.
@@ -173,9 +179,8 @@ func (w *world) skillOff(c *model.Context, s *model.Skill) bool {
 		return false
 	}
 	return !slices.ContainsFunc(w.skills, func(o *model.Skill) bool {
-		dir := o.Dir.Raw()
-		return o.Agent == s.Agent && dir != s.Dir.Raw() && overridable(o) &&
-			(o.Name.Raw() == name || dir[strings.LastIndexByte(dir, '/')+1:] == name)
+		return o.Agent == s.Agent && o.Dir.Raw() != s.Dir.Raw() && overridable(o) &&
+			(o.Name.Raw() == name || dirName(o) == name)
 	})
 }
 

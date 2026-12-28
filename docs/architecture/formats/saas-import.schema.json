@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/saas-import.schema.json",
+  "title": "Muster SaaS import (tenants/<slug>/saas/*.json.gz, uncompressed)",
+  "type": "object",
+  "required": ["schema", "tenant", "vendor", "account", "exported_at", "imported_at", "partial", "files", "rules_not_evaluated", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.saas-import/1\\.[0-9]+$"},
+    "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+    "vendor": {"enum": ["microsoft", "google", "slack", "github", "okta"]},
+    "account": {"type": "string", "minLength": 1, "maxLength": 253},
+    "exported_at": {"type": "string", "format": "date-time"},
+    "imported_at": {"type": "string", "format": "date-time"},
+    "partial": {"type": "boolean"},
+    "files": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/input_file"}},
+    "rules_not_evaluated": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["rule", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"enum": ["MS-080", "MS-081", "MS-082"]},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grants": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/grant"}},
+        "apps": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/app"}},
+        "app_role_assignments": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/app_role_assignment"}},
+        "owner_links": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/owner_link"}},
+        "agent_identities": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/agent_identity"}},
+        "users": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/user"}},
+        "copilot_agents": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/copilot_agent"}},
+        "google_apps": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/google_app"}},
+        "tokens": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/token"}},
+        "slack_apps": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/slack_app"}},
+        "installations": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/installation"}},
+        "audit_installs": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/audit_install"}},
+        "okta_apps": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/okta_app"}},
+        "okta_grants": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/okta_grant"}},
+        "okta_owners": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/okta_owner"}},
+        "okta_ai_agents": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/okta_ai_agent"}}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "maxLength": 65536},
+    "texts": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/text"}},
+    "file": {"type": "integer", "minimum": 0, "maximum": 31},
+    "line": {"type": "integer", "minimum": 1},
+    "unreadable": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 100}},
+    "tristate": {"enum": ["yes", "no", "unknown"]},
+    "input_file": {
+      "type": "object",
+      "required": ["kind", "sha256", "size", "rows", "partial"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["entra-grants", "entra-service-principals", "entra-app-roles", "entra-owners", "entra-agent-identities", "entra-sponsors", "entra-users", "copilot-studio-inventory", "google-apps-configured", "google-apps-accessed", "google-tokens", "google-users", "slack-apps", "slack-approved-apps", "github-installations", "github-audit", "okta-apps", "okta-grants", "okta-owners", "okta-ai-agents", "okta-users"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0, "maximum": 33554432},
+        "rows": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "pages": {"type": "integer", "minimum": 1},
+        "unknown_fields": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 200}},
+        "partial": {"type": "boolean"}
+      }
+    },
+    "grant": {
+      "type": "object",
+      "required": ["file", "client_id", "resource_id", "scopes", "consent_type"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "client_id": {"$ref": "#/$defs/text"},
+        "resource_id": {"$ref": "#/$defs/text"},
+        "scopes": {"$ref": "#/$defs/texts"},
+        "consent_type": {"enum": ["AllPrincipals", "Principal", "unknown"]},
+        "principal_id": {"type": ["string", "null"], "maxLength": 65536}
+      }
+    },
+    "app": {
+      "type": "object",
+      "required": ["file", "object_id", "app_id", "name", "enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "object_id": {"$ref": "#/$defs/text"},
+        "app_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "publisher_tenant": {"$ref": "#/$defs/text"},
+        "type": {"$ref": "#/$defs/text"},
+        "enabled": {"$ref": "#/$defs/tristate"},
+        "app_roles": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "required": ["id", "value"],
+            "additionalProperties": false,
+            "properties": {"id": {"$ref": "#/$defs/text"}, "value": {"$ref": "#/$defs/text"}}
+          }
+        }
+      }
+    },
+    "app_role_assignment": {
+      "type": "object",
+      "required": ["file", "principal_id", "principal_type", "resource_id", "app_role_id"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "principal_id": {"$ref": "#/$defs/text"},
+        "principal_type": {"$ref": "#/$defs/text"},
+        "resource_id": {"$ref": "#/$defs/text"},
+        "app_role_id": {"$ref": "#/$defs/text"},
+        "created": {"$ref": "#/$defs/text"}
+      }
+    },
+    "owner_link": {
+      "type": "object",
+      "required": ["file", "app_id", "principal_id", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "app_id": {"$ref": "#/$defs/text"},
+        "principal_id": {"$ref": "#/$defs/text"},
+        "role": {"enum": ["owner", "sponsor"]}
+      }
+    },
+    "agent_identity": {
+      "type": "object",
+      "required": ["file", "object_id", "name", "enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "object_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "blueprint_app_id": {"$ref": "#/$defs/text"},
+        "enabled": {"$ref": "#/$defs/tristate"},
+        "created": {"$ref": "#/$defs/text"}
+      }
+    },
+    "user": {
+      "type": "object",
+      "required": ["file", "id", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "login": {"$ref": "#/$defs/text"},
+        "mail": {"$ref": "#/$defs/text"},
+        "state": {"enum": ["active", "disabled", "departed", "unknown"]}
+      }
+    },
+    "copilot_agent": {
+      "type": "object",
+      "required": ["file", "environment_id", "name", "display_name", "shared_with_tenant", "connectors"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "environment_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "display_name": {"$ref": "#/$defs/text"},
+        "owner_id": {"$ref": "#/$defs/text"},
+        "created_by": {"$ref": "#/$defs/text"},
+        "created_in": {"$ref": "#/$defs/text"},
+        "entra_app_id": {"$ref": "#/$defs/text"},
+        "entra_agent_id": {"$ref": "#/$defs/text"},
+        "bot_id": {"$ref": "#/$defs/text"},
+        "authentication": {"$ref": "#/$defs/text"},
+        "shared_with_tenant": {"$ref": "#/$defs/tristate"},
+        "web_search": {"$ref": "#/$defs/tristate"},
+        "quarantined": {"$ref": "#/$defs/tristate"},
+        "connectors": {
+          "type": ["array", "null"],
+          "description": "null when the export has no connector data",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "required": ["connector_id", "operation_id", "enabled", "consent", "connection_provider"],
+            "additionalProperties": false,
+            "properties": {
+              "connector_id": {"$ref": "#/$defs/text"},
+              "operation_id": {"$ref": "#/$defs/text"},
+              "used_as": {"$ref": "#/$defs/text"},
+              "enabled": {"$ref": "#/$defs/tristate"},
+              "consent": {"$ref": "#/$defs/tristate"},
+              "connection_provider": {"enum": ["user", "maker", "unknown"]}
+            }
+          }
+        },
+        "connectors_total": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "google_app": {
+      "type": "object",
+      "required": ["file", "client_id", "name", "scopes", "list"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "client_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "access": {"$ref": "#/$defs/text"},
+        "scopes": {"$ref": "#/$defs/texts"},
+        "users": {"type": ["integer", "null"], "minimum": 0},
+        "list": {"enum": ["configured", "accessed"]}
+      }
+    },
+    "token": {
+      "type": "object",
+      "required": ["file", "client_id", "user_key", "scopes"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "client_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "user_key": {"$ref": "#/$defs/text"},
+        "scopes": {"$ref": "#/$defs/texts"},
+        "native_app": {"$ref": "#/$defs/tristate"},
+        "anonymous": {"$ref": "#/$defs/tristate"}
+      }
+    },
+    "slack_app": {
+      "type": "object",
+      "required": ["file", "app_id", "name", "scopes", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "app_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "scopes": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "required": ["name", "token_type"],
+            "additionalProperties": false,
+            "properties": {"name": {"$ref": "#/$defs/text"}, "token_type": {"enum": ["bot", "user", "unknown"]}}
+          }
+        },
+        "state": {"enum": ["installed", "approved"]},
+        "date": {"$ref": "#/$defs/text"}
+      }
+    },
+    "installation": {
+      "type": "object",
+      "required": ["file", "id", "app_id", "app_slug", "account_login", "repository_selection", "permissions"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "app_id": {"$ref": "#/$defs/text"},
+        "app_slug": {"$ref": "#/$defs/text"},
+        "account_login": {"$ref": "#/$defs/text"},
+        "target_type": {"$ref": "#/$defs/text"},
+        "repository_selection": {"enum": ["all", "selected", "unknown"]},
+        "permissions": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "required": ["key", "level"],
+            "additionalProperties": false,
+            "properties": {"key": {"$ref": "#/$defs/text"}, "level": {"$ref": "#/$defs/text"}}
+          }
+        },
+        "suspended_at": {"$ref": "#/$defs/text"},
+        "created_at": {"$ref": "#/$defs/text"},
+        "updated_at": {"$ref": "#/$defs/text"}
+      }
+    },
+    "audit_install": {
+      "type": "object",
+      "required": ["file", "actor", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "actor": {"$ref": "#/$defs/text"},
+        "integration": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "action": {"$ref": "#/$defs/text"},
+        "created_at": {"$ref": "#/$defs/text"},
+        "repository_selection": {"$ref": "#/$defs/text"}
+      }
+    },
+    "okta_app": {
+      "type": "object",
+      "required": ["file", "id", "label", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "orn": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "label": {"$ref": "#/$defs/text"},
+        "status": {"$ref": "#/$defs/text"},
+        "sign_on_mode": {"$ref": "#/$defs/text"},
+        "client_id": {"$ref": "#/$defs/text"},
+        "application_type": {"$ref": "#/$defs/text"},
+        "grant_types": {"$ref": "#/$defs/texts"},
+        "created": {"$ref": "#/$defs/text"},
+        "updated": {"$ref": "#/$defs/text"}
+      }
+    },
+    "okta_grant": {
+      "type": "object",
+      "required": ["file", "app_id", "scope_id", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "app_id": {"$ref": "#/$defs/text"},
+        "scope_id": {"$ref": "#/$defs/text"},
+        "status": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "user_id": {"$ref": "#/$defs/text"},
+        "created_by": {"$ref": "#/$defs/text"},
+        "created": {"$ref": "#/$defs/text"}
+      }
+    },
+    "okta_owner": {
+      "type": "object",
+      "required": ["file", "app", "principal_id", "principal_type"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "app": {"$ref": "#/$defs/text"},
+        "principal_id": {"$ref": "#/$defs/text"},
+        "principal_type": {"$ref": "#/$defs/text"},
+        "email": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"}
+      }
+    },
+    "okta_ai_agent": {
+      "type": "object",
+      "required": ["file", "id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "platform": {"$ref": "#/$defs/text"},
+        "status": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "client_id": {"$ref": "#/$defs/text"},
+        "app_instance_id": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

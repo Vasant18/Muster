@@ -12,6 +12,7 @@ implement without guessing. Read in this order:
 | [redaction.md](redaction.md) | key names, token shapes, placeholders, the shell twins |
 | [analysis.md](analysis.md) | capabilities, the trifecta, every rule as a condition, scoring |
 | [census.md](census.md) | snapshots, diff, drift, accepted risks, registry |
+| [saas.md](saas.md) | SaaS exports: export steps, files, records, owners, rules, refusals |
 | [outputs.md](outputs.md) | reports and exports, escaping per format |
 | [cli.md](cli.md) | commands, flags, exit codes, environment |
 | [tenant-and-msp.md](tenant-and-msp.md) | tenant directories, keys, isolation |

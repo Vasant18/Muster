@@ -20,19 +20,20 @@ func TestBuiltinAllowlistLoads(t *testing.T) {
 func TestAllowlistRefusesBadEntries(t *testing.T) {
 	good := `{"kind":"x/y","os":["linux"],"root":"home","path":".x/y.json","scope":"user","format":"json","size":"config"}`
 	for name, entry := range map[string]string{
-		"dotdot":       strings.Replace(good, ".x/y.json", "../y.json", 1),
-		"absolute":     strings.Replace(good, ".x/y.json", "/etc/y.json", 1),
-		"glob class":   strings.Replace(good, ".x/y.json", ".x/[ab].json", 1),
-		"question":     strings.Replace(good, ".x/y.json", ".x/?.json", 1),
-		"backslash":    strings.Replace(good, ".x/y.json", `.x\\y.json`, 1),
-		"empty seg":    strings.Replace(good, ".x/y.json", ".x//y.json", 1),
-		"bad scope":    strings.Replace(good, `"user"`, `"everyone"`, 1),
-		"bad format":   strings.Replace(good, `"json"`, `"xml"`, 1),
-		"bad root":     strings.Replace(good, `"home"`, `"disk"`, 1),
-		"relfixed":     strings.Replace(good, `"home"`, `"fixed"`, 1),
-		"unknown":      strings.Replace(good, `"size":"config"`, `"size":"config","run":"yes"`, 1),
-		"cred glob":    strings.Replace(good, `"size":"config"`, `"size":"config","credential":true`, 1),
-		"winfixed nix": `{"kind":"x/y","os":["linux"],"root":"fixed","path":"C:/x/y.json","scope":"system","format":"json","size":"config"}`,
+		"dotdot":        strings.Replace(good, ".x/y.json", "../y.json", 1),
+		"absolute":      strings.Replace(good, ".x/y.json", "/etc/y.json", 1),
+		"glob class":    strings.Replace(good, ".x/y.json", ".x/[ab].json", 1),
+		"question":      strings.Replace(good, ".x/y.json", ".x/?.json", 1),
+		"backslash":     strings.Replace(good, ".x/y.json", `.x\\y.json`, 1),
+		"empty seg":     strings.Replace(good, ".x/y.json", ".x//y.json", 1),
+		"bad scope":     strings.Replace(good, `"user"`, `"everyone"`, 1),
+		"bad format":    strings.Replace(good, `"json"`, `"xml"`, 1),
+		"bad root":      strings.Replace(good, `"home"`, `"disk"`, 1),
+		"search a home": strings.Replace(good, ".x/y.json", "*/y.json", 1),
+		"relfixed":      strings.Replace(good, `"home"`, `"fixed"`, 1),
+		"unknown":       strings.Replace(good, `"size":"config"`, `"size":"config","run":"yes"`, 1),
+		"cred glob":     strings.Replace(good, `"size":"config"`, `"size":"config","credential":true`, 1),
+		"winfixed nix":  `{"kind":"x/y","os":["linux"],"root":"fixed","path":"C:/x/y.json","scope":"system","format":"json","size":"config"}`,
 	} {
 		if name == "cred glob" {
 			entry = strings.Replace(entry, ".x/y.json", ".x/*.json", 1)

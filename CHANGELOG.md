@@ -8,6 +8,19 @@
 - What a plugin loads from its own directory is collected and read: its
   servers, hooks, language servers, monitors, commands, skills and agents.
   Installed plugins (`plugins/cache`) were not collected before.
+- Cursor rules, Copilot instruction and agent files and Codex `AGENTS.md` are
+  scanned for hidden text, and Codex skills are listed with their declared
+  tools. They were listed as not parsed before. MCP servers declared in a
+  Copilot agent file are reported as not read.
+- The front matter of skill and subagent definitions is scanned for hidden
+  text as well as the body, including hidden characters spelled as YAML
+  escapes.
+- A report names the file of a finding about a file.
+- Copilot's `.github/instructions/*.instructions.md` files are collected, and so
+  are Cursor rules up to two folders deep inside `.cursor/rules/` and in the
+  `.cursor/rules/` of a folder up to two levels below a project's root. That
+  search passes over `node_modules` and home folders, and is not made in a
+  project that is a home folder. Deeper rules are not collected.
 
 ### Changed
 
@@ -43,8 +56,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-8330d7e209a0df7e7ec5bad0dfa38fe2d833fa546a9d18b946d8cd2af67e6d1e  collect-unix.sh
-4048f867c3db8b53db1bd06683d2b74aa721404ea9a97e490a95e87e7875804e  collect-windows.ps1
+323848767c8cc12e99cc4feb65222ff0c520c9dbabd2ea75f7a213279503076d  collect-unix.sh
+9a0a60c898e3194bf1c2306323c0a8b104cea72a27b8de59bff35a4d3c8c94bb  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

@@ -1,6 +1,6 @@
-// Package codex reads the Codex CLI's config files: the approval and sandbox
-// settings, profiles, per-project trust, MCP servers, model providers, hooks
-// and the metadata of its credential file.
+// Package codex reads the Codex CLI's files: the approval and sandbox
+// settings, profiles, per-project trust, MCP servers, model providers, hooks,
+// skills and the metadata of its credential file.
 package codex
 
 import (
@@ -23,6 +23,8 @@ const (
 	KindConfig = "codex/config"
 	// KindCredentials is auth.json, of which only the metadata travels.
 	KindCredentials = "codex/credentials"
+	// KindSkill is a skill's SKILL.md.
+	KindSkill = "codex/skill"
 )
 
 var (
@@ -45,7 +47,7 @@ func (Collector) Version() string { return version }
 
 // Claims implements collect.Collector.
 func (Collector) Claims(f collect.File) bool {
-	return f.Kind == KindConfig || f.Kind == KindCredentials
+	return f.Kind == KindConfig || f.Kind == KindCredentials || f.Kind == KindSkill
 }
 
 // Collect implements collect.Collector.
@@ -53,6 +55,10 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	s := scaffold.New(in, Name, "Codex CLI", model.CodingAgent, "user")
 	if in.File.Kind == KindCredentials {
 		s.CredentialFile()
+		return s.Result()
+	}
+	if in.File.Kind == KindSkill {
+		skill(s)
 		return s.Result()
 	}
 	root := s.Parse(parse.TOML)

@@ -65,9 +65,16 @@ units in `/etc/systemd/system`, and property lists in `/Library/LaunchDaemons`.
 
 Project files: `.claude/` settings, skills and agents, `.mcp.json`, `CLAUDE.md`,
 `.cursor/mcp.json`, Cursor rules, `.vscode/mcp.json` and `settings.json`,
-`.github/copilot-instructions.md`, `.github/agents/*.md`, `.codex/config.toml`,
+`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`,
+`.github/agents/*.md`, `.codex/config.toml`,
 `AGENTS.md`, `.gemini/settings.json`, `GEMINI.md`, `skills/*/SKILL.md` and
 Compose files.
+
+Cursor rules are read in the project's `.cursor/rules/` and up to two folders
+deep inside it, and in the `.cursor/rules/` of any folder one or two levels
+below the project's root. Rules deeper than that are not collected. The search
+for those folders passes over `node_modules` and home folders, follows no link,
+and is not made at all in a project that is itself a home folder.
 
 Credential files (`.claude/.credentials.json`, `.codex/auth.json`, the Copilot
 `hosts.json` and `apps.json`, the Gemini credential and `.env` files) are
@@ -76,9 +83,15 @@ never copied.
 
 History, transcripts, sessions, todo lists and caches are never read.
 
-Gemini CLI, OpenClaw, Cursor rules, Copilot instruction and agent files, and
-Codex `AGENTS.md` and skills are collected and listed as **not parsed**. Claude
-Desktop extensions are not collected.
+Gemini CLI and OpenClaw files are collected and listed as **not parsed**.
+Claude Desktop extensions are not collected.
+
+`CLAUDE.md`, Cursor rules, Copilot instruction and agent files and `AGENTS.md`
+are scanned for hidden text (the first 64 KiB); what they say is not judged.
+Skill and subagent definitions are scanned the same way, front matter included.
+Such a file is tied to its tool only when the bundle also shows that tool's
+configuration or skills; its hidden-text findings are reported either way. MCP servers declared in a Copilot agent file are
+counted and reported, not read.
 
 ## Check what you send
 

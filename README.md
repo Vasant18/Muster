@@ -135,10 +135,10 @@ pin becomes a finding of its own.
 |---|---|---|
 | Claude Code | settings (user, project, managed) with the sandbox, auto mode and skill overrides; `.claude.json`, `.mcp.json`, `CLAUDE.md`, skills, subagents; plugins and what each loads | ready |
 | Claude Desktop | `claude_desktop_config.json` | early |
-| Cursor | `mcp.json` | early |
+| Cursor | `mcp.json`, rules | early |
 | VS Code | `mcp.json`, `settings.json` | early |
-| GitHub Copilot CLI | `mcp-config.json`, `config.json` | early |
-| Codex CLI | `config.toml` | early |
+| GitHub Copilot | `mcp-config.json`, `config.json`, instruction and agent files | early |
+| Codex CLI | `config.toml`, `AGENTS.md`, skills | early |
 | Background services | systemd units, launchd property lists, Compose files that run an agent | early |
 | Repositories | workflows, composite actions, package manifests, Dockerfiles, agent framework imports | ready |
 
@@ -146,10 +146,12 @@ pin becomes a finding of its own.
 confirmed against many real installs. [docs/collect.md](docs/collect.md) lists
 the version behind each.
 
-Some files are collected and listed as "not parsed": Cursor rules, Copilot
-instructions and agent files, Codex `AGENTS.md` and skills, and everything of
-Gemini CLI and OpenClaw. **Muster does not check their contents**, including
-for hidden text.
+Instruction files (`CLAUDE.md`, Cursor rules, Copilot instruction and agent
+files, `AGENTS.md`) are scanned for hidden text only; Muster does not judge
+what they say. MCP servers declared in a Copilot agent file are counted and
+reported as not read. Everything of Gemini CLI and OpenClaw is collected and
+listed as "not parsed": **Muster does not check their contents**, including for
+hidden text.
 
 Credential files such as `.codex/auth.json` are never copied. Only their size,
 mode, time and top-level key names are recorded. History, transcripts, sessions

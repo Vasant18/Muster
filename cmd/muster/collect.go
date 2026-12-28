@@ -143,7 +143,7 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 	if err != nil {
 		return collected{}, a.internal(err)
 	}
-	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}, known: a.knownHomes(homes)}
+	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}, read: map[string]bool{}, known: a.knownHomes(homes)}
 	for _, h := range homes {
 		c.home(h)
 	}
@@ -153,6 +153,9 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 			uid = -1
 		}
 		c.project(p, account{uid: uid})
+	}
+	for _, n := range c.later {
+		c.nested(n.dir, n.as)
 	}
 	if root {
 		c.fixed()
@@ -333,6 +336,11 @@ func readKeyFile(p, goos string) ([]byte, error) {
 }
 
 // collector gathers the files of one run.
+type nestedSearch struct {
+	dir string
+	as  account
+}
+
 type collector struct {
 	a        *app
 	al       *catalog.Allowlist
@@ -347,7 +355,9 @@ type collector struct {
 	notes    []string
 	users    []string
 	seen     map[string]bool // projects already read
-	known    []fs.FileInfo   // every user home
+	read     map[string]bool // files already read, by the path shown
+	later    []nestedSearch
+	known    []fs.FileInfo // every user home
 	full     bool
 }
 
@@ -366,6 +376,7 @@ type place struct {
 	user    string
 	project string
 	root    string // catalog.Root*
+	nested  bool
 }
 
 func (c *collector) home(dir string) {
@@ -397,6 +408,12 @@ func (c *collector) home(dir string) {
 	for _, pr := range projects {
 		c.project(pr, account{user: user, home: dir, uid: uid, owners: w.Owners})
 	}
+}
+
+// isHome says that dir is some user's home, however it is spelled.
+func (c *collector) isHome(dir string) bool {
+	fi, err := os.Stat(dir)
+	return err == nil && slices.ContainsFunc(c.known, func(h fs.FileInfo) bool { return os.SameFile(fi, h) })
 }
 
 // openOwned opens a walker on a directory. As an ordinary user it expects the
@@ -438,9 +455,30 @@ func (c *collector) project(dir string, as account) {
 		return
 	}
 	defer w.Close()
+	c.projectEntries(w, dir, as, false)
+	// Nested folders are searched for later, and never in a home.
+	if !c.isHome(dir) {
+		c.later = append(c.later, nestedSearch{dir, as})
+	}
+}
+
+// nested searches the folders below a project. It runs when every project has
+// had its own files read, so that a listed sub-project keeps its rules.
+func (c *collector) nested(dir string, as account) {
+	w, err := walk.Open(dir, collectLimits(), as.uid)
+	if err != nil {
+		c.skip(filepath.ToSlash(dir), "project-unreadable")
+		return
+	}
+	defer w.Close()
+	c.projectEntries(w, dir, as, true)
+}
+
+func (c *collector) projectEntries(w *walk.Walker, dir string, as account, nested bool) {
 	w.Owners = as.owners
 	base := strings.TrimSuffix(filepath.ToSlash(dir), "/")
-	p := place{w: w, user: as.user, project: base, root: catalog.RootProject, display: func(rel string) string { return base + "/" + rel }}
+	p := place{w: w, user: as.user, project: base, root: catalog.RootProject, nested: nested,
+		display: func(rel string) string { return base + "/" + rel }}
 	c.entries(p, nil)
 	c.walkerNotes(p)
 }
@@ -472,14 +510,17 @@ func (c *collector) fixed() {
 
 func (c *collector) entries(p place, seen func(catalog.AllowEntry, string, []byte)) {
 	for _, e := range c.al.ForOS(c.a.goos) {
-		if e.Root == p.root {
+		// A leading "*" marks an entry that looks for nested folders.
+		if e.Root == p.root && strings.HasPrefix(e.Path, "*/") == p.nested {
 			c.entry(p, e, seen)
 		}
 	}
 }
 
 func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.AllowEntry, string, []byte)) {
-	paths, capped := expand(p.w, e.Path)
+	paths, capped := expand(p.w, e.Path, func(rel string) bool {
+		return path.Base(rel) == "node_modules" || c.isHome(p.display(rel))
+	})
 	if capped {
 		dir := cmp.Or(strings.TrimSuffix(p.display(""), "/"), "/")
 		c.notes = append(c.notes, fmt.Sprintf("too-many matches of %s: only the first %d under %s were read", e.Path, maxGlobMatches, dir))
@@ -494,10 +535,13 @@ func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.Allow
 
 // expand turns an allowlist path into the paths that exist, reading only
 // directory listings for its "*" segments; capped says matches were left out.
-func expand(w *walk.Walker, pattern string) (paths []string, capped bool) {
+// A leading "*" passes over the folders that skip names.
+func expand(w *walk.Walker, pattern string, skip func(rel string) bool) (paths []string, capped bool) {
 	segs := strings.Split(pattern, "/")
 	cur := []string{""}
+	leading := true
 	for i, s := range segs {
+		leading = leading && s == "*"
 		var next []string
 		for _, base := range cur {
 			if !strings.Contains(s, "*") {
@@ -510,7 +554,7 @@ func expand(w *walk.Walker, pattern string) (paths []string, capped bool) {
 			}
 			last := i == len(segs)-1
 			w.Walk(dir, func(e walk.Entry) error {
-				if ok, _ := path.Match(s, path.Base(e.Path)); ok && (last != (e.Type == walk.TypeDir)) {
+				if ok, _ := path.Match(s, path.Base(e.Path)); ok && (last != (e.Type == walk.TypeDir)) && !(leading && skip(e.Path)) {
 					next = append(next, e.Path)
 				}
 				if e.Type == walk.TypeDir {
@@ -536,6 +580,11 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 		}
 		return
 	}
+	// A folder that is a project of its own is reached from the one above too.
+	if c.read[shown] {
+		return
+	}
+	c.read[shown] = true
 	if st.Type == walk.TypeLink {
 		c.links = append(c.links, bundle.Link{Path: model.T(shown), Target: model.T(st.Target)})
 		c.skip(shown, "link: not followed")

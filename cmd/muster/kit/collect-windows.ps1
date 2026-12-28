@@ -133,6 +133,10 @@ $MuAllow = @(
     ,@('darwin,linux,windows', 'home', '.cursor/mcp.json', 'cursor/mcp', 'user', 'json', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/mcp.json', 'cursor/mcp', 'project', 'json', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursor/rules/*/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursor/rules/*/*/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '*/.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '*/*/.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cursorrules', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.vscode/mcp.json', 'vscode/mcp', 'project', 'json', 'config', 'content')
     ,@('darwin', 'home', 'Library/Application Support/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
@@ -147,6 +151,7 @@ $MuAllow = @(
     ,@('darwin,linux,windows', 'home', '.config/github-copilot/hosts.json', 'copilot/credentials', 'user', 'json', 'config', 'metadata')
     ,@('darwin,linux,windows', 'home', '.config/github-copilot/apps.json', 'copilot/credentials', 'user', 'json', 'config', 'metadata')
     ,@('darwin,linux,windows', 'project', '.github/copilot-instructions.md', 'copilot/instructions', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.github/instructions/*.instructions.md', 'copilot/instructions', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.github/agents/*.md', 'copilot/instructions', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.codex/config.toml', 'codex/config', 'user', 'toml', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.codex/config.toml', 'codex/config', 'project', 'toml', 'config', 'content')
@@ -869,6 +874,8 @@ function Add-File($Place, $Rule, [string]$Rel) {
     $e = Find-Entry $Place $Rel
     if ($null -eq $e) { return }
     if ($e.Why) { Add-Refusal $shown $e.Why; return }
+    # A folder that is a project of its own is reached from the one above too.
+    if (-not $script:Taken.Add($shown)) { return }
     if ($e.Kind -ceq 'link') { Add-Link $e.Path $shown; return }
     if ($Rule[7] -ceq 'metadata') { Add-Credential $Place $Rule $e $shown $Rel; return }
     if ($script:Files.Count -ge $MuMaxFiles) {
@@ -909,7 +916,7 @@ function Add-File($Place, $Rule, [string]$Rel) {
 
 # Find-Names lists, in byte order, the paths under Dir whose last name matches
 # Segment; More means further segments follow, so only directories do.
-function Find-Names($Place, [string]$Dir, [string]$Segment, [bool]$More) {
+function Find-Names($Place, [string]$Dir, [string]$Segment, [bool]$More, [bool]$Lead) {
     $found = New-Object 'Collections.Generic.List[string]'
     $where = $Dir
     if (-not $where) { $where = '.' }
@@ -955,6 +962,8 @@ function Find-Names($Place, [string]$Dir, [string]$Segment, [bool]$More) {
         if (-not $like.IsMatch($name)) { continue }
         $st = Get-Stat (Join-Name $full $name)
         if ($null -eq $st -or (($st.Kind -ceq 'dir') -ne $More)) { continue }
+        # A leading "*" passes over node_modules and homes.
+        if ($Lead -and ($name -ceq 'node_modules' -or (Test-Home (Join-Name $full $name)))) { continue }
         $found.Add($rel)
     }
     return , $found
@@ -962,18 +971,22 @@ function Find-Names($Place, [string]$Dir, [string]$Segment, [bool]$More) {
 
 # Read-Entry reads the paths that one allowlist path names in the place.
 function Read-Entry($Place, $Rule, [string]$Pattern) {
+    # A leading "*" marks an entry that looks for nested folders.
+    if ($Pattern.StartsWith('*/', $Ordinal) -ne $script:InNested) { return }
     $segs = $Pattern.Split([char]'/')
     $current = New-Object 'Collections.Generic.List[string]'
     $current.Add('')
     $capped = $false
+    $lead = $true
     for ($i = 0; $i -lt $segs.Length; $i++) {
+        if ($segs[$i] -cne '*') { $lead = $false }
         $next = New-Object 'Collections.Generic.List[string]'
         foreach ($base in $current) {
             if ($segs[$i].IndexOf([char]'*') -lt 0) {
                 if ($base) { $next.Add($base + '/' + $segs[$i]) } else { $next.Add($segs[$i]) }
                 continue
             }
-            foreach ($p in (Find-Names $Place $base $segs[$i] ($i -lt $segs.Length - 1))) { $next.Add($p) }
+            foreach ($p in (Find-Names $Place $base $segs[$i] ($i -lt $segs.Length - 1) $lead)) { $next.Add($p) }
         }
         if ($next.Count -gt $MuMaxMatches) {
             $next.RemoveRange($MuMaxMatches, $next.Count - $MuMaxMatches)
@@ -1064,6 +1077,12 @@ function Get-DirId([string]$Path) {
     return "$($st.Dev):$($st.Ino)"
 }
 
+# Test-Home reports whether a folder is some user's home, however it is reached.
+function Test-Home([string]$Full) {
+    $id = Get-DirId $Full
+    return ($null -ne $id -and $script:Known.Contains($id))
+}
+
 # Test-Elsewhere reports whether a folder, its links resolved, lies in a user's
 # home other than Own. A folder that cannot be resolved counts as one.
 function Test-Elsewhere([string]$Dir, [string]$Own) {
@@ -1144,8 +1163,11 @@ function Add-Project([string]$Path, [string]$User, [long]$Uid, $Owners, [string]
     if ($st.Kind -cne 'dir' -or -not (Test-Readable $full)) { Add-Skip $Path 'project-unreadable'; return }
     $project = $Path
     if ($project.EndsWith('/', $Ordinal)) { $project = $project.Substring(0, $project.Length - 1) }
-    Read-Place @{ Base = (Get-Base $full); Disp = "$project/"; User = $User; Project = $project; Uid = $Uid; Owners = $Owners } 'project'
+    $place = @{ Base = (Get-Base $full); Disp = "$project/"; User = $User; Project = $project; Uid = $Uid; Owners = $Owners }
+    Read-Place $place 'project'
     Save-Notes
+    # Nested folders are searched for later, and never in a home.
+    if (-not (Test-Home $full)) { $script:Nested.Add($place) }
 }
 
 # Add-Home reads a home and the projects its state file names.
@@ -1422,6 +1444,9 @@ function New-Bundle($Arguments) {
     }
     $script:Contents = New-Object 'Collections.Generic.List[byte[]]'
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $script:Nested = New-Object 'Collections.Generic.List[object]'
+    $script:InNested = $false
     $script:Full = $false
     # Every folder that is some user's home: the homes of this run, and the machine's.
     $script:Known = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
@@ -1442,6 +1467,15 @@ function New-Bundle($Arguments) {
     $uid = $script:MyUid
     if ($script:Privileged) { $uid = -1 }
     foreach ($p in $projectList) { Add-Project $p '' $uid }
+    # Every project has had its own files read, so a sub-project keeps its rules.
+    $script:InNested = $true
+    foreach ($place in $script:Nested) {
+        $st = Get-Stat $place.Base
+        if ($null -eq $st -or $st.Kind -cne 'dir' -or -not (Test-Readable $place.Base)) { Add-Skip $place.Project 'project-unreadable'; continue }
+        Read-Place $place 'project'
+        Save-Notes
+    }
+    $script:InNested = $false
     if ($script:Privileged) {
         $root = '/'
         if ($script:OS -ceq 'windows') { $root = 'C:/' }

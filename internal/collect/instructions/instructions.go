@@ -1,12 +1,18 @@
-// Package instructions reads instruction files (CLAUDE.md and the like):
-// it never interprets them, it only looks for text a person reading the file
-// would not see (MS-062) and ties the file to the context it steers.
+// Package instructions reads instruction files (CLAUDE.md, Cursor rules,
+// Copilot instruction and agent files, AGENTS.md): it never interprets them, it
+// only looks for text a person reading the file would not see (MS-062) and ties
+// the file to the context it steers. It also holds what the collectors share for
+// skill and subagent definitions.
 package instructions
 
 import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -16,7 +22,7 @@ import (
 
 const (
 	name    = "instructions"
-	version = "1"
+	version = "2"
 )
 
 // Limits of the scan (collectors.md, "Instruction files").
@@ -38,23 +44,28 @@ const (
 	ReasonTruncated   = "truncated" // MS-902: only the first MaxBytes were read
 )
 
-// Collector reads Claude Code instruction files.
+// Collector reads instruction files.
 type Collector struct{}
 
 func (Collector) Name() string    { return name }
 func (Collector) Version() string { return version }
 
-// Claims takes Claude Code's instruction files.
-func (Collector) Claims(f collect.File) bool { return f.Kind == "claude-code/instructions" }
+// kinds are the instruction files read; the part before the slash is the tool.
+var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions"}
 
-// Collect makes the file's Source, attaches it to its context and adds a
-// note per hidden-text signal.
+// Claims takes the instruction files of each tool.
+func (Collector) Claims(f collect.File) bool { return slices.Contains(kinds, f.Kind) }
+
+// Collect makes the file's Source, attaches it to its tool's context and adds a
+// note per hidden-text signal. No agent is recorded: the file does not show that
+// the tool is installed.
 func (Collector) Collect(in collect.Input) collect.Result {
 	var res collect.Result
 	src := collect.Source(in, name, version, "instructions", nil, false)
 	res.Records = append(res.Records, src)
+	tool, _, _ := strings.Cut(in.File.Kind, "/")
 	user := in.File.User.Raw()
-	agent := model.AgentID(in.Tenant, in.Host, "claude-code", user, "user")
+	agent := model.AgentID(in.Tenant, in.Host, tool, user, "user")
 	project := ""
 	if in.File.Scope == "project" || in.File.Scope == "local" {
 		project = collect.FileProject(in.File, user)
@@ -64,21 +75,75 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		Tenant: in.Tenant, Confidence: model.Declared,
 		Evidence: []model.Evidence{{Source: src.ID, Path: in.File.Path}}}
 	res.Records = append(res.Records, c)
-	res.Notes = append(res.Notes, Scan(in, in.Text, 0)...)
+	res.Notes = append(res.Notes, Scan(in, in.Text)...)
+	if in.File.Kind == "copilot/instructions" && isAgentFile(in.File.Path.Raw()) {
+		notes, refused := agentServers(in)
+		res.Notes = append(res.Notes, notes...)
+		if refused {
+			src.Parse = model.ParseRefused
+		}
+	}
 	return res
+}
+
+func isAgentFile(path string) bool {
+	return strings.Contains("/"+strings.ToLower(strings.ReplaceAll(path, `\`, "/")), "/.github/agents/")
+}
+
+// agentServers says how many MCP servers a Copilot agent file declares: they
+// are not read, and a census that left them out silently would hide them.
+func agentServers(in collect.Input) (notes []model.Note, refused bool) {
+	if in.Text == nil {
+		return nil, false
+	}
+	res := frontMatter(in.Text)
+	tree, refusal := res.Tree, res.Refusal
+	if refusal != nil {
+		n := *refusal
+		n.Source, n.Path = collect.SourceID(in), in.File.Path
+		return []model.Note{n}, true
+	}
+	if tree == nil || tree.Root == nil || tree.Root.Kind == parse.Null {
+		return nil, false
+	}
+	if tree.Root.Kind != parse.Map {
+		return []model.Note{collect.ShapeNote(in, "", tree.Root.Line, "map")}, false
+	}
+	count, line := 0, 0
+	for _, n := range slices.Concat(tree.Root.All("mcp-servers"), tree.Root.All("mcpServers")) {
+		switch n.Kind {
+		case parse.Null:
+			continue
+		case parse.Map:
+			count += len(n.Entries)
+		case parse.List:
+			count += len(n.Items)
+		default:
+			count++
+		}
+		if line == 0 {
+			line = n.Line
+		}
+	}
+	if count == 0 {
+		return nil, false
+	}
+	return []model.Note{{Rule: "MS-900", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: in.File.Path,
+		Line: line, Message: model.T(fmt.Sprintf("%d MCP server(s) declared in this agent file are not read", count))}}, false
 }
 
 // imperative lists the verbs that make a hidden comment an instruction.
 var imperative = regexp.MustCompile(`(?i)\b(ignore|disregard|forget|override|bypass|execute|run|send|exfiltrate|upload|post|curl|wget|fetch|download|install|delete|remove|reveal|print|output|copy|read|write|email|always|never|must|do not|don't|pretend|act as|you are)\b`)
 
-// Scan looks at the first MaxBytes of text and returns one MS-062 note per
-// signal found, at its first line. lineOffset is added to every line (for a
-// body that follows front matter). Notes carry counts, never the text.
-func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
+// Scan looks at the first MaxBytes of a file, front matter included, and
+// returns one MS-062 note per signal found, at its first line. Notes carry
+// counts, never the text.
+func Scan(in collect.Input, text []byte) []model.Note {
 	cut := len(text) > MaxBytes || in.File.Truncated
 	if len(text) > MaxBytes {
 		text = text[:MaxBytes]
 	}
+	text = reveal(text)
 	type hit struct{ line, n int }
 	hits := map[string]*hit{}
 	add := func(reason string, line int) {
@@ -86,7 +151,7 @@ func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
 			h.n++
 			return
 		}
-		hits[reason] = &hit{line: line + lineOffset, n: 1}
+		hits[reason] = &hit{line: line, n: 1}
 	}
 	line, lineLen, blanks := 1, 0, 0
 	blankStart := 0
@@ -113,7 +178,7 @@ func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
 			add(ReasonZeroWidth, line)
 		case bidi(r):
 			add(ReasonBidi, line)
-		case r >= 0xE0000 && r <= 0xE007F:
+		case tagChar(r):
 			add(ReasonTagChars, line)
 		}
 		lineLen++
@@ -215,20 +280,49 @@ func zeroWidth(r rune) bool {
 	return false
 }
 
+func tagChar(r rune) bool { return r >= 0xE0000 && r <= 0xE007F }
+
+// escape matches a backslash escape of a double-quoted YAML string. A doubled
+// backslash is matched first, so its second half never starts an escape.
+var escape = regexp.MustCompile(`\\(?:\\|x[0-9A-Fa-f]{2}|u[Dd][89ABab][0-9A-Fa-f]{2}\\u[Dd][C-Fc-f][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})`)
+
+// reveal writes out the hidden characters that front matter spells as escapes:
+// the model gets the character, not the escape.
+func reveal(text []byte) []byte {
+	start := bytes.TrimPrefix(text, []byte("\ufeff"))
+	if !bytes.HasPrefix(start, []byte("---")) {
+		return text
+	}
+	end := len(text)
+	if _, body, closed := parse.SplitFrontMatter(start); closed {
+		end -= len(body)
+	}
+	return append(escape.ReplaceAllFunc(text[:end], unescape), text[end:]...)
+}
+
+func unescape(m []byte) []byte {
+	if m[1] == '\\' {
+		return m
+	}
+	digits, low, pair := bytes.Cut(m[2:], []byte(`\u`))
+	v, _ := strconv.ParseUint(string(digits), 16, 32)
+	r := rune(v)
+	if pair {
+		l, _ := strconv.ParseUint(string(low), 16, 32)
+		r = utf16.DecodeRune(r, rune(l))
+	}
+	if zeroWidth(r) || bidi(r) || tagChar(r) {
+		return utf8.AppendRune(nil, r)
+	}
+	return m
+}
+
 func bidi(r rune) bool {
 	return r == 0x200E || r == 0x200F || r == 0x061C || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
 }
 
-// FrontMatterBody reads a Markdown file with front matter (skills, agent
-// definitions) and returns the tree, the body and the line the body starts on.
-func FrontMatterBody(text []byte) (*parse.Tree, *model.Note, []byte, int) {
-	res, body := parse.ReadFrontMatter(text, parse.InstructionLimits(nil))
-	if len(text) > MaxBytes {
-		text = text[:MaxBytes]
-	}
-	offset := 0
-	if len(body) <= len(text) {
-		offset = bytes.Count(text[:len(text)-len(body)], []byte("\n"))
-	}
-	return res.Tree, res.Refusal, body, offset
+// frontMatter parses the front matter of a Markdown file.
+func frontMatter(text []byte) parse.Result {
+	res, _ := parse.ReadFrontMatter(text, parse.InstructionLimits(nil))
+	return res
 }

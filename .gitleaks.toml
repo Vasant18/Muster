@@ -5,6 +5,8 @@ useDefault = true
 
 [allowlist]
 description = "redaction placeholders"
+# A test in this commit writes a made-up placeholder whole; later ones build it.
+commits = ["c50e44cc9040deb280dcef3eabc3b00f4087dd1b"]
 regexes = [
   '''MUSTER-REDACTED-(l8|l16|l32|l64|l128|lx)-([0-9a-f]{12}|b[0-9a-f]{11}|none)''',
   '''^0f1e2d3c4b5a$''',

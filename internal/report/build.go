@@ -111,6 +111,8 @@ func (v *view) subject(id model.ID) []seg {
 		return []seg{w("server "), q(r.Name), w(" ("), qid(r.ID), w(")")}
 	case *model.Skill:
 		return []seg{w("skill "), q(r.Name), w(" ("), qid(r.ID), w(")")}
+	case *model.Source:
+		return []seg{w("file "), q(r.Path)}
 	case nil:
 		return []seg{qid(id)}
 	default:

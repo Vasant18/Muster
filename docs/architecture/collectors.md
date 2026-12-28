@@ -35,7 +35,10 @@ optional and reports the file version it saw. See
   project paths from the tools' own files (`~/.claude.json` `projects`, recent
   workspace lists) and from `--project DIR` flags, and then collects the
   allowlisted project files under each (bounded: at most 200 projects per user,
-  most recently used first).
+  most recently used first). Nested Cursor rules are looked for at fixed
+  depths, not by crawling: `node_modules` and home folders are passed over,
+  links are not followed, a project that is a home folder is not searched, and a
+  file reached from two projects is collected once.
 - **Unknown keys** are kept in a `extras` map on the record (names only, never
   values), listed in the report's evidence quality section, and counted
   (`MS-901` when a file has a top-level key the parser does not know at all and
@@ -256,7 +259,7 @@ limits note.
 | Kind | Path | Scope |
 |---|---|---|
 | `cursor/mcp` | `~/.cursor/mcp.json`; `<project>/.cursor/mcp.json` **[d]** | user, project (project wins on the same name) |
-| `cursor/rules` | `<project>/.cursor/rules/*` (64 KiB each), `<project>/.cursorrules` **[t]** | instruction files |
+| `cursor/rules` | `<project>/.cursor/rules/*`, up to two folders deep inside it and in the `.cursor/rules/` of folders up to two levels below the project (64 KiB each), `<project>/.cursorrules` **[t]** | instruction files |
 
 `mcpServers` entries: `command,args,env,envFile,url,headers,auth` **[d]**.
 `envFile` target is recorded as a path; the file is collected only if it is on
@@ -274,7 +277,7 @@ Muster does not read; autonomy is `unknown`, and the trifecta treats
 | `copilot/mcp` | `~/.copilot/mcp-config.json`, `<project>/.mcp.json` **[d]** | `mcpServers` |
 | `copilot/config` | `~/.copilot/config.json` **[v]** | read only for top-level key names; a token-shaped value means a plaintext login (`Credential`) |
 | credential (metadata only) | `~/.config/github-copilot/hosts.json`, `apps.json` **[t]** | |
-| `copilot/instructions` | `<project>/.github/copilot-instructions.md`, `<project>/.github/agents/*.md` **[t]** | instruction files |
+| `copilot/instructions` | `<project>/.github/copilot-instructions.md`, `<project>/.github/instructions/*.instructions.md`, `<project>/.github/agents/*.md` **[t]** | instruction files |
 
 `${input:id}` references are recorded as prompted secrets (not literals).
 Both generations of file are read; when both define the same server name in
@@ -286,10 +289,10 @@ the same scope, the record is `ambiguous`.
 |---|---|---|
 | `codex/config` | `~/.codex/config.toml` **[v]**; `<project>/.codex/config.toml` (used by Codex only for trusted projects) **[d]** | user, project |
 | `codex/credentials` (metadata only) | `~/.codex/auth.json` **[t]** | |
+| `codex/instructions` | `~/.codex/AGENTS.md`, `<project>/AGENTS.md`, `AGENTS.override.md` **[v]** | instruction files |
+| `codex/skill` | `~/.codex/skills/*/SKILL.md` **[v]** | user; read as Claude Code skills are |
 
-Not read yet: `~/.codex/AGENTS.md`, `<project>/AGENTS.md`,
-`AGENTS.override.md`, `~/.codex/skills/*/SKILL.md` **[v]** and
-`~/.codex/hooks.json`.
+Not read yet: `~/.codex/hooks.json`.
 
 Fields: `approval_policy` (`untrusted`, `on-request`, `on-failure`, `never`),
 `sandbox_mode` (`read-only`, `workspace-write`, `danger-full-access`),
@@ -393,9 +396,16 @@ read.
 Collected per the tables above (first 64 KiB). The `instructions` collector
 produces no agent; it attaches a `Source` to the agent's context and scans the
 text for `MS-062` signals: zero-width and bidirectional control characters,
-HTML comments containing imperative verbs from a fixed list, lines over
-4,000 characters, and text after 50 blank lines. Digest changes between
-snapshots feed `MS-061`.
+tag characters, HTML and link-reference comments containing imperative verbs
+from a fixed list, hidden HTML elements, lines over 4,000 characters, and text
+after 50 blank lines. The whole file is scanned, front matter included, and a
+hidden character that front matter spells as a YAML escape (`"\u200B"`) counts
+as that character, whatever the quoting. Skill and subagent definitions are scanned the same way. A
+file over the limit says that it was cut (`MS-902`). When the bundle shows no
+agent of that tool, the context is dropped: the file does not say the tool is
+installed. The `Source` and its `MS-062` findings stay. MCP servers declared in a Copilot agent
+file (`.github/agents/`) are counted in an `MS-900` note and not read. Digest
+changes between snapshots feed `MS-061`.
 
 ## Repository scan
 

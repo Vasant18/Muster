@@ -192,6 +192,23 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 			r.run(in)
 		}
 	}
+	r.dropLoneContexts()
+}
+
+// dropLoneContexts removes the contexts of agents the bundle does not show. An
+// instruction file alone does not say its tool is installed, and the census
+// refuses a context without its agent.
+func (r *reader) dropLoneContexts() {
+	agents := map[model.ID]bool{}
+	for _, rec := range r.out.Records {
+		if a, ok := rec.(*model.Agent); ok {
+			agents[a.ID] = true
+		}
+	}
+	r.out.Records = slices.DeleteFunc(r.out.Records, func(rec model.Record) bool {
+		c, ok := rec.(*model.Context)
+		return ok && !agents[c.Agent]
+	})
 }
 
 func (r *reader) run(in collect.Input) {

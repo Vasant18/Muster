@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,7 @@ by = "bob@example.com"
 created = 2027-01-08
 expires = 2027-04-08
 severity = "` + first.Severity.Name() + `"
+findings = [` + recorded(findings, first) + `]
 `
 	if got := string(read(t, path)); got != want {
 		t.Errorf("accepted.toml:\n%s", got)
@@ -112,4 +114,16 @@ severity = "` + first.Severity.Name() + `"
 	if c := ta.do(good...); c != exitRefused || string(read(t, outside)) != want {
 		t.Errorf("link: exit %d: %s", c, ta.err.String())
 	}
+}
+
+// recorded is the findings list an acceptance of first's rule and subject holds.
+func recorded(all []model.Finding, first model.Finding) string {
+	var ids []string
+	for _, f := range all {
+		if f.Rule == first.Rule && f.Subject == first.Subject {
+			ids = append(ids, `"`+string(f.ID)+`"`)
+		}
+	}
+	slices.Sort(ids)
+	return strings.Join(ids, ", ")
 }

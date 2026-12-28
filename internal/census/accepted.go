@@ -27,6 +27,8 @@ type Acceptance struct {
 	Expires string // YYYY-MM-DD
 	// Severity is the highest the entry covers; see covers for "".
 	Severity string
+	// Findings are the findings the entry accepted; nil when it records none.
+	Findings []model.ID
 	Problem  string // set when the entry could not be read; the entry is never applied
 }
 
@@ -97,6 +99,15 @@ func readAcceptance(n *parse.Node) Acceptance {
 			a.Match = m
 			continue
 		}
+		if e.Key == "findings" {
+			ids, problem := readFindings(e.Value)
+			if problem != "" {
+				a.Problem = problem
+				return a
+			}
+			a.Findings = ids
+			continue
+		}
 		switch e.Key {
 		case "rule", "subject", "reason", "by", "created", "expires", "severity":
 		default:
@@ -130,6 +141,23 @@ func readAcceptance(n *parse.Node) Acceptance {
 		}
 	}
 	return a
+}
+
+func readFindings(n *parse.Node) ([]model.ID, string) {
+	const problem = "findings is not a list of finding IDs"
+	if n.Kind != parse.List || len(n.Items) == 0 {
+		return nil, problem
+	}
+	var ids []model.ID
+	for _, it := range n.Items {
+		s, ok := it.Str()
+		if id := model.ID(s); ok && !it.Cut && id.Valid() && id.Kind() == model.KindFinding {
+			ids = append(ids, id)
+			continue
+		}
+		return nil, problem
+	}
+	return ids, ""
 }
 
 func readMatch(n *parse.Node) (*Match, string) {
@@ -269,16 +297,26 @@ func (m *Match) matches(f *model.Finding, ix *recordIndex) bool {
 	return true
 }
 
-// covers is the highest severity the entry accepts. An MS-030 turns critical
-// when the classifier's rules are replaced, which an entry must name to cover.
+// covers is the highest severity the entry accepts.
 func (a *Acceptance) covers() model.Severity {
 	if s, ok := model.ParseSeverity(a.Severity); ok {
 		return s
 	}
-	if a.Rule == "MS-030" {
-		return model.High
-	}
 	return model.Critical
+}
+
+// outgrownBy says why the entry does not reach a finding of its rule and
+// subject, or "".
+func (a *Acceptance) outgrownBy(f model.Finding) string {
+	switch {
+	case f.Severity > a.covers():
+		return "accepted up to " + a.covers().Name() + "; the finding is " + f.Severity.Name()
+	case a.Findings != nil && !slices.Contains(a.Findings, f.ID):
+		return "the finding differs from what was accepted"
+	case a.Findings == nil && analysis.ContentChanges(f):
+		return "the entry does not record which change it accepted; accept it again with muster accept"
+	}
+	return ""
 }
 
 // resolveAccepted turns the valid acceptances into analysis entries for the
@@ -302,14 +340,14 @@ func resolveAccepted(entries []Acceptance, findings []model.Finding, ix *recordI
 	for i := range findings {
 		f := &findings[i]
 		var outgrown *Acceptance
+		why := ""
 		for k, a := range valid {
 			if a.Rule != f.Rule || (a.Subject != "" && a.Subject != f.Subject) || (a.Match != nil && !a.Match.matches(f, ix)) {
 				continue
 			}
 			used[k] = true
-			bound := a.covers()
-			if f.Severity > bound {
-				outgrown = a
+			if w := a.outgrownBy(*f); w != "" {
+				outgrown, why = a, w
 				continue
 			}
 			outgrown = nil
@@ -318,6 +356,7 @@ func resolveAccepted(entries []Acceptance, findings []model.Finding, ix *recordI
 				notes = append(notes, Notice{Reason: NoticeAcceptExpired, Entry: a.Entry, Rule: f.Rule, Subject: f.Subject,
 					Finding: f.ID, Message: "acceptance expired " + a.Expires})
 			} else {
+				bound := a.covers()
 				out = append(out, analysis.Accepted{Finding: f.ID, Rule: f.Rule, Subject: f.Subject,
 					Reason: a.Reason, By: a.By, Expires: a.Expires, Severity: &bound})
 			}
@@ -325,7 +364,7 @@ func resolveAccepted(entries []Acceptance, findings []model.Finding, ix *recordI
 		}
 		if outgrown != nil {
 			notes = append(notes, Notice{Reason: NoticeAcceptOutgrown, Entry: outgrown.Entry, Rule: f.Rule, Subject: f.Subject,
-				Finding: f.ID, Message: "accepted up to " + outgrown.covers().Name() + "; the finding is " + f.Severity.Name()})
+				Finding: f.ID, Message: why})
 		}
 	}
 	for k, a := range valid {

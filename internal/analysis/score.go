@@ -124,6 +124,8 @@ func (w *world) applyAccepted() {
 		for _, acc := range w.in.Accepted {
 			match := (acc.Finding != "" && acc.Finding == f.ID) || (acc.Finding == "" && acc.Rule == f.Rule && acc.Subject == f.Subject)
 			outgrown := acc.Severity != nil && f.Severity > *acc.Severity
+			// An acceptance by rule and subject cannot say which change it meant.
+			outgrown = outgrown || acc.Finding == "" && ContentChanges(*f)
 			if !match || outgrown || (acc.Expires != "" && day != "" && acc.Expires < day) {
 				continue
 			}
@@ -132,4 +134,10 @@ func (w *world) applyAccepted() {
 			break
 		}
 	}
+}
+
+// ContentChanges says whether a finding of one rule and subject may be about
+// something else another day, so that an acceptance has to name it.
+func ContentChanges(f model.Finding) bool {
+	return f.Dimension != "" || f.Rule == "MS-030" && f.Severity == model.Critical
 }

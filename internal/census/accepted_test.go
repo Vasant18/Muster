@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/model"
 )
 
@@ -247,5 +248,128 @@ func TestAnAcceptanceCoversNoHigherSeverityThanItNames(t *testing.T) {
 	bad := accepting("severe")
 	if len(noticesOf(bad, NoticeAcceptInvalid)) != 1 || skillFinding(t, bad).State != model.StateOpen {
 		t.Errorf("a severity that is not one: %+v", bad.Notices)
+	}
+}
+
+// autoLaptop is one Claude Code agent in auto mode whose autoMode replaces the
+// named lists of classifier rules.
+func autoLaptop(replaced ...string) []Bundle {
+	b := machine("a", base(), t0, "")
+	for _, r := range b.Records {
+		a, ok := r.(*model.Agent)
+		if !ok {
+			continue
+		}
+		var lines []string
+		for _, l := range replaced {
+			lines = append(lines, l+" "+model.AutoModeReplaces)
+		}
+		a.Modes["user."+model.ModePermission] = model.T("auto")
+		delete(a.Modes, model.ModePermission)
+		if len(lines) > 0 {
+			a.Modes["user."+model.ModeAutoMode] = model.T(strings.Join(lines, "\n"))
+		}
+	}
+	return []Bundle{b}
+}
+
+// autoOpts carries the built-in catalogue, which gives the agent its tools.
+func autoOpts(t *testing.T) Options {
+	t.Helper()
+	cat, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := opts(t0)
+	o.Catalog = cat
+	return o
+}
+
+func autoAccepting(t *testing.T, acc []Acceptance) Options {
+	o := autoOpts(t)
+	o.Accepted = acc
+	return o
+}
+
+func ruleFindings(s *Snapshot, rule string) []model.Finding {
+	var out []model.Finding
+	for _, f := range s.Findings {
+		if f.Rule == rule {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func TestAnAcceptanceCoversWhatItRecorded(t *testing.T) {
+	one := take(t, autoOpts(t), autoLaptop("soft_deny"), nil)
+	was := ruleFindings(one, "MS-030")
+	if len(was) != 1 || was[0].Severity != model.Critical {
+		t.Fatalf("MS-030: %+v", was)
+	}
+	accepting := func(extra string, lists ...string) *Snapshot {
+		target := subject(was[0].Subject) + extra
+		acc := acceptFile(t, entry("MS-030", target, "2026-12-01", "2026-12-17"))
+		return take(t, autoAccepting(t, acc), autoLaptop(lists...), nil)
+	}
+	recorded := fmt.Sprintf("\nseverity = \"critical\"\nfindings = [%q]", string(was[0].ID))
+	if f := ruleFindings(accepting(recorded, "soft_deny"), "MS-030"); f[0].State != model.StateAccepted {
+		t.Errorf("what was accepted: %s", f[0].State)
+	}
+	s := accepting(recorded, "soft_deny", "hard_deny")
+	if f := ruleFindings(s, "MS-030"); f[0].State != model.StateOpen {
+		t.Errorf("hard_deny was never accepted: %s", f[0].State)
+	}
+	ns := noticesOf(s, NoticeAcceptOutgrown)
+	if len(ns) != 1 || !strings.Contains(ns[0].Message, "differs") || len(noticesOf(s, NoticeAcceptStale)) != 0 {
+		t.Errorf("notices: %+v", s.Notices)
+	}
+	// An entry with no record cannot say which rules it meant, whatever its severity.
+	for _, extra := range []string{"", "\nseverity = \"critical\""} {
+		s := accepting(extra, "soft_deny")
+		if f := ruleFindings(s, "MS-030"); f[0].State != model.StateOpen || len(noticesOf(s, NoticeAcceptOutgrown)) != 1 {
+			t.Errorf("%q: %s %+v", extra, f[0].State, s.Notices)
+		}
+	}
+	// A record that is not one is refused.
+	for _, bad := range []string{"\nfindings = \"x\"", "\nfindings = [1]", "\nfindings = [\"nope\"]", "\nfindings = []"} {
+		s := accepting(bad, "soft_deny")
+		if len(noticesOf(s, NoticeAcceptInvalid)) != 1 || ruleFindings(s, "MS-030")[0].State != model.StateOpen {
+			t.Errorf("%q: %+v", bad, s.Notices)
+		}
+	}
+}
+
+func TestAnAcceptanceOfALooseningDoesNotCoverTheNextOne(t *testing.T) {
+	before := take(t, autoOpts(t), autoLaptop(), nil)
+	one := take(t, autoOpts(t), autoLaptop("soft_deny"), before)
+	drift := ruleFindings(one, "MS-110")
+	if len(drift) != 1 {
+		t.Fatalf("MS-110: %+v", drift)
+	}
+	accepting := func(extra string) *Snapshot {
+		acc := acceptFile(t, entry("MS-110", subject(drift[0].Subject)+extra, "2026-12-01", "2026-12-17"))
+		return take(t, autoAccepting(t, acc), autoLaptop("soft_deny", "hard_deny"), one)
+	}
+	states := func(s *Snapshot) map[model.ID]model.FindingState {
+		m := map[model.ID]model.FindingState{}
+		for _, f := range ruleFindings(s, "MS-110") {
+			m[f.ID] = f.State
+		}
+		return m
+	}
+	got := states(accepting(fmt.Sprintf("\nfindings = [%q]", string(drift[0].ID))))
+	if len(got) != 2 || got[drift[0].ID] != model.StateAccepted {
+		t.Fatalf("the one accepted stays accepted: %v", got)
+	}
+	for id, st := range got {
+		if id != drift[0].ID && st != model.StateOpen {
+			t.Errorf("the new loosening is open: %s", st)
+		}
+	}
+	for id, st := range states(accepting("")) {
+		if st != model.StateOpen {
+			t.Errorf("an entry with no record covers no loosening: %s %s", id, st)
+		}
 	}
 }

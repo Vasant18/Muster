@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,9 +62,9 @@ func (a *app) acceptCmd(args []string) int {
 	}
 
 	today := a.clock.Now().UTC()
-	severity := latestSeverity(t, rest[0], model.ID(rest[1]))
+	severity, findings := latestReported(t, rest[0], model.ID(rest[1]))
 	entry := census.Acceptance{Rule: rest[0], Subject: model.ID(rest[1]), Reason: model.T(*reason), By: model.T(*by),
-		Severity: severity, Created: today.Format(time.DateOnly), Expires: today.AddDate(0, 0, min(*days, 100000)).Format(time.DateOnly)}
+		Severity: severity, Findings: findings, Created: today.Format(time.DateOnly), Expires: today.AddDate(0, 0, min(*days, 100000)).Format(time.DateOnly)}
 	if why := entry.Check(today, set.AcceptMaxDays); why != "" {
 		a.say("not accepted: %s", term(why))
 		return exitUsage
@@ -77,6 +78,14 @@ func (a *app) acceptCmd(args []string) int {
 
 	if entry.Severity != "" {
 		data = fmt.Appendf(data, "severity = %s\n", safeout.TOMLString(model.T(entry.Severity)))
+	}
+
+	if len(entry.Findings) > 0 {
+		ids := make([]string, len(entry.Findings))
+		for i, id := range entry.Findings {
+			ids[i] = safeout.TOMLString(model.T(string(id)))
+		}
+		data = fmt.Appendf(data, "findings = [%s]\n", strings.Join(ids, ", "))
 	}
 
 	// A file that lists accept in another form cannot take one more table.
@@ -93,24 +102,30 @@ func (a *app) acceptCmd(args []string) int {
 	return exitOK
 }
 
-// latestSeverity is the severity the finding has in the latest census, "" when
-// there is no census that holds it.
-func latestSeverity(t *tenant.Tenant, rule string, subject model.ID) string {
+// latestReported is what the latest census holds for a rule and subject: the
+// findings an acceptance made now accepts, and the highest of their severities.
+// Both are empty when no census holds one.
+func latestReported(t *tenant.Tenant, rule string, subject model.ID) (string, []model.ID) {
 	st, done, err := snapshots(t)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	defer done()
 	snap, err := latestCensus(st)
 	if err != nil || snap == nil {
-		return ""
+		return "", nil
 	}
-	worst := ""
-	high := model.Info
+	var ids []model.ID
+	worst, high := "", model.Info
 	for _, f := range snap.Findings {
-		if f.Rule == rule && f.Subject == subject && f.Severity >= high {
+		if f.Rule != rule || f.Subject != subject {
+			continue
+		}
+		ids = append(ids, f.ID)
+		if f.Severity >= high {
 			worst, high = f.Severity.Name(), f.Severity
 		}
 	}
-	return worst
+	slices.Sort(ids)
+	return worst, ids
 }

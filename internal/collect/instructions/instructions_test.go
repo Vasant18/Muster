@@ -175,7 +175,7 @@ func TestHiddenCharactersSpelledAsEscapesInFrontMatter(t *testing.T) {
 		"---\nd: \"\\u200B\"\nnever closed\n":      instructions.ReasonZeroWidth,
 		"---\nd: \"\\u200B\\uDC41\"\n---\n":        instructions.ReasonZeroWidth,
 		"---\nd: \"\\uDB40\\uDC41\\uDB40\"\n---\n": instructions.ReasonTagChars,
-		"---\nd: \"\\x0A\\u000A\\u200B\"\n---\n":    instructions.ReasonZeroWidth, // escaped newlines move no line
+		"---\nd: \"\\x0A\\u000A\\u200B\"\n---\n":   instructions.ReasonZeroWidth, // escaped newlines move no line
 	} {
 		ns := scan(t, text)
 		if n, ok := ns[want]; !ok || n.Line != 2 || len(ns) != 1 {

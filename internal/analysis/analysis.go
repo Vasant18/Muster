@@ -231,6 +231,9 @@ func mergeAgent(a, b *model.Agent) {
 	a.Contexts = append(a.Contexts, b.Contexts...)
 	a.Modes = LooserModes(a.Modes, b.Modes)
 	a.SeenRunning = a.SeenRunning || b.SeenRunning
+	if a.ToolVersion.IsZero() {
+		a.ToolVersion = b.ToolVersion
+	}
 }
 
 func mergeContext(a, b *model.Context) {

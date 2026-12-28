@@ -83,6 +83,10 @@ func (w *world) noStricter(prev *world, id model.ID) bool {
 			return false
 		}
 	}
+	if a.Tool == "claude-code" {
+		now, was := w.claudeRank(a, c), prev.claudeRank(pa, pc)
+		return now.open <= was.open && (was.autoAllow || !now.autoAllow)
+	}
 	if a.Tool == "codex" {
 		now, nv := codexSandboxRank(a, c)
 		was, wv := codexSandboxRank(pa, pc)
@@ -157,6 +161,9 @@ func (w *world) driftModes(prev *world) {
 						append(modeEvidence(pa, name), modeEvidence(a, name)...), name, wv, nv)
 				}
 			}
+			if a.Tool == "claude-code" {
+				w.driftClaudeSandbox(prev, a, pa, c, pc)
+			}
 			if a.Tool == "codex" {
 				nr, nv := codexSandboxRank(a, c)
 				wr, wv := codexSandboxRank(pa, pc)
@@ -167,6 +174,42 @@ func (w *world) driftModes(prev *world) {
 			}
 		}
 	}
+}
+
+type sandboxRank struct {
+	open      int // 0 shut, 1 on with a way out, 2 off
+	autoAllow bool
+}
+
+func (w *world) claudeRank(a *model.Agent, c *model.Context) sandboxRank {
+	ca := &ctxAnalysis{c: &model.Context{Common: c.Common, Agent: c.Agent, Project: c.Project}, a: a, product: a.Tool}
+	w.contextParts(ca)
+	r := sandboxRank{open: 2, autoAllow: ca.sandbox.autoAllow}
+	switch ca.sandbox.state {
+	case model.SandboxWorkspaceWriteNoNetwork:
+		r.open = 0
+	case model.SandboxWorkspaceWrite:
+		r.open = 1
+	}
+	return r
+}
+
+// driftClaudeSandbox: the sandbox was opened or taken away, or began to run
+// commands without asking.
+func (w *world) driftClaudeSandbox(prev *world, a, pa *model.Agent, c, pc *model.Context) {
+	now, was := w.claudeRank(a, c), prev.claudeRank(pa, pc)
+	var what []string
+	if now.open > was.open {
+		what = append(what, "sandbox became looser")
+	}
+	if now.autoAllow && !was.autoAllow && was.open < 2 {
+		what = append(what, "sandboxed commands now run without asking")
+	}
+	if len(what) == 0 {
+		return
+	}
+	ev := append(slices.Clone(pa.Evidence), a.Evidence...)
+	w.emit("MS-110", c.ID, model.High, "", strings.Join(what, ", and "), ev, "claude-sandbox", strings.Join(what, ","))
 }
 
 func defaulted(name, v string) string {

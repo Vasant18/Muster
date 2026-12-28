@@ -92,7 +92,8 @@ func (w *world) score() []Score {
 			if ca.legs[2].state == model.LegYes && ca.xAutonomous() {
 				outbound = true
 			}
-			if !sandboxNoNetwork(c.Sandbox) {
+			// Claude Code's sandbox holds Bash alone: its other tools may still reach out.
+			if !sandboxNoNetwork(c.Sandbox) || a.Tool == "claude-code" && ca.legs[2].state == model.LegYes {
 				sandboxed = false
 			}
 		}

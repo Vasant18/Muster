@@ -162,7 +162,17 @@ in one note and do not use up the server cap.
 **Secrets as keys.** A secret written as a map key is a `config-literal`
 credential at that key, and the key is left out of any mode text.
 
-**Not modelled.** `sandbox`, `autoMode` and `skillOverrides` are known keys the
+**Sandbox.** The `sandbox` settings travel as modes and are combined by
+precedence in [analysis.md](analysis.md#claude-codes-sandbox). Lists (excluded
+commands, allowed domains, sockets, write paths) count from every scope.
+`strictAllowlist` counts from user and managed files, `allowManagedDomainsOnly`
+from managed files, and `filesystem.disabled`, `allowAppleEvents`,
+`allowNestedUserNamespaces` and `allowNewRepositories` from user and managed
+files. A value of the wrong kind takes the reading that leaves the sandbox
+weaker, and it is noted (MS-901). So is a key under `sandbox` that the
+collector does not know, which also counts as a way out.
+
+**Not modelled.** `autoMode` and `skillOverrides` are known keys the
 collector does not read; a plugin's own commands and agents are not collected.
 
 ## Claude Desktop

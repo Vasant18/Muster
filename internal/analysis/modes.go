@@ -173,6 +173,13 @@ var modeOrder = map[string][]string{
 	model.ModePermission: {"plan", "default", "acceptedits", "dontask", "auto_edit", "auto", "yolo", "bypasspermissions"},
 	model.ModeApproval:   {"untrusted", "on-request", "on-failure", "never"},
 	model.ModeSandbox:    {"read-only", "workspace-write", "danger-full-access"},
+
+	model.ModeSandboxEnabled:      {"true", "false", "unknown"},
+	model.ModeSandboxAutoAllow:    {"false", "true"},
+	model.ModeSandboxRetry:        {"false", "true"},
+	model.ModeSandboxFailClosed:   {"true", "false"},
+	model.ModeSandboxStrict:       {"true", "false"},
+	model.ModeSandboxManagedHosts: {"true", "false"},
 }
 
 // modeRank returns the looseness rank of a value, or -1 when unknown.
@@ -198,6 +205,11 @@ func LooserModes(m, o map[string]model.Text) map[string]model.Text {
 	for k, v := range o {
 		old, ok := m[k]
 		_, name, _ := parseModeKey(k)
+		// Two readings that differ: the sandbox may or may not be on.
+		if ok && name == model.ModeSandboxEnabled && norm(old.Raw()) != norm(v.Raw()) {
+			m[k] = model.T("unknown")
+			continue
+		}
 		if !ok || looserMode(name, v.Raw(), old.Raw()) {
 			if m == nil {
 				m = map[string]model.Text{}

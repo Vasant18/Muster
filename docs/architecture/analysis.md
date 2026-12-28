@@ -25,6 +25,9 @@ a key without a scope is user scope. The names are constants in
 | `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | Claude Code, as written |
 | `subagent_permission_mode`, `subagent_permission_mode_readonly` | Claude Code subagent definitions: the `permissionMode` of one that can write or run code (its `tools` list is absent or names such a tool), or of one limited to read-only tools. Keyed per scope and context like the others. They are extra candidates that can only loosen, never overridden by scope precedence |
 | `subagent_tools` | one `name: tools` line per subagent definition; evidence only |
+| `claude_sandbox_enabled` | `true`, `false`, or `unknown` when it was written as anything else |
+| `claude_sandbox_auto_allow`, `claude_sandbox_unsandboxed`, `claude_sandbox_fail_if_unavailable`, `claude_sandbox_strict_allowlist`, `claude_sandbox_managed_domains_only` | Claude Code `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands`, `failIfUnavailable`, `network.strictAllowlist`, `network.allowManagedDomainsOnly` |
+| `claude_sandbox_hosts`, `claude_sandbox_openings` | allowed domains and proxies; other settings that let a command out. One per line |
 | `additionalDirectories` | Claude Code `permissions.additionalDirectories`, one path per line; evidence only |
 | `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
 | `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
@@ -136,6 +139,7 @@ Rules for every server, catalogued or not:
 autonomy(context, tool):
   if a deny rule matches tool:                  return deny
   if mode in {bypassPermissions, never-ask*, trust-flag(server)}: return autonomous
+  if tool is Claude Code's Bash and the sandbox auto-allows and mode != plan: return autonomous
   if an ask rule matches tool:                  return ask
   if an allow rule matches tool:                return autonomous
   if mode == acceptEdits and tool in write-data tools: return autonomous
@@ -215,6 +219,36 @@ server args) to relative paths inside a project checkout (no `..`, no
 absolute, home or variable paths) and the agent has no credential record at
 all. Muster never assumes a narrowing it cannot see; a `Read(./docs/**)`
 allow with a deny on everything else is not yet read as a narrowing.
+
+### Claude Code's sandbox
+
+The sandbox holds only the commands of the Bash tool. It shuts their way out
+(`Context.sandbox = workspace-write-no-network`) only when every one of these
+holds after precedence (managed, local, project, user):
+
+- `enabled` and `failIfUnavailable` are `true`. Without the second, commands
+  run unsandboxed where the sandbox cannot start, and a file scan cannot tell
+  where that is;
+- `allowUnsandboxedCommands` is `false` (unset means `true`; a `false` in the
+  user's settings holds against a project's `true`);
+- hosts off the allow list are refused: `strictAllowlist` or the managed
+  `allowManagedDomainsOnly`;
+- no allowed domain, proxy, excluded command, socket, Mach service, local
+  binding, extra write path or weakening switch is set, and no allow rule adds
+  one (`WebFetch(domain:…)`, or `Edit` of a `~` or `//` path). Under the
+  managed lock only managed domains and proxies count.
+
+Otherwise an enabled sandbox is `workspace-write`, and one that is set off is
+`none`. A stdio server's own code runs outside it, and so do Claude Code's
+other tools, so the `sandboxed_no_network` score modifier applies to Claude
+Code only when no context has X = yes.
+
+With `autoAllowBashIfSandboxed`, Bash runs without asking, past a bare ask
+rule and in `dontAsk` mode. Unset, it was on before version 2.1.324, so it
+reads as on unless the state file shows that version or a later one.
+
+MS-110 also fires when this sandbox is opened or removed, or begins to
+auto-allow.
 
 **Severity of MS-001**: critical when the X leg's supporting capability is
 `autonomous`; high when every X capability is `ask`. MS-002: high when two legs

@@ -45,6 +45,10 @@ func sandboxNoNetwork(s model.Sandbox) bool {
 	return s == model.SandboxReadOnly || s == model.SandboxWorkspaceWriteNoNetwork
 }
 
+func fromServer(c *capInfo) bool {
+	return slices.ContainsFunc(c.DerivedFrom, func(id model.ID) bool { return id.Kind() == model.KindMcpServer })
+}
+
 // trifecta computes the three legs and the verdict.
 //
 // P: private data. U: untrusted input. X: a way out. A sandbox limits writes
@@ -77,7 +81,8 @@ func (w *world) trifecta(ca *ctxAnalysis) {
 			}
 		case model.ExecuteCode:
 			p.set(model.LegPossible, c, c.describe("can read files"))
-			if netOpen {
+			// A server's own code does not run inside the agent's sandbox.
+			if netOpen || ca.product == "claude-code" && fromServer(c) {
 				x.set(model.LegYes, c, c.describe("network open"))
 				ca.xSupport = append(ca.xSupport, *c)
 			}

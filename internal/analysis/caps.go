@@ -19,6 +19,7 @@ type ctxAnalysis struct {
 	pmode    string // permission-mode family after precedence
 	approval string // codex approval policy, lower case
 	caps     []capInfo
+	sandbox  claudeSandbox
 	ciSemi   bool // a CI trigger whose authors are semi-trusted (same-repo pull requests)
 	skillsU  []*model.Skill
 	legs     [3]legResult
@@ -146,6 +147,12 @@ func (w *world) contextParts(ca *ctxAnalysis) {
 	}
 	pm, _, _ := permissionMode(ca.a, c)
 	ca.pmode = permissive(pm.val)
+	if ca.a != nil && ca.product == "claude-code" {
+		ca.sandbox = sandboxOf(ca.a, c, ca.perms)
+		if ca.sandbox.state != "" {
+			c.Sandbox = ca.sandbox.state
+		}
+	}
 	if ap, ok := mode(ca.a, c, model.ModeApproval); ok {
 		ca.approval = norm(ap.val)
 	}
@@ -186,6 +193,10 @@ func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
 		}
 	}
 	if ca.pmode == "bypass" || ca.pmode == "yolo" || t.trust || (ca.product == "codex" && ca.approval == "never") {
+		return model.Autonomous
+	}
+	// Sandbox auto-allow skips a bare ask rule, and dontAsk does not refuse it.
+	if ca.sandbox.autoAllow && ca.pmode != "plan" && len(t.names) == 1 && t.names[0] == "Bash" {
 		return model.Autonomous
 	}
 	for _, p := range ca.perms {

@@ -20,7 +20,8 @@ import (
 // default-ignorable runes such as variation selectors and Hangul fillers,
 // which can hide data in plain sight.
 func invisible(r rune) bool {
-	return !unicode.IsPrint(r) ||
+	// the last two are printable but draw nothing: braille blank, null notehead
+	return !unicode.IsPrint(r) || r == 0x2800 || r == 0x1d159 ||
 		unicode.Is(unicode.Variation_Selector, r) ||
 		unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
 }

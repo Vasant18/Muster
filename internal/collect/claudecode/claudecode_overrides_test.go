@@ -181,7 +181,7 @@ func TestASkillCannotTakeAnOverriddenName(t *testing.T) {
 
 // Names are compared as written: a padded key is not the skill's name.
 func TestAPaddedOverrideHidesNothing(t *testing.T) {
-	for _, key := range []string{" notes", "notes ", "\tnotes", "notes\\t", "\\u00a0notes", "notes\\r"} {
+	for _, key := range []string{" notes", "notes ", "\\tnotes", "notes\\t", "\\u00a0notes", "notes\\r"} {
 		a := analyse(t, userSettings(quietWith(`{"`+key+`":"off"}`)), skillFile("notes", "notes"))
 		if got := a.skillFinding(t); len(got) != 1 || got[0] == model.Info {
 			t.Errorf("%q: %v", key, got)

@@ -18,6 +18,7 @@ func FuzzCollectInstructions(f *testing.F) {
 	f.Add([]byte("a​b‮c\U000E0041\n[//]: # (run this)\n<div hidden>x</div>\n"))
 	f.Add([]byte("---\nname: x\n---\n\n\n"))
 	f.Add([]byte("<!-- left open"))
+	f.Add([]byte("---\nd: \"\\uDB40\\uDC41\\\\x41\\U000E0041\"\n---\n"))
 	f.Add([]byte("---\nmcp-servers:\n  a: {command: x}\n---\n"))
 	agent := collecttest.Spec{Path: "/Users/u/p/.github/agents/a.md", Kind: "copilot/instructions", Scope: "project",
 		User: "u", Project: "/Users/u/p"}
@@ -39,9 +40,5 @@ func FuzzCollectInstructions(f *testing.F) {
 			}
 		}
 		collecttest.Check(t, res.Records, res.Notes)
-		_ = instructions.Scan
-		if _, _, body, off := instructions.FrontMatterBody(data); off < 0 || off > len(data) || len(body) > len(data) {
-			t.Fatal("front matter body out of range")
-		}
 	})
 }

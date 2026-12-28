@@ -8,6 +8,10 @@
   scanned for hidden text, and Codex skills are listed with their declared
   tools. They were listed as not parsed before. MCP servers declared in a
   Copilot agent file are reported as not read.
+- The front matter of skill and subagent definitions is scanned for hidden
+  text as well as the body, including hidden characters spelled as YAML
+  escapes.
+- A report names the file of a finding about a file.
 
 ### Changed
 

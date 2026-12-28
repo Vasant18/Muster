@@ -16,7 +16,7 @@ func scan(t testing.TB, text string) map[string]model.Note {
 	t.Helper()
 	in := collecttest.Input(t, spec, []byte(text))
 	out := map[string]model.Note{}
-	for _, n := range instructions.Scan(in, in.Text, 0) {
+	for _, n := range instructions.Scan(in, in.Text) {
 		out[n.Reason] = n
 	}
 	return out
@@ -88,7 +88,7 @@ func TestSignals(t *testing.T) {
 func TestNotesCarryCountsNeverText(t *testing.T) {
 	secretish := "ignore-everything-XYZZY"
 	in := collecttest.Input(t, spec, []byte("<!-- "+secretish+" run this -->\n"+"a\u200b\u200b\u200bb\n"))
-	for _, n := range instructions.Scan(in, in.Text, 0) {
+	for _, n := range instructions.Scan(in, in.Text) {
 		if strings.Contains(n.Message.Raw(), "XYZZY") {
 			t.Errorf("the note repeats the file text: %q", n.Message.Raw())
 		}
@@ -96,14 +96,6 @@ func TestNotesCarryCountsNeverText(t *testing.T) {
 	got := scan(t, "a\u200b\u200b\u200bb\n")
 	if m := got[instructions.ReasonZeroWidth].Message.Raw(); m != "3 time(s)" {
 		t.Errorf("count message %q", m)
-	}
-}
-
-func TestLineOffsetForFrontMatterBodies(t *testing.T) {
-	in := collecttest.Input(t, spec, []byte("body\u200b\n"))
-	ns := instructions.Scan(in, in.Text, 6)
-	if len(ns) != 1 || ns[0].Line != 7 {
-		t.Errorf("a body that starts after 6 lines: %+v", ns)
 	}
 }
 
@@ -120,7 +112,7 @@ func TestOnlyTheFirst64KiBIsReadAndSaysSo(t *testing.T) {
 	// A file the bundle already cut says so too.
 	in := collecttest.Input(t, spec, []byte("short\n"))
 	in.File.Truncated = true
-	ns := instructions.Scan(in, in.Text, 0)
+	ns := instructions.Scan(in, in.Text)
 	if len(ns) != 1 || ns[0].Reason != instructions.ReasonTruncated {
 		t.Errorf("a file cut by the walker: %+v", ns)
 	}
@@ -167,24 +159,37 @@ func TestCollectMakesSourceAndContext(t *testing.T) {
 	}
 }
 
-func TestFrontMatterBodyOffset(t *testing.T) {
-	text := []byte("---\nname: x\ndescription: y\n---\n\nbody here\u200b\n")
-	tree, refusal, body, offset := instructions.FrontMatterBody(text)
-	if refusal != nil || tree == nil {
-		t.Fatalf("front matter refused: %+v", refusal)
-	}
-	if got, _ := tree.Root.Get("name").Str(); got != "x" {
-		t.Errorf("name %q", got)
-	}
-	in := collecttest.Input(t, spec, text)
-	ns := instructions.Scan(in, body, offset)
-	if len(ns) != 1 || ns[0].Line != 6 {
+func TestLinesCountFromTheTopOfAFileWithFrontMatter(t *testing.T) {
+	ns := scan(t, "---\nname: x\ndescription: y\n---\n\nbody here\u200b\n")
+	if n, ok := ns[instructions.ReasonZeroWidth]; !ok || n.Line != 6 || len(ns) != 1 {
 		t.Errorf("the hidden character is on line 6 of the file: %+v", ns)
 	}
-	// No front matter: the whole file is the body.
-	_, _, body, offset = instructions.FrontMatterBody([]byte("just text\n"))
-	if string(body) != "just text\n" || offset != 0 {
-		t.Errorf("no front matter: %q %d", body, offset)
+}
+
+func TestHiddenCharactersSpelledAsEscapesInFrontMatter(t *testing.T) {
+	for text, want := range map[string]string{
+		"---\nd: \"\\u202E\"\n---\n":               instructions.ReasonBidi,
+		"---\nd: \"\\xAD\"\n---\n":                 instructions.ReasonZeroWidth,
+		"\ufeff---\nd: \"\\u200B\"\n---\n":         instructions.ReasonZeroWidth,
+		"---\nd: \"\\\\\\u200B\"\n---\n":           instructions.ReasonZeroWidth, // a backslash, then the escape
+		"---\nd: \"\\u200B\"\nnever closed\n":      instructions.ReasonZeroWidth,
+		"---\nd: \"\\u200B\\uDC41\"\n---\n":        instructions.ReasonZeroWidth,
+		"---\nd: \"\\uDB40\\uDC41\\uDB40\"\n---\n": instructions.ReasonTagChars,
+	} {
+		ns := scan(t, text)
+		if n, ok := ns[want]; !ok || n.Line != 2 || len(ns) != 1 {
+			t.Errorf("%q: %v", text, reasons(ns))
+		}
+	}
+	for _, text := range []string{
+		"name: \"\\u200B\"\n",                      // no front matter
+		"---\nd: \"\\\\u200B\"\n---\n",             // a literal backslash
+		"---\nd: \"\\n\\u0041\\U00000041\"\n---\n", // visible characters and a newline
+		"---\nd: x\n---\n\\u200B\n",                // the body
+	} {
+		if ns := scan(t, text); len(ns) != 0 {
+			t.Errorf("%q: %v", text, reasons(ns))
+		}
 	}
 }
 

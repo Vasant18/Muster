@@ -11,20 +11,18 @@ import (
 
 // Definition reads a Markdown file with front matter that steers an agent (a
 // skill, a subagent): the tree, the parser's refusal and the hidden-text notes
-// of the body.
+// of the whole file.
 func Definition(in collect.Input) (*parse.Tree, *model.Note, []model.Note) {
 	var tree *parse.Tree
 	var refusal *model.Note
-	body, offset := []byte(nil), 0
 	if in.Text != nil {
-		tree, refusal, body, offset = FrontMatterBody(in.Text)
-		// The body comes back cut to the limit, so Scan cannot see that it was.
-		in.File.Truncated = in.File.Truncated || len(in.Text) > MaxBytes
+		res := frontMatter(in.Text)
+		tree, refusal = res.Tree, res.Refusal
 	}
 	if in.Tree != nil {
 		tree, refusal = in.Tree, nil
 	}
-	return tree, refusal, Scan(in, body, offset)
+	return tree, refusal, Scan(in, in.Text)
 }
 
 // SkillFile is what a SKILL.md says about its skill.

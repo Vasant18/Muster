@@ -13,7 +13,7 @@ import (
 	"github.com/Vasant18/muster/internal/parse"
 )
 
-// frontMatter reads a Markdown file's front matter and scans its body for
+// frontMatter reads a Markdown file's front matter and scans the file for
 // hidden text: a skill or a subagent definition steers the agent the way an
 // instruction file does.
 func (b *builder) frontMatter() *parse.Node {

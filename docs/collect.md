@@ -75,8 +75,9 @@ Claude Desktop extensions are not collected.
 
 `CLAUDE.md`, Cursor rules, Copilot instruction and agent files and `AGENTS.md`
 are scanned for hidden text (the first 64 KiB); what they say is not judged.
+Skill and subagent definitions are scanned the same way, front matter included.
 Such a file is tied to its tool only when the bundle also shows that tool's
-configuration or skills. MCP servers declared in a Copilot agent file are
+configuration or skills; its hidden-text findings are reported either way. MCP servers declared in a Copilot agent file are
 counted and reported, not read.
 
 ## Check what you send

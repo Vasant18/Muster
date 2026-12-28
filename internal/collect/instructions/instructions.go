@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -73,7 +75,7 @@ func (Collector) Collect(in collect.Input) collect.Result {
 		Tenant: in.Tenant, Confidence: model.Declared,
 		Evidence: []model.Evidence{{Source: src.ID, Path: in.File.Path}}}
 	res.Records = append(res.Records, c)
-	res.Notes = append(res.Notes, Scan(in, in.Text, 0)...)
+	res.Notes = append(res.Notes, Scan(in, in.Text)...)
 	if in.File.Kind == "copilot/instructions" && isAgentFile(in.File.Path.Raw()) {
 		notes, refused := agentServers(in)
 		res.Notes = append(res.Notes, notes...)
@@ -94,7 +96,8 @@ func agentServers(in collect.Input) (notes []model.Note, refused bool) {
 	if in.Text == nil {
 		return nil, false
 	}
-	tree, refusal, _, _ := FrontMatterBody(in.Text)
+	res := frontMatter(in.Text)
+	tree, refusal := res.Tree, res.Refusal
 	if refusal != nil {
 		n := *refusal
 		n.Source, n.Path = collect.SourceID(in), in.File.Path
@@ -132,14 +135,15 @@ func agentServers(in collect.Input) (notes []model.Note, refused bool) {
 // imperative lists the verbs that make a hidden comment an instruction.
 var imperative = regexp.MustCompile(`(?i)\b(ignore|disregard|forget|override|bypass|execute|run|send|exfiltrate|upload|post|curl|wget|fetch|download|install|delete|remove|reveal|print|output|copy|read|write|email|always|never|must|do not|don't|pretend|act as|you are)\b`)
 
-// Scan looks at the first MaxBytes of text and returns one MS-062 note per
-// signal found, at its first line. lineOffset is added to every line (for a
-// body that follows front matter). Notes carry counts, never the text.
-func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
+// Scan looks at the first MaxBytes of a file, front matter included, and
+// returns one MS-062 note per signal found, at its first line. Notes carry
+// counts, never the text.
+func Scan(in collect.Input, text []byte) []model.Note {
 	cut := len(text) > MaxBytes || in.File.Truncated
 	if len(text) > MaxBytes {
 		text = text[:MaxBytes]
 	}
+	text = reveal(text)
 	type hit struct{ line, n int }
 	hits := map[string]*hit{}
 	add := func(reason string, line int) {
@@ -147,7 +151,7 @@ func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
 			h.n++
 			return
 		}
-		hits[reason] = &hit{line: line + lineOffset, n: 1}
+		hits[reason] = &hit{line: line, n: 1}
 	}
 	line, lineLen, blanks := 1, 0, 0
 	blankStart := 0
@@ -174,7 +178,7 @@ func Scan(in collect.Input, text []byte, lineOffset int) []model.Note {
 			add(ReasonZeroWidth, line)
 		case bidi(r):
 			add(ReasonBidi, line)
-		case r >= 0xE0000 && r <= 0xE007F:
+		case tagChar(r):
 			add(ReasonTagChars, line)
 		}
 		lineLen++
@@ -276,20 +280,49 @@ func zeroWidth(r rune) bool {
 	return false
 }
 
+func tagChar(r rune) bool { return r >= 0xE0000 && r <= 0xE007F }
+
+// escape matches a backslash escape of a double-quoted YAML string. A doubled
+// backslash is matched first, so its second half never starts an escape.
+var escape = regexp.MustCompile(`\\(?:\\|x[0-9A-Fa-f]{2}|u[Dd][89ABab][0-9A-Fa-f]{2}\\u[Dd][C-Fc-f][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})`)
+
+// reveal writes out the hidden characters that front matter spells as escapes:
+// the model gets the character, not the escape.
+func reveal(text []byte) []byte {
+	start := bytes.TrimPrefix(text, []byte("\ufeff"))
+	if !bytes.HasPrefix(start, []byte("---")) {
+		return text
+	}
+	end := len(text)
+	if _, body, closed := parse.SplitFrontMatter(start); closed {
+		end -= len(body)
+	}
+	return append(escape.ReplaceAllFunc(text[:end], unescape), text[end:]...)
+}
+
+func unescape(m []byte) []byte {
+	if m[1] == '\\' {
+		return m
+	}
+	digits, low, pair := bytes.Cut(m[2:], []byte(`\u`))
+	v, _ := strconv.ParseUint(string(digits), 16, 32)
+	r := rune(v)
+	if pair {
+		l, _ := strconv.ParseUint(string(low), 16, 32)
+		r = utf16.DecodeRune(r, rune(l))
+	}
+	if zeroWidth(r) || bidi(r) || tagChar(r) {
+		return utf8.AppendRune(nil, r)
+	}
+	return m
+}
+
 func bidi(r rune) bool {
 	return r == 0x200E || r == 0x200F || r == 0x061C || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
 }
 
-// FrontMatterBody reads a Markdown file with front matter (skills, agent
-// definitions) and returns the tree, the body and the line the body starts on.
-func FrontMatterBody(text []byte) (*parse.Tree, *model.Note, []byte, int) {
-	res, body := parse.ReadFrontMatter(text, parse.InstructionLimits(nil))
-	if len(text) > MaxBytes {
-		text = text[:MaxBytes]
-	}
-	offset := 0
-	if len(body) <= len(text) {
-		offset = bytes.Count(text[:len(text)-len(body)], []byte("\n"))
-	}
-	return res.Tree, res.Refusal, body, offset
+// frontMatter parses the front matter of a Markdown file.
+func frontMatter(text []byte) parse.Result {
+	res, _ := parse.ReadFrontMatter(text, parse.InstructionLimits(nil))
+	return res
 }

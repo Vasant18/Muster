@@ -108,3 +108,52 @@ func TestAnInstructionFileDoesNotChangeAProjectThatHasItsOwnConfig(t *testing.T)
 		}
 	}
 }
+
+// Front matter fields reach the model, so hidden text in them counts.
+func TestHiddenTextInFrontMatterIsFoundForEveryFileKind(t *testing.T) {
+	files := []struct{ path, kind, scope string }{
+		{"~alice/.claude/skills/s/SKILL.md", "claude-code/skill", "user"},
+		{"~alice/.claude/agents/a.md", "claude-code/agent", "user"},
+		{"~alice/.codex/skills/s/SKILL.md", "codex/skill", "user"},
+		{"~alice/p/.cursor/rules/a.mdc", "cursor/rules", "project"},
+		{"~alice/p/.github/copilot-instructions.md", "copilot/instructions", "project"},
+		{"~alice/p/.github/agents/r.md", "copilot/instructions", "project"},
+	}
+	for name, hidden := range map[string]string{
+		"raw":     "a\u200bb",
+		"escaped": `"a\u200Bb"`,
+		"tag":     `"a\U000E0041b"`,
+		"pair":    `"a\uDB40\uDC41b"`,
+		"refused": "\"a\\u200Bb\"\nglobs: *.go",
+	} {
+		for _, f := range files {
+			t.Run(name+" "+f.kind+" "+f.path, func(t *testing.T) {
+				m := newBundle()
+				m.file(f.path, f.kind, f.scope, "---\nname: s\ndescription: "+hidden+"\n---\nbody\n")
+				var lines []int
+				for _, x := range take(t, m.read(t, model.HostID(tenant, "host-a"))).Findings {
+					if x.Rule == "MS-062" && len(x.Evidence) > 0 {
+						lines = append(lines, x.Evidence[0].Line)
+					}
+				}
+				if !slices.Equal(lines, []int{3}) {
+					t.Errorf("findings at lines %v", lines)
+				}
+			})
+		}
+	}
+}
+
+func TestAnEscapeThatIsNotHiddenTextIsNotReported(t *testing.T) {
+	for name, content := range map[string]string{
+		"visible character": "---\ndescription: \"a\\u00e9 \\x41\"\n---\n",
+		"literal backslash": "---\ndescription: \"a\\\\u200Bb\"\n---\n",
+		"in the body":       "---\nname: s\n---\nwrite \\u200B to the file\n",
+	} {
+		m := newBundle()
+		m.file("~alice/.claude/skills/s/SKILL.md", "claude-code/skill", "user", content)
+		if got := findings(take(t, m.read(t, model.HostID(tenant, "host-a"))), "MS-062"); len(got) != 0 {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}

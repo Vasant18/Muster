@@ -173,3 +173,35 @@ func TestEachSandboxLooseningClosesOnItsOwn(t *testing.T) {
 		}
 	}
 }
+
+func TestANarrowBashRuleDoesNotHideAutoAllow(t *testing.T) {
+	doc := func(perms, auto string) string {
+		return `{"permissions":{` + perms + `},"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":` + auto + `}}`
+	}
+	for name, tc := range map[string]struct {
+		perms string
+		want  bool
+	}{
+		"one command allowed":   {`"allow":["Bash(git status)"]`, true},
+		"a prefix allowed":      {`"allow":["Bash(npm test:*)"]`, true},
+		"all of Bash allowed":   {`"allow":["Bash"]`, false},
+		"all of Bash, starred":  {`"allow":["Bash(*)"]`, false},
+		"everything allowed":    {`"allow":["*"]`, false},
+		"allowed but asked":     {`"allow":["Bash"],"ask":["Bash"]`, true},
+		"bypass already":        {`"defaultMode":"bypassPermissions"`, false},
+		"nothing but the modes": {``, true},
+	} {
+		s := snapshots(t, doc(tc.perms, "false"), doc(tc.perms, "true"))
+		got := slices.ContainsFunc(s[1].Findings, func(f model.Finding) bool {
+			return f.Rule == "MS-110" && strings.Contains(f.Explanation.Raw(), "without asking")
+		})
+		if got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	// And the finding stays while auto-allow does.
+	narrow := `"allow":["Bash(git status)"]`
+	if !held(t, doc(narrow, "false"), doc(narrow, "true"), doc(narrow, "true")) {
+		t.Error("held")
+	}
+}

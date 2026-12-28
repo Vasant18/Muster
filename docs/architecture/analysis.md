@@ -250,7 +250,8 @@ rule and in `dontAsk` mode. Unset, it was on before version 2.1.324, so it
 reads as on unless the state file shows that version or a later one.
 
 MS-110 also fires when this sandbox is opened or removed, or when auto-allow
-makes Bash run without asking where it asked or was refused before. These are
+begins to run Bash commands without asking where some command asked or was
+refused before; a rule that allows only some commands does not hide it. These are
 two findings, and each stays open until its own setting is tightened: an
 MS-110 carries the `dimension` it reported (a mode, the sandbox, auto-allow)
 and nothing else closes it. A project or local file that turns auto-allow on is

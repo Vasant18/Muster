@@ -184,3 +184,22 @@ func (w *world) skillOffEverywhere(s *model.Skill) bool {
 	}
 	return len(ctxs) > 0 && !slices.ContainsFunc(ctxs, func(c *model.Context) bool { return !w.skillOff(c, s) })
 }
+
+// bashUnrestricted: every shell command already ran without asking. A rule for
+// some commands does not make it so.
+func (ca *ctxAnalysis) bashUnrestricted() bool {
+	names := []string{"Bash"}
+	covers := func(d model.Decision, loose bool) bool {
+		return slices.ContainsFunc(ca.perms, func(p *model.Permission) bool {
+			r := parseRule(ruleText(p))
+			return p.Decision == d && r.whole() && r.matches(names, loose)
+		})
+	}
+	switch {
+	case covers(model.DecisionDeny, false):
+		return false
+	case ca.pmode == "bypass" || ca.sandbox.autoAllow && ca.pmode != "plan":
+		return true
+	}
+	return covers(model.DecisionAllow, true) && !covers(model.DecisionAsk, false)
+}

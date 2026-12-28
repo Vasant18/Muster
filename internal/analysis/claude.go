@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/model"
 )
 
@@ -122,4 +123,64 @@ func autoModeLoosens(a *model.Agent, c *model.Context) (lines []string) {
 	}
 	slices.Sort(lines)
 	return slices.Compact(lines)
+}
+
+// overridable is a skill Claude Code's skillOverrides reaches: a SKILL.md in a
+// skills directory, not a plugin's.
+func overridable(s *model.Skill) bool {
+	if len(s.Evidence) == 0 || !strings.HasSuffix(s.Evidence[0].Path.Raw(), "/SKILL.md") {
+		return false
+	}
+	dir := s.Dir.Raw()
+	i := strings.LastIndexByte(dir, '/')
+	return i >= 0 && strings.HasSuffix(dir[:i], "/.claude/skills")
+}
+
+// skillOff says whether the context's settings turn the skill off. A name that
+// two skills claim hides neither, since which one is meant is not known.
+func (w *world) skillOff(c *model.Context, s *model.Skill) bool {
+	a := w.agentBy[s.Agent]
+	name := s.Name.Raw()
+	if a == nil || a.Tool != "claude-code" || name == "" || !overridable(s) {
+		return false
+	}
+	// The highest scope that names the skill decides; within one, on wins.
+	off, on := 0, 0
+	for _, e := range modes(a, c, model.ModeSkillsOff) {
+		if slices.Contains(strings.Split(e.val, "\n"), name) {
+			off = max(off, scopeRank(e.scope))
+		}
+	}
+	for _, e := range modes(a, c, model.ModeSkillsOn) {
+		if l := strings.Split(e.val, "\n"); slices.Contains(l, name) || slices.Contains(l, model.AllSkills) {
+			on = max(on, scopeRank(e.scope))
+		}
+	}
+	if off <= on {
+		return false
+	}
+	return !slices.ContainsFunc(w.skills, func(o *model.Skill) bool {
+		dir := o.Dir.Raw()
+		return o.Agent == s.Agent && dir != s.Dir.Raw() && overridable(o) &&
+			(o.Name.Raw() == name || dir[strings.LastIndexByte(dir, '/')+1:] == name)
+	})
+}
+
+// skillOffEverywhere: off in every context that loads it. A project's skill
+// loads in that project alone.
+func (w *world) skillOffEverywhere(s *model.Skill) bool {
+	ctxs := w.ctxOf[s.Agent]
+	a := w.agentBy[s.Agent]
+	if a == nil {
+		return false
+	}
+	if dir, _, ok := strings.Cut(s.Dir.Raw(), "/.claude/skills/"); ok {
+		user := a.OSUser.Raw()
+		if key := collect.ProjectKey(dir, user); key != "~"+user {
+			if i := slices.IndexFunc(ctxs, func(c *model.Context) bool { return c.Project.Raw() == key }); i >= 0 {
+				ctxs = ctxs[i : i+1]
+			}
+		}
+	}
+	return len(ctxs) > 0 && !slices.ContainsFunc(ctxs, func(c *model.Context) bool { return !w.skillOff(c, s) })
 }

@@ -544,6 +544,9 @@ func (w *world) skillRules() {
 		if s.HasScripts {
 			sev, why = model.High, why+" and carries scripts"
 		}
+		if w.skillOffEverywhere(s) {
+			sev, why = model.Info, why+"; skillOverrides turns it off"
+		}
 		w.emit("MS-060", s.ID, sev, "", why, s.Evidence)
 	}
 }

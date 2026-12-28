@@ -182,8 +182,15 @@ there changes nothing and is reported (MS-033, info). `classifyAllShell` and
 added block rules only tighten: auto mode already counts as running without a
 human, so they change nothing.
 
-**Not modelled.** `skillOverrides` is a known key the collector does not read;
-a plugin's own commands and agents are not collected.
+**Skill overrides.** A skill that `skillOverrides` sets to `"off"` is not loaded
+in the contexts where that value wins: it gives no untrusted input there, and
+where it is off everywhere it could load, MS-060 keeps it listed as
+information. `"name-only"` and `"user-invocable-only"` still let the skill run,
+so they change nothing. Any other value reads as on and is noted. The override
+reaches only a `SKILL.md` in a skills directory (not a plugin's), by the
+skill's name, and a name that two skills claim hides neither.
+
+**Not modelled.** A plugin's own commands and agents are not collected.
 
 ## Claude Desktop
 

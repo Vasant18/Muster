@@ -157,7 +157,7 @@ func (w *world) contextParts(ca *ctxAnalysis) {
 		ca.approval = norm(ap.val)
 	}
 	for _, s := range w.skills {
-		if s.Agent == c.Agent && !w.skillAllowed(s) {
+		if s.Agent == c.Agent && !w.skillAllowed(s) && !w.skillOff(c, s) {
 			ca.skillsU = append(ca.skillsU, s)
 		}
 	}

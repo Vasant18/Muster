@@ -29,6 +29,7 @@ a key without a scope is user scope. The names are constants in
 | `claude_sandbox_auto_allow`, `claude_sandbox_unsandboxed`, `claude_sandbox_fail_if_unavailable`, `claude_sandbox_strict_allowlist`, `claude_sandbox_managed_domains_only` | Claude Code `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands`, `failIfUnavailable`, `network.strictAllowlist`, `network.allowManagedDomainsOnly` |
 | `claude_sandbox_hosts`, `claude_sandbox_openings` | allowed domains and proxies; other settings that let a command out. One per line |
 | `claude_auto_mode` | what `autoMode` loosens in the auto mode classifier, one per line |
+| `claude_skills_off`, `claude_skills_on` | names that `skillOverrides` sets to `off`, or to anything else, one per line |
 | `additionalDirectories` | Claude Code `permissions.additionalDirectories`, one path per line; evidence only |
 | `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
 | `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
@@ -295,7 +296,7 @@ positive and negative fixtures named in the table are in
 | MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
 | MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |
 | MS-051 | hook defined in project or local scope | high | the hook and file | user-scope hook |
-| MS-060 | skill or plugin whose source is not on the allow list (`skill_sources_allowed` in tenant and catalogue), or unknown; +1 severity step when `has_scripts` | medium / high | the skill directory | allowed marketplace, no scripts |
+| MS-060 | skill or plugin whose source is not on the allow list (`skill_sources_allowed` in tenant and catalogue), or unknown; +1 severity step when `has_scripts` | medium / high; info when `skillOverrides` turns it off everywhere it could load | the skill directory | allowed marketplace, no scripts |
 | MS-061 | skill or instruction file whose digest changed since the previous snapshot while its declared version (if any) did not | medium | old and new digests | first snapshot (no previous) |
 | MS-062 | instruction file with zero-width or bidi controls, an HTML comment containing an imperative from the list, a line over 4,000 bytes, or text after 50 blank lines | medium | line numbers | a normal long Markdown table line under 4,000 bytes |
 | MS-070 | ci-agent job: trigger set ∩ untrusted ≠ ∅, and (job references any `secrets.*` other than `GITHUB_TOKEN`, or effective token permission includes a write) | critical; high when a recognised guard (`author_association` check, `allowed_non_write_users` not `*`) is present | trigger, secret refs, permissions | trusted trigger only (`push`, `schedule`, `workflow_dispatch`) |

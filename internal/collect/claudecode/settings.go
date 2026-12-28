@@ -72,6 +72,7 @@ func (b *builder) settings() {
 		}
 		b.sandbox(t, scope, root.All("sandbox"), key)
 		b.autoMode(t, root.All("autoMode"), key)
+		b.skillOverrides(t, root.All("skillOverrides"), key)
 		for _, k := range []string{"enabledMcpjsonServers", "disabledMcpjsonServers"} {
 			for _, n := range root.All(k) {
 				b.listOfStrings(t, n, "/"+k)

@@ -318,7 +318,7 @@ tag characters, HTML and link-reference comments containing imperative verbs
 from a fixed list, hidden HTML elements, lines over 4,000 characters, and text
 after 50 blank lines. The whole file is scanned, front matter included, and a
 hidden character that front matter spells as a YAML escape (`"\u200B"`) counts
-as that character. Skill and subagent definitions are scanned the same way. A
+as that character, whatever the quoting. Skill and subagent definitions are scanned the same way. A
 file over the limit says that it was cut (`MS-902`). When the bundle shows no
 agent of that tool, the context is dropped: the file does not say the tool is
 installed. The `Source` and its `MS-062` findings stay. MCP servers declared in a Copilot agent

@@ -132,3 +132,11 @@ func equalImports(a, b *Import) bool {
 	y, _ := json.Marshal(b)
 	return bytes.Equal(x, y)
 }
+
+func roundTrip(t testing.TB, imp *Import) (*Import, error) {
+	gz, _, err := Encode(imp, testEngine(t), testKey(t))
+	if err != nil {
+		return nil, err
+	}
+	return Decode(gz)
+}

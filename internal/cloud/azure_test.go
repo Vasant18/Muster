@@ -985,14 +985,6 @@ func TestAzureOwnerTagsBounded(t *testing.T) {
 	}
 }
 
-func roundTrip(t testing.TB, imp *Import) (*Import, error) {
-	gz, _, err := Encode(imp, testEngine(t), testKey(t))
-	if err != nil {
-		return nil, err
-	}
-	return Decode(gz)
-}
-
 func init() {
 	provCases = append(provCases, provCase{
 		name: "azure", provider: Azure, account: azSub, set: azSet, hostKind: AzureAgents,

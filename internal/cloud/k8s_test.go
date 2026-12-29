@@ -603,14 +603,6 @@ func TestK8sOwnersOfWorkloadThenNamespace(t *testing.T) {
 	}
 }
 
-func roundTrip(t testing.TB, imp *Import) (*Import, error) {
-	gz, _, err := Encode(imp, testEngine(t), testKey(t))
-	if err != nil {
-		return nil, err
-	}
-	return Decode(gz)
-}
-
 func TestK8sSecretInRepoLinkRedacted(t *testing.T) {
 	secret := secretValue()
 	files := replace(t, k8sSet(t), K8sWorkloads, `"muster-repo":"orders-agent"`, `"muster-repo":"`+secret+`"`)

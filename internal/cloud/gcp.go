@@ -385,7 +385,7 @@ func (r *reader) putGCP(st *gcpState, a Agent, own bool) {
 		o.SecretRefs = addNames(n.ref, o.SecretRefs, a.SecretRefs)
 		st.checkAgent(o)
 	}
-	if o.Name == lastSegment(o.Resource) && a.Name != lastSegment(a.Resource) {
+	if o.Name == gcpLastSegment(o.Resource) && a.Name != gcpLastSegment(a.Resource) {
 		o.Name = a.Name
 	}
 	if o.Repo == "" {
@@ -421,7 +421,7 @@ func (st *gcpState) checkAgent(a *Agent) {
 	}
 }
 
-func lastSegment(s string) string {
+func gcpLastSegment(s string) string {
 	if i := strings.LastIndexByte(s, '/'); i >= 0 {
 		return s[i+1:]
 	}

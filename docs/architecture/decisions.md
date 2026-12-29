@@ -259,6 +259,13 @@ refuses a newer major with: `this <kind> was written by a newer Muster
 (schema <major>.x); upgrade Muster to read it` (exit code 3). An older major
 is read through a migration if one exists, else refused the same way.
 
+Unknown fields of a newer minor are ignored only where the reader says so: a
+bundle manifest (the unknown top-level fields are counted), a snapshot's top
+level, and `tenant.toml`. A record in a snapshot, a stored import, a built-in
+data file and the TOML files other than `tenant.toml` refuse a field they do not
+know. [support.md](../support.md#every-schema-and-what-reads-it) lists each
+file.
+
 ## Records gain a context
 
 **Chosen.** A new record, **Context** (`ctx_`): one agent working in one

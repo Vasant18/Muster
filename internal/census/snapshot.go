@@ -17,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.2"
+	Schema      = "muster.snapshot/1.3"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -50,8 +50,9 @@ type Input struct {
 	Bundle        string     `json:"bundle"`
 	SHA256        string     `json:"sha256"`
 	Host          model.ID   `json:"host"`
-	Repo          string     `json:"repo,omitempty"` // set for a repository; Host is then its scope
-	SaaS          string     `json:"saas,omitempty"` // vendor:account of a SaaS import; Host is then its scope. Added in 1.2.
+	Repo          string     `json:"repo,omitempty"`    // set for a repository; Host is then its scope
+	SaaS          string     `json:"saas,omitempty"`    // vendor:account of a SaaS import; Host is then its scope. Added in 1.2.
+	LowCode       string     `json:"lowcode,omitempty"` // platform:account of a low-code import; Host is then its scope. Added in 1.3.
 	CollectedAt   time.Time  `json:"collected_at"`
 	Carried       bool       `json:"carried,omitempty"`
 	Stale         bool       `json:"stale,omitempty"`
@@ -68,16 +69,18 @@ type Input struct {
 
 // Coverage says how much of the fleet the snapshot saw.
 type Coverage struct {
-	HostsExpected  *int       `json:"hosts_expected,omitempty"`
-	HostsCollected int        `json:"hosts_collected"`
-	FilesRead      int        `json:"files_read"`
-	FilesSkipped   int        `json:"files_skipped"`
-	FilesUnparsed  int        `json:"files_unparsed"`
-	StaleHosts     []model.ID `json:"stale_hosts"`
-	ReposScanned   int        `json:"repos_scanned,omitzero"`
-	StaleRepos     []string   `json:"stale_repos,omitempty"`
-	SaaSAccounts   int        `json:"saas_accounts,omitzero"`
-	StaleSaaS      []string   `json:"stale_saas,omitempty"`
+	HostsExpected   *int       `json:"hosts_expected,omitempty"`
+	HostsCollected  int        `json:"hosts_collected"`
+	FilesRead       int        `json:"files_read"`
+	FilesSkipped    int        `json:"files_skipped"`
+	FilesUnparsed   int        `json:"files_unparsed"`
+	StaleHosts      []model.ID `json:"stale_hosts"`
+	ReposScanned    int        `json:"repos_scanned,omitzero"`
+	StaleRepos      []string   `json:"stale_repos,omitempty"`
+	SaaSAccounts    int        `json:"saas_accounts,omitzero"`
+	StaleSaaS       []string   `json:"stale_saas,omitempty"`
+	LowCodeAccounts int        `json:"lowcode_accounts,omitzero"`
+	StaleLowCode    []string   `json:"stale_lowcode,omitempty"`
 }
 
 // Line is the sentence every report opens with.
@@ -152,6 +155,10 @@ const (
 	NoticeRuleNotEvaluated = "saas-rule-not-evaluated"
 	NoticeSaaSPartial      = "saas-import-partial"
 	NoticeSaaSInfo         = "saas-info"
+
+	NoticeLowCodeRuleNotEvaluated = "lowcode-rule-not-evaluated"
+	NoticeLowCodePartial          = "lowcode-import-partial"
+	NoticeLowCodeInfo             = "lowcode-info"
 )
 
 type wire struct {

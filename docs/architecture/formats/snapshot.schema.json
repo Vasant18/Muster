@@ -80,6 +80,11 @@
             "pattern": "^(microsoft|google|slack|github|okta):.+$",
             "description": "Set for a SaaS import: vendor:account. The host is then the account's scope. Added in 1.2."
           },
+          "lowcode": {
+            "type": "string",
+            "pattern": "^(n8n|zapier|agentforce):.+$",
+            "description": "Set for a low-code import: platform:account. The host is then the account's scope. Added in 1.3."
+          },
           "carried": {
             "type": "boolean",
             "description": "Kept from the previous snapshot: the host was not collected in this run."
@@ -180,6 +185,16 @@
           "minimum": 0
         },
         "stale_saas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lowcode_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_lowcode": {
           "type": "array",
           "items": {
             "type": "string"
@@ -348,7 +363,10 @@
               "bundle-record-conflict",
               "saas-rule-not-evaluated",
               "saas-import-partial",
-              "saas-info"
+              "saas-info",
+              "lowcode-rule-not-evaluated",
+              "lowcode-import-partial",
+              "lowcode-info"
             ]
           },
           "entry": {

@@ -39,6 +39,10 @@ type Bundle struct {
 	// that go into the snapshot as they are.
 	SaaS    string
 	Notices []Notice
+
+	// A low-code import names its platform and account ("platform:account")
+	// and no host, as a SaaS import does.
+	LowCode string
 }
 
 // Settings are the tenant settings a snapshot uses. Zero values take the
@@ -132,7 +136,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			recent = append(recent, b)
 			continue
 		}
-		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS,
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode,
 			CollectedAt: b.CollectedAt.UTC(), Stale: true, Instructions: held[b.Host]})
 	}
 	bs = recent
@@ -151,7 +155,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 			notes = append(notes, n)
 		}
-		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, CollectedAt: b.CollectedAt.UTC(),
+		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, CollectedAt: b.CollectedAt.UTC(),
 			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
 		for _, e := range entries {
 			if e.b != i {
@@ -361,10 +365,18 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 		}
 		if b.SaaS != "" {
 			vendor, account, ok := strings.Cut(b.SaaS, ":")
-			if b.Host != "" || b.Repo != "" || !ok || len(saasTools[vendor]) == 0 || account == "" {
+			if b.Host != "" || b.Repo != "" || b.LowCode != "" || !ok || len(saasTools[vendor]) == 0 || account == "" {
 				return nil, fmt.Errorf("%w: bundle %d names a SaaS account with a host or a repository, or none", ErrInput, i)
 			}
 			b.Host = SaaSScope(tenant, vendor, account)
+			bs[i] = b
+		}
+		if b.LowCode != "" {
+			platform, account, ok := strings.Cut(b.LowCode, ":")
+			if b.Host != "" || b.Repo != "" || b.SaaS != "" || !ok || !validLowCodePlatform(platform) || account == "" {
+				return nil, fmt.Errorf("%w: bundle %d names a low-code account with a host, a repository or a SaaS account, or none", ErrInput, i)
+			}
+			b.Host = LowCodeScope(tenant, platform, account)
 			bs[i] = b
 		}
 		switch {
@@ -473,7 +485,9 @@ func coverage(inputs []Input, expected int) Coverage {
 			continue
 		}
 		if !live[in.Host] {
-			if in.SaaS != "" {
+			if in.LowCode != "" {
+				c.LowCodeAccounts++
+			} else if in.SaaS != "" {
 				c.SaaSAccounts++
 			} else if in.Repo != "" {
 				c.ReposScanned++
@@ -489,6 +503,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	for _, in := range inputs {
 		switch {
 		case !in.Stale || live[in.Host]:
+		case in.LowCode != "":
+			c.StaleLowCode = append(c.StaleLowCode, in.LowCode)
 		case in.SaaS != "":
 			c.StaleSaaS = append(c.StaleSaaS, in.SaaS)
 		case in.Repo != "":
@@ -502,6 +518,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	c.StaleRepos = slices.Compact(c.StaleRepos)
 	slices.Sort(c.StaleSaaS)
 	c.StaleSaaS = slices.Compact(c.StaleSaaS)
+	slices.Sort(c.StaleLowCode)
+	c.StaleLowCode = slices.Compact(c.StaleLowCode)
 	return c
 }
 

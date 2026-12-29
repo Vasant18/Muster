@@ -22,6 +22,11 @@ func writeMD(doc []block) []byte {
 		switch x := bl.(type) {
 		case title:
 			o.WriteString("# Agent census: " + safeout.MD(x.org) + "\n")
+		case clientTitle:
+			o.WriteString("# Security summary: " + safeout.MD(x.org) + "\n")
+			if !x.msp.IsZero() {
+				o.WriteString("\nPrepared by " + safeout.MD(x.msp) + ".\n")
+			}
 		case heading:
 			o.WriteString(strings.Repeat("#", x.level) + " " + mdSegs(x.segs, false) + "\n")
 		case para:

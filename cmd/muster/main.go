@@ -92,7 +92,7 @@ func commands() []command {
 		{"sim", "sim WORLD --out DIR", (*app).simCmd},
 		{"tenant", "tenant init SLUG --name NAME | tenant kit [--out DIR] | tenant rotate-key", (*app).tenantCmd},
 		{"repo", "repo PATH [--authors FILE] [--fail-on LEVEL] [--tenant SLUG]", (*app).repoCmd},
-		{"report", "report [--format html,md,json,csv] [--fail-on LEVEL] [--tenant SLUG]", (*app).reportCmd},
+		{"report", "report [--format html,md,json,csv,client] [--fail-on LEVEL] [--tenant SLUG]", (*app).reportCmd},
 		{"rules", "rules [--json] [ID]", (*app).rulesCmd},
 		{"verify", "verify [--json] BUNDLE", (*app).verifyCmd},
 		{"version", "version [--json]", (*app).versionCmd},

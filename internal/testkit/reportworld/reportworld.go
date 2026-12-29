@@ -260,6 +260,7 @@ func SmallOfficeIn(tenant string, strs Strings) (report.Snapshot, report.Diff) {
 		FindingsClosed: []report.Closed{{Finding: finding("MS-112", gmail, model.Medium, "pin was a range", ev(src(1), strs.SettingsPath, 9), 10), Reason: "fixed"}},
 		CoverageFrom:   report.Coverage{HostsExpected: 3, HostsCollected: 2, FilesRead: 190, FilesSkipped: 4},
 		CoverageTo:     snap.Coverage,
+		OpenBefore:     map[model.Severity]int{model.Critical: 2, model.Medium: 2},
 	}
 	return snap, diff
 }

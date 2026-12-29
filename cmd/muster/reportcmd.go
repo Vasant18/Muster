@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/Vasant18/muster/internal/analysis"
+	"github.com/Vasant18/muster/internal/brand"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/census"
 	"github.com/Vasant18/muster/internal/export"
@@ -26,6 +28,10 @@ import (
 )
 
 const reportFormats = "html,md,json,csv"
+
+// clientFormat is the extra format that writes the client report; it is not
+// in the default set.
+const clientFormat = "client"
 
 // stored is a tenant opened to read its censuses.
 type stored struct {
@@ -166,7 +172,7 @@ func (a *app) reportCmd(args []string) int {
 	}
 	want := map[string]bool{}
 	for f := range strings.SplitSeq(*format, ",") {
-		if !slices.Contains(strings.Split(reportFormats, ","), f) {
+		if !slices.Contains(strings.Split(reportFormats, ","), f) && f != clientFormat {
 			return a.usage("report")
 		}
 		want[f] = true
@@ -190,7 +196,11 @@ func (a *app) reportCmd(args []string) int {
 		if err != nil {
 			return a.internal(err)
 		}
-		files, err := renderReport(want, reportSnapshot(latest, set.Name), previous, latest, cat)
+		var branding report.Branding
+		if want[clientFormat] {
+			branding = a.branding(s.tenant, set)
+		}
+		files, err := renderReport(want, reportSnapshot(latest, set.Name), previous, latest, cat, branding)
 		if err != nil {
 			return a.internal(err)
 		}
@@ -203,7 +213,7 @@ func (a *app) reportCmd(args []string) int {
 
 // renderReport gives the report files of the wanted formats by name.
 func renderReport(want map[string]bool, s report.Snapshot, previous, latest *census.Snapshot,
-	cat *catalog.Catalog) (map[string][]byte, error) {
+	cat *catalog.Catalog, branding report.Branding) (map[string][]byte, error) {
 	var diff *report.Diff
 	if previous != nil {
 		d, err := census.Compare(previous, latest)
@@ -233,7 +243,63 @@ func renderReport(want map[string]bool, s report.Snapshot, previous, latest *cen
 	if want["csv"] {
 		files["audit.csv"] = report.AuditCSV(s, cat)
 	}
+	if want[clientFormat] {
+		files["client-report.html"] = report.ClientHTML(s, diff, cat, branding)
+		files["client-report.md"] = report.ClientMarkdown(s, diff, cat, branding)
+	}
 	return files, nil
+}
+
+// branding is the MSP's name and its checked logo. A logo that cannot be
+// used is named on stderr and the report is made without it.
+func (a *app) branding(t *tenant.Tenant, set tenant.Settings) report.Branding {
+	b := report.Branding{}
+	if set.MSPName != "" {
+		b.Name = model.T(set.MSPName)
+	}
+	if set.MSPLogo == "" {
+		return b
+	}
+	logo, reason, detail := readLogo(t, set.MSPLogo)
+	if reason != "" {
+		a.say("logo not used: " + reason + detail)
+		b.LogoRefusal = reason
+		return b
+	}
+	b.Logo = logo
+	return b
+}
+
+// readLogo reads the logo through the tenant's confined reader and checks it
+// as an image. The reason is a code from brand; detail is the tenant's own
+// reason in brackets when it adds to it.
+func readLogo(t *tenant.Tenant, path string) (logo brand.Logo, reason, detail string) {
+	data, err := t.ReadFile(path, brand.MaxFileBytes)
+	if err == nil {
+		if logo, err = brand.Check(data); err == nil {
+			return logo, "", ""
+		}
+	}
+	var checked *brand.Refusal
+	var refused *tenant.RefusedError
+	switch {
+	case errors.As(err, &checked):
+		return brand.Logo{}, checked.Reason, ""
+	case errors.As(err, &refused):
+		detail = " (" + refused.Reason + ")"
+		switch refused.Reason {
+		case tenant.ReasonOutside:
+			return brand.Logo{}, brand.ReasonOutside, ""
+		case tenant.ReasonLink, tenant.ReasonHardLink:
+			return brand.Logo{}, brand.ReasonLink, ""
+		case tenant.ReasonTooLarge:
+			return brand.Logo{}, brand.ReasonTooLarge, ""
+		}
+		return brand.Logo{}, brand.ReasonUnreadable, detail
+	case errors.Is(err, fs.ErrNotExist):
+		return brand.Logo{}, brand.ReasonMissing, ""
+	}
+	return brand.Logo{}, brand.ReasonUnreadable, ""
 }
 
 // writeReports puts the files in reports/<census time>/ and prints their paths.
@@ -430,7 +496,7 @@ func reportRegistry(s *census.Snapshot) *report.Registry {
 
 // reportDiff fills the references of a diff with the records and findings.
 func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
-	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt,
+	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt, OpenBefore: openBySeverity(old),
 		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage),
 		Repos: repoAgents(old, new), SaaS: saasAgents(old, new), LowCode: lowcodeAgents(old, new)}
 	records := func(s *census.Snapshot, refs []census.Ref) []model.Record {
@@ -466,6 +532,18 @@ func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 	}
 	for _, c := range d.FindingsClosed {
 		out.FindingsClosed = append(out.FindingsClosed, report.Closed{Finding: before[c.ID], Reason: c.Reason})
+	}
+	return out
+}
+
+// openBySeverity counts a census's open findings, the way census.Compare
+// reads open: a finding with no state is open.
+func openBySeverity(s *census.Snapshot) map[model.Severity]int {
+	out := map[model.Severity]int{}
+	for _, f := range s.Findings {
+		if f.State == model.StateOpen || f.State == "" {
+			out[f.Severity]++
+		}
 	}
 	return out
 }

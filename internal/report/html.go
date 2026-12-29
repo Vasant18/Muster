@@ -32,9 +32,9 @@ strong{color:var(--crit)}
 @media print{body{max-width:none;padding:0;background:#fff;font-size:11pt}h2{break-after:avoid}pre.evidence,tr{break-inside:avoid}}
 `
 
-// cspHash is the CSP source for the style block.
-func cspHash() string {
-	sum := sha256.Sum256([]byte(style))
+// cspHash is the CSP source for a style block.
+func cspHash(css string) string {
+	sum := sha256.Sum256([]byte(css))
 	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
@@ -44,10 +44,13 @@ func HTML(s Snapshot, d *Diff, cat *catalog.Catalog) []byte {
 	return writeHTML(newView(s, cat).document(d))
 }
 
-func writeHTML(doc []block) []byte {
+func writeHTML(doc []block) []byte { return writeHTMLWith(doc, style) }
+
+// writeHTMLWith writes the document with css as its only style block.
+func writeHTMLWith(doc []block, css string) []byte {
 	var o strings.Builder
 	o.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-	o.WriteString(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ` + cspHash() +
+	o.WriteString(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ` + cspHash(css) +
 		`; img-src data:; base-uri 'none'; form-action 'none'">` + "\n")
 	o.WriteString("<meta name=\"referrer\" content=\"no-referrer\">\n")
 	o.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
@@ -55,13 +58,18 @@ func writeHTML(doc []block) []byte {
 		if t, ok := bl.(title); ok {
 			o.WriteString("<title>Agent census: " + safeout.HTML(t.org) + "</title>\n")
 		}
+		if t, ok := bl.(clientTitle); ok {
+			o.WriteString("<title>Security summary: " + safeout.HTML(t.org) + "</title>\n")
+		}
 	}
-	o.WriteString("<style>" + style + "</style>\n</head>\n<body>\n")
+	o.WriteString("<style>" + css + "</style>\n</head>\n<body>\n")
 	first := true
 	for _, bl := range doc {
 		switch x := bl.(type) {
 		case title:
 			o.WriteString("<h1>Agent census: " + safeout.HTML(x.org) + "</h1>\n")
+		case clientTitle:
+			o.WriteString(htmlClientTitle(x))
 		case heading:
 			tag := "h" + itoa(x.level)
 			o.WriteString("<" + tag + ">" + htmlSegs(x.segs) + "</" + tag + ">\n")
@@ -69,6 +77,10 @@ func writeHTML(doc []block) []byte {
 			if first && len(x) == 1 && x[0].s == notice {
 				o.WriteString(`<p class="notice">` + html.EscapeString(notice) + "</p>\n")
 				first = false
+				continue
+			}
+			if len(x) == 1 && x[0].s == clientNotice {
+				o.WriteString(`<p class="notice">` + html.EscapeString(clientNotice) + "</p>\n")
 				continue
 			}
 			o.WriteString("<p>" + htmlSegs(x) + "</p>\n")
@@ -130,4 +142,22 @@ func htmlSegs(segs []seg) string {
 		}
 	}
 	return o.String()
+}
+
+// htmlClientTitle is the MSP's mark and the client's name. The logo is a
+// data: URI that brand.Logo made; its text is only base64.
+func htmlClientTitle(t clientTitle) string {
+	var o strings.Builder
+	if !t.logo.IsZero() || !t.msp.IsZero() {
+		o.WriteString("<header class=\"brand\">\n")
+		if !t.logo.IsZero() {
+			w, h := t.logo.Size()
+			o.WriteString(`<img class="logo" src="` + t.logo.DataURI() + `" alt="Logo" width="` + itoa(w) + `" height="` + itoa(h) + "\">\n")
+		}
+		if !t.msp.IsZero() {
+			o.WriteString(`<p class="by">Prepared by <span>` + safeout.HTML(t.msp) + "</span></p>\n")
+		}
+		o.WriteString("</header>\n")
+	}
+	return o.String() + "<h1>Security summary: " + safeout.HTML(t.org) + "</h1>\n"
 }

@@ -18,6 +18,7 @@ lives.
 | Muster talks to the network | no `net`, `net/http`, `crypto/tls` in the binary's graph | all | `archtest.TestNoNet` |
 | Terminal escapes in names | `safeout.Term` on all terminal output | `cmd`, `safeout` | `TestTermNeutralisesControls` |
 | HTML or Markdown injection | `safeout` per format; strict CSP; evidence only in quoted blocks | `report` | `TestHostileEvidenceNeutralised`, `TestCSPHashMatchesStyle` |
+| A logo in the client report carries script or a second document | read only through the tenant's confined reader; PNG or JPEG only (SVG refused); chunk checksums, no data after the image, size and declared-pixel limits; the image is decoded and written again, so the report embeds Muster's own bytes | `brand`, `cmd` | `TestPolyglotRefused`, `TestSVGRefused`, `TestHugeDeclaredDimensionRefused`, `TestNothingOfTheFileIsKept`, `TestClientReportRefusesBadLogos` |
 | CSV formula injection | leading `'` on formula starts | `safeout` | `TestCSVFormulaGuard` |
 | Shell injection through the AgentShield plan | safe word alphabet; comments sanitised; review guard variable | `export` | `TestPlanNoUnsafeWord`, `TestPlanParsesWithShN` |
 | Prompt injection aimed at whoever reads the report with an assistant | evidence never in headings; a "quoted data" label; JSON keeps evidence in separate fields | `report` | `TestOutputsAreInert` (every simulated world, the hostile one among them) |

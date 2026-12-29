@@ -16,7 +16,7 @@ the program reads flags, the environment or the clock.
 | `muster import BUNDLE…` | verify, run the structural pass, copy into the tenant | bundles | `bundles/<host>/` |
 | `muster census` | read the newest bundle of each host, analyse, write a snapshot | `bundles/`, `accepted.toml`, latest snapshot | `snapshots/` |
 | `muster diff [OLD] [NEW]` | compare two snapshots (default: the last two) | snapshots | stdout or `--out` |
-| `muster report [--format html,md,json,csv]` | render the latest snapshot | snapshot, previous snapshot | `reports/<time>/` |
+| `muster report [--format html,md,json,csv,client]` | render the latest snapshot; `client` writes the client report | snapshot, previous snapshot, `tenant.toml`, the logo | `reports/<time>/` |
 | `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
 | `muster export veil-policy` | write a starting VEIL policy: data plane rules and AgentShield roles | snapshot | `reports/<time>/veil-seed-policy.draft.toml`, `veil-seed-authz.draft.toml` |
 | `muster export siem-jsonl\|siem-cef\|tickets-csv [--include accepted,closed] [--limit N]` | write the findings for a SIEM or a ticket system ([outputs.md](outputs.md#findings-exports)) | the latest snapshot, and the one before it with `--include closed` | `reports/<time>/siem-findings.jsonl`, `siem-findings.cef` or `tickets.csv` |
@@ -89,8 +89,11 @@ the latest. It prints the weekly Markdown, or with `--json` the changes by
 record ID, and `--out FILE` replaces FILE instead of printing. `report` writes
 the formats asked for into `reports/<census time>/`, with `diff.md` beside
 `report.md` once there is an earlier snapshot, and prints each path. `export
-agentshield-plan` writes to the same directory. In `--json` output invisible
-characters are written as `\uNNNN`.
+agentshield-plan` writes to the same directory. `--format client` adds
+`client-report.html` and `client-report.md` ([outputs.md](outputs.md#client-report));
+the default formats do not include it. A logo that cannot be used is named on
+stderr (`logo not used: svg`) and the report is made without it. In `--json`
+output invisible characters are written as `\uNNNN`.
 
 `export siem-jsonl`, `siem-cef` and `tickets-csv` write the open findings of
 the latest census; `--include accepted,closed` adds the accepted findings and

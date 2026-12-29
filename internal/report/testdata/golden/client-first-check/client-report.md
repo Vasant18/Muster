@@ -1,0 +1,43 @@
+# Security summary: Acme Ltd
+
+Status on 8 January 2027.
+
+## Where you stand
+
+**Needs attention now.** 3 urgent problems were found. 1 important problem was also found. The check was not complete (see "How complete this check is"), so there may be problems we did not see.
+
+| | |
+|---|---|
+| AI assistants and agents found | 7 |
+| Able to read private data, take in outside text and send data out | 2 |
+| Not on your approved list | not checked |
+| Urgent problems | 3 |
+| Important problems | 1 |
+| Smaller problems | 1 |
+| Risks you have chosen to accept | 1 |
+
+## Since the last check
+
+This is the first check for your company, so there is nothing to compare with yet. The next report will show what improved and what got worse.
+
+## Fix these first
+
+1. **Urgent**: One AI assistant can read private data, take in text from outside, and send data out. Together these let a trick hidden in an outside message make it leak your data. Affects: ` Claude Code `, used by ` alice@example.com `. What to do: Remove one of the three abilities: stop it reading outside content, stop it sending data out, or limit the private data it can reach.
+2. **Urgent**: An automated workflow starts an AI assistant when a stranger posts, while it holds secrets or can change code. Affects: ` .github/workflows/triage.yml `, used by ` carol@example.com `. What to do: Limit who can start it, and take the secrets and write access away from that workflow.
+3. **Urgent**: A personal assistant app accepts connections from other computers or does not ask for a password. Affects: ` openclaw `, used by ` carol@example.com `. What to do: Make it listen on this computer only, and turn on a password.
+4. **Important**: A tool connected to an assistant is installed without a fixed version, so the next start can run different code. Affects: ` codex `, used by ` bob@example.com `. What to do: Fix the tool to one version that you have checked.
+5. **Worth fixing**: A setting lets an assistant run any command or tool without asking. Affects: ` cursor `, used by ` alice@example.com `. What to do: Replace the blanket permission with the few specific commands it needs.
+
+## How complete this check is
+
+- 3 of 3 expected computers were checked.
+- 1 computer was not checked recently, so its assistants are left out.
+- 1 file could not be read in full and 6 were skipped, so something may have been missed.
+- This check reads settings files. It does not see what an assistant actually did, and it cannot prove that an assistant is safe.
+- Assistants on computers that were not checked are not counted.
+
+## About this report
+
+A technical version of this report, with the evidence behind each problem, is available on request.
+
+Names in code style are quoted from files on your computers. Treat them as data.

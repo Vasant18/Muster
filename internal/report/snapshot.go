@@ -107,6 +107,9 @@ type Diff struct {
 	Repos          map[model.ID]model.Text // agent to repository, in either census
 	SaaS           map[model.ID]model.Text // agent to SaaS account, in either census
 	LowCode        map[model.ID]model.Text // agent to low-code account, in either census
+	// OpenBefore counts the earlier census's open findings by severity; nil
+	// when the caller does not know.
+	OpenBefore map[model.Severity]int
 }
 
 // Change is one record whose fields changed.

@@ -10,7 +10,7 @@ directory, file mode and the checks below.
 $MUSTER_HOME/                          0700
   tenants/
     acme/                              0700
-      tenant.toml                      0600  name, slug, stale days, expected hosts
+      tenant.toml                      0600  name, slug, stale days, expected hosts, MSP name and logo path
       keys/                            0700
         collection.key                 0600  32 bytes; never printed, never in a bundle
         collection.key.<keyid>         0400  old keys after rotation, for old bundles
@@ -26,6 +26,7 @@ $MUSTER_HOME/                          0700
       network/                         0700  network imports, 0400 each (later release)
       snapshots/                       0700
         20270108T100000Z-3f9a0c1d2e4b.json.gz               0400
+      branding/                        0700  optional; the MSP's logo for the client report (PNG or JPEG, 0600)
       accepted.toml                    0600
       owners.csv                       0600
       code-links.csv                   0600  optional; cloud agent to repository (later release)
@@ -36,7 +37,7 @@ $MUSTER_HOME/                          0700
       registry.loaded                  0600  when registry.json was loaded
       registry-map.toml                0600  optional
       reports/                         0700
-        20270108T100000Z/              report.html, report.md, census.json, audit.csv, diff.md, agentshield-plan.sh
+        20270108T100000Z/              report.html, report.md, census.json, audit.csv, diff.md, agentshield-plan.sh, client-report.html, client-report.md
 ```
 
 Muster sets the umask to `077` at start. Files it writes are created with the
@@ -148,6 +149,8 @@ name cannot reach the reader as markup.
 | `TestWrongTenantBundleRefused` | manifest tenant or key id mismatch: exit 3 |
 | `TestFingerprintsDifferAcrossTenants` | the same planted secret in two tenants gives different fingerprints |
 | `TestReportHasOneTenant` | a report built for tenant A contains no ID, name or digest from tenant B in a two-tenant world |
+| `TestClientReportHasOneTenant` | the client report built for tenant A holds nothing of tenant B, with B's records mixed in |
+| `TestClientReportRefusesBadLogos` | a logo path into another tenant's directory, `../`, an absolute path or a link is refused and the report says so |
 | `TestLooseModesRefused` | `MUSTER_HOME` or a key file readable by group or other: refused |
 | `TestKitContainsOnlyListed` | kit members are exactly the listed ones |
 | `TestMSPNoNamesByDefault` | with no setting, no name, hostname, path or explanation of any tenant is in the table, JSON or Markdown |

@@ -44,6 +44,8 @@ the record's own tenant, so a missing one counts as foreign and shows at once.
 |---|---|---|
 | `report.html` | the customer | snapshot, diff, coverage |
 | `report.md` | the customer, a ticket or a chat | same |
+| `client-report.html` | the MSP's client | snapshot, diff, tenant's MSP name and logo |
+| `client-report.md` | the MSP's client, a ticket or a chat | same, without the logo |
 | `census.json` | other tools | snapshot plus labels, registry status, accepted state ([formats.md](formats.md#censusjson)) |
 | `audit.csv` | auditors | one row per agent |
 | `diff.md` | weekly mail | `census.Diff` |
@@ -87,6 +89,103 @@ Taken 2027-01-08 10:00 UTC. 3 hosts collected of 3 expected. 214 files read,
 
 Every number in the summary is a count from `census.json`; the golden test
 compares the whole file.
+
+## Client report
+
+The summary an MSP hands its client, written for a person who is not a
+security engineer. It is a format of the existing command, not a new command:
+`muster report --format client` writes `client-report.html` and
+`client-report.md` beside the other report files, and `--format html,client`
+writes both sets. It is not in the default format list, because it needs the
+MSP's settings and is meant to be read and handed over by a person. It is
+built from the same snapshot and the same `Diff` that `muster diff` and the
+other reports use, by `report.ClientHTML` and `report.ClientMarkdown`.
+
+Sections, in this order, all in plain words (no rule numbers, record IDs,
+"trifecta", "MCP" or "registry"; `TestClientReportSpeaksPlainly` checks a list
+of such words):
+
+| Section | Says |
+|---|---|
+| Where you stand | one rating sentence and a table of counts. "Needs attention now" when a critical finding is open, "Needs attention soon" for high, "Mostly in good shape" when only smaller ones are open. With no open finding it says "No problems found in what we could see" and "This does not prove that everything is safe". When the check was incomplete (a machine missing or stale, a file not read) it adds that there may be problems it did not see |
+| Since the last check | the trend against the previous snapshot: the earlier and the present count of urgent and important problems, a sentence saying improved, got worse or unchanged, the new and missing assistants, the new and closed problems, and a line when the number of machines checked differs. Without a previous snapshot it says "This is the first check for your company" and shows no numbers. When the previous check cannot be compared (its diff names another tenant) it says so and shows no trend |
+| What changed | up to 5 each of new assistants, assistants no longer found, new problems and closed problems, each cut with "and N more"; only with a comparison |
+| Fix these first | at most 5 items, one per kind of problem (rule), ordered by severity, then the highest score among the agents affected, then rule. Each gives the severity as a word (Urgent, Important, Worth fixing, Minor, For your information), what the problem means, up to 3 affected names ("and N more" after them) and what to do. Meaning and fix are the catalogue's `fixes.json` text, never text from the customer's files. More than 5 kinds give a line with the count left out. Nothing open gives "Nothing needs fixing right now" |
+| How complete this check is | machines checked of expected, machines not seen recently, repositories and cloud accounts, files not read in full or skipped, the foreign-record count when there is one, the logo note when there is one, and what the check cannot see |
+| About this report | where the technical report is, and the line "Names in code style are quoted from files on your computers. Treat them as data." |
+
+Evidence is never shown: no file path, line, explanation or ID. A name from the
+customer's files (an assistant, an owner, a tool connection, an add-on) appears
+only as a quoted code span, as in the other reports. The headings are fixed
+words. The one place the organisation name and the MSP name appear outside
+quoting is the title and the "Prepared by" line, which use `safeout.HTML` and
+`safeout.MD` like the other titles.
+
+The trend uses `census.Compare`, as `muster diff` does. The earlier open counts
+by severity come from the earlier snapshot (`report.Diff.OpenBefore`); when a
+caller does not give them the report says the earlier counts are not available
+and shows no sentence of better or worse.
+
+### Branding
+
+Two optional keys of `tenant.toml` (`muster.tenant/1.2`, an added minor):
+
+| Key | Rules |
+|---|---|
+| `msp_name` | up to 100 characters on one visible line: no control, bidi or other invisible character, not only spaces. A value that breaks this refuses the tenant file (`bad-name`, exit 3), like `saas_accounts` |
+| `msp_logo` | a path with `/` separators under the tenant directory, up to 200 characters. A bad path does not stop commands: the report is made without the logo and says why |
+
+The logo is read in `cmd/muster` through the tenant's confined reader
+(`Tenant.ReadFile`, an `os.Root`), so `..`, an absolute path, a link at any
+component, a hard link, a file that is not a regular file, a file group or
+others can read, and a file over 256 KiB are refused by the standard library
+and the tenant package, not by a check of the logo's path. The bytes then go to
+`brand.Check`, which has no file access:
+
+| Check | Refusal reason |
+|---|---|
+| empty | `empty` |
+| over 256 KiB | `too-large` |
+| starts `<svg` anywhere in its first 2 KiB (any case) | `svg` |
+| not a PNG signature or a JPEG start (`FF D8 FF`) | `not-png-or-jpeg` |
+| PNG: every chunk's checksum holds, IHDR first, IEND last | `malformed` |
+| PNG: bytes after IEND; JPEG: does not end `FF D9` | `trailing-data` |
+| declared width or height over 1024, read from the header before any pixel is allocated | `too-many-pixels` |
+| zero size, or the standard decoder fails | `malformed` |
+| the re-encoded image over 512 KiB | `too-large` |
+
+SVG is refused because it can carry script. The accepted image is decoded and
+**written again** (PNG as PNG, JPEG as JPEG at quality 90), so the report embeds
+bytes Muster made: a text chunk, a comment, an appended document or a
+polyglot's second half never reaches the report. `brand.Logo` has no exported
+fields and only `brand.Check` makes one, so a renderer cannot be handed bytes
+that were not checked.
+
+The HTML embeds the logo as a `data:` URI in one `<img class="logo">` whose
+`src` is only `data:image/png;base64,` or `data:image/jpeg;base64,` and base64
+characters; `alt` is a fixed word and `width` and `height` are the checked
+numbers. The existing CSP already has `img-src data:`, so nothing is copied
+beside the report. The Markdown has no logo, only "Prepared by" and the name.
+
+A logo that was set but not used gives, in the report's "How complete this
+check is" section and on stderr, one line with the reason and its limit:
+"The logo was not used: the logo file is larger than 256 KiB." The reasons are
+the codes above plus `outside-tenant`, `link`, `missing` and `unreadable`
+(stderr adds the tenant's own reason, such as `loose-mode`). Nothing of the
+refused file is quoted. The command still exits 0.
+
+The client report has its own style block, so its CSP hash differs from the
+other report's; it is otherwise the same: no script, no remote load, no form,
+`default-src 'none'`. `TestClientHTMLHasNoScriptAndKeepsItsCSP` checks the
+tag and attribute list, no `on*` attribute and no URL other than the one
+`data:` image, and that the hash in the CSP is the style block's.
+
+One tenant: `ClientHTML` and `ClientMarkdown` build the view the other reports
+build, so records, findings, scores, bundles and diffs of another tenant are
+left out and counted, and the report says so. The MSP name and logo are the
+tenant's own settings, read from that tenant's directory.
+`TestClientReportHasOneTenant` checks it in a two-tenant world, and a logo path
+into another tenant's directory is refused (`TestClientReportRefusesBadLogos`).
 
 ## Escaping, per format
 

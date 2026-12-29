@@ -67,7 +67,6 @@ func (r *reader) k8sNetwork(f *fileData, st *k8sState) error {
 	})
 }
 
-// k8sCanon is a label set written one way, whatever order the file had.
 func k8sCanon(p []pair) string {
 	s := slices.Clone(p)
 	slices.SortFunc(s, func(a, b pair) int { return strings.Compare(a.k+"\x00"+a.v, b.k+"\x00"+b.v) })
@@ -88,10 +87,7 @@ type k8sSelector struct {
 	public bool
 }
 
-// k8sEndpoints says how each workload can be reached: a Service selects the
-// pods of a workload by the labels of its pod template, and a LoadBalancer or
-// NodePort Service, or one behind an Ingress, is public. A workload that no
-// Service selects gets no row.
+// A Service selects pods by the labels of the pod template; LoadBalancer, NodePort and Ingress backends are public.
 func (r *reader) k8sEndpoints(st *k8sState) error {
 	if len(r.by[K8sNetwork]) == 0 {
 		return nil

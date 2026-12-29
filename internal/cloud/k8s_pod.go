@@ -8,7 +8,6 @@ import (
 	"github.com/Vasant18/muster/internal/parse"
 )
 
-// k8sPodPaths says where each kind keeps the pod spec it runs.
 var k8sPodPaths = map[string][]string{
 	"Pod":             {"spec"},
 	"Deployment":      {"spec", "template", "spec"},
@@ -21,13 +20,12 @@ var k8sPodPaths = map[string][]string{
 	"SandboxTemplate": {"spec", "podTemplate", "spec"},
 }
 
-// k8sOwned are the kinds a controller creates. One is examined only when no
-// examined object stands for it.
+// Kinds a controller creates; one is skipped only when an examined owner stands for it.
 var k8sOwned = map[string]bool{"Pod": true, "Job": true, "ReplicaSet": true}
 
 type k8sOwner struct{ kind, name, uid string }
 
-// k8sPod is what one pod spec says, in memory only.
+// Environment values stay in memory for the secret check and are never stored.
 type k8sPod struct {
 	identity   bool // a pod spec, so a service account runs it
 	images     []string
@@ -67,7 +65,6 @@ type k8sObjIdent struct {
 
 func (o *k8sObj) key() string { return o.ns + "/" + o.kind + "/" + o.name }
 
-// k8sIdent is a service account as the workloads use it.
 type k8sIdent struct {
 	ns, sa   string
 	mounted  bool
@@ -76,7 +73,6 @@ type k8sIdent struct {
 	resolved Tristate
 }
 
-// k8sWalk follows object members; a member of another kind ends the walk.
 func (c *cur) k8sWalk(n node, path ...string) node {
 	for _, k := range path {
 		if n = c.obj(n, k); n == nil {
@@ -86,8 +82,6 @@ func (c *cur) k8sWalk(n node, path ...string) node {
 	return n
 }
 
-// k8sHeader reads what every object has and counts it. ok is false when the
-// object has no identifier or is of a kind the file does not hold.
 func (r *reader) k8sHeader(f *fileData, st *k8sState, c *cur, it node, listKind string, holds func(string) bool) (kind, ns, name string, meta node, ok bool) {
 	kind = c.k8sKind(it, listKind)
 	meta = c.obj(it, "metadata")
@@ -119,7 +113,6 @@ func (r *reader) k8sWorkloads(f *fileData, st *k8sState) error {
 
 func k8sSandboxKind(k string) bool { return k == "Sandbox" || k == "SandboxTemplate" }
 
-// k8sPut reads one workload and joins it with the object of the same ID.
 func (r *reader) k8sPut(f *fileData, st *k8sState, c *cur, it, meta node, kind, ns, name string) {
 	o := st.k8sObject(f, kind, ns, name)
 	o.custom = k8sSandboxKind(kind)
@@ -142,7 +135,6 @@ func (r *reader) k8sPut(f *fileData, st *k8sState, c *cur, it, meta node, kind, 
 	o.bad = f.mergeBad(o.bad, c.bad)
 }
 
-// k8sMetaPath is the path of the metadata that sits beside a pod spec.
 func k8sMetaPath(specPath []string) []string {
 	if len(specPath) == 1 {
 		return []string{"metadata"}
@@ -160,7 +152,6 @@ func (st *k8sState) k8sObject(f *fileData, kind, ns, name string) *k8sObj {
 	return o
 }
 
-// read joins what the metadata of one copy of an object says.
 func (o *k8sObj) read(c *cur, meta node) {
 	if uid := c.str(meta, "uid"); uid != "" {
 		if o.uids == nil {
@@ -235,9 +226,6 @@ func (r *reader) k8sPodSpec(st *k8sState, c *cur, spec node, labels []pair) *k8s
 	return p
 }
 
-// container reads one container: images, the words that can show a
-// framework, environment names and the Secrets it refers to. Environment
-// values are kept in memory for the secret check and never stored.
 func (st *k8sState) container(c *cur, ct node, p *k8sPod) {
 	c.str(ct, "name")
 	if img := c.str(ct, "image"); img != "" {
@@ -288,8 +276,7 @@ func (p *k8sPod) envList(c *cur, env []node) {
 	}
 }
 
-// words keeps the tokens of a command, argument or image name that are a
-// framework's command word. Nothing else of the text is kept.
+// Only the tokens that are a framework command word are kept.
 func (st *k8sState) words(p *k8sPod, s string) {
 	if len(st.sigWords) == 0 {
 		return
@@ -301,9 +288,7 @@ func (st *k8sState) words(p *k8sPod, s string) {
 	})
 }
 
-// k8sTokens splits text on anything that is not part of a name, and each piece
-// again on anything that is not a letter or digit, so that a path, an option
-// value and an image name all give their words.
+// Pieces split again on non-alphanumerics, so a path, an option value and an image name all give words.
 func k8sTokens(s string, yield func(string)) {
 	name := func(r rune) bool {
 		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == '.')
@@ -319,10 +304,7 @@ func k8sTokens(s string, yield func(string)) {
 	}
 }
 
-// k8sSkipped returns the objects that an examined object stands for: a Pod,
-// Job or ReplicaSet whose owner chain leads, inside the export, to an object
-// that is examined. An owner that is not in the export, or an owner reference
-// loop that leads nowhere, skips nothing.
+// Skipped: a Pod, Job or ReplicaSet whose owner chain reaches an examined object in the export. A loop that reaches none skips nothing.
 func (st *k8sState) k8sSkipped() map[string]bool {
 	children := map[string][]string{}
 	roots := map[string]bool{}
@@ -361,8 +343,6 @@ func (st *k8sState) k8sSkipped() map[string]bool {
 	return skipped
 }
 
-// k8sExamine picks the objects that become agents and finds the service
-// accounts they run as.
 func (r *reader) k8sExamine(st *k8sState) map[string]*k8sIdent {
 	skipped := st.k8sSkipped()
 	idents := map[string]*k8sIdent{}
@@ -408,9 +388,7 @@ func (r *reader) k8sExamine(st *k8sState) map[string]*k8sIdent {
 	return idents
 }
 
-// mounted says whether the pod has the token of its service account. The pod
-// setting wins over the account's. A token that is not known to be off is read
-// as mounted.
+// The pod setting wins over the account; a token not known to be off is read as mounted.
 func (st *k8sState) mounted(p *k8sPod, ns, sa string, saGiven bool) Tristate {
 	switch {
 	case p.projected, p.auto == Yes:
@@ -428,7 +406,6 @@ func (st *k8sState) mounted(p *k8sPod, ns, sa string, saGiven bool) Tristate {
 	return Yes
 }
 
-// k8sFinishAgents writes the agent rows, their secrets and their tools.
 func (r *reader) k8sFinishAgents(st *k8sState, idents map[string]*k8sIdent) {
 	rows := &r.imp.Rows
 	for _, o := range st.examined {
@@ -477,8 +454,7 @@ func (r *reader) k8sFinishAgents(st *k8sState, idents map[string]*k8sIdent) {
 	}
 }
 
-// ownerTagsOf lists the owner declarations of a workload and then of its
-// namespace, at most the hundred that one agent holds.
+// Workload first, then namespace; one agent holds at most 100.
 func (st *k8sState) ownerTagsOf(o *k8sObj) []OwnerTag {
 	var out []OwnerTag
 	seen := map[OwnerTag]bool{}
@@ -506,8 +482,6 @@ func (st *k8sState) capList(in []string) []string {
 	return in
 }
 
-// mergeHostNet joins the host network settings of the pods of one workload:
-// any pod on the host network makes the workload so.
 func mergeHostNet(a, b Tristate) Tristate {
 	switch {
 	case a == Yes || b == Yes:
@@ -520,8 +494,6 @@ func mergeHostNet(a, b Tristate) Tristate {
 	return a
 }
 
-// identities lists the service accounts a workload runs as, and the cloud
-// identities those accounts and EKS Pod Identity give them.
 func (st *k8sState) identities(r *reader, o *k8sObj, idents map[string]*k8sIdent) []Identity {
 	var out, cloud []Identity
 	seen := map[string]bool{}

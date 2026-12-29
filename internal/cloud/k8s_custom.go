@@ -41,8 +41,7 @@ func (r *reader) k8sCustom(f *fileData, st *k8sState) error {
 	})
 }
 
-// k8sRemoteServer reads the address of an MCP server and whether the cluster
-// sends a credential to it. The values of headers are not stored.
+// Header values are not stored.
 func k8sRemoteServer(c *cur, spec node) *k8sRemote {
 	rm := &k8sRemote{url: c.str(spec, "url"), auth: AuthNone}
 	c.str(spec, "protocol")
@@ -59,8 +58,7 @@ func k8sRemoteServer(c *cur, spec node) *k8sRemote {
 	return rm
 }
 
-// k8sKagent reads a kagent Agent or SandboxAgent: its tools, and the image and
-// environment of one that runs its own code. Prompts are not read.
+// Prompts are not read.
 func (r *reader) k8sKagent(f *fileData, st *k8sState, c *cur, it, meta node, kind, ns, name string) {
 	o := st.k8sObject(f, kind, ns, name)
 	o.custom = true
@@ -106,10 +104,7 @@ func (r *reader) k8sKagent(f *fileData, st *k8sState, c *cur, it, meta node, kin
 	o.bad = f.mergeBad(o.bad, c.bad)
 }
 
-// k8sTools writes the tools of a kagent agent. An MCP server that the file
-// names and that k8s-custom lists gives its address and whether a header
-// carries a credential. The tool asks for approval when every tool it offers
-// is on its approval list.
+// Approval is asked when every tool the server offers is on its approval list.
 func (r *reader) k8sTools(st *k8sState, o *k8sObj) {
 	seen := map[string]bool{}
 	for _, t := range o.tools {

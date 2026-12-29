@@ -9,10 +9,9 @@ import (
 	"github.com/Vasant18/muster/internal/parse"
 )
 
-// lastApplied can repeat a whole object with its values. It is never read.
+// lastApplied can repeat the whole object with its values; it is never read.
 const lastApplied = "kubectl.kubernetes.io/last-applied-configuration"
 
-// maxSelectorWork bounds the label comparisons of Service selectors.
 var maxSelectorWork = 50_000_000
 
 type k8sState struct {
@@ -86,8 +85,7 @@ func (r *reader) readKubernetes() error {
 	return r.k8sFinish(st)
 }
 
-// k8sJoinPages lets a page of one file of a kind close the marker of another
-// file of the same kind: a kind given twice means more pages of the same thing.
+// A kind given twice means more pages of one list, so a last page in one file closes the other.
 func (r *reader) k8sJoinPages(kind Kind) {
 	files := r.by[kind]
 	closed := slices.ContainsFunc(files, func(f *fileData) bool { c := f.chains[""]; return c != nil && c.last > 0 })
@@ -101,8 +99,7 @@ func (r *reader) k8sJoinPages(kind Kind) {
 	}
 }
 
-// k8sBindCluster checks the cluster the namespaces belong to: the uid of the
-// kube-system namespace is the cluster ID the operator gave.
+// The uid of kube-system is the cluster ID.
 func (r *reader) k8sBindCluster(st *k8sState) error {
 	if len(st.kubeUIDs) == 0 {
 		return refuse(r.by[K8sNamespaces][0], CodeMissingField, "k8s-namespaces has no kube-system namespace, so the cluster cannot be checked")
@@ -118,13 +115,11 @@ func (r *reader) k8sBindCluster(st *k8sState) error {
 	return nil
 }
 
-// validK8sName tells whether a name can be part of an identifier.
+// An identifier part has no slash, so IDs cannot collide.
 func validK8sName(s string) bool {
 	return s != "" && len(s) <= 253 && !strings.Contains(s, "/") && !hasControl(s)
 }
 
-// k8sEach reads every element of every document of a file: the items of a
-// list, or a document that is one object.
 func (r *reader) k8sEach(f *fileData, fn func(c *cur, it node, listKind string) error) error {
 	for _, doc := range f.docs {
 		c := f.cur()
@@ -164,8 +159,7 @@ func (r *reader) k8sEach(f *fileData, fn func(c *cur, it node, listKind string) 
 	return nil
 }
 
-// k8sMore reports whether a member that says more items follow is set. A
-// member of another kind is read as set.
+// A member of another kind is read as set.
 func (c *cur) k8sMore(meta node, key string) bool {
 	v := c.f.get(meta, key)
 	switch {
@@ -181,7 +175,7 @@ func (c *cur) k8sMore(meta node, key string) bool {
 	return true
 }
 
-// k8sKind is the kind of an item. An item of a typed list may leave it out.
+// An item of a typed list may leave out its kind.
 func (c *cur) k8sKind(it node, listKind string) string {
 	k := c.str(it, "kind")
 	if k == "" && listKind != "List" && strings.HasSuffix(listKind, "List") {
@@ -190,8 +184,7 @@ func (c *cur) k8sKind(it node, listKind string) string {
 	return k
 }
 
-// k8sTags reads the labels and then the annotations of an object. The
-// last-applied annotation is skipped without being looked at.
+// The last-applied annotation is skipped without being looked at.
 func (c *cur) k8sTags(meta node) []pair {
 	out := c.strMap(meta, "labels")
 	v := c.f.get(meta, "annotations")
@@ -218,7 +211,6 @@ func (c *cur) k8sTags(meta node) []pair {
 	return out
 }
 
-// mergeBad joins lists of unreadable member names within the row limit.
 func (f *fileData) mergeBad(a, b []string) []string {
 	out := slices.Clone(a)
 	for _, s := range b {
@@ -234,7 +226,6 @@ func (f *fileData) mergeBad(a, b []string) []string {
 	return out
 }
 
-// inNamespace notes an object in a namespace that k8s-namespaces does not list.
 func (r *reader) k8sInNamespace(st *k8sState, id, ns string) {
 	if !st.nsSeen[ns] {
 		st.unlisted[id] = true
@@ -337,8 +328,7 @@ func (r *reader) k8sServiceAccounts(f *fileData, st *k8sState) error {
 	})
 }
 
-// mountRank orders what a token setting allows: a set value that mounts wins
-// over an unset one, which wins over one that does not.
+// A set value that mounts wins over an unset one, which wins over one that does not.
 func mountRank(t Tristate) int {
 	switch t {
 	case Yes:
@@ -414,8 +404,6 @@ func isAccountNumber(s string) bool {
 	return true
 }
 
-// k8sFinish links the objects, writes the rows that depend on several files
-// and notes what the files could not say.
 func (r *reader) k8sFinish(st *k8sState) error {
 	idents := r.k8sExamine(st)
 	if err := r.k8sGrants(st, idents); err != nil {

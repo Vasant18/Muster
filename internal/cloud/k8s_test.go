@@ -631,7 +631,7 @@ func TestK8sPartialMarkers(t *testing.T) {
 		}
 		return imp, err
 	}
-	for name, meta := range map[string]string{"continue": `"continue":"tok"`, "remaining": `"remainingItemCount":12`, "remaining as text": `"remainingItemCount":"12"`, "continue of another kind": `"continue":5`} {
+	for name, meta := range map[string]string{"continue": `"continue":"tok"`, "remaining": `"remainingItemCount":12`, "remaining as text": `"remainingItemCount":"12"`, "continue of another kind": `"continue":5`, "continue as bool": `"continue":true`, "continue as list": `"continue":["x"]`, "remaining as map": `"remainingItemCount":{}`} {
 		files := replace(t, k8sSet(t), K8sWorkloads, `"resourceVersion":"list-123"`, meta)
 		imp, err := read(files)
 		refusedWith(t, err, CodePartial)
@@ -678,15 +678,21 @@ func TestK8sFileShapes(t *testing.T) {
 	}
 	// Something that is not a workload kind is counted and not read; a member of another kind never hides the element.
 	odd := file(K8sWorkloads, `{"kind":"List","items":[{"kind":"Service","metadata":{"name":"s","namespace":"agents"}},{"kind":"Pod","metadata":{"name":5,"namespace":"agents"}},
-		{"kind":"Pod","metadata":{"name":"a/b","namespace":"agents"}},7,{"kind":"Pod","metadata":{"name":"ok","namespace":"agents","labels":{"a":1},"annotations":"x"},"spec":{"containers":"c","hostNetwork":"yes"}}]}`)
+		{"kind":"Pod","metadata":{"name":"a/b","namespace":"agents"}},{"kind":"Pod","metadata":{"name":"`+strings.Repeat("n", 254)+`","namespace":"agents"}},{"kind":"Pod","metadata":{"name":"a\nb","namespace":"agents"}},7,{"kind":"Pod","metadata":{"name":"ok","namespace":"agents","labels":{"a":1},"annotations":"x"},"spec":{"containers":"c","hostNetwork":"yes"}}]}`)
 	imp, notices := k8sRead(t, append(without(k8sSet(t), K8sWorkloads), odd))
 	text := strings.Join(notices, "\n")
-	if !strings.Contains(text, "1 objects are of a kind that their file does not hold") || !strings.Contains(text, "3 k8s-workloads elements had no identifier") {
+	if !strings.Contains(text, "1 objects are of a kind that their file does not hold") || !strings.Contains(text, "5 k8s-workloads elements had no identifier") {
 		t.Errorf("%v", notices)
 	}
 	a := imp.agent("Pod/ok")
 	if a == nil || a.HostNetwork != Unknown || !slices.Contains(a.Unreadable, "labels") || !slices.Contains(a.Unreadable, "annotations") || !slices.Contains(a.Unreadable, "containers") {
 		t.Errorf("%+v", a)
+	}
+	// An object of another kind in the namespaces file is not a namespace.
+	ns := file(K8sNamespaces, `{"items":[{"kind":"Namespace","metadata":{"name":"kube-system","uid":"`+k8sAccount+`"}},{"kind":"ServiceAccount","metadata":{"name":"stray","namespace":"x"}}]}`)
+	imp, notices = k8sRead(t, append(without(k8sSet(t), K8sNamespaces), ns))
+	if slices.Contains(imp.Locations, "stray") || !strings.Contains(strings.Join(notices, "\n"), "1 objects are of a kind that their file does not hold") {
+		t.Errorf("%v %v", imp.Locations, notices)
 	}
 	// An error answer and a file with no kind in any element are refused.
 	status := `{"kind":"Status","apiVersion":"v1","status":"Failure","message":"forbidden","reason":"Forbidden","code":403}`
@@ -910,5 +916,93 @@ func TestK8sListsOfOneWorkloadAreBounded(t *testing.T) {
 	imp, _ = k8sRead(t, append(without(k8sSet(t), K8sWorkloads), many))
 	if n := len(imp.agent("Deployment/many").Identities); n != 1000 {
 		t.Errorf("%d identities", n)
+	}
+}
+
+func TestK8sNamespaceOwnersAreBounded(t *testing.T) {
+	var ann strings.Builder
+	for i := 0; i < 150; i++ {
+		fmt.Fprintf(&ann, `"%scontact":"p%d@example.com",`, strings.Repeat(" ", i), i)
+	}
+	files := replace(t, k8sSet(t), K8sNamespaces, `"annotations":{"muster-repo":"team-a-repo"}`, `"annotations":{`+ann.String()+`"muster-repo":"team-a-repo"}`)
+	imp, notices := k8sRead(t, files)
+	if n := len(imp.agent("team-a/Deployment/team-other").OwnerTags); n != 100 {
+		t.Errorf("%d owner tags", n)
+	}
+	if !strings.Contains(strings.Join(notices, "\n"), "52 owner declarations") {
+		t.Errorf("%v", notices)
+	}
+}
+
+func TestK8sAccountListedTwiceTakesTheMounted(t *testing.T) {
+	more := file(K8sServiceAccounts, `{"kind":"ServiceAccount","metadata":{"name":"sa-off","namespace":"agents"},"automountServiceAccountToken":true}`)
+	imp, _ := k8sRead(t, append(k8sSet(t), more))
+	if id := imp.agent("Deployment/unmounted-by-sa").identity("agents/sa-off"); id.Mounted != Yes {
+		t.Errorf("%+v", id)
+	}
+}
+
+func TestK8sRingBelowAnExaminedOwnerIsSkipped(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"kind":"List","items":[{"kind":"ReplicaSet","metadata":{"name":"root","namespace":"agents"},"spec":{"template":{"spec":{"containers":[{"name":"c","image":"n8nio/n8n"}]}}}}`)
+	const n = 2000
+	for i := 0; i < n; i++ {
+		extra := ""
+		if i == 0 {
+			extra = `,{"kind":"ReplicaSet","name":"root"}`
+		}
+		fmt.Fprintf(&b, `,{"kind":"Pod","metadata":{"name":"p%d","namespace":"agents","ownerReferences":[{"kind":"Pod","name":"p%d"},{"kind":"Pod","name":"p%d"}%s]},"spec":{"containers":[{"name":"c","image":"n8nio/n8n"}]}}`, i, (i+1)%n, (i+5)%n, extra)
+	}
+	b.WriteString(`]}`)
+	imp, _ := k8sRead(t, append(without(k8sSet(t), K8sWorkloads), file(K8sWorkloads, b.String())))
+	count := 0
+	for _, a := range imp.Rows.Agents {
+		if a.Type == TypeWorkload {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("%d workloads are examined; only the root should be", count)
+	}
+}
+
+func TestK8sWorkloadDetails(t *testing.T) {
+	imp, _ := k8sRead(t, k8sSet(t))
+	if a := imp.agent("Deployment/init-agent"); a == nil || !slices.Equal(a.Images, []string{"busybox:1.36", "n8nio/n8n:1.9"}) || !slices.Contains(a.Signals, "word:n8n") {
+		t.Errorf("an init container is not read: %+v", a)
+	}
+	files := replace(t, k8sSet(t), K8sWorkloads, `"command":["python","-m","langgraph.cli"],"args":["dev","--port=8123"]`, `"command":["python"],"args":["-m","langgraph"]`)
+	imp, _ = k8sRead(t, files)
+	if a := imp.agent("Deployment/langgraph-cmd"); !slices.Contains(a.Signals, "word:langchain") {
+		t.Errorf("a word in the arguments is not a signal: %+v", a.Signals)
+	}
+	pod := func(host string) string {
+		return `{"items":[{"kind":"Deployment","metadata":{"name":"h","namespace":"agents"},"spec":{"template":{"spec":{"hostNetwork":` + host + `,"containers":[{"name":"c","image":"n8nio/n8n"}]}}}}]}`
+	}
+	two := append(without(k8sSet(t), K8sWorkloads), file(K8sWorkloads, pod("false")), file(K8sWorkloads, pod("true")))
+	imp, _ = k8sRead(t, two)
+	if a := imp.agent("Deployment/h"); a.HostNetwork != Yes {
+		t.Errorf("%v", a.HostNetwork)
+	}
+}
+
+func TestK8sSubjectsWithoutNamespace(t *testing.T) {
+	rb := `{"kind":"RoleBinding","metadata":{"name":"nons","namespace":"agents"},"roleRef":{"kind":"Role","name":"secret-lister"},"subjects":[{"kind":"ServiceAccount","name":"lc-sa"}]}`
+	crb := `{"kind":"ClusterRoleBinding","metadata":{"name":"nons2"},"roleRef":{"kind":"ClusterRole","name":"all-secrets"},"subjects":[{"kind":"ServiceAccount","name":"plain-sa"}]}`
+	more := file(K8sRBAC, `{"items":[`+rb+`,`+crb+`]}`)
+	imp, _ := k8sRead(t, append(k8sSet(t), more))
+	if !hasGrant(imp.grantsOf("agents/lc-sa"), "list secrets", "namespace/agents") {
+		t.Error("a RoleBinding subject with no namespace is its own namespace's account")
+	}
+	if hasGrant(imp.grantsOf("agents/plain-sa"), "list secrets", "") {
+		t.Error("a ClusterRoleBinding subject with no namespace matched")
+	}
+}
+
+func TestK8sIngressOfAnotherNamespace(t *testing.T) {
+	files := replace(t, k8sSet(t), K8sNetwork, `"name":"claw","namespace":"agents"`, `"name":"claw","namespace":"default"`)
+	imp, _ := k8sRead(t, files)
+	if e := imp.endpointOf("openclaw-ingress"); e == nil || e.Exposure != "cluster" {
+		t.Errorf("%+v", e)
 	}
 }

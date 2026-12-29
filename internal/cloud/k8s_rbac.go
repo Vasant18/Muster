@@ -33,7 +33,6 @@ type k8sSubjRows struct {
 
 func (st *k8sState) roleKey(kind, ns, name string) string { return kind + "\x00" + ns + "\x00" + name }
 
-// validRuleName tells whether a verb or resource can be part of an action.
 func validRuleName(s string) bool {
 	return s != "" && len(s) <= 253 && !hasControl(s) && !strings.ContainsAny(s, " \t")
 }
@@ -98,8 +97,6 @@ func (r *reader) k8sRBAC(f *fileData, st *k8sState) error {
 	})
 }
 
-// ruleNames reads the verbs or resources of a rule and drops what cannot be
-// part of an action, with a note on the row.
 func (st *k8sState) ruleNames(c *cur, rule node, key string) []string {
 	var out []string
 	for _, s := range c.strs(rule, key) {
@@ -113,13 +110,10 @@ func (st *k8sState) ruleNames(c *cur, rule node, key string) []string {
 	return dedupe(out)
 }
 
-// k8sSubjectKeys are the places a binding can name a service account: the
-// account, and the groups every account is in.
 func k8sSubjectKeys(ns, sa string) []string {
 	return []string{"sa:" + ns + "/" + sa, "g:system:serviceaccounts", "g:system:serviceaccounts:" + ns, "g:system:authenticated"}
 }
 
-// k8sIndexBindings files each binding under the subjects it names.
 func (st *k8sState) k8sIndexBindings() map[string][]*k8sBinding {
 	idx := map[string][]*k8sBinding{}
 	for _, b := range st.bindings {
@@ -151,9 +145,7 @@ func (st *k8sState) k8sIndexBindings() map[string][]*k8sBinding {
 	return idx
 }
 
-// k8sGrants writes the grants of every service account a workload runs as.
-// An account whose token no workload mounts has none of its bindings
-// written; a privileged container is a grant either way.
+// An account whose token no workload mounts gets no binding grants; a privileged container is a grant either way.
 func (r *reader) k8sGrants(st *k8sState, idents map[string]*k8sIdent) error {
 	rbac := len(r.by[K8sRBAC]) > 0
 	var idx map[string][]*k8sBinding
@@ -211,8 +203,6 @@ func (r *reader) k8sAddGrant(st *k8sState, g Grant) error {
 	return nil
 }
 
-// k8sSubjectRows gives what the bindings of one subject grant, once each, and
-// whether every role they name is known.
 func (r *reader) k8sSubjectRows(st *k8sState, bs []*k8sBinding) (*k8sSubjRows, error) {
 	out := &k8sSubjRows{resolved: true}
 	seen := map[string]bool{}
@@ -240,11 +230,7 @@ func (r *reader) k8sSubjectRows(st *k8sState, bs []*k8sBinding) (*k8sSubjRows, e
 	return out, nil
 }
 
-// k8sBindingRows expands the role of one binding into one grant for each verb
-// and resource. A RoleBinding gives them in its namespace only, even for a
-// ClusterRole. The cluster-admin role is read as everything when the export
-// has no such role; any other role that is missing leaves the account
-// unresolved.
+// A RoleBinding grants in its namespace only, even for a ClusterRole; cluster-admin is read as everything when the export lacks it.
 func (r *reader) k8sBindingRows(st *k8sState, b *k8sBinding) ([]Grant, bool, error) {
 	scope := "cluster"
 	if !b.cluster {
@@ -286,8 +272,7 @@ func (r *reader) k8sBindingRows(st *k8sState, b *k8sBinding) ([]Grant, bool, err
 	return out, true, nil
 }
 
-// namesSuffix is the part of a grant's resource that names the objects a rule
-// is limited to. A grant holds a bounded part of the names; the rest is counted.
+// A grant holds a bounded part of the names; the rest is counted.
 func (st *k8sState) namesSuffix(names []string) string {
 	if len(names) == 0 {
 		return ""

@@ -32,6 +32,10 @@ func TestTheSourceFileLimitIsSaidAfterAFileIsDropped(t *testing.T) {
 		t.Fatalf("repo: exit %d: %s", c, ta.err.String())
 	}
 	out := ta.out.String()
+	// One more than the scanner reads is given to it, and no more are opened.
+	if !strings.Contains(out, fmt.Sprintf("%d file(s) read", repo.MaxCodeFiles+1)) {
+		t.Errorf("the count limit does not stop the reading:\n%.200s", out)
+	}
 	if !strings.Contains(out, "more than 5,000 source files") {
 		t.Errorf("the limit is not reported:\n%s", out)
 	}

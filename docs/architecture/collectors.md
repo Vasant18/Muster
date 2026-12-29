@@ -400,7 +400,10 @@ anything that is not a regular file are named with a trailing `/` and not
 looked into. No link is followed and nothing is opened. At most 100 names, each
 at most 255 bytes, in byte order within a folder; a name past a limit, not
 UTF-8, with a line break or shaped like a secret is left out, as is a folder
-that cannot be listed, and `siblings_cut` says so.
+that cannot be listed, and `siblings_cut` says so. All the names of a run
+share 4 MiB, counted as each name's JSON string and a comma, so that no home
+can push the manifest past what `muster import` reads; past it a folder gets
+`siblings_cut` alone. A manifest over 16 MiB is refused when it is written.
 
 `has_scripts` is true when a name is not a Markdown file (`.md`), which takes
 in folders not looked into, or when names are missing. A Finder `.DS_Store` is

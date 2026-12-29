@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/Vasant18/muster/internal/bundle"
+	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/testkit/tokens"
 )
 
@@ -741,6 +743,7 @@ func everyLimit(t *testing.T, w *world, tw twin) {
 			t.Error(n)
 		}
 	})
+	t.Run("skill folder names", func(t *testing.T) { siblingBudget(t, w, tw) })
 	t.Run("size", func(t *testing.T) {
 		b, n := notes(t, "mu_max_file", 40)
 		if !strings.Contains(n, "skipped ~alice/.claude/settings.json: too-large\n") {
@@ -903,6 +906,38 @@ func TestBundlesNameTheFilesOfASkillFolder(t *testing.T) {
 		t.Error("names that were left out are not said")
 	}
 	noSecrets(t, w, b, onlyBundle(t, out), result{})
+}
+
+// siblingBudget checks that the script spends the run's budget for names as
+// the binary does: in file order, each name costing its JSON form and a comma.
+func siblingBudget(t *testing.T, w *world, tw twin) {
+	full, _, _ := w.collect(t, tw, "--home", w.home)
+	const budget = 200
+	b, _, _ := w.collect(t, lowered(t, tw, "mu_max_sibling_bytes", budget), "--home", w.home)
+	spent, stopped := 0, 0
+	for i, f := range full.Manifest.Files {
+		var want []model.Text
+		cut := f.SiblingsCut
+		for _, name := range f.Siblings {
+			quoted, err := jsontext.AppendQuote(nil, name.Raw())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if spent+len(quoted)+1 > budget {
+				cut, stopped = true, stopped+1
+				break
+			}
+			spent += len(quoted) + 1
+			want = append(want, name)
+		}
+		got := b.Manifest.Files[i]
+		if !slices.EqualFunc(got.Siblings, want, model.Text.Equal) || got.SiblingsCut != cut {
+			t.Errorf("%s: %d names, cut %v, want %d, %v", f.Path.Raw(), len(got.Siblings), got.SiblingsCut, len(want), cut)
+		}
+	}
+	if stopped < 2 {
+		t.Fatal("the budget did not bind")
+	}
 }
 
 // Comparisons of names are by code point: a linguistic one passes over

@@ -167,6 +167,10 @@ func Write(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error
 	if err != nil {
 		return "", err
 	}
+	// Read refuses a larger one, so it must not be reported as written.
+	if int64(len(mj))+1 > DefaultLimits().MaxManifest {
+		return "", errors.New("bundle: the manifest is over the size a bundle may have")
+	}
 	h := sha256.New()
 	gz, err := gzip.NewWriterLevel(io.MultiWriter(w, h), gzip.BestCompression)
 	if err != nil {

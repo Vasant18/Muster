@@ -102,6 +102,9 @@ const (
 	MaxSiblings     = 100
 	MaxSiblingName  = 255
 	MaxSiblingDepth = 3
+	// MaxSiblingBytes is what all the names of one run may take in the
+	// manifest, each as its JSON string and a comma.
+	MaxSiblingBytes = 4 << 20
 )
 
 type Redactions struct {

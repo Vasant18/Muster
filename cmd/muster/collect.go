@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"crypto/rand"
+	"encoding/json/jsontext"
 	"errors"
 	"flag"
 	"fmt"
@@ -342,24 +343,28 @@ type nestedSearch struct {
 	as  account
 }
 
+// maxSiblingBytes is the run's budget for the names of skill folders.
+var maxSiblingBytes = bundle.MaxSiblingBytes
+
 type collector struct {
-	a        *app
-	al       *catalog.Allowlist
-	eng      *redact.Engine
-	key      redact.Key
-	at       time.Time
-	files    []bundle.File
-	contents [][]byte
-	links    []bundle.Link
-	skipped  []bundle.Skipped
-	creds    []bundle.CredentialFile
-	notes    []string
-	users    []string
-	seen     map[string]bool // projects already read
-	read     map[string]bool // files already read, by the path shown
-	later    []nestedSearch
-	known    []fs.FileInfo // every user home
-	full     bool
+	siblingBytes int // spent on the names of skill folders
+	a            *app
+	al           *catalog.Allowlist
+	eng          *redact.Engine
+	key          redact.Key
+	at           time.Time
+	files        []bundle.File
+	contents     [][]byte
+	links        []bundle.Link
+	skipped      []bundle.Skipped
+	creds        []bundle.CredentialFile
+	notes        []string
+	users        []string
+	seen         map[string]bool // projects already read
+	read         map[string]bool // files already read, by the path shown
+	later        []nestedSearch
+	known        []fs.FileInfo // every user home
+	full         bool
 }
 
 // account is whose files a project must hold, and the home whose state file
@@ -662,9 +667,11 @@ func (c *collector) skillFolder(w *walk.Walker, dir string) (names []model.Text,
 				cut = true
 				continue
 			}
-			if len(names) == bundle.MaxSiblings {
+			quoted, err := jsontext.AppendQuote(nil, rel)
+			if len(names) == bundle.MaxSiblings || err != nil || c.siblingBytes+len(quoted)+1 > maxSiblingBytes {
 				return names, true
 			}
+			c.siblingBytes += len(quoted) + 1
 			names = append(names, model.T(rel))
 		}
 	}

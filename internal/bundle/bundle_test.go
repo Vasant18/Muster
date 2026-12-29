@@ -411,3 +411,15 @@ func TestSkillFolderNamesAreBounded(t *testing.T) {
 		}
 	}
 }
+
+// What Write accepts, Read must accept.
+func TestWriteRefusesAManifestOverTheReadLimit(t *testing.T) {
+	m, notes, files := sample()
+	for range 20000 {
+		m.Skipped = append(m.Skipped, Skipped{Path: model.T(strings.Repeat("p", 1000)), Reason: model.T("r")})
+	}
+	var buf bytes.Buffer
+	if _, err := Write(&buf, m, notes, files); err == nil || buf.Len() != 0 {
+		t.Errorf("err %v, %d bytes written", err, buf.Len())
+	}
+}

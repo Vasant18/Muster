@@ -38,6 +38,7 @@ mu_max_matches=500
 mu_max_projects=200
 mu_max_keys=128
 mu_max_entries=5000
+mu_max_sibling_bytes=4194304
 
 # BEGIN GENERATED: redaction data (go generate ./scripts)
 mu_catalog_version='1'
@@ -713,6 +714,8 @@ END {
 	for (i = 1; i <= n; i++) {
 		c = b[i]
 		if (c == 34 || c == 92) esc(c)
+		else if (c == 8) esc(98)
+		else if (c == 12) esc(102)
 		else if (c == 10) esc(110)
 		else if (c == 13) esc(114)
 		else if (c == 9) esc(116)
@@ -1414,8 +1417,14 @@ mb_skill_dir() {
 			mb_sfull=1
 			break
 		fi
-		mb_sn=$((mb_sn + 1))
 		mb_json "$mb_sr"
+		if [ $((mb_sbytes + ${#mb_j} + 1)) -gt "$mu_max_sibling_bytes" ]; then
+			mb_scut=1
+			mb_sfull=1
+			break
+		fi
+		mb_sbytes=$((mb_sbytes + ${#mb_j} + 1))
+		mb_sn=$((mb_sn + 1))
 		mb_snames=$mb_snames${mb_snames:+,}$mb_j
 	done 5<"$mb_w/ssorted"
 }
@@ -2002,6 +2011,7 @@ mb_bundle() {
 	set -f
 
 	mb_nfiles=0
+	mb_sbytes=0
 	mb_nskip=0
 	mb_ncred=0
 	mb_full=0
@@ -2032,6 +2042,7 @@ MUSTER_PROJECTS
 	[ "$mb_root" = 1 ] && mb_fixed
 
 	mb_manifest >"$mb_w/manifest"
+	[ "$(wc -c <"$mb_w/manifest")" -le 16777216 ] || mu_die "the manifest is over the size a bundle may have" 1
 	{
 		printf 'Collected by muster %s\n' "$mu_catalog_version"
 		cat "$mb_w/skiptext"

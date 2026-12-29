@@ -198,6 +198,7 @@ $Usage = @(
 $MuMaxFile = 8388608
 $MuMaxFiles = 5000
 $MuMaxMatches = 500
+$MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
 $MuMaxKeys = 128
 $MuMaxEntries = 5000
@@ -325,6 +326,8 @@ function ConvertTo-Json1([string]$Text) {
         elseif ($n -eq 10) { [void]$b.Append('\n') }
         elseif ($n -eq 13) { [void]$b.Append('\r') }
         elseif ($n -eq 9) { [void]$b.Append('\t') }
+        elseif ($n -eq 8) { [void]$b.Append('\b') }
+        elseif ($n -eq 12) { [void]$b.Append('\f') }
         elseif ($n -lt 32) { [void]$b.Append('\u' + $n.ToString('x4')) }
         else { [void]$b.Append($c) }
     }
@@ -973,8 +976,11 @@ function Get-SkillNames($Place, [string]$Dir) {
                 }
                 # A name that looks like a secret, or is too long, is left out.
                 if ($Loose.GetByteCount($rel) -gt 255 -or $script:AnyShape.IsMatch($rel)) { $cut = $true; continue }
-                if ($listed.Count -ge 100) { $cut = $true; $full = $true; break }
-                $listed.Add((ConvertTo-Json1 $rel))
+                $quoted = ConvertTo-Json1 $rel
+                $cost = $Loose.GetByteCount($quoted) + 1
+                if ($listed.Count -ge 100 -or $script:SiblingBytes + $cost -gt $MuMaxSiblingBytes) { $cut = $true; $full = $true; break }
+                $script:SiblingBytes += $cost
+                $listed.Add($quoted)
             }
         }
         $level = $next
@@ -1516,6 +1522,7 @@ function New-Bundle($Arguments) {
     $script:Contents = New-Object 'Collections.Generic.List[byte[]]'
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $script:SiblingBytes = 0
     $script:Nested = New-Object 'Collections.Generic.List[object]'
     $script:InNested = $false
     $script:Full = $false
@@ -1556,6 +1563,7 @@ function New-Bundle($Arguments) {
 
     $hostName = [Net.Dns]::GetHostName()
     $manifest = Get-Manifest $tenant $now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", $culture) $hostName
+    if ($Loose.GetByteCount($manifest) -gt 16777216) { Stop-Muster 'the manifest is over the size a bundle may have' 1 }
     $epoch = [long]($now - (New-Object DateTime(1970, 1, 1, 0, 0, 0, [DateTimeKind]::Utc))).TotalSeconds
     $data = Get-Archive $manifest (Get-NotesText) $epoch
     $name = Get-BundleName $tenant $hostName $now.ToString("yyyyMMdd'T'HHmmss'Z'", $culture)

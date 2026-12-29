@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -95,7 +96,7 @@ func TestCloudImportGoesIntoTheCensus(t *testing.T) {
 			t.Errorf("census.json has no %s", want)
 		}
 	}
-	if !strings.Contains(files["report.md"], "cloud account") {
+	if !regexp.MustCompile("cloud account\\s+`\\s*aws:" + cloudAcct).MatchString(files["report.md"]) {
 		t.Error("report.md does not say where the agents run")
 	}
 	for name, body := range files {
@@ -309,7 +310,7 @@ func TestCloudCodeLinksFileIsRead(t *testing.T) {
 	if !strings.Contains(ta.err.String(), "code-links.csv") {
 		t.Errorf("a bad row was not reported: %s", ta.err.String())
 	}
-	if !strings.Contains(reportFiles(t, ta)["census.json"], "cloud-code-link") {
+	if js := reportFiles(t, ta)["census.json"]; !strings.Contains(js, "cloud-code-link") || !strings.Contains(js, "never-scanned") {
 		t.Error("a link to a repository that was not scanned gave no notice")
 	}
 	write(t, ta.tenantPath("code-links.csv"), "agent\nx\n")
@@ -444,5 +445,53 @@ func TestCloudCensusLeavesOutAnImportOlderThanWhatItRead(t *testing.T) {
 	ta.err.Reset()
 	if c := ta.do("census"); c == exitOK || !strings.Contains(ta.err.String(), "newer import") {
 		t.Errorf("exit %d: %s", c, ta.err.String())
+	}
+}
+
+func TestCloudLimitsRefused(t *testing.T) {
+	ta := cloudTenant(t)
+	var specs []string
+	for i := 0; i <= cloud.MaxFiles; i++ {
+		specs = append(specs, "aws-agents="+filepath.Join(ta.dir, "exports", "none.json"))
+	}
+	if c := ta.importAWS(t, nil, specs...); c != exitRefused || !strings.Contains(ta.err.String(), "33 files") {
+		t.Errorf("too many files: exit %d: %s", c, ta.err.String())
+	}
+	var places []string
+	for i := 0; i <= cloud.MaxLocations; i++ {
+		places = append(places, "--location", "p")
+	}
+	ta.err.Reset()
+	if c := ta.importAWS(t, places, "aws-agents="+ta.export(t, "a.json", "{}")); c != exitRefused || !strings.Contains(ta.err.String(), "places") {
+		t.Errorf("too many places: exit %d: %s", c, ta.err.String())
+	}
+}
+
+func TestCloudForeignImportInTheFolderIsSkipped(t *testing.T) {
+	ta := cloudTenant(t)
+	specs := ta.awsSpecs(t, "x", nil)
+	if c := ta.importAWS(t, []string{"--exported-at", "2027-01-07"}, specs...); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	if c := ta.do("tenant", "init", "globex", "--name", "Globex"); c != exitOK {
+		t.Fatalf("init: %s", ta.err.String())
+	}
+	home := ta.env["MUSTER_HOME"] + "/tenants/globex"
+	write(t, home+"/tenant.toml", "cloud_accounts = [\"aws:"+cloudAcct+"\"]\n"+string(read(t, home+"/tenant.toml")))
+	if c := ta.do(append([]string{"import-cloud", "aws", "--tenant", "globex", "--account", cloudAcct, "--exported-at", "2027-01-05"}, ta.awsSpecs(t, "y", nil)...)...); c != exitOK {
+		t.Fatalf("globex import: exit %d: %s", c, ta.err.String())
+	}
+	src := ta.storedCloudFiles(t)[0]
+	if err := os.WriteFile(filepath.Join(home, "cloud", filepath.Base(src)), read(t, src), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	ta.out.Reset()
+	ta.err.Reset()
+	c := ta.do("census", "--tenant", "globex")
+	if c == exitOK || !strings.Contains(ta.err.String(), "another tenant") {
+		t.Errorf("the foreign file was not reported: exit %d: %s", c, ta.err.String())
+	}
+	if !strings.Contains(ta.out.String(), "1 cloud account(s)") {
+		t.Errorf("the tenant's own import was not read: %s", ta.out.String())
 	}
 }

@@ -114,11 +114,9 @@ func foldCode(snap *Snapshot, merged map[model.ID]model.Record, bs []Bundle, lin
 				c.Modes[model.ModeCloudFramework] = model.T(strings.Join(slices.Compact(frameworks), "\n"))
 			}
 		} else if len(want) == 0 {
-			for _, name := range slices.Sorted(maps.Values(scanned)) {
-				if strings.EqualFold(c.Name.Raw(), name) {
-					notices = append(notices, Notice{Reason: NoticeCloudLink, Subject: c.ID, Name: model.T(name),
-						Message: "the name of a cloud agent matches a scanned repository; a name alone does not merge them: add a muster-repo tag or a row to code-links.csv"})
-				}
+			if name, ok := scanned[strings.ToLower(c.Name.Raw())]; ok {
+				notices = append(notices, Notice{Reason: NoticeCloudLink, Subject: c.ID, Name: model.T(name),
+					Message: "the name of a cloud agent matches a scanned repository; a name alone does not merge them: add a muster-repo tag or a row to code-links.csv"})
 			}
 		}
 	}

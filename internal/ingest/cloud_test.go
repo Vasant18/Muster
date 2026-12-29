@@ -129,6 +129,19 @@ func TestCloudPartialNeverProvesAbsence(t *testing.T) {
 	if !hasReason(b, census.NoticeCloudPartial) {
 		t.Error("a partial import gave no notice")
 	}
+	have := map[model.ID]bool{}
+	for _, r := range b.Records {
+		if src, ok := r.(*model.Source); ok {
+			have[src.ID] = true
+		}
+	}
+	for _, r := range b.Records {
+		for _, e := range r.Rec().Evidence {
+			if e.Source != "" && !have[e.Source] {
+				t.Fatalf("a record points at a file of an older import that the bundle does not list: %s", e.Source)
+			}
+		}
+	}
 	// With no earlier complete import nothing is carried, and the notice says so.
 	alone, err := ingest.Cloud(cloudOpts(t), []ingest.CloudImport{stored(partial)}, nil)
 	if err != nil {
@@ -187,7 +200,7 @@ func TestCloudUncoveredLocationKeepsAgents(t *testing.T) {
 		}
 	}
 	// The old place is read from the old import: no agent of the new import's place that the new import lacks.
-	gone := variant(west, at.Add(48*time.Hour), false, func(i int, a cloud.Agent) bool { return a.Location == "eu-west-1" || i != 0 })
+	gone := variant(west, at.Add(48*time.Hour), false, func(i int, a cloud.Agent) bool { return a.Location != "eu-west-1" && i != 0 })
 	gone.Locations = []string{rows[0].Location}
 	b = mustCloud(t, west, gone)
 	if _, ok := cloudAgentsOf(b)[rows[0].Resource]; ok {

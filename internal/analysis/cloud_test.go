@@ -352,7 +352,7 @@ func TestCloudOwnerOrder(t *testing.T) {
 		{"an ARN is not a person", map[string]string{"cloud_owner": "arn:aws:iam::123456789012:user/x"}, nil, model.OwnerNone, ""},
 		{"a service account is not a person", map[string]string{"cloud_owner": "agent@proj.iam.gserviceaccount.com", "cloud_creator": "svc-deploy@example.com"}, nil, model.OwnerNone, ""},
 		{"second declared value", map[string]string{"cloud_owner": "platform-team\nsecond@example.com"}, nil, model.OwnerCloudDeclared, "account:second@example.com"},
-		{"a shared account listed in the csv", nil, []OwnerEntry{{Account: key, Principal: model.T("root"), Shared: true}}, model.OwnerNone, ""},
+		{"a shared account listed in the csv", nil, []OwnerEntry{{Account: key, Principal: model.T("pat@example.com"), Shared: true}}, model.OwnerNone, ""},
 	}
 	for _, tc := range cases {
 		r := mk(tc.modes, tc.csv...)
@@ -400,5 +400,20 @@ func TestCloudOwnerFromLinkedRepositoryAuthor(t *testing.T) {
 	src, who := cloudOwnerOf(b.run(), "x")
 	if src != model.OwnerCommitAuthor || who != "account:dev@example.com" {
 		t.Errorf("owner %q (%s)", who, src)
+	}
+}
+
+func TestCloudDeniedGrantRaisesNothing(t *testing.T) {
+	b := cloudOne("aws", "x", nil, cp{"cloud:role:*", "*", model.DecisionDeny})
+	if r := b.run(); fired(r, "MS-083") {
+		t.Error("a denied grant raised MS-083")
+	}
+}
+
+func TestCloudStarOnStarIsAdministratorWhateverTheCatalogueSays(t *testing.T) {
+	for _, provider := range []string{"aws", "azure", "gcp", "kubernetes"} {
+		if !fired(cloudOne(provider, "x", nil, allow("cloud:role:*", "*")).run(), "MS-083") {
+			t.Errorf("%s: a wildcard action on a wildcard resource is not administrator access", provider)
+		}
 	}
 }

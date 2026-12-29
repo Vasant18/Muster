@@ -229,6 +229,7 @@ func TestCloudBundleCannotClaimMoreThanItsAccount(t *testing.T) {
 			for _, r := range b.Records {
 				if p, ok := r.(*model.Permission); ok {
 					p.Rule = model.T("Bash")
+					p.ID = model.PermissionID(tn, p.Context, string(p.Scope)+":"+p.ToolPattern.Raw(), p.Decision, p.Rule.Raw())
 					return
 				}
 			}
@@ -237,6 +238,7 @@ func TestCloudBundleCannotClaimMoreThanItsAccount(t *testing.T) {
 			for _, r := range b.Records {
 				if p, ok := r.(*model.Permission); ok {
 					p.Scope = model.ScopeUser
+					p.ID = model.PermissionID(tn, p.Context, string(p.Scope)+":"+p.ToolPattern.Raw(), p.Decision, p.Rule.Raw())
 					return
 				}
 			}

@@ -65,6 +65,7 @@ network_scope = ["10.20.0.0/16", "2001:db8:20::/48", ".corp.acme.example"]
 network_shared = ["10.20.0.53"]
 msp_name = "Northwind IT"
 msp_logo = "branding/logo.png"
+cloud_accounts = ["aws:123456789012", "gcp:acme-agents"]
 ```
 
 | Key | Default | Range | Meaning |

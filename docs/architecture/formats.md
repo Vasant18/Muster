@@ -185,6 +185,7 @@ network_scope = ["10.20.0.0/16", ".corp.acme.example"]   # addresses and name su
 network_shared = ["10.20.0.53"]          # resolvers and NAT gateways: traffic is shared, never joined to a host
 network_window_days = 30                 # how far back network usage counts (1 to 90)
 network_address_days = 1                 # how long a recorded address is evidence of a host (1 to 7)
+cloud_accounts = ["aws:123456789012"]     # provider:account; import-cloud takes only these
 ```
 
 ## accepted.toml

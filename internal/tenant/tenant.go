@@ -210,7 +210,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"keys", "bundles", "repos", "saas", "lowcode", "snapshots", "reports"} {
+	for _, d := range []string{"keys", "bundles", "repos", "saas", "lowcode", "cloud", "snapshots", "reports"} {
 		if err := mkdirPrivate(t.root, d); err != nil {
 			t.Close()
 			return nil, err
@@ -291,6 +291,8 @@ type Settings struct {
 	// MSPName and MSPLogo brand the client report; MSPLogo is a path under the tenant.
 	MSPName string `json:"msp_name,omitempty" toml:"msp_name,omitempty"`
 	MSPLogo string `json:"msp_logo,omitempty" toml:"msp_logo,omitempty"`
+	// CloudAccounts are the cloud accounts and clusters this tenant owns, as "provider:ID".
+	CloudAccounts []string `json:"cloud_accounts,omitempty" toml:"cloud_accounts,omitempty"`
 }
 
 // LowCodePlatforms are the platforms a low-code export can come from.
@@ -316,6 +318,30 @@ func checkLowCodeAccounts(list []string) error {
 			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 {
 				return refused(ReasonBadName)
 			}
+		}
+		seen[e] = true
+	}
+	return nil
+}
+
+// CloudProviders are the providers a cloud inventory can come from.
+var CloudProviders = []string{"aws", "azure", "gcp", "kubernetes"}
+
+// OwnsCloudAccount reports whether the tenant lists the account for the provider.
+func (s Settings) OwnsCloudAccount(provider, account string) bool {
+	return slices.Contains(s.CloudAccounts, provider+":"+account)
+}
+
+func checkCloudAccounts(list []string) error {
+	if len(list) > maxSaaSAccounts {
+		return refused(ReasonBadName)
+	}
+	seen := map[string]bool{}
+	for _, e := range list {
+		provider, account, ok := strings.Cut(e, ":")
+		if !ok || !slices.Contains(CloudProviders, provider) || len(account) == 0 || len(account) > 253 ||
+			strings.TrimSpace(account) == "" || seen[e] || hasControl(account) {
+			return refused(ReasonBadName)
 		}
 		seen[e] = true
 	}
@@ -363,6 +389,15 @@ func checkBrandText(s string, max int) error {
 		}
 	}
 	return nil
+}
+
+func hasControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 {
+			return true
+		}
+	}
+	return false
 }
 
 // SaaSVendors are the vendors a SaaS export can come from.
@@ -433,6 +468,7 @@ func (t *Tenant) Settings(decode func([]byte, any) error) (Settings, error) {
 		checkNetwork(s),
 		checkBrandText(s.MSPName, maxMSPName),
 		checkBrandText(s.MSPLogo, maxMSPLogo),
+		checkCloudAccounts(s.CloudAccounts),
 	); err != nil {
 		return s, err
 	}
@@ -700,6 +736,27 @@ func (t *Tenant) StoreNetwork(name string, gz []byte) error {
 		return err
 	}
 	return createOnce(t.root, "network/"+name, gz, 0o400)
+}
+
+// cloudFile is the name of a stored cloud import: UTC time, provider, 12 hex of its digest.
+var cloudFile = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-([a-z]+)-[0-9a-f]{12}\.json\.gz$`)
+
+// ValidCloudName reports whether name has the form of a stored cloud import.
+func ValidCloudName(name string) bool {
+	m := cloudFile.FindStringSubmatch(name)
+	return m != nil && slices.Contains(CloudProviders, m[1])
+}
+
+// StoreCloud keeps one cloud import in cloud/ with mode 0400. It never
+// replaces a stored import.
+func (t *Tenant) StoreCloud(name string, gz []byte) error {
+	if !ValidCloudName(name) {
+		return refused(ReasonBadName)
+	}
+	if err := mkdirPrivate(t.root, "cloud"); err != nil {
+		return err
+	}
+	return createOnce(t.root, "cloud/"+name, gz, 0o400)
 }
 
 // Mode reports the permission bits of a file or directory under the tenant,

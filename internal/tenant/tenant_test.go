@@ -503,3 +503,61 @@ func TestHomeLinkRefused(t *testing.T) {
 		t.Errorf("home through a link: %v", err)
 	}
 }
+
+func TestSettingsCloudAccounts(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	with := func(accounts ...string) func([]byte, any) error {
+		return func(_ []byte, v any) error {
+			*v.(*Settings) = Settings{Schema: "muster.tenant/1.1", Slug: "acme", CloudAccounts: accounts}
+			return nil
+		}
+	}
+	s, err := a.Settings(with("aws:123456789012", "gcp:acme-agents", "kubernetes:00000000-0000-4000-8000-000000000001"))
+	if err != nil || !s.OwnsCloudAccount("aws", "123456789012") || !s.OwnsCloudAccount("gcp", "acme-agents") {
+		t.Fatalf("listed accounts: %+v, %v", s.CloudAccounts, err)
+	}
+	if s.OwnsCloudAccount("azure", "123456789012") || s.OwnsCloudAccount("aws", "999999999999") {
+		t.Error("an account that is not listed, or listed for another provider, is owned")
+	}
+	for name, list := range map[string][]string{
+		"unknown provider": {"oracle:acme"},
+		"no separator":     {"123456789012"},
+		"empty account":    {"aws:"},
+		"control byte":     {"gcp:acme\n-agents"},
+		"duplicate":        {"aws:123456789012", "aws:123456789012"},
+		"too long":         {"gcp:" + strings.Repeat("a", 254)},
+		"whitespace only":  {"azure:   "},
+	} {
+		if _, err := a.Settings(with(list...)); reasonOf(err) != ReasonBadName {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	var many []string
+	for i := range 101 {
+		many = append(many, "aws:"+strconv.Itoa(100000000000+i))
+	}
+	if _, err := a.Settings(with(many...)); reasonOf(err) != ReasonBadName {
+		t.Errorf("too many: %v", err)
+	}
+}
+
+func TestStoreCloudNames(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	name := "20270102T030405Z-aws-0123456789ab.json.gz"
+	if err := a.StoreCloud(name, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StoreCloud(name, []byte("y")); err == nil {
+		t.Error("a stored import was replaced")
+	}
+	for _, bad := range []string{"../x.json.gz", "20270102T030405Z-oracle-0123456789ab.json.gz", "20270102T030405Z-aws-0123.json.gz"} {
+		if a.StoreCloud(bad, nil) == nil {
+			t.Errorf("%q was stored", bad)
+		}
+	}
+	if m, err := a.Mode("cloud/" + name); err != nil || m.Perm() != 0o400 {
+		t.Errorf("mode %v, %v", m, err)
+	}
+}

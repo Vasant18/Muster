@@ -151,6 +151,7 @@ const (
 	NoticeRecordConflict   = "bundle-record-conflict"
 	NoticeRuleNotEvaluated = "saas-rule-not-evaluated"
 	NoticeSaaSPartial      = "saas-import-partial"
+	NoticeSaaSInfo         = "saas-info"
 )
 
 type wire struct {

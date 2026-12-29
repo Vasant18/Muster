@@ -347,7 +347,8 @@
               "bundle-record-refused",
               "bundle-record-conflict",
               "saas-rule-not-evaluated",
-              "saas-import-partial"
+              "saas-import-partial",
+              "saas-info"
             ]
           },
           "entry": {

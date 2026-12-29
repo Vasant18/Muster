@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -207,7 +208,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"keys", "bundles", "repos", "snapshots", "reports"} {
+	for _, d := range []string{"keys", "bundles", "repos", "saas", "snapshots", "reports"} {
 		if err := mkdirPrivate(t.root, d); err != nil {
 			t.Close()
 			return nil, err
@@ -545,6 +546,27 @@ func (t *Tenant) StoreBundle(host model.ID, name string, tgz []byte, sum string)
 		return err
 	}
 	return createOnce(t.root, dir+"/"+name+".sha256", bundle.Sidecar(sum, name), 0o400)
+}
+
+// saasFile is the name of a stored SaaS import: UTC time, vendor, 12 hex of its digest.
+var saasFile = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-([a-z]+)-[0-9a-f]{12}\.json\.gz$`)
+
+// ValidSaaSName reports whether name has the form of a stored SaaS import.
+func ValidSaaSName(name string) bool {
+	m := saasFile.FindStringSubmatch(name)
+	return m != nil && slices.Contains(SaaSVendors, m[1])
+}
+
+// StoreSaaS keeps one SaaS import in saas/ with mode 0400. It never replaces a
+// stored import.
+func (t *Tenant) StoreSaaS(name string, gz []byte) error {
+	if !ValidSaaSName(name) {
+		return refused(ReasonBadName)
+	}
+	if err := mkdirPrivate(t.root, "saas"); err != nil {
+		return err
+	}
+	return createOnce(t.root, "saas/"+name, gz, 0o400)
 }
 
 // Mode reports the permission bits of a file or directory under the tenant,

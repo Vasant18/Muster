@@ -214,6 +214,44 @@ func TestSaasOwnersCSVFallback(t *testing.T) {
 	}
 }
 
+func TestSaasOwnersCSVNeverNamesASharedOrNonPersonOwner(t *testing.T) {
+	for name, e := range map[string]OwnerEntry{
+		"shared":     {Account: "saas:microsoft:app-1", Principal: model.T("dana@example.com"), Shared: true},
+		"not person": {Account: "saas:microsoft:app-1", Principal: model.T("deploy-bot")},
+	} {
+		b := &bld{}
+		saasAgent(b, saasModes(map[string]string{"saas_owner_state": "none"}), "saas:delegated:"+graphApp+":Mail.Read")
+		b.owners = []OwnerEntry{e}
+		if !fired(b.run(), "MS-081") {
+			t.Errorf("%s: an owners.csv row like this is not an accountable owner", name)
+		}
+	}
+}
+
+func TestSaasRefusedPermissionIsNotBroad(t *testing.T) {
+	b := &bld{}
+	a, c := saasAgent(b, saasModes(nil))
+	withOwner(a, b)
+	b.perm(c, model.ScopeManaged, model.DecisionDeny, "saas:application:"+graphApp+":Mail.Send")
+	if fired(b.run(), "MS-080") {
+		t.Error("a permission the agent does not hold is not broad")
+	}
+}
+
+func TestSaasGoogleScopeNamesKeepTheirColons(t *testing.T) {
+	b := &bld{}
+	a, _ := saasAgent(b, saasModes(nil), "saas:delegated::https://mail.google.com/")
+	a.Tool = "google-workspace"
+	withOwner(a, b)
+	r := b.run()
+	if !fired(r, "MS-080") {
+		t.Error("the whole-mailbox scope of Google is broad")
+	}
+	if len(r.Unparsed) != 0 {
+		t.Errorf("unparsed: %v", r.Unparsed)
+	}
+}
+
 func TestSaasOwnerlessAgentRaisesNoMS100(t *testing.T) {
 	if fired(saasOwnerless().run(), "MS-100") {
 		t.Error("MS-081 takes the place of MS-100 for SaaS agents")

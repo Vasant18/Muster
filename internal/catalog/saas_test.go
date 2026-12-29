@@ -185,3 +185,22 @@ func TestSaaSAgentWord(t *testing.T) {
 		}
 	}
 }
+
+func TestSaaSExactBeatsPrefix(t *testing.T) {
+	entry := func(name, broad string) string {
+		return `{"vendor":"microsoft","resource":"` + graphID + `","name":"` + name + `","kind":"any","abilities":[],"classes":["read-private-data"],"broad":` + broad + `,"source":"https://example.test/p"}`
+	}
+	c, err := ParseScopes([]byte(`{"schema":"muster.scopes/1.0","scopes":[` + entry("Mail.Send*", "true") + `,` + entry("Mail.Send", "false") + `,` + entry("Mail.*", "true") + `],"agent_names":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := c.SaaSLookup("microsoft", graphID, "Mail.Send", "delegated"); !g.Known || g.Broad {
+		t.Errorf("the exact entry must win over a prefix of the same text: %+v", g)
+	}
+	if g := c.SaaSLookup("microsoft", graphID, "Mail.Send.Shared", "delegated"); !g.Broad {
+		t.Errorf("the longer prefix applies: %+v", g)
+	}
+	if g := c.SaaSLookup("microsoft", graphID, "Mail.Read", "delegated"); !g.Known || !g.Broad {
+		t.Errorf("the shorter prefix applies: %+v", g)
+	}
+}

@@ -964,7 +964,7 @@ function Get-SkillNames($Place, [string]$Dir) {
                 $name = $sorted[$i]
                 $rel = $name
                 if ($sub) { $rel = "$sub/$name" }
-                if ($rel -ceq 'SKILL.md') { continue }
+                if ($rel.Equals('SKILL.md', $Ordinal)) { continue }
                 $st = Get-Stat (Join-Name $folder $name)
                 if ($null -eq $st) { $cut = $true; continue }
                 if ($st.Kind -cne 'file') {

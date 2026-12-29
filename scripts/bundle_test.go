@@ -141,7 +141,7 @@ func skillFolders(t testing.TB, w *world, tok func(string, int) string) {
 		return dir
 	}
 	odd := []string{"run.sh", "SKILL.md.bak", "refs/a.md", "refs/SKILL.md", "refs/deep/b.py", "refs/deep/er/c.py", "a b.txt", ".env",
-		"é.sh", "x&<y>.js", "key-" + tok("github-classic", 20) + ".sh", "refs/key-" + tok("gitlab", 21)}
+		"é.sh", "x&<y>.js", "SKILL.md\u200b", "key-" + tok("github-classic", 20) + ".sh", "refs/key-" + tok("gitlab", 21)}
 	if runtime.GOOS != "windows" {
 		odd = append(odd, `q"uote.sh`, `back\slash`, "tab\there.sh", "ctl\x01", "two\nlines.sh")
 	}
@@ -885,7 +885,7 @@ func TestBundlesNameTheFilesOfASkillFolder(t *testing.T) {
 		}
 		return out
 	}
-	for _, want := range []string{"run.sh", "SKILL.md.bak", "refs/a.md", "refs/SKILL.md", "refs/deep/b.py", "refs/deep/er/", "a b.txt", ".env", "linked.md/", "more/"} {
+	for _, want := range []string{"SKILL.md\u200b", "run.sh", "SKILL.md.bak", "refs/a.md", "refs/SKILL.md", "refs/deep/b.py", "refs/deep/er/", "a b.txt", ".env", "linked.md/", "more/"} {
 		if !slices.Contains(names("contents"), want) {
 			t.Errorf("contents lacks %q: %q", want, names("contents"))
 		}
@@ -903,4 +903,16 @@ func TestBundlesNameTheFilesOfASkillFolder(t *testing.T) {
 		t.Error("names that were left out are not said")
 	}
 	noSecrets(t, w, b, onlyBundle(t, out), result{})
+}
+
+// Comparisons of names are by code point: a linguistic one passes over
+// characters such as U+200B, and would take another file for SKILL.md.
+func TestPowerShellComparesSkillNamesByCodePoint(t *testing.T) {
+	script, err := os.ReadFile(Windows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := regexp.MustCompile(`(?i)-[ci]?(eq|ne) 'SKILL\.md'`).Find(script); m != nil {
+		t.Errorf("a linguistic comparison of a name: %s", m)
+	}
 }

@@ -74,7 +74,7 @@ SHA-256 of the scripts as they stand:
 
 ```
 4f3c4c8e386a531170df903e61671571c7bc5c2f88947c4994321c028bf9bb89  collect-unix.sh
-7f95574bee4be43abd6bae4697141dbd4a6c0cdda77a1827eb5319c424f3d035  collect-windows.ps1
+56510a451d6cd2f1d4e62c83de407aa21e65b782a74c8b53432f2387811a0a3d  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

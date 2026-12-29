@@ -36,9 +36,10 @@ type Input struct {
 	Now                 time.Time // the snapshot time; accepted risks expire against it
 	// HostSources lists each host's source files, when the records span hosts.
 	HostSources map[model.ID]map[model.ID]bool
-	// PreviousHostSources lists the source files each host had in the previous
-	// snapshot.
-	PreviousHostSources map[model.ID]map[model.ID]bool
+	// Instructions and PreviousInstructions list what each host's instruction
+	// paths hold now and held in the previous snapshot. Without them the
+	// records are read as one host's.
+	Instructions, PreviousInstructions map[model.ID][]InstructionFile
 }
 
 // Accepted is one accepted risk. It matches a finding by ID, or by rule and

@@ -112,6 +112,11 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		Versions: Versions{Catalog: opt.CatalogVersion}}
 	merged := map[model.ID]model.Record{}
 	runHosts := map[model.ID]bool{}
+	var prevIdx map[model.ID]model.Record
+	if previous != nil {
+		prevIdx = previous.index()
+	}
+	held := earlierInstructions(previous, prevIdx)
 	// A store hands over a silent host's last bundle again in every run.
 	var recent []Bundle
 	for _, b := range bs {
@@ -121,7 +126,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			continue
 		}
 		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo,
-			CollectedAt: b.CollectedAt.UTC(), Stale: true})
+			CollectedAt: b.CollectedAt.UTC(), Stale: true, Instructions: held[b.Host]})
 	}
 	bs = recent
 	entries := bind(opt.Tenant, bs, previous)
@@ -158,6 +163,14 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		}
 		slices.Sort(in.Records)
 		in.Records = slices.Compact(in.Records)
+		// Listed from the bundle's own records, before the merge gives files of one content one path.
+		var own []model.Record
+		for _, e := range entries {
+			if e.b == i && e.alive() {
+				own = append(own, e.rec)
+			}
+		}
+		in.Instructions = analysis.InstructionFiles(own)
 		snap.Inputs = append(snap.Inputs, in)
 		inputs = append(inputs, len(snap.Inputs)-1)
 		for k, v := range b.Collectors {
@@ -174,13 +187,11 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		snap.Inputs[n].Refused = totals[i]
 	}
 
-	var prevIdx map[model.ID]model.Record
 	var prevCollected []model.Record
 	var open []model.Finding
 	if previous != nil {
 		open = previous.Findings
-		prevIdx = previous.index()
-		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, groups, now, set.HostStaleDays)...)
+		snap.Inputs = append(snap.Inputs, carryForward(previous, prevIdx, runHosts, groups, now, set.HostStaleDays, held)...)
 		prevCollected = collected(previous, prevIdx)
 	}
 
@@ -233,7 +244,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	in := analysis.Input{Records: records, Previous: prevCollected, Open: open, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources,
-		PreviousHostSources: ownedSources(nil, previous)}
+		Instructions: currentInstructions(snap.Inputs), PreviousInstructions: held}
 	in.AgentAuthors = repoAuthors(bs, entries)
 	for _, x := range snap.Inputs {
 		if !x.Stale {
@@ -379,13 +390,15 @@ func tooOld(collected, now time.Time, staleDays int) bool {
 // stays with that host. A host older than staleDays is kept only as a stale
 // input, without records.
 func carryForward(prev *Snapshot, prevIdx map[model.ID]model.Record, runHosts map[model.ID]bool,
-	groups map[model.ID][]variant, now time.Time, staleDays int) []Input {
+	groups map[model.ID][]variant, now time.Time, staleDays int,
+	held map[model.ID][]analysis.InstructionFile) []Input {
 	var out []Input
 	for _, in := range prev.Inputs {
 		if runHosts[in.Host] {
 			continue
 		}
 		in.Carried = true
+		in.Instructions = held[in.Host]
 		if in.Stale || tooOld(in.CollectedAt, now, staleDays) {
 			in.Stale, in.Records, in.Notes = true, nil, nil
 			out = append(out, in)

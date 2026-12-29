@@ -102,6 +102,19 @@
             },
             "description": "IDs of the records this bundle gave, so a later run can carry them forward."
           },
+          "instruction_files": {
+            "type": "array",
+            "description": "Added in 1.1: the instruction files the bundle held, by path, for MS-061.",
+            "items": {
+              "type": "object",
+              "required": ["collector", "path", "digests"],
+              "properties": {
+                "collector": {"type": "string"},
+                "path": {"type": "string"},
+                "digests": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+              }
+            }
+          },
           "notes": {
             "type": "array",
             "items": {

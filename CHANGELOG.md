@@ -49,8 +49,9 @@
 
 ### Fixed
 
-- An instruction file is compared with the earlier one of its own host, so two
-  files of the same path no longer read as one that changed (MS-061).
+- MS-061 compares each instruction file's path on its own host or repository.
+  Files of the same content or the same path elsewhere no longer hide a change
+  or look like one. Snapshots are written as `muster.snapshot/1.1`.
 - On Windows, `muster collect` run as Administrator collects every home, as the
   documentation says; before, it read only the Administrator's own.
 - On Windows, `collect-windows.ps1` no longer stops on a project whose name

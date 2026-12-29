@@ -25,7 +25,7 @@ type bld struct {
 	registry    bool
 	stale       []StaleEntry
 	hostSources map[model.ID]map[model.ID]bool
-	earlier     map[model.ID]map[model.ID]bool
+	now, then   map[model.ID][]InstructionFile
 }
 
 func sha(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
@@ -130,7 +130,7 @@ var cat = func() *catalog.Catalog {
 }()
 
 func (b *bld) input() Input {
-	in := Input{Records: b.recs, Notes: b.notes, Catalog: cat, Weights: DefaultWeights(), Accepted: b.accepted, HostSources: b.hostSources, PreviousHostSources: b.earlier,
+	in := Input{Records: b.recs, Notes: b.notes, Catalog: cat, Weights: DefaultWeights(), Accepted: b.accepted, HostSources: b.hostSources, Instructions: b.now, PreviousInstructions: b.then,
 		Owners: b.owners, Authors: b.authors, RegistryLoaded: b.registry, Stale: b.stale, Now: now}
 	if b.prev != nil {
 		in.Previous = b.prev.recs

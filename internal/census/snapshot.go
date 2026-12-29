@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Vasant18/muster/internal/analysis"
 	"github.com/Vasant18/muster/internal/model"
 )
 
@@ -16,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.0"
+	Schema      = "muster.snapshot/1.1"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -46,19 +47,22 @@ type Versions struct {
 // gave, so a later run can carry them forward without guessing which records
 // belong to which host.
 type Input struct {
-	Bundle        string       `json:"bundle"`
-	SHA256        string       `json:"sha256"`
-	Host          model.ID     `json:"host"`
-	Repo          string       `json:"repo,omitempty"` // set for a repository; Host is then its scope
-	CollectedAt   time.Time    `json:"collected_at"`
-	Carried       bool         `json:"carried,omitempty"`
-	Stale         bool         `json:"stale,omitempty"`
-	FilesRead     int          `json:"files_read,omitempty"`
-	FilesSkipped  int          `json:"files_skipped,omitempty"`
-	FilesUnparsed int          `json:"files_unparsed,omitempty"`
-	Refused       int          `json:"refused,omitempty"` // records of the bundle that were not merged
-	Records       []model.ID   `json:"records,omitempty"`
-	Notes         []model.Note `json:"notes,omitempty"`
+	Bundle        string     `json:"bundle"`
+	SHA256        string     `json:"sha256"`
+	Host          model.ID   `json:"host"`
+	Repo          string     `json:"repo,omitempty"` // set for a repository; Host is then its scope
+	CollectedAt   time.Time  `json:"collected_at"`
+	Carried       bool       `json:"carried,omitempty"`
+	Stale         bool       `json:"stale,omitempty"`
+	FilesRead     int        `json:"files_read,omitempty"`
+	FilesSkipped  int        `json:"files_skipped,omitempty"`
+	FilesUnparsed int        `json:"files_unparsed,omitempty"`
+	Refused       int        `json:"refused,omitempty"` // records of the bundle that were not merged
+	Records       []model.ID `json:"records,omitempty"`
+	// Instructions are the instruction files the bundle held, by path: merged
+	// records keep one path for all files of the same content. Added in 1.1.
+	Instructions []analysis.InstructionFile `json:"instruction_files,omitempty"`
+	Notes        []model.Note               `json:"notes,omitempty"`
 }
 
 // Coverage says how much of the fleet the snapshot saw.

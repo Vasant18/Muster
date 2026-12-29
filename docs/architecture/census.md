@@ -183,8 +183,13 @@ a change can also change its version, so this rule finds silent edits, not
 hostile releases. Instruction files declare no version
 (`TestSkillDriftAndDeclaredVersion`).
 
-Repositories and hosts can hold instruction files of the same path. MS-061
-compares a file with the earlier one of the same host or repository.
+For instruction files MS-061 compares paths, not records: files of the same
+content are one record, which names one of their paths. Each input of a
+snapshot lists, by collector and path, the digests its bundle held
+(`instruction_files`, snapshot 1.1), taken before records are merged. A path of
+a host or repository has changed when it holds a digest that the same host did
+not have at that path before. A 1.0 snapshot has no listing: its files are
+read from every evidence path of its sources.
 
 ## Accepted risks
 

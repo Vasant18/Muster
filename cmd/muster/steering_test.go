@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -190,5 +191,64 @@ func TestAFolderThatWasNotReadIsSaidWhateverItsName(t *testing.T) {
 	}
 	if !strings.Contains(out, "too-deep") {
 		t.Errorf("the folders past the depth limit are not reported:\n%s", out)
+	}
+}
+
+// driftAfter takes a census of the repositories, applies the change, takes
+// another and counts the MS-061 findings it opened.
+func driftAfter(t *testing.T, before, change map[string]string) int {
+	t.Helper()
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	var names []string
+	for path := range before {
+		if name, _, _ := strings.Cut(path, "/"); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	take := func(files map[string]string) int {
+		t.Helper()
+		for path, text := range files {
+			write(t, filepath.Join(ta.dir, filepath.FromSlash(path)), text)
+		}
+		for _, name := range names {
+			if c := ta.do("repo", filepath.Join(ta.dir, name)); c != exitOK {
+				t.Fatalf("repo: exit %d: %s", c, ta.err.String())
+			}
+		}
+		if c := ta.do("census"); c != exitOK {
+			t.Fatalf("census: exit %d: %s", c, ta.err.String())
+		}
+		ta.clock = clock.Fixed{T: ta.clock.Now().Add(24 * time.Hour)}
+		return strings.Count(reportFiles(t, ta)["census.json"], `"rule": "MS-061"`)
+	}
+	if n := take(before); n != 0 {
+		t.Fatalf("first census: %d", n)
+	}
+	return take(change)
+}
+
+func TestInstructionDriftFollowsThePathNotTheContent(t *testing.T) {
+	for name, x := range map[string]struct{ before, change map[string]string }{
+		"a text the repository held at another path": {
+			map[string]string{"widgets/AGENTS.md": "B\n", "widgets/CLAUDE.md": "A\n"},
+			map[string]string{"widgets/CLAUDE.md": "B\n"}},
+		"a text held at a path that sorts later": {
+			map[string]string{"widgets/CLAUDE.md": "A\n", "widgets/sub/AGENTS.md": "B\n"},
+			map[string]string{"widgets/CLAUDE.md": "B\n"}},
+		"an identical copy added at a path that sorts later": {
+			map[string]string{"widgets/CLAUDE.md": "A\n"},
+			map[string]string{"widgets/CLAUDE.md": "B\n", "widgets/sub/AGENTS.md": "B\n"}},
+		"an identical copy added at a path that sorts first": {
+			map[string]string{"widgets/CLAUDE.md": "A\n"},
+			map[string]string{"widgets/CLAUDE.md": "B\n", "widgets/AGENTS.md": "B\n"}},
+		"a text another repository already had": {
+			map[string]string{"gadgets/CLAUDE.md": "B\n", "widgets/CLAUDE.md": "A\n"},
+			map[string]string{"widgets/CLAUDE.md": "B\n"}},
+	} {
+		if n := driftAfter(t, x.before, x.change); n != 1 {
+			t.Errorf("%s: %d findings, want 1", name, n)
+		}
 	}
 }

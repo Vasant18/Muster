@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -16,6 +15,7 @@ import (
 // MS-112 (weaker pin).
 func (w *world) drift(prev *world) {
 	w.driftSkills(prev)
+	w.driftInstructions(prev)
 	w.driftModes(prev)
 	w.driftRules(prev)
 	w.driftServers(prev)
@@ -176,54 +176,6 @@ func (w *world) driftSkills(prev *world) {
 				append(p.Evidence, s.Evidence...), p.Digest, s.Digest)
 		}
 	}
-	type file struct{ collector, path string }
-	now, then := map[file][]string{}, map[file][]*model.Source{}
-	for _, s := range w.sources {
-		if instructionSource(s) {
-			f := file{s.Collector, s.Path.Raw()}
-			now[f] = append(now[f], s.SHA256)
-		}
-	}
-	for _, p := range prev.sources {
-		if instructionSource(p) {
-			f := file{p.Collector, p.Path.Raw()}
-			then[f] = append(then[f], p)
-		}
-	}
-	hosts := slices.Sorted(maps.Keys(w.in.HostSources))
-	for _, s := range w.sources {
-		if !instructionSource(s) {
-			continue
-		}
-		f := file{s.Collector, s.Path.Raw()}
-		changed := func(p *model.Source) {
-			w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("instruction file %s changed: digest %s became %s", s.Path.Raw(), short(p.SHA256), short(s.SHA256)),
-				append(p.Evidence, s.Evidence...), p.SHA256, s.SHA256)
-		}
-		if w.in.PreviousHostSources == nil {
-			// With no host known, only a digest that is gone was replaced.
-			if !slices.ContainsFunc(then[f], func(p *model.Source) bool { return p.SHA256 == s.SHA256 }) {
-				for _, p := range then[f] {
-					if !slices.Contains(now[f], p.SHA256) {
-						changed(p)
-					}
-				}
-			}
-			continue
-		}
-		// Repositories and hosts share paths and contents: each is compared with its own earlier files.
-		for _, h := range hosts {
-			before := w.in.PreviousHostSources[h]
-			if !w.in.HostSources[h][s.ID] || before[s.ID] {
-				continue
-			}
-			for _, p := range then[f] {
-				if before[p.ID] && p.SHA256 != s.SHA256 {
-					changed(p)
-				}
-			}
-		}
-	}
 }
 
 // sameFile reports that two records were read from a file of the same path.
@@ -236,10 +188,6 @@ func sameFile(a, b *model.Skill) bool {
 // newVersion reports that the author declared the change: both readings name a
 // version and they differ.
 func newVersion(was, now string) bool { return was != "" && now != "" && was != now }
-
-func instructionSource(s *model.Source) bool {
-	return strings.HasSuffix(s.Collector, "instructions") || strings.HasSuffix(s.Collector, "/rules") || s.Format == "instructions"
-}
 
 func short(d string) string {
 	if len(d) > 12 {

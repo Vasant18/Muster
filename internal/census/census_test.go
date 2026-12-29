@@ -453,15 +453,15 @@ func TestMergeSharedRecords(t *testing.T) {
 func TestSchemaVersionRefused(t *testing.T) {
 	s := take(t, opts(t0), week(t0, "", nil), nil)
 	b, _ := s.Encode()
-	newer := bytes.Replace(b, []byte(`"muster.snapshot/1.0"`), []byte(`"muster.snapshot/2.0"`), 1)
+	newer := bytes.Replace(b, []byte(`"`+Schema+`"`), []byte(`"muster.snapshot/2.0"`), 1)
 	if _, err := Decode(newer); !errors.Is(err, model.ErrNewerSchema) {
 		t.Errorf("newer snapshot: %v", err)
 	}
-	minor := bytes.Replace(b, []byte(`"muster.snapshot/1.0"`), []byte(`"muster.snapshot/1.7"`), 1)
+	minor := bytes.Replace(b, []byte(`"`+Schema+`"`), []byte(`"muster.snapshot/1.7"`), 1)
 	if _, err := Decode(minor); err != nil {
 		t.Errorf("newer minor must be read: %v", err)
 	}
-	other := bytes.Replace(b, []byte(`"muster.snapshot/1.0"`), []byte(`"muster.census/1.0"`), 1)
+	other := bytes.Replace(b, []byte(`"`+Schema+`"`), []byte(`"muster.census/1.0"`), 1)
 	if _, err := Decode(other); !errors.Is(err, model.ErrSchema) {
 		t.Errorf("other kind: %v", err)
 	}

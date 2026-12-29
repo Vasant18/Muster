@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -166,91 +167,70 @@ func TestSkillDriftAndDeclaredVersion(t *testing.T) {
 	}
 }
 
-// Two repositories, or two hosts, can each hold a CLAUDE.md of their own.
-func TestInstructionFilesOfTheSameNameAreNotOneFile(t *testing.T) {
-	files := func(digests ...string) *bld {
-		b := &bld{}
-		plain(b, nil)
-		for _, d := range digests {
-			id := model.SourceID(tenant, sha(d))
-			b.add(&model.Source{Common: common(id, model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
-				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
+// Each host's own path is compared, whatever other hosts hold.
+func TestInstructionDriftIsByHostAndPath(t *testing.T) {
+	type tree map[string]string // host/path to text
+	listing := func(files tree) (map[model.ID][]InstructionFile, []model.Record) {
+		byHost, records := map[model.ID][]model.Record{}, []model.Record{}
+		for at, text := range files {
+			host, path, _ := strings.Cut(at, "/")
+			id := model.SourceID(tenant, sha(text))
+			s := &model.Source{Common: common(id, model.KindSource, ev(path, 0, "")), Path: model.T(path),
+				SHA256: sha(text), Collector: "repo", Format: "instructions", Parse: model.ParseOK}
+			byHost[model.HostID(tenant, host)] = append(byHost[model.HostID(tenant, host)], s)
+			if !slices.ContainsFunc(records, func(r model.Record) bool { return r.RecordID() == id }) {
+				records = append(records, s)
+			}
 		}
-		return b
+		out := map[model.ID][]InstructionFile{}
+		for h, rs := range byHost {
+			out[h] = InstructionFiles(rs)
+		}
+		return out, records
 	}
 	for _, x := range []struct {
 		name     string
-		was, now []string
+		was, now tree
 		fires    int
 	}{
-		{"both unchanged", []string{"1", "2"}, []string{"1", "2"}, 0},
-		{"one changed", []string{"1", "2"}, []string{"1", "3"}, 1},
-		{"a second one appears", []string{"1"}, []string{"1", "2"}, 0},
-		{"changed", []string{"1"}, []string{"2"}, 1},
+		{"nothing changed", tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "2"}, tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "2"}, 0},
+		{"one changed", tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "2"}, tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "3"}, 1},
+		{"takes another host's text", tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "2"}, tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "1"}, 1},
+		{"a second host appears", tree{"a/CLAUDE.md": "1"}, tree{"a/CLAUDE.md": "1", "b/CLAUDE.md": "2"}, 0},
+		{"a second path appears", tree{"a/CLAUDE.md": "1"}, tree{"a/CLAUDE.md": "1", "a/AGENTS.md": "2"}, 0},
+		{"two files swap their texts", tree{"a/CLAUDE.md": "1", "a/AGENTS.md": "2"}, tree{"a/CLAUDE.md": "2", "a/AGENTS.md": "1"}, 2},
 	} {
-		cur := files(x.now...)
-		cur.prev = files(x.was...)
+		build := func(files tree) *bld {
+			b := &bld{}
+			plain(b, nil)
+			_, records := listing(files)
+			for _, r := range records {
+				b.add(r)
+			}
+			return b
+		}
+		cur := build(x.now)
+		cur.prev = build(x.was)
+		cur.now, _ = listing(x.now)
+		cur.then, _ = listing(x.was)
 		if got := len(drifted(cur.run())); got != x.fires {
 			t.Errorf("%s: %d findings, want %d", x.name, got, x.fires)
 		}
 	}
 }
 
-// A repository that takes the text another one already holds has still changed.
-func TestInstructionDriftIsJudgedForEachHost(t *testing.T) {
-	a, bHost := model.HostID(tenant, "a"), model.HostID(tenant, "b")
-	id := func(d string) model.ID { return model.SourceID(tenant, sha(d)) }
-	files := func(digests ...string) *bld {
-		b := &bld{}
-		plain(b, nil)
-		for _, d := range digests {
-			b.add(&model.Source{Common: common(id(d), model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
-				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
-		}
-		return b
+// An earlier snapshot without the listing counts a source at every path it was
+// read from, not only the one the merged record names.
+func TestASharedSourceCountsAtEveryPathItWasReadFrom(t *testing.T) {
+	id := model.SourceID(tenant, sha("1"))
+	s := &model.Source{Common: common(id, model.KindSource, ev("AGENTS.md", 0, "")), Path: model.T("AGENTS.md"),
+		SHA256: sha("1"), Collector: "repo", Format: "instructions"}
+	s.Evidence = append(s.Evidence, model.Evidence{Source: id, Path: model.T("CLAUDE.md")})
+	var got []string
+	for _, f := range InstructionFiles([]model.Record{s}) {
+		got = append(got, f.Path.Raw())
 	}
-	cur := files("1")
-	cur.prev = files("1", "2")
-	cur.hostSources = map[model.ID]map[model.ID]bool{a: {id("1"): true}, bHost: {id("1"): true, id("2"): true}}
-	cur.earlier = map[model.ID]map[model.ID]bool{a: {id("1"): true}, bHost: {id("2"): true}}
-	if got := len(drifted(cur.run())); got != 1 {
-		t.Errorf("%d findings, want 1", got)
-	}
-}
-
-func TestInstructionDriftStaysWithinItsHost(t *testing.T) {
-	id := func(d string) model.ID { return model.SourceID(tenant, sha(d)) }
-	a, bHost, c := model.HostID(tenant, "a"), model.HostID(tenant, "b"), model.HostID(tenant, "c")
-	files := func(digests ...string) *bld {
-		b := &bld{}
-		plain(b, nil)
-		for _, d := range digests {
-			b.add(&model.Source{Common: common(id(d), model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
-				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
-		}
-		return b
-	}
-	set := func(digests ...string) map[model.ID]bool {
-		m := map[model.ID]bool{}
-		for _, d := range digests {
-			m[id(d)] = true
-		}
-		return m
-	}
-	// b takes a's text; c has its own, which has nothing to do with either.
-	cur := files("1", "3")
-	cur.prev = files("1", "2", "3")
-	cur.hostSources = map[model.ID]map[model.ID]bool{a: set("1"), bHost: set("1", "2"), c: set("3")}
-	cur.earlier = map[model.ID]map[model.ID]bool{a: set("1"), bHost: set("2"), c: set("3")}
-	if got := len(drifted(cur.run())); got != 1 {
-		t.Errorf("another host's file: %d findings, want 1", got)
-	}
-	// One host that had two files of a path, and still has both, changed nothing.
-	cur = files("1", "2")
-	cur.prev = files("1", "2")
-	cur.hostSources = map[model.ID]map[model.ID]bool{a: set("1", "2")}
-	cur.earlier = map[model.ID]map[model.ID]bool{a: set("1", "2")}
-	if got := len(drifted(cur.run())); got != 0 {
-		t.Errorf("nothing changed: %d findings", got)
+	if !slices.Equal(got, []string{"AGENTS.md", "CLAUDE.md"}) {
+		t.Errorf("paths %q", got)
 	}
 }

@@ -102,8 +102,12 @@ func Run(in Input) Result {
 	w := newWorld(&in, in.Records)
 	w.analyseContexts()
 	w.rules()
-	if len(in.Previous) > 0 {
+	switch {
+	case len(in.Previous) > 0:
 		w.drift(newWorld(&in, in.Previous))
+	case len(in.PreviousInstructions) > 0:
+		// Every host was stale: the listings remain, and nothing else is compared.
+		w.driftInstructions(newWorld(&in, nil))
 	}
 	w.attributeOwners()
 	w.applyAccepted()

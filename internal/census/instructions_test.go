@@ -42,3 +42,17 @@ func TestInstructionDriftFromASnapshotWithoutTheListing(t *testing.T) {
 		}
 	}
 }
+
+// A host that was stale has no records in the last snapshot, only its listing.
+func TestAStaleHostsChangedInstructionFileIsStillDrift(t *testing.T) {
+	week := func(n int) time.Time { return t0.Add(time.Duration(n) * 7 * 24 * time.Hour) }
+	first := take(t, opts(week(0)), []Bundle{steeringBundle(week(0), "widgets", map[string]string{"CLAUDE.md": "a"})}, nil)
+	away := take(t, opts(week(6)), nil, first)
+	if len(away.Records) != 0 || len(away.Inputs) != 1 || !away.Inputs[0].Stale || away.Inputs[0].Instructions == nil {
+		t.Fatalf("not a stale host with a listing: %+v", away.Inputs)
+	}
+	back := take(t, opts(week(7)), []Bundle{steeringBundle(week(7), "widgets", map[string]string{"CLAUDE.md": "b"})}, away)
+	if got := len(findingsOf(back, "MS-061", "")); got != 1 {
+		t.Errorf("%d findings, want 1", got)
+	}
+}

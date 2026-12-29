@@ -86,6 +86,7 @@ cloud_accounts = ["aws:123456789012", "gcp:acme-agents"]
 | `network_shared` | none | up to 1,000 | Addresses that stand for many machines (a resolver, a NAT gateway, a proxy). Their traffic is reported, never joined to a machine |
 | `network_window_days` | 30 | 1 to 90 | How far back network usage counts |
 | `network_address_days` | 1 | 1 to 7 | How long a machine's recorded address is evidence of it |
+| `cloud_accounts` | none | `provider:account` | Cloud accounts and clusters this tenant owns; `import-cloud` takes only these. The provider is `aws`, `azure`, `gcp` or `kubernetes` |
 
 Keys that Muster does not know are ignored, so check the spelling.
 
@@ -108,6 +109,25 @@ build,,,true
 
 Other columns are ignored and listed. A cell starting with `=`, `+`, `-`, `@`, a
 tab or a carriage return is treated as text.
+
+For a cloud agent, `account` is `cloud:<provider>:<account>:<resource>`, as the
+census names it; the row is used when the resource has no owner tag.
+
+### code-links.csv
+
+Says which repository holds the code that a cloud agent runs, when the resource
+carries no `muster-repo` tag, label or annotation. UTF-8, with a header row and
+the two columns `agent` (`cloud:<provider>:<account>:<resource>`) and `repo`
+(the repository's name as `muster repo` scanned it).
+
+```
+agent,repo
+cloud:aws:123456789012:arn:aws:bedrock:us-east-1:123456789012:agent/ABCDEFGHIJ,support-bot
+```
+
+A row that names a repository that was not scanned, or whose agent does not
+start with `cloud:`, is listed and ignored. A name that only looks like the
+agent's name never links them.
 
 ### accepted.toml
 

@@ -130,6 +130,26 @@ nothing. A client is joined to a host by its name, or by a row of
 `addr:10.20.1.5` and a host ID); never by a guess. A log shows only what its
 sensor saw, so a host with no traffic is "not seen", not "does not use AI".
 
+## Cloud exports
+
+List the account in `tenant.toml` (`cloud_accounts = ["aws:123456789012"]`; the
+provider is `aws`, `azure`, `gcp` or `kubernetes`), run the export steps of
+[cloud.md](architecture/cloud.md) as the cloud's administrator, then:
+
+```
+muster import-cloud aws --tenant acme --account 123456789012 \
+  aws-agents=agents.json aws-roles=roles.json aws-tags=tags.json
+muster census --tenant acme
+```
+
+The command prints what it could not read. A set cut short is refused unless
+you give `--partial`; such an import never removes an agent an earlier import
+had. `--location` says which places (regions, clusters' namespaces) the set
+covers: a newer import removes agents only from the places it covers. To say
+that an agent runs the code of a scanned repository, tag the resource
+`muster-repo` or add a row to `tenants/<slug>/code-links.csv` with the columns
+`agent` (`cloud:<provider>:<account>:<resource>`) and `repo`.
+
 ## Accept a risk
 
 ```

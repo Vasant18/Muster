@@ -91,6 +91,21 @@
   a row of `network-clients.csv`. The report has a "Network evidence" section
   (snapshots are written as `muster.snapshot/1.3`).
 
+- `muster import-cloud` reads exports of AWS (Bedrock agents and AgentCore),
+  Azure (AI Foundry agents), Google Cloud (Vertex AI agents) and Kubernetes
+  (workloads that run known agent images or frameworks) into a stored import.
+  The original files are not kept; the tenant lists the accounts it owns in
+  `cloud_accounts`. Cloud agents are in the census, with owners from tags,
+  labels, audit events or `owners.csv`.
+- Three rules: `MS-083` for an agent with administrator permissions, `MS-084`
+  for an endpoint open to anyone, `MS-085` for an agent that can read every
+  secret in its scope.
+- An agent seen in the cloud and in code is one record, when a `muster-repo`
+  tag or a row of `code-links.csv` says so; a matching name alone never merges
+  them.
+- Snapshots are written as `muster.snapshot/1.5`: a cloud account is a scope of
+  its own, and reports and `census.json` count and name cloud accounts.
+
 ### Fixed
 
 - A Google token's user was stored redacted, so an owner could not be matched to

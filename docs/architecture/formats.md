@@ -9,7 +9,7 @@ applies to the decoded data.
 | File | Kind | Schema | Written by | Read by |
 |---|---|---|---|---|
 | `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
-| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.4` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
+| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.5` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
 | `tenant.toml` | `muster.tenant/1.2` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
 | `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
@@ -28,10 +28,10 @@ applies to the decoded data.
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
 | `lowcode/<ts>-<platform>-<d>.json.gz` | `muster.lowcode-import/1.0` | [lowcode-import](formats/lowcode-import.schema.json) | `muster import-lowcode` | `census` |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
-| `cloud/<ts>-<provider>-<d>.json.gz` (later release) | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
+| `cloud/<ts>-<provider>-<d>.json.gz` | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
 | `network/<ts>-<d>.json.gz` | `muster.network-import/1.0` | [network-import](formats/network-import.schema.json) | `muster import-network` | `census` |
 | `network-clients.csv` | CSV, header `client,host` | [network.md](network.md) | people | `census` |
-| `code-links.csv` (later release) | CSV, header `agent,repo` | [cloud.md](cloud.md) | people | `census` |
+| `code-links.csv` | CSV, header `agent,repo` | [cloud.md](cloud.md) | people | `census` |
 | `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
 
 ## IDs
@@ -134,7 +134,7 @@ One file per `muster census` run:
 
 ```json
 {
-  "schema": "muster.snapshot/1.4",
+  "schema": "muster.snapshot/1.5",
   "tenant": "acme",
   "taken_at": "2027-01-08T10:00:00Z",
   "muster": "0.1.0",

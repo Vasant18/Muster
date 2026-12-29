@@ -6,9 +6,62 @@ steps below are run by the customer's administrator, with the administrator's
 own tools and sign-in. Every file is hostile input. It may be edited, cut short,
 from another account, or built to break a parser or a report.
 
-Nothing here is built yet. Vendor pages were read on 2026-12-28; they change, so
-a name marked **unconfirmed** has to be checked on a real export before its
-parser ships.
+This page is built. Vendor pages were read on 2026-12-28; they change, so a
+name marked **unconfirmed** has to be checked on a real export before the
+parsers are used on one. The next section lists where the build differs from
+what the rest of the page first said.
+
+## What differs in the build
+
+- **One bundle per account.** The census reads all stored imports of one
+  provider and account into one bundle. Each place (`--location`, or a place an
+  agent is in) is read from the newest import that covers it, back to the first
+  complete one. A partial import adds what is in it and carries over what the
+  older imports of those places had, marking such agents `cloud_carried`. An
+  import that has no agents and no `--location` covers no place, so it removes
+  nothing from older imports, and the census says so.
+- **Schema versions.** Snapshots are written as `muster.snapshot/1.5`: an input
+  can name a `cloud` scope, and coverage counts `cloud_accounts` and
+  `stale_cloud`. `cloud_accounts` is an added optional field of the tenant file; its
+  schema version is not changed.
+- **Stored field names.** The redaction passes treat a JSON member named `key`
+  or `auth` as secret-like, so the stored fields are `owner_tag.name` and
+  `tool.authentication`. Agents have a `privileged` flag; a Kubernetes
+  privileged grant applies only to an agent that has it.
+- **Modes of a cloud agent** carry no `user.` prefix: `cloud_provider`,
+  `cloud_account`, `cloud_resource`, `cloud_state`, `cloud_location`,
+  `cloud_identity`, `cloud_token`, `cloud_exposure`, `cloud_endpoint_auth`,
+  `cloud_secrets`, `cloud_shared`, `cloud_conditions`, `cloud_unmapped`,
+  `cloud_why`, `cloud_repo`, `cloud_owner`, `cloud_creator`, `cloud_carried`,
+  `cloud_linked`, `cloud_code` and `cloud_framework`. A workload that runs a
+  known assistant image also has `gateway_bind` and `gateway_auth`, which
+  `MS-090` reads; an unknown gateway authentication is not read as none.
+- **Permissions.** The rule text is `cloud:<how>:<action>` with how one of
+  `role`, `tool` and `workload-identity`; the resource is the pattern, and the
+  permission ID includes it, so one action on two resources stays two
+  permissions. A grant a workload gets from a role of another import carries its
+  provider in front of the action (`cloud:workload-identity:aws:s3:GetObject`).
+  Kubernetes grants read `<verb> <resource>`. Only the grants of AWS and Google
+  Cloud imports of the same tenant are linked to workloads; an Azure client ID
+  cannot be matched to a role.
+- **Owners.** A declared owner (`cloud-declared`) must have the shape of an
+  e-mail address, since a plain word is as likely a team name; a value that is
+  not a person is named in the `MS-100` note. A row of `owners.csv` whose
+  account is `cloud:<provider>:<account>:<resource>` gives the owner too.
+- **One record for cloud and code.** The `muster-repo` tag, label or annotation,
+  or a row of `tenants/<slug>/code-links.csv` (columns `agent` and `repo`),
+  moves the framework apps of that scanned repository into the cloud agent
+  (`cloud_code`, `cloud_framework`). The cloud agent keeps its ID. A row that
+  names a repository that was not scanned, or one with no framework, gives a
+  `cloud-code-link` notice and changes nothing. CI agents are never moved.
+- **Reader differences.** Azure: an MCP tool with no auth members is read as
+  `none`; the scope of a role assignment is not compared with the agent's
+  position, since the riskier reading is kept; a custom role also gives a row
+  under its name. Kubernetes: the owner chain of a pod is followed, an unknown
+  token mount counts as mounted, EKS pod identity rows are read from
+  `k8s-pod-identity`, and pages of one object list may be given in several
+  files. Google Cloud: pages are joined across files, and resource names are
+  checked against both the project ID and number.
 
 ## The command
 
@@ -65,7 +118,7 @@ cloud_accounts = [
 ```
 
 `--account` must be listed for the provider, or the command exits 3 and reads
-nothing. `cloud_accounts` is an added optional field of `muster.tenant/1.1`, as
+nothing. `cloud_accounts` is an added optional field of the tenant file, as
 `saas_accounts` is. Then every account value found in the files must equal
 `--account`, or the whole set is refused:
 
@@ -260,7 +313,7 @@ ask, and `unknown` when none is known. A disabled agent is listed with autonomy
 `HostID(tenant, "cloud:" + provider + ":" + account)`. For each location the
 newest import that covers it is an input, listed with its bundle name, SHA-256
 and collection time, with an optional `cloud` member (provider, account,
-locations): the same kind of minor addition to `muster.snapshot/1.1` as `saas`.
+locations): the same kind of minor addition (`muster.snapshot/1.5`) as `saas` was.
 Agents in locations no newer import covers are carried. An input older than
 `host_stale_days` is stale. Cloud scopes are not counted in host coverage.
 
@@ -890,7 +943,7 @@ it is examined.
 | `TestK8sOwnedPodSkippedOnlyWithOwner` | an orphan pod or a pod of an unknown owner kind is kept |
 | `TestK8sUnmountedToken` | no mounted token, no cluster permissions |
 | `TestK8sModelKeyAloneNotAnAgent` | such a workload is counted, not listed |
-| `TestK8sImageFormsMatch` | tag, digest and registry prefix do not hide a catalogue image |
+| `TestK8sImageFormsMatch` | tag, digest and Docker Hub prefix do not hide a catalogue image; another registry's image is not matched |
 
 ## Security properties and their tests
 
@@ -900,11 +953,13 @@ These run for every provider.
 |---|---|
 | only read fields are stored; a secret in an unread member or map key is nowhere under `MUSTER_HOME` or in output | `TestCloudImportKeepsOnlyReadFields` |
 | no environment value is stored | `TestCloudEnvValuesNeverStored` |
-| an account not listed for the tenant, or a file of another account, is refused | `TestCloudWrongAccountRefused` |
+| an account not listed for the tenant, or a file of another account, is refused | `TestCloudWrongAccountRefused`, `TestCloudAccountNotListedRefused` |
+| a record of a cloud import cannot claim a host, another account or another kind of record | `TestCloudBundleCannotClaimMoreThanItsAccount` |
 | one tenant's inventory never appears in another's census or report, also through a workload identity | `TestCloudTenantIsolation` |
 | a partial set is refused without `--partial` | `TestCloudPartialRefused` |
 | a partial import removes no agent, permission or owner | `TestCloudPartialNeverProvesAbsence` |
 | an import of one location removes no agent of another | `TestCloudUncoveredLocationKeepsAgents` |
+| a census reads from the newest import of each place and the partial ones back to a complete one | `TestCloudNeededKeepsWhatACensusReadsFrom` |
 | every limit refuses and reports its count | `TestCloudLimitsRefused` |
 | deep nesting, huge strings, huge key sets and reference loops stay bounded and are noted | `TestCloudHostileInventoryBounded` |
 | malformed, UTF-16, HTML, archive and error-response files are refused whole | `TestCloudMalformedRefused` |

@@ -191,6 +191,7 @@ and caches are never read.
 | Importing Zeek, proxy and VEIL network logs, and `MS-040` for AI traffic nobody explains | early |
 | One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |
 | Importing n8n, Zapier and Agentforce exports | ready |
+| Importing cloud inventories (AWS, Azure, Google Cloud, Kubernetes) | ready |
 
 ## Configuration
 

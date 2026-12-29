@@ -18,6 +18,7 @@ implement without guessing. Read in this order:
 | [cli.md](cli.md) | commands, flags, exit codes, environment |
 | [tenant-and-msp.md](tenant-and-msp.md) | tenant directories, keys, isolation |
 | [security.md](security.md) | threat to control to named test; the build gates |
+| [../data-handling.md](../data-handling.md) | what Muster reads, keeps and deletes, each claim tied to code or a test |
 | [testing.md](testing.md) | unit, golden, simulator, metrics, fuzz, mutation checks |
 | [build-plan.md](build-plan.md) | parts in order, acceptance criteria, what runs in parallel |
 

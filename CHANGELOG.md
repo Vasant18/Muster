@@ -4,6 +4,8 @@
 
 ### Added
 
+- `docs/data-handling.md` states what Muster reads, never reads, stores and
+  deletes. A test fails when a path, symbol, test name or link in it is wrong.
 - `muster import-saas` reads Microsoft Entra, Copilot Studio, Google Workspace,
   Slack, GitHub and Okta exports (CSV and JSON) into a stored import. An app
   that is an AI agent, or holds a broad permission, becomes an agent in the

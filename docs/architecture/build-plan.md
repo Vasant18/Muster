@@ -140,6 +140,6 @@ machines. Several parts need the owner, an outside reviewer or a customer.
 | Independent security review | an outside review of the collectors, redaction and bundle handling | the report is published with each finding's fix or reason | owner | owner | not started |
 | Design partners | three to five companies or MSPs run Muster for a month | their findings, with consent, feed the field-trial numbers; what they asked for is in this plan | owner | owner | not started |
 | Support and upgrade policy | `docs/support.md`: supported versions, how long, how schemas migrate, how security fixes reach customers | the page exists and matches what releases do | — | 1 | built |
-| Data-handling statement | `docs/data-handling.md`: what is collected, what is never collected, where it is stored, how to delete it, for a customer's privacy review | each claim points at the code or test that makes it true | — | 1 | not started |
+| Data-handling statement | `docs/data-handling.md`: what is collected, what is never collected, where it is stored, how to delete it, for a customer's privacy review | each claim points at the code or test that makes it true | — | 1 | built |
 
 A hosted console for many MSPs is not planned. It would be its own product.

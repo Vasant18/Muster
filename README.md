@@ -231,7 +231,8 @@ backup, restore and common failures are in [docs/operate.md](docs/operate.md).
 Every file Muster reads is treated as written by an attacker. Reads are limited
 in size and depth, links are recorded and not followed, and report text is
 escaped for the place it lands. Details are in
-[docs/threat-model.md](docs/threat-model.md).
+[docs/threat-model.md](docs/threat-model.md). What Muster reads, keeps and
+deletes is in [docs/data-handling.md](docs/data-handling.md).
 
 It does **not** protect you from these:
 

@@ -3,6 +3,7 @@ package repo
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -151,5 +152,23 @@ func TestALinkOutOfTheRepositoryIsNotCovered(t *testing.T) {
 		if !slices.ContainsFunc(res.Notes, func(n model.Note) bool { return n.Reason == "link" && n.Path.Raw() == path }) {
 			t.Errorf("%s -> %s: no note: %+v", path, target, res.Notes)
 		}
+	}
+}
+
+func TestTheSourceFileLimitIsARepositorysOwnFinding(t *testing.T) {
+	files := make([]File, MaxCodeFiles+1)
+	for i := range files {
+		files[i] = File{Path: fmt.Sprintf("f%05d.py", i)}
+	}
+	subject := map[model.ID]bool{}
+	for _, name := range []string{"a", "b"} {
+		res := Scan(Input{Tenant: tenant, Repo: name, Catalog: cat, Clock: clock.Fixed{T: now}, Files: files})
+		if len(res.Notes) != 1 || !slices.ContainsFunc(res.Records, func(r model.Record) bool { return r.RecordID() == res.Notes[0].Source }) {
+			t.Fatalf("%s: %+v", name, res.Notes)
+		}
+		subject[res.Notes[0].Source] = true
+	}
+	if len(subject) != 2 {
+		t.Error("two repositories have one subject")
 	}
 }

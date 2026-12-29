@@ -43,8 +43,7 @@ func (s *scanner) imports(fs []*File) []imp {
 	var out []imp
 	for i, f := range fs {
 		if i == MaxCodeFiles {
-			s.notes = append(s.notes, model.Note{Rule: "MS-902", Reason: "too-large", Path: model.T(f.Path),
-				Message: model.T("more than 5,000 source files; the rest were not read for imports")})
+			s.unreadNote("too-large", f.Path, "more than 5,000 source files; the rest were not read for imports")
 			break
 		}
 		data := f.Data

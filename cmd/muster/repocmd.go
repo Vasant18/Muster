@@ -32,6 +32,9 @@ import (
 
 const repoMaxDepth = 24
 
+// maxCodeTries bounds the source files read to find the ones a scan can use.
+var maxCodeTries = 4 * repo.MaxCodeFiles
+
 // checkout is what was read of one repository, already redacted.
 type checkout struct {
 	files    []repo.File
@@ -41,7 +44,10 @@ type checkout struct {
 	listed   map[string]bool
 	regular  map[string]bool // regular files the walk met; anything else skipped is a folder or odder
 	capped   map[string]bool // code files past the count limit, which the scanner reports
-	codeRead int
+	codeRead int             // code files the scan was given
+	tried    int             // code files opened
+	untried  int             // code files past the bound on those, and the first of them
+	first    string
 }
 
 func (c *checkout) skip(p, why string) {
@@ -105,6 +111,9 @@ func (a *app) readCheckout(dir string, eng *redact.Engine, key redact.Key) (*che
 	for _, n := range w.Notes() {
 		c.skip(n.Path.Raw(), n.Reason)
 	}
+	if c.untried > 0 {
+		c.skip(c.first, fmt.Sprintf("%s: %d source files were not tried", walk.ReasonTooMany, c.untried))
+	}
 	return c, nil
 }
 
@@ -121,7 +130,15 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 			c.skip(e.Path, "too-many")
 			return
 		}
-		c.codeRead++
+		// A dropped file does not count toward that limit, so the tries are bounded too.
+		if c.tried == maxCodeTries {
+			if c.untried == 0 {
+				c.first = e.Path
+			}
+			c.untried++
+			return
+		}
+		c.tried++
 		max = repo.LockBytes
 	}
 	if class == repo.Instructions {
@@ -145,6 +162,9 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 		text, cut = text[:repo.CodeBytes], true // not at a line: one long line must not empty the file
 	}
 	size := st.Size
+	if class == repo.Code {
+		c.codeRead++
+	}
 	c.files = append(c.files, repo.File{Path: e.Path, Data: bytes.Clone(text)})
 	c.entries = append(c.entries, bundle.File{
 		Path: model.T(e.Path), Kind: "repo/" + repoKind[class], Scope: "repo", OrigSize: &size, Mode: "0644",
@@ -393,7 +413,7 @@ func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan,
 }
 
 // The reasons that are said for any file, not only one that steers an agent.
-var walkLimits = map[string]bool{walk.ReasonTooMany: true, walk.ReasonTooDeep: true, walk.ReasonPathTooLong: true,
+var walkLimits = map[string]bool{walk.ReasonTooDeep: true, walk.ReasonPathTooLong: true,
 	walk.ReasonUnreadable: true, walk.ReasonChanged: true, walk.ReasonBadPath: true}
 
 // unread adds what a scan did not read; an import reports the same from the
@@ -402,7 +422,8 @@ func unread(tenantSlug, name string, c *checkout, scan *repo.Result) {
 	scope := census.RepoScope(tenantSlug, name)
 	for _, s := range c.skipped {
 		p, why := s.Path.Raw(), s.Reason.Raw()
-		if c.capped[p] || c.regular[p] && !walkLimits[why] && !repo.Steers(p) {
+		limit := walkLimits[why] || strings.HasPrefix(why, walk.ReasonTooMany) // a count may follow
+		if c.capped[p] || c.regular[p] && !limit && !repo.Steers(p) {
 			continue
 		}
 		src := ingest.SkippedSource(tenantSlug, scope, p)

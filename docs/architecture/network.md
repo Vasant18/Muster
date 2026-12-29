@@ -18,9 +18,11 @@ company can put bytes into them: a DNS query name, a user agent and a URL are
 chosen by whoever sent the packet. So one bad row never refuses a file, and no
 string from a log is stored except under the rules of [What is stored](#what-is-stored).
 
-Nothing here is built yet. Vendor pages were read on 2026-12-29; they change, so
+The importers, the AI domain list and `MS-040` are built. Host addresses are
+not: a collector writes them in a later release, so until then the address kind
+of evidence finds nothing. Vendor pages were read on 2026-12-29; they change, so
 a name marked **unconfirmed** has to be checked on a real export before its
-parser ships.
+parser is trusted.
 
 ## The command
 
@@ -71,8 +73,7 @@ refused set, nothing written.
 ## Tenant binding
 
 One customer's logs must never enter another customer's census. `tenant.toml`
-gains optional fields, an addition to `muster.tenant/1.1` (the tenant schema
-changes with the code that reads them):
+gains optional fields, an addition that raises the tenant schema to `muster.tenant/1.2`:
 
 ```toml
 network_sources = [
@@ -316,7 +317,8 @@ A network import never proves absence:
 
 Two imports of one source must not cover the same time, or every count in the
 overlap would be doubled. A window that overlaps the window of an import already
-stored for the same source is refused (`overlap`) and the message gives both
+stored for the same source is refused (`overlap`); the rows' own window and the
+stated `--covers` window both count and the message gives both
 windows. Windows that touch (the second starts after the first ended) are fine.
 An import of exactly the same files again (same digests) is a no-op with the
 note "already imported". An import that is older than the newest import of its
@@ -474,7 +476,8 @@ two kinds disagree:
    equals the recorded `hostname` followed by one of the tenant's `network_scope`
    suffixes (`alice-mbp` and `.corp.acme.example` give `alice-mbp.corp.acme.example`).
 2. **Address.** The client is an address that a collected bundle recorded for the
-   host. `Host` gains an optional list `addresses`: the unicast, non-loopback,
+   host. A usage day is inside the address window when the day, from 00:00 to
+   24:00 UTC, comes within `network_address_days` of the bundle's collection time. `Host` gains an optional list `addresses`: the unicast, non-loopback,
    non-link-local addresses of the interfaces that were up, at most 32, written
    at collection (an additive change to the bundle and snapshot formats, made by
    the collectors in a later release; until a collector writes them, this kind
@@ -533,7 +536,12 @@ agent's modes: `user.net_providers` (provider names, one per line),
 `shared`, `invalid`), `user.net_match` (`name`, `address`, `map`,
 `unattributed`, `conflict`), `user.net_users` (`none`, `one`, `many`),
 `user.net_ua` (the product tokens), `user.net_governed`
-(the VEIL planes that saw it), `user.net_window` (the covered windows).
+(the VEIL planes that saw it), `user.net_window` (the covered windows), `user.net_user` (the one user, when
+`user.net_users` is `one`), `user.net_match_detail` (why a client is unattributed,
+in words with counts) and `user.net_evidence_omitted` (usage rows not cited,
+when a record holds its limit of 20 evidence entries). Each `user.net_entries`
+line is `<key> <category> <shared or -> <events> <nxdomain>`: the analysis reads
+it, so `MS-040` is decided from the model alone.
 The ID follows from the client key, so a client keeps its ID across imports and
 two tenants never share one (`TestNetworkIDsStable`).
 

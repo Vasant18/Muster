@@ -86,6 +86,35 @@ that an earlier complete import had. An Agentforce metadata folder is read
 without following links: a link makes the import partial. The report lists the
 rules the platform's files cannot decide.
 
+## Network logs
+
+List the source, the addresses and names that are yours, and any shared address
+(a resolver, a NAT gateway) in `tenant.toml`:
+
+```
+network_sources = ["zeek:hq-sensor", "proxy:zscaler"]
+network_scope   = ["10.20.0.0/16", ".corp.acme.example"]
+network_shared  = ["10.20.0.53"]
+```
+
+Export the logs as [network.md](architecture/network.md) describes, then:
+
+```
+muster import-network --tenant acme --source zeek:hq-sensor \
+  zeek-dns=dns.log.gz zeek-conn=conn.log.gz
+muster import-network --tenant acme --source proxy:zscaler --tz Europe/Berlin \
+  --covers 2027-01-07T00:00:00Z..2027-01-08T00:00:00Z proxy-csv=urls.csv
+muster census --tenant acme
+```
+
+The logs are read once and not kept; the import holds counts. A set that may be
+cut short is refused unless you give `--partial`, a window that overlaps an
+earlier import of the same source is refused, and the same files again do
+nothing. A client is joined to a host by its name, or by a row of
+`tenants/<slug>/network-clients.csv` (header `client,host`, a client such as
+`addr:10.20.1.5` and a host ID); never by a guess. A log shows only what its
+sensor saw, so a host with no traffic is "not seen", not "does not use AI".
+
 ## Accept a risk
 
 ```

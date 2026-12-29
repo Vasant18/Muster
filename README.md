@@ -185,7 +185,8 @@ and caches are never read.
 | Findings for a SIEM (JSON lines, CEF) and a CSV that ticket systems import, one ticket per finding with its fix | ready |
 | `sh` and PowerShell scripts that write a bundle | early |
 | Windsurf | planned |
-| Importing SaaS grant exports and network logs | planned |
+| Importing SaaS grant exports | planned |
+| Importing Zeek, proxy and VEIL network logs, and `MS-040` for AI traffic nobody explains | early |
 | One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |
 | Importing n8n, Zapier and Agentforce exports | ready |
 

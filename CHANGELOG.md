@@ -70,6 +70,18 @@
   written as `muster.snapshot/1.3`) and the report lists the rules a platform's
   files cannot decide.
 
+- `muster import-network` reads Zeek `dns.log` and `conn.log` (TSV or JSON),
+  proxy and DNS-filter CSV exports and the VEIL audit log into a stored import
+  of counts per client, AI service and day. The original logs are not kept, and
+  a log that names another tenant's addresses is refused. The tenant lists its
+  sources, scope and shared addresses (`muster.tenant/1.2`).
+- A built-in list of the names AI services use (`ai-domains.json`), with the
+  catalogue's older AI domains moved into it.
+- `MS-040` for AI traffic that no known agent explains. A client is joined to
+  a collected host only by evidence: its name, an address the host recorded, or
+  a row of `network-clients.csv`. The report has a "Network evidence" section
+  (snapshots are written as `muster.snapshot/1.3`).
+
 ### Fixed
 
 - A Google token's user was stored redacted, so an owner could not be matched to

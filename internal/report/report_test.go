@@ -273,7 +273,7 @@ var (
 		"h1": {""}, "h2": {""}, "h3": {""}, "p": {"", ` class="notice"`, ` class="label"`},
 		"table": {""}, "thead": {""}, "tbody": {""}, "tr": {""}, "th": {""}, "td": {""},
 		"ol": {""}, "ul": {""}, "li": {""}, "strong": {""}, "code": {` class="q"`, ""},
-		"pre": {` class="evidence" data-kind="quoted"`, ""},
+		"pre":  {` class="evidence" data-kind="quoted"`, ""},
 		"span": {` class="w"`, ""}, "wbr": {""},
 	}
 	wrapRe = regexp.MustCompile(`<span class="w">|</span>|<wbr>`)

@@ -173,6 +173,7 @@ func TestSaasAskDecisionGivesAsk(t *testing.T) {
 }
 
 func TestSaasRulesNeverMatchToolRules(t *testing.T) {
+	checkToolRulesEveryVendor(t)
 	b := &bld{}
 	a, c := saasAgent(b, saasModes(nil), "saas:delegated:"+graphApp+":Mail.Read")
 	withOwner(a, b)

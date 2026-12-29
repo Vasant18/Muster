@@ -1,0 +1,108 @@
+{
+  "records": [
+    {
+      "id": "agt_41db1d352d29",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_92bc5b8bd2fe",
+          "path": "microsoft:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example copilot-studio",
+      "agent_kind": "saas-agent",
+      "tool": "copilot-studio",
+      "owner": "own_9177dbef554a",
+      "owner_source": "saas-declared",
+      "modes": {
+        "saas_app_id": "env-1/a1",
+        "saas_owner_state": "active",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_0397f4ebc87c"
+      ]
+    },
+    {
+      "id": "ctx_0397f4ebc87c",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_92bc5b8bd2fe",
+          "path": "microsoft:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_41db1d352d29",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_46abf9cca82d",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_0397f4ebc87c",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:application:shared_office365:GetEmailsV3"
+    },
+    {
+      "id": "prm_397951e8f3b4",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_0397f4ebc87c",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated:shared_sharepointonline:GetFileContent"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_92bc5b8bd2fe",
+          "path": "microsoft:acct/export",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

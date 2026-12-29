@@ -28,6 +28,10 @@ type binding struct {
 	names   map[string]string   // normalised name -> name as written
 	unknown []string            // columns no field reads, as written
 	err     error
+
+	account string   // the account the operator named
+	notices []string // plain statements the reader adds to the import's notices
+	hosts   int      // Okta: rows that named the org host
 }
 
 const maxFoundNames = 20
@@ -59,7 +63,7 @@ func bind(file File, t *table, spec []field, operator map[string]string, used ma
 				}
 			}
 		}
-		if fd.required && len(b.cols[fd.name]) == 0 {
+		if fd.required && len(b.cols[fd.name]) == 0 && !(t.json && len(t.rows) == 0) { // an empty JSON list has no members to name
 			var found []string
 			for _, c := range t.columns {
 				if len(found) == maxFoundNames {
@@ -187,26 +191,105 @@ func (b *binding) list(rw row, name, seps string, un *unreadable) []string {
 // tri reads a yes or no field. A value that is neither is unknown and
 // unreadable; an absent column is unknown and not unreadable.
 func (b *binding) tri(rw row, name string, un *unreadable) Tristate {
-	n := b.get(rw, name)
+	t, ok := triOf(b.get(rw, name))
+	if !ok {
+		un.add(name)
+	}
+	return t
+}
+
+// triOf reads a node as yes, no or unknown; ok is false when the node holds a
+// value that says none of them.
+func triOf(n *parse.Node) (t Tristate, ok bool) {
 	if n == nil || blank(n) {
-		return Unknown
+		return Unknown, true
 	}
 	switch n.Kind {
 	case parse.Bool:
 		if n.Value == "true" {
-			return Yes
+			return Yes, true
 		}
-		return No
-	case parse.String:
+		return No, true
+	case parse.String, parse.Number:
 		switch strings.ToLower(strings.TrimSpace(n.Value)) {
 		case "true", "yes", "1":
-			return Yes
+			return Yes, true
 		case "false", "no", "0":
-			return No
+			return No, true
 		}
 	}
-	un.add(name)
-	return Unknown
+	return Unknown, false
+}
+
+// at follows member names through nested maps. It is nil when a step is
+// missing or is not a map. Members it does not name are never looked at.
+func at(n *parse.Node, path ...string) *parse.Node {
+	for _, p := range path {
+		if n == nil || n.Kind != parse.Map {
+			return nil
+		}
+		var next *parse.Node
+		for _, e := range n.Entries {
+			if norm(e.Key) == norm(p) {
+				next = e.Value
+				break
+			}
+		}
+		n = next
+	}
+	return n
+}
+
+// scalar returns the text of a scalar node, and false for a list or a map.
+func scalar(n *parse.Node) (string, bool) {
+	switch {
+	case n == nil, n.Kind == parse.Null:
+		return "", true
+	case n.Kind == parse.List, n.Kind == parse.Map:
+		return "", false
+	}
+	return strings.TrimSpace(n.Value), true
+}
+
+// strAt reads a text member of a nested map; a list or a map is unreadable.
+func strAt(n *parse.Node, name string, un *unreadable, path ...string) string {
+	v, ok := scalar(at(n, path...))
+	if !ok {
+		un.add(name)
+	}
+	return v
+}
+
+// nested reads a text member below the node a field holds: a JSON file has the
+// whole map, a CSV file may have one cell with the flattened name instead.
+func (b *binding) nested(rw row, field string, un *unreadable, path ...string) string {
+	n := b.get(rw, field)
+	if n == nil || blank(n) {
+		return ""
+	}
+	if n.Kind != parse.Map {
+		un.add(field)
+		return ""
+	}
+	return strAt(n, field, un, path...)
+}
+
+// jsonCell reads a CSV cell that holds JSON text as a tree; a node that is
+// already a tree is returned as it is. ok is false when the text is not JSON.
+func jsonCell(n *parse.Node) (*parse.Node, bool) {
+	if n == nil || n.Kind != parse.String {
+		return n, true
+	}
+	res := parse.Parse(parse.JSON, []byte(n.Value), parse.Limits{MaxBytes: MaxString, MaxNodes: 100_000, MaxString: MaxString})
+	if res.Refusal != nil || res.Tree == nil {
+		return nil, false
+	}
+	for _, note := range res.Tree.Notes {
+		if note.Reason == parse.NoteDuplicateKey {
+			return nil, false
+		}
+	}
+	return res.Tree.Root, true
 }
 
 func (b *binding) has(name string) bool { return len(b.cols[name]) > 0 }

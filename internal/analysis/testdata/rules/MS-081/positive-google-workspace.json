@@ -1,0 +1,92 @@
+{
+  "records": [
+    {
+      "id": "agt_7b1b5b214395",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_1ce704af8638",
+          "path": "google:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example google-workspace",
+      "agent_kind": "saas-agent",
+      "tool": "google-workspace",
+      "modes": {
+        "saas_app_id": "client-1",
+        "saas_owner_state": "none",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_c737ba7d0237"
+      ]
+    },
+    {
+      "id": "ctx_c737ba7d0237",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1ce704af8638",
+          "path": "google:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_7b1b5b214395",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_8e6c6ccd046e",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_c737ba7d0237",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated::https://www.googleapis.com/auth/drive.file"
+    },
+    {
+      "id": "prm_22a1d21f126e",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_c737ba7d0237",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated::gmail.readonly"
+    }
+  ]
+}

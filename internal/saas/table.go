@@ -20,8 +20,10 @@ type table struct {
 	json    bool
 	columns []column
 	rows    []row
-	next    bool // the file says more results exist
-	formula int  // cells that start like a spreadsheet formula
+	next    bool     // the file says more results exist
+	total   int      // the number of results the file says exist in all, or 0
+	links   []string // the self links of the response wrappers
+	formula int      // cells that start like a spreadsheet formula
 }
 
 type column struct {
@@ -63,7 +65,7 @@ func refuse(f File, line int, format string, a ...any) error {
 	return &RefusedError{File: f.Name, Line: line, Reason: sprintf(format, a...)}
 }
 
-var wrapperKeys = []string{"value", "data", "items", "installations"}
+var wrapperKeys = []string{"value", "data", "items", "installations", "approved_apps"}
 
 func readTable(f File) (*table, error) {
 	data := f.Data
@@ -188,7 +190,11 @@ func readJSONTable(f File, data []byte) (*table, error) {
 		case parse.RefuseDepth:
 			return nil, refuse(f, res.Refusal.Line, "the JSON is nested too deeply")
 		}
-		return nil, refuse(f, res.Refusal.Line, "malformed JSON at line %d", res.Refusal.Line)
+		hint := ""
+		if f.Kind == GitHubInstallations || f.Kind == GitHubAudit {
+			hint = "; several pages written end to end are not JSON, export them with gh api --paginate --slurp"
+		}
+		return nil, refuse(f, res.Refusal.Line, "malformed JSON at line %d%s", res.Refusal.Line, hint)
 	}
 	for _, n := range res.Tree.Notes {
 		switch n.Reason {
@@ -213,8 +219,11 @@ func readJSONTable(f File, data []byte) (*table, error) {
 			return nil, refuse(f, it.Line, "the element on line %d is not an object", it.Line)
 		}
 		rw := row{line: it.Line, cells: make(map[string]*parse.Node, len(it.Entries))}
-		for _, e := range it.Entries {
+		for _, e := range entriesOf(f.Kind, it) {
 			k := norm(e.Key)
+			if _, dup := rw.cells[k]; dup {
+				continue // a member of properties never replaces one of the resource itself
+			}
 			rw.cells[k] = e.Value
 			if !cols[k] {
 				cols[k] = true
@@ -226,25 +235,57 @@ func readJSONTable(f File, data []byte) (*table, error) {
 	return t, nil
 }
 
+// entriesOf lists the members of a row. The inventory API of the Power
+// Platform nests most of an agent's fields in properties.
+func entriesOf(k Kind, it *parse.Node) []parse.Entry {
+	if k != CopilotInventory {
+		return it.Entries
+	}
+	out := slices.Clone(it.Entries)
+	for _, e := range it.Entries {
+		if strings.EqualFold(e.Key, "properties") && e.Value.Kind == parse.Map {
+			out = append(out, e.Value.Entries...)
+		}
+	}
+	return out
+}
+
 // rowsOf finds the list of rows in a JSON root and the next-page marker.
 func rowsOf(f File, root *parse.Node, t *table) ([]*parse.Node, error) {
 	switch root.Kind {
 	case parse.List:
 		var out []*parse.Node
+		pages, lastPages := 0, 0
 		for _, it := range root.Items {
 			if inner := wrapped(it); inner != nil {
+				if err := vendorError(f, it); err != nil {
+					return nil, err
+				}
 				out = append(out, inner.Items...)
+				pages++
+				if !t.markers(it) {
+					lastPages++
+				}
 				continue
 			}
+			if it.Kind == parse.Map {
+				if err := vendorError(f, it); err != nil {
+					return nil, err
+				}
+			}
 			out = append(out, it)
+		}
+		if pages > 0 && lastPages == 0 {
+			t.next = true
 		}
 		return out, nil
 	case parse.Map:
 		if inner := wrapped(root); inner != nil {
-			for _, e := range root.Entries {
-				if strings.EqualFold(e.Key, "@odata.nextLink") && e.Value.Kind == parse.String && strings.TrimSpace(e.Value.Value) != "" {
-					t.next = true
-				}
+			if err := vendorError(f, root); err != nil {
+				return nil, err
+			}
+			if t.markers(root) {
+				t.next = true
 			}
 			return inner.Items, nil
 		}
@@ -253,9 +294,72 @@ func rowsOf(f File, root *parse.Node, t *table) ([]*parse.Node, error) {
 				return nil, refuse(f, root.Line, "the file is a vendor error response, not an export")
 			}
 		}
+		if err := vendorError(f, root); err != nil {
+			return nil, err
+		}
 		return []*parse.Node{root}, nil
 	}
 	return nil, refuse(f, root.Line, "the JSON is neither a list nor an object")
+}
+
+// vendorError refuses a response a vendor gave for a failed call: Slack's
+// ok false, Okta's errorCode, GitHub's message with documentation_url.
+func vendorError(f File, n *parse.Node) error {
+	var message, doc bool
+	for _, e := range n.Entries {
+		switch strings.ToLower(e.Key) {
+		case "ok":
+			if e.Value.Kind == parse.Bool && e.Value.Value == "false" {
+				return refuse(f, n.Line, "the file is a vendor error response (ok is false), not an export")
+			}
+		case "errorcode":
+			return refuse(f, n.Line, "the file is a vendor error response (errorCode), not an export")
+		case "message":
+			message = true
+		case "documentation_url":
+			doc = true
+		}
+	}
+	if message && doc {
+		return refuse(f, n.Line, "the file is a vendor error response (message and documentation_url), not an export")
+	}
+	return nil
+}
+
+// markers reads the members of one response page that say more results exist
+// (it returns true) or how many there are in all (t.total).
+func (t *table) markers(page *parse.Node) bool {
+	more := false
+	for _, e := range page.Entries {
+		v := e.Value
+		switch strings.ToLower(e.Key) {
+		case "@odata.nextlink", "skiptoken", "nextpagetoken":
+			more = more || v.Kind == parse.String && strings.TrimSpace(v.Value) != ""
+		case "resulttruncated":
+			more = more || v.Kind == parse.Bool && v.Value == "true" || v.Kind == parse.Number && v.Value != "0" ||
+				v.Kind == parse.String && strings.EqualFold(strings.TrimSpace(v.Value), "true")
+		case "response_metadata":
+			for _, m := range v.Entries {
+				if strings.EqualFold(m.Key, "next_cursor") && m.Value.Kind == parse.String && strings.TrimSpace(m.Value.Value) != "" {
+					more = true
+				}
+			}
+		case "_links":
+			for _, m := range v.Entries {
+				if strings.EqualFold(m.Key, "next") && m.Value.Kind != parse.Null {
+					more = true
+				}
+			}
+			if self := at(v, "self", "href"); self != nil && self.Kind == parse.String {
+				t.links = append(t.links, self.Value)
+			}
+		case "total_count":
+			if n, err := strconv.Atoi(v.Value); err == nil && v.Kind == parse.Number && n > t.total {
+				t.total = n
+			}
+		}
+	}
+	return more
 }
 
 // wrapped returns the list inside a wrapper object (value, data, items,
@@ -279,4 +383,5 @@ func wrapped(n *parse.Node) *parse.Node {
 	return list
 }
 
-var wrapperMeta = []string{"kind", "etag", "nextpagetoken", "count", "totalcount", "total_count", "resulttruncated", "skiptoken"}
+var wrapperMeta = []string{"kind", "etag", "nextpagetoken", "count", "totalcount", "total_count", "totalrecords", "resulttruncated",
+	"skiptoken", "ok", "response_metadata", "_links", "metadata"}

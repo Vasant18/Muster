@@ -1,0 +1,92 @@
+{
+  "records": [
+    {
+      "id": "agt_245277875d10",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_6df3233f0c8b",
+          "path": "github:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example github-app",
+      "agent_kind": "saas-agent",
+      "tool": "github-app",
+      "modes": {
+        "saas_app_id": "100",
+        "saas_owner_state": "none",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_0c42a1d662c6"
+      ]
+    },
+    {
+      "id": "ctx_0c42a1d662c6",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_6df3233f0c8b",
+          "path": "github:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_245277875d10",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_3bf985619c2d",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_0c42a1d662c6",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:application::contents:write"
+    },
+    {
+      "id": "prm_33eb832dab1e",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_0c42a1d662c6",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:application::issues:read"
+    }
+  ]
+}

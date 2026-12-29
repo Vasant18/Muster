@@ -8,7 +8,6 @@ import (
 
 func (m *mapper) google() {
 	m.users(GoogleUsers)
-	m.apps = map[string]*app{}
 	r := m.imp.Rows
 	for _, row := range r.GoogleApps {
 		m.note(row.Where, "app")
@@ -65,5 +64,4 @@ func (m *mapper) google() {
 	for _, u := range r.Users {
 		m.note(u.Where, "user")
 	}
-	m.judge("google-workspace", m.ids())
 }

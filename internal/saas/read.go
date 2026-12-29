@@ -57,6 +57,10 @@ func Read(files []File, opt Options) (*Import, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
+		if err := requireOne(fl, b); err != nil {
+			return nil, nil, err
+		}
+		b.account = opt.Account
 		reads = append(reads, read{file: fl, sum: sum, t: t, b: b})
 	}
 	for field := range opt.Columns {
@@ -74,41 +78,82 @@ func Read(files []File, opt Options) (*Import, []string, error) {
 	imp := &Import{Schema: Schema, Tenant: opt.Tenant, Vendor: opt.Vendor, Account: opt.Account,
 		ExportedAt: exported.UTC().Truncate(time.Second), ImportedAt: opt.Now.UTC().Truncate(time.Second)}
 	pages := map[Kind]int{}
-	open := map[Kind]int{} // pages of a kind with no next marker
+	open := map[Kind]int{}   // pages of a kind with no next marker
+	marked := map[Kind]int{} // pages of a kind with a next marker
+	totals, listed := map[Kind]int{}, map[Kind]int{}
 	for _, r := range reads {
 		pages[r.file.Kind]++
-		if !r.t.next {
+		if r.t.next {
+			marked[r.file.Kind]++
+		} else {
 			open[r.file.Kind]++
 		}
+		totals[r.file.Kind] = max(totals[r.file.Kind], r.t.total)
+		listed[r.file.Kind] += len(r.t.rows)
 	}
 	var partialKinds []string
 	for _, k := range sortedKinds(pages) {
-		if pages[k] == 1 && open[k] == 0 || pages[k] > 1 && open[k] != 1 {
-			partialKinds = append(partialKinds, string(k))
-		}
-		if pages[k] > 1 && open[k] == 1 {
-			notices = append(notices, fmt.Sprintf("%s: joined from %d pages; a missing middle page cannot be detected", k, pages[k]))
+		switch pageRule(k) {
+		case strictPages:
+			if pages[k] == 1 && open[k] == 0 || pages[k] > 1 && open[k] != 1 {
+				partialKinds = append(partialKinds, string(k))
+			}
+			if pages[k] > 1 && open[k] == 1 {
+				notices = append(notices, fmt.Sprintf("%s: joined from %d pages; a missing middle page cannot be detected", k, pages[k]))
+			}
+		case loosePages:
+			if marked[k] > 0 && open[k] == 0 {
+				partialKinds = append(partialKinds, string(k))
+			}
+			if pages[k] > 1 {
+				notices = append(notices, fmt.Sprintf("%s: joined from %d files; a missing page cannot be detected", k, pages[k]))
+			}
+		case totalCount:
+			if pages[k] > 1 {
+				notices = append(notices, fmt.Sprintf("%s: joined from %d files; a missing page is found by the count of results", k, pages[k]))
+			}
+			if totals[k] > listed[k] {
+				partialKinds = append(partialKinds, string(k))
+				notices = append(notices, fmt.Sprintf("%s: the files say %d results exist and hold %d", k, totals[k], listed[k]))
+			}
+		default:
+			if pages[k] > 1 {
+				notices = append(notices, fmt.Sprintf("%s: joined from %d files; a missing page cannot be detected", k, pages[k]))
+			}
 		}
 	}
 	if len(partialKinds) > 0 {
 		imp.Partial = true
 		if !opt.Partial {
-			return nil, nil, &RefusedError{Reason: "the export is partial (a next-page marker is still open in " +
-				strings.Join(partialKinds, ", ") + "); give the missing page, or --partial to import it as partial"}
+			return nil, nil, &RefusedError{Reason: "the export is partial (" + partialWhy(partialKinds) + "); give the missing page, or --partial to import it as partial"}
 		}
 	}
 	extra, formulas := 0, 0
+	oktaRows, oktaHosts := 0, 0
 	csvSeen := false
 	for i, r := range reads {
 		switch v, _ := VendorOf(r.file.Kind); v {
 		case Microsoft:
-			readEntra(r.file.Kind, r.b, i, &imp.Rows)
+			if r.file.Kind == CopilotInventory {
+				readCopilot(r.b, i, &imp.Rows)
+			} else {
+				readEntra(r.file.Kind, r.b, i, &imp.Rows)
+			}
 		case Google:
 			readGoogle(r.file.Kind, r.b, i, &imp.Rows)
+		case Slack:
+			readSlack(r.file.Kind, r.b, i, &imp.Rows)
+		case GitHub:
+			readGitHub(r.file.Kind, r.b, i, &imp.Rows)
+		case Okta:
+			readOkta(r.file.Kind, r.b, i, &imp.Rows)
+			oktaRows += len(r.t.rows)
+			oktaHosts += r.b.hosts
 		}
 		if r.b.err != nil {
 			return nil, nil, r.b.err
 		}
+		notices = append(notices, r.b.notices...)
 		in := InputFile{Kind: r.file.Kind, SHA256: r.sum, Size: len(r.file.Data), Rows: len(r.t.rows), Partial: imp.Partial && slices.Contains(partialKinds, string(r.file.Kind))}
 		if pages[r.file.Kind] > 1 {
 			in.Pages = pages[r.file.Kind]
@@ -138,8 +183,8 @@ func Read(files []File, opt Options) (*Import, []string, error) {
 	if csvSeen {
 		notices = append(notices, "CSV files carry no sign of being cut short: a truncated CSV cannot be told from a complete one")
 	}
-	notices = append(notices, vendorNotices(imp)...)
-	imp.RulesNotEvaluated = notEvaluated(imp.Vendor)
+	notices = append(notices, vendorNotices(imp, oktaRows, oktaHosts)...)
+	imp.RulesNotEvaluated = notEvaluated(imp)
 	return imp, notices, nil
 }
 
@@ -165,15 +210,60 @@ func digest(b []byte) string {
 }
 
 func specOf(k Kind) []field {
-	if s, ok := entraSpecs[k]; ok {
-		return s
+	for _, m := range []map[Kind][]field{entraSpecs, googleSpecs, copilotSpecs, slackSpecs, githubSpecs, oktaSpecs} {
+		if s, ok := m[k]; ok {
+			return s
+		}
 	}
-	return googleSpecs[k]
+	return nil
+}
+
+// requireOne refuses a file that lacks every name of a group when the vendor
+// needs one of them.
+func requireOne(file File, b *binding) error {
+	names := needOne[file.Kind]
+	if len(names) == 0 || slices.ContainsFunc(names, b.has) {
+		return nil
+	}
+	var found []string
+	for _, c := range b.t.columns {
+		if len(found) == maxFoundNames {
+			found = append(found, "...")
+			break
+		}
+		found = append(found, quote(c.name))
+	}
+	return refuse(file, 0, "no column or member for any of %s; found: %s", strings.Join(names, ", "), strings.Join(found, ", "))
+}
+
+// How a kind says a page set is complete.
+const (
+	noPages     = iota // the files carry no sign of being cut short
+	strictPages        // exactly one page of the kind has no next marker
+	loosePages         // a marker exists, but one file may belong to another request
+	totalCount         // the files say how many results exist in all
+)
+
+func pageRule(k Kind) int {
+	switch k {
+	case GitHubInstallations:
+		return totalCount
+	case OktaOwners, OktaAIAgents:
+		return loosePages
+	case SlackApproved, CopilotInventory, GoogleAppsConfigured, GoogleAppsAccessed, GoogleTokens, GoogleUsers,
+		EntraGrants, EntraServicePrincipals, EntraAppRoles, EntraOwners, EntraAgentIdentities, EntraSponsors, EntraUsers:
+		return strictPages
+	}
+	return noPages
+}
+
+func partialWhy(kinds []string) string {
+	return "a next-page marker is still open or a count is not reached in " + strings.Join(kinds, ", ")
 }
 
 func checkSet(files []File, opt Options) error {
 	switch {
-	case opt.Vendor != Microsoft && opt.Vendor != Google:
+	case !slices.Contains([]string{Microsoft, Google, Slack, GitHub, Okta}, opt.Vendor):
 		return &RefusedError{Reason: "unknown vendor " + quote(opt.Vendor)}
 	case opt.Account == "" || len(opt.Account) > 253 || strings.TrimSpace(opt.Account) != opt.Account:
 		return &RefusedError{Reason: "the account is empty, over 253 bytes or has spaces at an end"}
@@ -200,27 +290,62 @@ func checkSet(files []File, opt Options) error {
 	return nil
 }
 
-func notEvaluated(vendor string) []NotEvaluated {
-	if vendor == Google {
-		return []NotEvaluated{{Rule: "MS-082", Reason: "no documented Google export says an app was granted for everyone"}}
-	}
-	return []NotEvaluated{}
-}
-
-func vendorNotices(imp *Import) []string {
+func notEvaluated(imp *Import) []NotEvaluated {
+	out := []NotEvaluated{}
 	has := map[Kind]bool{}
 	for _, in := range imp.Files {
 		has[in.Kind] = true
 	}
 	switch imp.Vendor {
+	case Google:
+		out = append(out, NotEvaluated{Rule: "MS-082", Reason: "no documented Google export says an app was granted for everyone"})
+	case Slack:
+		out = append(out, NotEvaluated{Rule: "MS-082", Reason: "no documented Slack export says an app was installed for everyone"})
+	case Microsoft:
+		if has[CopilotInventory] {
+			ops, sharing := false, false
+			for _, a := range imp.Rows.CopilotAgents {
+				ops = ops || a.Connectors != nil
+				sharing = sharing || a.SharedWithTenant != Unknown
+			}
+			if !ops {
+				out = append(out, NotEvaluated{Rule: "MS-080", Reason: "Copilot Studio agents: the inventory lists no connector operations"})
+			}
+			if !sharing {
+				out = append(out, NotEvaluated{Rule: "MS-082", Reason: "Copilot Studio agents: the inventory has no sharing data"})
+			}
+		}
+	case Okta:
+		if !has[OktaGrants] {
+			out = append(out, NotEvaluated{Rule: "MS-080", Reason: "no okta-grants file was given, so the scopes the apps hold are not examined"},
+				NotEvaluated{Rule: "MS-082", Reason: "no okta-grants file was given, so the grants the whole org made are not examined"})
+		}
+	}
+	return out
+}
+
+func vendorNotices(imp *Import, oktaRows, oktaHosts int) []string {
+	has := map[Kind]bool{}
+	for _, in := range imp.Files {
+		has[in.Kind] = true
+	}
+	const noID = " exports carry no account identifier: only your choice of --tenant and --account says whose they are"
+	switch imp.Vendor {
 	case Microsoft:
 		out := []string{"Entra exports carry no account identifier: only your choice of --tenant and --account says whose they are"}
-		if !has[EntraAppRoles] {
+		if has[CopilotInventory] {
+			out = append(out, "Copilot Studio agents: a tenantId in the inventory is checked against --account; a file without one is not")
+		}
+		anyEntra := false
+		for k := range has {
+			anyEntra = anyEntra || k != CopilotInventory
+		}
+		if anyEntra && !has[EntraAppRoles] {
 			out = append(out, "application permissions not examined: no entra-app-roles file was given")
 		}
 		return out
 	case Google:
-		out := []string{"Google exports carry no account identifier: only your choice of --tenant and --account says whose they are",
+		out := []string{"Google" + noID,
 			"domain-wide delegation is not examined: Google documents no export of it"}
 		domain := strings.ToLower(imp.Account)
 		outside := 0
@@ -231,6 +356,22 @@ func vendorNotices(imp *Import) []string {
 		}
 		if outside > 0 {
 			out = append(out, fmt.Sprintf("%d user addresses are outside the account domain (a Workspace can hold several domains)", outside))
+		}
+		return out
+	case Slack:
+		return []string{"Slack" + noID, "Slack lists no owner of an app: owners come from owners.csv only"}
+	case GitHub:
+		out := []string{}
+		if !has[GitHubAudit] {
+			out = append(out, "no github-audit file was given: the installer of each app is unknown, so owners come from owners.csv only")
+		} else {
+			out = append(out, "the audit log reaches back about 180 days: an app installed earlier has no installer here")
+		}
+		return out
+	case Okta:
+		out := []string{"Okta response bodies carry no sign of a missing page, except a next link in okta-owners and okta-ai-agents"}
+		if oktaRows > 0 && oktaHosts == 0 {
+			out = append(out, "no Okta file names the org host: only your choice of --tenant and --account says whose they are")
 		}
 		return out
 	}

@@ -325,7 +325,6 @@ func TestSaasUsage(t *testing.T) {
 		{"import-saas", "microsoft", "--account", saasAcct, "--column", "bad", "entra-grants=a"},
 		{"import-saas", "microsoft", "--account", saasAcct, "--exported-at", "yesterday", "entra-grants=a"},
 		{"import-saas", "microsoft", "--account", saasAcct, "--exported-at", "0001-01-01", "entra-grants=a"},
-		{"import-saas", "slack", "--account", "T1", "slack-users=a"},
 	} {
 		if c := ta.do(args...); c != exitUsage {
 			t.Errorf("%v: exit %d", args, c)

@@ -70,6 +70,8 @@ const (
 	ModeSaaSPublisher   = "saas_publisher"    // microsoft when the publisher directory is Microsoft's
 	ModeSaaSInherited   = "saas_inherited"    // true when permissions came from the agent's blueprint
 	ModeSaaSOwnerDetail = "saas_owner_detail" // how the owner state was reached, in words with counts
+	ModeSaaSLinked      = "saas_linked_agent" // the Entra agent a Copilot Studio agent is the same as
+	ModeSaaSQuarantined = "saas_quarantined"  // true when the vendor says the agent is quarantined
 )
 
 // AllSkills in claude_skills_on stands for an override map that could not be read.

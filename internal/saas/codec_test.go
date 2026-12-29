@@ -45,6 +45,7 @@ func gz(t *testing.T, raw string) []byte {
 }
 
 func TestStoredImportRoundTripAndSchema(t *testing.T) {
+	checkStoredEveryVendor(t)
 	eng, key := testKey(t)
 	imp := sample(t)
 	out, n, err := Encode(imp, eng, key)
@@ -80,6 +81,7 @@ func TestStoredImportRoundTripAndSchema(t *testing.T) {
 }
 
 func TestSaasImportKeepsOnlyReadFields(t *testing.T) {
+	checkKeepsOnlyReadFieldsEveryVendor(t)
 	eng, key := testKey(t)
 	secret := "ghp_" + strings.Repeat("Z", 36)
 	csv := "Id,AppId,DisplayName,client_secret\nsp1,app1,Tool " + secret + ",hunter2" + strings.Repeat("x", 20) + "\n"

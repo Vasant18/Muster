@@ -11,11 +11,13 @@ import (
 // https://learn.microsoft.com/en-us/troubleshoot/entra/entra-id/governance/verify-first-party-apps-sign-in
 var microsoftDirectories = []string{"f8cdef31-a31e-4b4a-93e4-5f571e91255a", "72f988bf-86f1-41af-91ab-2d7cd011db47"}
 
-func (m *mapper) get(id string) *app {
+func (m *mapper) get(id string) *app { return m.getFor(Tool(m.imp.Vendor), id) }
+
+func (m *mapper) getFor(tool, id string) *app {
 	id = strings.ToLower(id)
 	a := m.apps[id]
 	if a == nil {
-		a = &app{id: id, file: 1 << 20, granters: map[string]bool{}}
+		a = &app{id: id, tool: tool, file: 1 << 20, granters: map[string]bool{}}
 		m.apps[id] = a
 	}
 	return a
@@ -29,7 +31,6 @@ func (a *app) at(file, line int) {
 
 func (m *mapper) entra() {
 	m.users(EntraUsers)
-	m.apps = map[string]*app{}
 	r := m.imp.Rows
 	spGiven := false
 	for _, in := range m.imp.Files {
@@ -161,13 +162,13 @@ func (m *mapper) entra() {
 	for _, u := range r.Users {
 		m.note(u.Where, "user")
 	}
+	entraApps := len(r.Grants)+len(r.AppRoleAssignments)+len(r.AgentIdentities) > 0
 	if len(blueprints) > 0 {
 		m.info = append(m.info, "agent identities inherit the permissions of their blueprint; the access they have may be more than the export shows")
 	}
-	if !spGiven {
+	if !spGiven && entraApps {
 		m.info = append(m.info, "no entra-service-principals file: app names are unknown, so only agent identities and apps with a broad permission are listed")
 	}
-	m.judge("entra", m.ids())
 }
 
 func (m *mapper) ids() []string {

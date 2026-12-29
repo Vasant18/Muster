@@ -13,12 +13,14 @@ func SaaSScope(tenant, vendor, account string) model.ID {
 	return model.HostID(tenant, "saas:"+vendor+":"+account)
 }
 
-var saasTools = map[string]string{"microsoft": "entra", "google": "google-workspace"}
+// saasTools are the tools a vendor's import may give an agent.
+var saasTools = map[string][]string{"microsoft": {"entra", "copilot-studio"}, "google": {"google-workspace"}, "slack": {"slack"},
+	"github": {"github-app"}, "okta": {"okta"}}
 
 // saasModeKeys are the only settings an import gives an agent.
 var saasModeKeys = []string{model.ModeSaaSAppID, model.ModeSaaSState, model.ModeSaaSReach, model.ModeSaaSBroad, model.ModeSaaSWhy,
 	model.ModeSaaSOwnerState, model.ModeSaaSGranting, model.ModeSaaSCarried, model.ModeSaaSPublisher, model.ModeSaaSInherited,
-	model.ModeSaaSOwnerDetail}
+	model.ModeSaaSOwnerDetail, model.ModeSaaSLinked, model.ModeSaaSQuarantined}
 
 // saasLocal checks one record of a SaaS import against its account. The scope
 // may give sources, SaaS agents and their contexts and permissions, and
@@ -33,7 +35,7 @@ func saasLocal(tenant, saas string, r model.Record) (proven bool, reason string)
 		if x.Host != "" || x.OSUser.Raw() != "" {
 			return false, refHost
 		}
-		if !ok || x.AgentKind != model.SaaSAgent || x.Tool != saasTools[vendor] ||
+		if !ok || x.AgentKind != model.SaaSAgent || !slices.Contains(saasTools[vendor], x.Tool) ||
 			x.ID != model.AgentID(tenant, "", x.Tool, "", account+":"+strings.ToLower(app.Raw())) {
 			return false, refID
 		}

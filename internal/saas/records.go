@@ -21,13 +21,23 @@ type Result struct {
 	Info    []string
 }
 
-// Tool is the agent's tool name for a vendor.
+// Tool is the tool name of a vendor's agents. Copilot Studio agents come in a
+// Microsoft import and carry their own.
 func Tool(vendor string) string {
-	if vendor == Google {
+	switch vendor {
+	case Google:
 		return "google-workspace"
+	case Slack:
+		return Slack
+	case GitHub:
+		return "github-app"
+	case Okta:
+		return Okta
 	}
 	return "entra"
 }
+
+const toolCopilot = "copilot-studio"
 
 // AgentKey is the stable part of an agent's ID: the account and the vendor's
 // ID of the app, lower case.
@@ -44,6 +54,7 @@ type perm struct {
 	file      int
 	line      int
 	inherited bool
+	ask       bool // the user is asked before each use
 }
 
 // app is one candidate agent before it is judged.
@@ -61,6 +72,13 @@ type app struct {
 	// owners and sponsors are principal IDs.
 	owners []ownerRef
 	users  map[string]bool // Google: users with a token
+
+	tool         string
+	reach        string // tenant when the account shares the app, whatever its permissions say
+	approvedOnly bool   // Slack: in the approved list and in no installed list
+	linked       string // the Entra agent a Copilot Studio agent is the same as
+	quarantined  bool
+	ownerNote    string
 }
 
 type ownerRef struct {
@@ -85,12 +103,21 @@ func (d directory) lookup(key string) (User, bool) {
 func Records(imp *Import, cat *catalog.Catalog) Result {
 	m := &mapper{imp: imp, cat: cat, tenant: imp.Tenant}
 	m.sources()
+	m.apps = map[string]*app{}
 	switch imp.Vendor {
 	case Microsoft:
 		m.entra()
+		m.copilot()
 	case Google:
 		m.google()
+	case Slack:
+		m.slack()
+	case GitHub:
+		m.github()
+	case Okta:
+		m.okta()
 	}
+	m.judge(m.ids())
 	m.emit()
 	return Result{Records: m.recs, Notes: m.notes, Info: m.info}
 }
@@ -109,6 +136,11 @@ type mapper struct {
 	notes   []model.Note
 	info    []string
 	owners  map[model.ID]*model.Owner
+
+	logins                          map[string]string // a principal's sign-in name, when the export gives one
+	groups                          map[string]bool   // principals that are groups: shown as owners, never accountable
+	byLogin                         bool              // an owner reference is itself a sign-in name (GitHub actors)
+	capShort, capListed, capCounted int
 }
 
 type judged struct {
@@ -154,24 +186,13 @@ func (m *mapper) sources() {
 // rowsDigest names a file by the normalised rows read from it, so the same
 // rows give the same source whatever the file looked like.
 func (m *mapper) rowsDigest(file int) string {
-	r := m.imp.Rows
 	var parts []string
-	add := func(n int, at func(i int) (Where, any)) {
-		for i := 0; i < n; i++ {
-			if w, v := at(i); w.File == file {
-				b, _ := json.Marshal(v)
-				parts = append(parts, lineMember.ReplaceAllString(string(b), ""))
-			}
+	m.imp.Rows.each(func(w Where, v any) {
+		if w.File == file {
+			b, _ := json.Marshal(v)
+			parts = append(parts, lineMember.ReplaceAllString(string(b), ""))
 		}
-	}
-	add(len(r.Grants), func(i int) (Where, any) { return r.Grants[i].Where, r.Grants[i] })
-	add(len(r.Apps), func(i int) (Where, any) { return r.Apps[i].Where, r.Apps[i] })
-	add(len(r.AppRoleAssignments), func(i int) (Where, any) { return r.AppRoleAssignments[i].Where, r.AppRoleAssignments[i] })
-	add(len(r.OwnerLinks), func(i int) (Where, any) { return r.OwnerLinks[i].Where, r.OwnerLinks[i] })
-	add(len(r.AgentIdentities), func(i int) (Where, any) { return r.AgentIdentities[i].Where, r.AgentIdentities[i] })
-	add(len(r.Users), func(i int) (Where, any) { return r.Users[i].Where, r.Users[i] })
-	add(len(r.GoogleApps), func(i int) (Where, any) { return r.GoogleApps[i].Where, r.GoogleApps[i] })
-	add(len(r.Tokens), func(i int) (Where, any) { return r.Tokens[i].Where, r.Tokens[i] })
+	})
 	slices.Sort(parts)
 	return digest([]byte(string(m.imp.Files[file].Kind) + "\x00" + strings.Join(parts, "\n")))
 }
@@ -179,28 +200,9 @@ func (m *mapper) rowsDigest(file int) string {
 var lineMember = regexp.MustCompile(`"line":[0-9]+,?`)
 
 func (m *mapper) unreadableIn(file int) bool {
-	r := m.imp.Rows
-	for _, g := range r.Grants {
-		if g.File == file && len(g.Unreadable) > 0 {
-			return true
-		}
-	}
-	for _, a := range r.Apps {
-		if a.File == file && len(a.Unreadable) > 0 {
-			return true
-		}
-	}
-	for _, a := range r.GoogleApps {
-		if a.File == file && len(a.Unreadable) > 0 {
-			return true
-		}
-	}
-	for _, t := range r.Tokens {
-		if t.File == file && len(t.Unreadable) > 0 {
-			return true
-		}
-	}
-	return false
+	found := false
+	m.imp.Rows.each(func(w Where, _ any) { found = found || w.File == file && len(w.Unreadable) > 0 })
+	return found
 }
 
 func (m *mapper) note(w Where, what string) {
@@ -258,6 +260,9 @@ func mergeUser(a, b User) User {
 
 func sharedAccount(login string) bool {
 	local, _, _ := strings.Cut(strings.ToLower(login), "@")
+	if strings.HasSuffix(local, "[bot]") {
+		return true
+	}
 	switch local {
 	case "admin", "administrator", "root", "noreply", "no-reply", "donotreply", "do-not-reply":
 		return true
@@ -284,10 +289,11 @@ func (m *mapper) evidence(file, line int) []model.Evidence {
 }
 
 // judge decides which candidates are agents and why.
-func (m *mapper) judge(tool string, ids []string) {
-	counted := 0
+func (m *mapper) judge(ids []string) {
+	counted := map[string]int{}
 	for _, id := range ids {
 		a := m.apps[id]
+		tool := a.tool
 		j := &judged{app: a}
 		for _, p := range a.perms {
 			g := m.cat.SaaSLookup(m.imp.Vendor, p.resource, p.name, p.how)
@@ -307,21 +313,33 @@ func (m *mapper) judge(tool string, ids []string) {
 		case a.notInExp:
 			j.conf, j.why = model.Presumed, "unlisted"
 		default:
-			counted++
+			counted[tool]++
 			continue
+		}
+		if a.approvedOnly && j.conf != model.Observed {
+			j.conf = model.Presumed // approved is not installed
 		}
 		m.agents = append(m.agents, j)
 	}
-	if counted > 0 {
-		m.info = append(m.info, fmt.Sprintf("%d apps are not agents: no agent name and no broad permission", counted))
+	for _, tool := range sortedTools(counted) {
+		m.info = append(m.info, fmt.Sprintf("%d apps are not agents: no agent name and no broad permission", counted[tool]))
 	}
 }
 
+func sortedTools(m map[string]int) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (m *mapper) emit() {
-	slices.SortFunc(m.agents, func(a, b *judged) int { return cmp.Compare(a.id, b.id) })
-	tool := Tool(m.imp.Vendor)
+	slices.SortFunc(m.agents, func(a, b *judged) int { return cmp.Or(cmp.Compare(a.tool, b.tool), cmp.Compare(a.id, b.id)) })
 	m.owners = map[model.ID]*model.Owner{}
 	for _, j := range m.agents {
+		tool := j.tool
 		aid := model.AgentID(m.tenant, "", tool, "", AgentKey(m.imp.Account, j.id))
 		cid := model.ContextID(m.tenant, aid, "")
 		name := j.name
@@ -339,20 +357,24 @@ func (m *mapper) emit() {
 		case No:
 			state = "disabled"
 		}
-		reach := "users"
+		reach := cmp.Or(j.app.reach, "users")
 		var perms []*model.Permission
 		have := map[model.ID]bool{}
 		slices.SortFunc(j.perms, func(x, y perm) int {
 			return cmp.Or(cmp.Compare(x.how, y.how), cmp.Compare(x.resource, y.resource), cmp.Compare(x.name, y.name),
-				cmp.Compare(x.scope, y.scope), cmp.Compare(x.file, y.file), cmp.Compare(x.line, y.line))
+				cmp.Compare(x.scope, y.scope), cmp.Compare(b2i(x.ask), b2i(y.ask)), cmp.Compare(x.file, y.file), cmp.Compare(x.line, y.line))
 		})
 		for _, p := range j.perms {
 			if p.reach == "tenant" {
 				reach = "tenant"
 			}
 			rule := "saas:" + p.how + ":" + p.resource + ":" + p.name
-			pr := &model.Permission{Context: cid, Scope: p.scope, Decision: model.DecisionAllow, Rule: model.T(rule)}
-			pr.Common = model.Common{ID: model.PermissionID(m.tenant, cid, string(p.scope), model.DecisionAllow, rule),
+			decision := model.DecisionAllow
+			if p.ask {
+				decision = model.DecisionAsk
+			}
+			pr := &model.Permission{Context: cid, Scope: p.scope, Decision: decision, Rule: model.T(rule)}
+			pr.Common = model.Common{ID: model.PermissionID(m.tenant, cid, string(p.scope), decision, rule),
 				Kind: model.KindPermission, Tenant: m.tenant, Confidence: model.Declared, Evidence: m.evidence(p.file, p.line)}
 			if have[pr.ID] {
 				continue
@@ -375,6 +397,12 @@ func (m *mapper) emit() {
 		}
 		if slices.ContainsFunc(j.perms, func(p perm) bool { return p.inherited }) {
 			a.Modes[model.ModeSaaSInherited] = model.T("true")
+		}
+		if j.linked != "" {
+			a.Modes[model.ModeSaaSLinked] = model.T(j.linked)
+		}
+		if j.quarantined {
+			a.Modes[model.ModeSaaSQuarantined] = model.T("true")
 		}
 		m.owner(a, j)
 		ctx := &model.Context{Agent: aid}
@@ -406,8 +434,9 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 	}
 	var cands []cand
 	classify := func(id string) cand {
-		if _, isApp := m.apps[strings.ToLower(id)]; isApp && !m.isUser(id) {
-			return cand{key: id, state: "disabled"} // another application is not an accountable person
+		low := strings.ToLower(id)
+		if _, isApp := m.apps[low]; isApp && !m.isUser(id) || m.groups[low] {
+			return cand{key: id, state: "disabled"} // another application or a group is not an accountable person
 		}
 		u, ok := m.dir.lookup(id)
 		switch {
@@ -421,22 +450,35 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 				state = "active"
 			}
 			return cand{key: id, login: login, state: state}
+		}
+		login := m.logins[low]
+		if m.byLogin {
+			login = id
+		}
+		switch {
+		case sharedAccount(login):
+			return cand{key: id, login: login, state: "disabled"}
 		case m.dir.complete:
-			return cand{key: id, state: "departed"}
+			return cand{key: id, login: login, state: "departed"}
 		}
-		return cand{key: id, state: "unchecked"}
+		return cand{key: id, login: login, state: "unchecked"}
 	}
+	// A source whose people are none of them accountable does not answer: the
+	// next one is read, and the people it named stay in the count.
 	seen := map[string]bool{}
-	for _, role := range []string{"sponsor", "owner"} {
-		if len(cands) > 0 {
-			break
-		}
+	for _, role := range []string{"sponsor", "owner", "maker"} {
+		var tier []cand
 		for _, o := range j.owners {
 			if o.role == role && !seen[strings.ToLower(o.id)] {
 				seen[strings.ToLower(o.id)] = true
-				cands = append(cands, classify(o.id))
+				tier = append(tier, classify(o.id))
 			}
 		}
+		if slices.ContainsFunc(tier, func(c cand) bool { return c.state == "active" || c.state == "unchecked" }) {
+			cands = tier
+			break
+		}
+		cands = append(cands, tier...)
 	}
 	detail := ""
 	viaConsent := false
@@ -477,6 +519,9 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 			}
 		}
 		detail = fmt.Sprintf("%d declared owners, none accountable", len(cands))
+	}
+	if j.ownerNote != "" && chosen == nil {
+		detail = strings.TrimSpace(detail + " " + j.ownerNote)
 	}
 	a.Modes[model.ModeSaaSOwnerState] = model.T(state)
 	if detail != "" {

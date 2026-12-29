@@ -89,7 +89,7 @@ func (imp *Import) check() error {
 	if !model.ValidSlug(imp.Tenant) {
 		return bad("tenant")
 	}
-	if _, ok := map[string]bool{Microsoft: true, Google: true}[imp.Vendor]; !ok {
+	if !oneOf(imp.Vendor, Microsoft, Google, Slack, GitHub, Okta) {
 		return bad("vendor")
 	}
 	if imp.Account == "" || len(imp.Account) > 253 {
@@ -113,7 +113,9 @@ func (imp *Import) check() error {
 	}
 	r := &imp.Rows
 	if len(r.Grants) > MaxRows || len(r.Apps) > MaxRows || len(r.AppRoleAssignments) > MaxRows || len(r.OwnerLinks) > MaxRows ||
-		len(r.AgentIdentities) > MaxRows || len(r.Users) > MaxRows || len(r.GoogleApps) > MaxRows || len(r.Tokens) > MaxRows {
+		len(r.AgentIdentities) > MaxRows || len(r.Users) > MaxRows || len(r.GoogleApps) > MaxRows || len(r.Tokens) > MaxRows ||
+		len(r.CopilotAgents) > MaxRows || len(r.SlackApps) > MaxRows || len(r.Installations) > MaxRows || len(r.AuditInstalls) > MaxRows ||
+		len(r.OktaApps) > MaxRows || len(r.OktaGrants) > MaxRows || len(r.OktaOwners) > MaxRows || len(r.OktaAIAgents) > MaxRows {
 		return bad("too many rows")
 	}
 	for _, g := range r.Grants {
@@ -154,6 +156,57 @@ func (imp *Import) check() error {
 	for _, t := range r.Tokens {
 		if err := w(t.Where); err != nil || (t.NativeApp != "" && !tri(string(t.NativeApp))) || (t.Anonymous != "" && !tri(string(t.Anonymous))) {
 			return bad("token")
+		}
+	}
+	for _, a := range r.CopilotAgents {
+		if err := w(a.Where); err != nil || !tri(string(a.SharedWithTenant)) || (a.WebSearch != "" && !tri(string(a.WebSearch))) ||
+			(a.Quarantined != "" && !tri(string(a.Quarantined))) || len(a.Connectors) > MaxRows || (a.ConnectorsTotal != nil && *a.ConnectorsTotal < 0) {
+			return bad("copilot agent")
+		}
+		for _, c := range a.Connectors {
+			if !tri(string(c.Enabled)) || !tri(string(c.Consent)) || !oneOf(c.ConnectionProvider, "user", "maker", "unknown") {
+				return bad("connector")
+			}
+		}
+	}
+	for _, a := range r.SlackApps {
+		if err := w(a.Where); err != nil || !oneOf(a.State, "installed", "approved") || len(a.Scopes) > MaxRows {
+			return bad("slack app")
+		}
+		for _, s := range a.Scopes {
+			if !oneOf(s.TokenType, "bot", "user", "unknown") {
+				return bad("slack scope")
+			}
+		}
+	}
+	for _, in := range r.Installations {
+		if err := w(in.Where); err != nil || !oneOf(in.RepositorySelection, "all", "selected", "unknown") || len(in.Permissions) > maxInstallPermissions {
+			return bad("installation")
+		}
+	}
+	for _, e := range r.AuditInstalls {
+		if err := w(e.Where); err != nil {
+			return bad("audit event")
+		}
+	}
+	for _, a := range r.OktaApps {
+		if err := w(a.Where); err != nil || len(a.GrantTypes) > MaxRows {
+			return bad("okta app")
+		}
+	}
+	for _, g := range r.OktaGrants {
+		if err := w(g.Where); err != nil {
+			return bad("okta grant")
+		}
+	}
+	for _, o := range r.OktaOwners {
+		if err := w(o.Where); err != nil {
+			return bad("okta owner")
+		}
+	}
+	for _, a := range r.OktaAIAgents {
+		if err := w(a.Where); err != nil {
+			return bad("okta ai agent")
 		}
 	}
 	return nil

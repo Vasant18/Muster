@@ -361,7 +361,7 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 		}
 		if b.SaaS != "" {
 			vendor, account, ok := strings.Cut(b.SaaS, ":")
-			if b.Host != "" || b.Repo != "" || !ok || saasTools[vendor] == "" || account == "" {
+			if b.Host != "" || b.Repo != "" || !ok || len(saasTools[vendor]) == 0 || account == "" {
 				return nil, fmt.Errorf("%w: bundle %d names a SaaS account with a host or a repository, or none", ErrInput, i)
 			}
 			b.Host = SaaSScope(tenant, vendor, account)

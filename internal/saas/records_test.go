@@ -309,6 +309,7 @@ func canonical(t *testing.T, res Result) string {
 }
 
 func TestSaasOrderIndependent(t *testing.T) {
+	checkOrderEveryVendor(t)
 	sps := []string{
 		spCopi + ",aaaaaaaa-0000-4000-8000-0000000000c1,Contoso Copilot,True,",
 		spEvil + ",aaaaaaaa-0000-4000-8000-0000000000c3,Helpful Widget,True,",
@@ -337,6 +338,7 @@ func TestSaasOrderIndependent(t *testing.T) {
 }
 
 func TestSaasIDsStable(t *testing.T) {
+	checkIDsStableEveryVendor(t)
 	first := entraSet(t)
 	a, b := recordsOf(t, first), recordsOf(t, entraSet(t))
 	if canonical(t, a) != canonical(t, b) {

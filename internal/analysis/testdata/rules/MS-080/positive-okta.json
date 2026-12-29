@@ -1,0 +1,90 @@
+{
+  "records": [
+    {
+      "id": "agt_0219536ee6ee",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_ecbdfdef447c",
+          "path": "okta:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example okta",
+      "agent_kind": "saas-agent",
+      "tool": "okta",
+      "owner": "own_9177dbef554a",
+      "owner_source": "saas-declared",
+      "modes": {
+        "saas_app_id": "0oa1gjh63g214q0hq0g4",
+        "saas_owner_state": "active",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_94ee9f9c2793"
+      ]
+    },
+    {
+      "id": "ctx_94ee9f9c2793",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ecbdfdef447c",
+          "path": "okta:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_0219536ee6ee",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_c74e71d9954e",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_94ee9f9c2793",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:application::okta.users.manage"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ecbdfdef447c",
+          "path": "okta:acct/export",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

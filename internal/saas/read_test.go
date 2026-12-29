@@ -125,6 +125,7 @@ func TestEntraObjectWithItsOwnListIsARow(t *testing.T) {
 }
 
 func TestSaasWrongKindKeepsElement(t *testing.T) {
+	checkWrongKindEveryVendor(t)
 	doc := `[{"clientId":"c1","resourceId":"` + graph + `","scope":42,"consentType":"AllPrincipals"},
 	         {"clientId":"c2","resourceId":["x"],"scope":["Mail.Send",7,"Files.Read"],"consentType":"nonsense"},
 	         {"clientId":"c3","resourceId":"r","scope":{"a":"b"},"consentType":"Principal"}]`
@@ -153,6 +154,7 @@ func TestSaasWrongKindKeepsElement(t *testing.T) {
 }
 
 func TestSaasMalformedRefused(t *testing.T) {
+	checkMalformedEveryKind(t)
 	good := "Id,ClientId,ConsentType,ResourceId,Scope\n"
 	utf16 := []byte{0xFF, 0xFE, 'I', 0, 'd', 0}
 	cases := map[string]struct {
@@ -200,6 +202,7 @@ func TestSaasAliasConflictRefused(t *testing.T) {
 }
 
 func TestSaasLimitsRefused(t *testing.T) {
+	checkLimitsEveryKind(t)
 	big := File{Name: "big.csv", Kind: EntraUsers, Data: make([]byte, MaxFileBytes+1), ModTime: older}
 	_, _, err := ms(t, big)
 	refusedWith(t, err, fmt.Sprintf("the file is %d bytes; the limit is %d", MaxFileBytes+1, MaxFileBytes))
@@ -253,6 +256,7 @@ func TestSaasSameFileTwiceRefused(t *testing.T) {
 }
 
 func TestSaasPartialRefused(t *testing.T) {
+	checkPartialEveryVendor(t)
 	page := func(next bool, id string) File {
 		link := ""
 		if next {

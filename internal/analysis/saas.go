@@ -16,11 +16,19 @@ const saasRulePrefix = "saas:"
 
 func isSaaS(a *model.Agent) bool { return a != nil && a.AgentKind == model.SaaSAgent }
 
+// saasVendor names the vendor whose catalogue entries an agent's tool reads.
 func saasVendor(tool string) string {
-	if tool == "google-workspace" {
+	switch tool {
+	case "google-workspace":
 		return "google"
+	case "slack":
+		return "slack"
+	case "github-app":
+		return "github"
+	case "okta":
+		return "okta"
 	}
-	return "microsoft"
+	return "microsoft" // entra and copilot-studio
 }
 
 func parseSaaSRule(rule string) (how, resource, name string, ok bool) {

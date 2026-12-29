@@ -230,7 +230,7 @@
     },
     "token": {
       "type": "object",
-      "required": ["file", "client_id", "user_key", "scopes"],
+      "required": ["file", "client_id", "user", "scopes"],
       "additionalProperties": false,
       "properties": {
         "file": {"$ref": "#/$defs/file"},
@@ -238,7 +238,7 @@
         "unreadable": {"$ref": "#/$defs/unreadable"},
         "client_id": {"$ref": "#/$defs/text"},
         "name": {"$ref": "#/$defs/text"},
-        "user_key": {"$ref": "#/$defs/text"},
+        "user": {"$ref": "#/$defs/text"},
         "scopes": {"$ref": "#/$defs/texts"},
         "native_app": {"$ref": "#/$defs/tristate"},
         "anonymous": {"$ref": "#/$defs/tristate"}
@@ -287,9 +287,9 @@
           "maxItems": 1000,
           "items": {
             "type": "object",
-            "required": ["key", "level"],
+            "required": ["name", "level"],
             "additionalProperties": false,
-            "properties": {"key": {"$ref": "#/$defs/text"}, "level": {"$ref": "#/$defs/text"}}
+            "properties": {"name": {"$ref": "#/$defs/text"}, "level": {"$ref": "#/$defs/text"}}
           }
         },
         "suspended_at": {"$ref": "#/$defs/text"},

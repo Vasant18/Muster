@@ -207,3 +207,93 @@ func TestSaasOlderImportRefused(t *testing.T) {
 		t.Error("an older import replaced a newer one")
 	}
 }
+
+// vendorBundle reads a small export of the vendor and wraps its records the way the importer's output enters a census.
+func vendorBundle(t *testing.T, vendor, account string, at time.Time, files ...saas.File) Bundle {
+	t.Helper()
+	imp, _, err := saas.Read(files, saas.Options{Tenant: tn, Vendor: vendor, Account: account, Now: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := saas.Records(imp, cat)
+	sum := sha256.Sum256([]byte(vendor + account + string(files[0].Data)))
+	return Bundle{Name: vendor + "-" + account, SHA256: hex.EncodeToString(sum[:]), SaaS: vendor + ":" + account, CollectedAt: at, Records: res.Records, Notes: res.Notes}
+}
+
+func jsonFile(k saas.Kind, at time.Time, doc string) saas.File {
+	return saas.File{Name: string(k) + ".json", Kind: k, Data: []byte(doc), ModTime: at}
+}
+
+func TestSaasEveryVendorEntersTheCensus(t *testing.T) {
+	at := time.Date(2027, 1, 20, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		vendor, account, tool string
+		files                 []saas.File
+	}{
+		{saas.Microsoft, dirID, "copilot-studio", []saas.File{jsonFile(saas.CopilotInventory, at, `{"data":[{"name":"a1","type":"microsoft.copilotstudio/agents","tenantId":"`+dirID+
+			`","properties":{"environmentId":"e1","displayName":"Notes Copilot"}}]}`)}},
+		{saas.Google, "acme.example", "google-workspace", []saas.File{{Name: "a.csv", Kind: saas.GoogleAppsConfigured, ModTime: at,
+			Data: []byte("ID,App name,API scopes,Access\nc1,Notes Copilot,gmail.readonly,Trusted\n")}}},
+		{saas.Slack, "T012AB3C4", "slack", []saas.File{{Name: "a.csv", Kind: saas.SlackApps, ModTime: at,
+			Data: []byte("App ID,App name,Scopes\nA1,Notes Copilot,chat:write\n")}}},
+		{saas.GitHub, "acme", "github-app", []saas.File{jsonFile(saas.GitHubInstallations, at, `[{"total_count":1,"installations":[{"id":1,"app_id":100,"app_slug":"notes-copilot",`+
+			`"account":{"login":"acme"},"repository_selection":"all","permissions":{"contents":"read"}}]}]`)}},
+		{saas.Okta, "acme.okta.example", "okta", []saas.File{jsonFile(saas.OktaApps, at, `[{"id":"0oa1","label":"Notes Copilot","status":"ACTIVE","signOnMode":"OPENID_CONNECT"}]`)}},
+	}
+	for _, tc := range cases {
+		b := vendorBundle(t, tc.vendor, tc.account, at, tc.files...)
+		snap, err := Take(opts(at), []Bundle{b}, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.tool, err)
+		}
+		as := saasAgents(snap)
+		if len(as) != 1 || as[0].Tool != tc.tool || as[0].Host != "" {
+			t.Fatalf("%s: agents %+v", tc.tool, as)
+		}
+		if snap.Coverage.SaaSAccounts != 1 || snap.Coverage.HostsCollected != 0 {
+			t.Errorf("%s: coverage %+v", tc.tool, snap.Coverage)
+		}
+		refused := func(b Bundle) int {
+			s, err := Take(opts(at), []Bundle{b}, nil)
+			if err != nil {
+				t.Fatalf("%s: %v", tc.tool, err)
+			}
+			n := 0
+			for _, in := range s.Inputs {
+				n += in.Refused
+			}
+			return n
+		}
+		if n := refused(b); n != 0 {
+			t.Errorf("%s: a good import had %d records refused", tc.tool, n)
+		}
+		// A tool of another vendor, or the same records under another vendor's account, is refused.
+		wrongTool := b
+		wrongTool.Records = nil
+		for _, r := range b.Records {
+			c := clone(r)
+			if a, ok := c.(*model.Agent); ok {
+				a.Tool = "entra"
+				if tc.tool == "entra" {
+					a.Tool = "okta"
+				}
+			}
+			wrongTool.Records = append(wrongTool.Records, c)
+		}
+		if refused(wrongTool) == 0 {
+			t.Errorf("%s: an agent of another vendor's tool was accepted", tc.tool)
+		}
+		moved := b
+		moved.SaaS = "slack:T000000000"
+		if tc.vendor == saas.Slack {
+			moved.SaaS = "okta:other.okta.example"
+		}
+		if n := refused(moved); n == 0 {
+			t.Errorf("%s: records under another vendor's account were accepted", tc.tool)
+		}
+	}
+}

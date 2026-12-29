@@ -57,10 +57,6 @@ func (a *app) saasCmd(args []string) int {
 	if !slices.Contains(tenant.SaaSVendors, vendor) {
 		return a.usage("import-saas")
 	}
-	if vendor != saas.Microsoft && vendor != saas.Google {
-		a.say("import-saas %s: this build reads microsoft and google exports only", term(vendor))
-		return exitUsage
-	}
 	var exported time.Time
 	if *at != "" {
 		if exported, err = parseExportTime(*at); err != nil {

@@ -1,0 +1,90 @@
+{
+  "records": [
+    {
+      "id": "agt_3a8ba415f3c6",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_7f88ddda1d51",
+          "path": "slack:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example slack",
+      "agent_kind": "saas-agent",
+      "tool": "slack",
+      "owner": "own_9177dbef554a",
+      "owner_source": "saas-declared",
+      "modes": {
+        "saas_app_id": "a012abcd0a0",
+        "saas_owner_state": "active",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_c3cd0574fb70"
+      ]
+    },
+    {
+      "id": "ctx_c3cd0574fb70",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_7f88ddda1d51",
+          "path": "slack:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_3a8ba415f3c6",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_4b62ead5a6a7",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_c3cd0574fb70",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated::admin.users:write"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_7f88ddda1d51",
+          "path": "slack:acct/export",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

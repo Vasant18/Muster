@@ -1,0 +1,90 @@
+{
+  "records": [
+    {
+      "id": "agt_7b1b5b214395",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_1ce704af8638",
+          "path": "google:acct/export",
+          "line": 2
+        }
+      ],
+      "name": "Example google-workspace",
+      "agent_kind": "saas-agent",
+      "tool": "google-workspace",
+      "owner": "own_9177dbef554a",
+      "owner_source": "saas-declared",
+      "modes": {
+        "saas_app_id": "client-1",
+        "saas_owner_state": "active",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_c737ba7d0237"
+      ]
+    },
+    {
+      "id": "ctx_c737ba7d0237",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1ce704af8638",
+          "path": "google:acct/export",
+          "line": 2
+        }
+      ],
+      "agent": "agt_7b1b5b214395",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_893003322eea",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_c737ba7d0237",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated::https://mail.google.com/"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_1ce704af8638",
+          "path": "google:acct/export",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"file": "exposed-config.json5", "path": "/Users/fixture/.openclaw/openclaw.json", "kind": "openclaw/config", "scope": "user", "user": "fixture"},
+  {"file": "loopback-config.json5", "path": "/Users/ops/.openclaw/openclaw.json", "kind": "openclaw/config", "scope": "user", "user": "ops"},
+  {"file": "skill-SKILL.md", "path": "/Users/fixture/.openclaw/skills/release-notes/SKILL.md", "kind": "openclaw/skill", "scope": "user", "user": "fixture", "siblings": ["SKILL.md"]}
+]

@@ -1,0 +1,35 @@
+// OpenClaw configuration: gateway open to the network.
+{
+  meta: { lastTouchedVersion: "2026.1.24" },
+  gateway: {
+    port: 18789,
+    bind: "0.0.0.0",
+    auth: { mode: "token", token: "MUSTER-REDACTED-l32-abcdef012345" },
+  },
+  models: {
+    providers: {
+      anthropic: { apiKey: "MUSTER-REDACTED-l64-0123456789ab", baseUrl: "https://api.anthropic.com" },
+      openai: { apiKey: "env:OPENAI_API_KEY" },
+      local: { apiKey: { source: "env", provider: "default", id: "LOCAL_KEY" } },
+    },
+  },
+  channels: {
+    telegram: { botToken: "MUSTER-REDACTED-l64-fedcba987654", dmPolicy: "allowlist", allowFrom: ["1001"] },
+    discord: { token: "${DISCORD_BOT_TOKEN}", enabled: true },
+    slack: { enabled: false, botToken: "MUSTER-REDACTED-l64-111111111111" },
+    whatsapp: {},
+    defaults: { groupPolicy: "allowlist" },
+  },
+  skills: {
+    load: { extraDirs: ["~/shared-skills", "/opt/skills"] },
+    entries: {
+      "release-notes": {
+        apiKey: "MUSTER-REDACTED-l32-222222222222",
+        env: { NOTES_TOKEN: "MUSTER-REDACTED-l32-333333333333", REGION: "eu" },
+      },
+    },
+  },
+  env: { vars: { GROQ_API_KEY: "MUSTER-REDACTED-l32-444444444444" } },
+  security: { installPolicy: "allowlist" },
+  futureSetting: true,
+}

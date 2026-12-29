@@ -34,6 +34,7 @@ const (
 	ModeMcpState                   = "mcp_state"                         // "known" when the collector saw which servers are enabled; otherwise every declared server may be active
 	ModeGatewayBind                = "gateway_bind"
 	ModeGatewayAuth                = "gateway_auth"   // "present" or "absent"
+	ModeInstallPolicy              = "install_policy" // openclaw security.installPolicy, as written (evidence)
 	ModeCITriggers                 = "ci_triggers"    // event names, one per line
 	ModeCISecrets                  = "ci_secrets"     // secret names referenced by the job, one per line
 	ModeCIPermissions              = "ci_permissions" // "read-all", "write-all", "unset", or "scope: level" lines

@@ -1,0 +1,5 @@
+{
+  gateway: { port: 18789, bind: "loopback", auth: { token: "env:OPENCLAW_GATEWAY_TOKEN" } },
+  channels: { telegram: { botToken: "env:TELEGRAM_BOT_TOKEN" } },
+  models: { providers: { openai: { apiKey: "env:OPENAI_API_KEY" } } },
+}

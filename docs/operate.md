@@ -51,6 +51,14 @@ muster import-saas microsoft --tenant acme --account <directory ID> \
 muster census --tenant acme
 ```
 
+The account is the directory ID for `microsoft`, the primary domain for `google`,
+the workspace ID for `slack`, the organisation login for `github` and the org
+host name for `okta`. Copilot Studio uses `microsoft` and
+`copilot-studio-inventory=inventory.json`; GitHub uses `github-installations`
+(save with `gh api --paginate --slurp`) and `github-audit`; Slack uses
+`slack-apps` and `slack-approved-apps`; Okta uses `okta-apps`, `okta-grants`,
+`okta-users`, `okta-owners` and `okta-ai-agents`.
+
 The command prints what it could not read. A set cut short (a next-page marker
 still open) is refused unless you give `--partial`; such an import never removes
 an agent an earlier complete import had. Run it again with a newer export to

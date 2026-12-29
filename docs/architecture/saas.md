@@ -7,8 +7,8 @@ administrator's own tools and sign-in.
 
 Every file is hostile input. It may be edited, cut short, from another account,
 or built to break a parser or a report. The importers for Microsoft Entra and
-Google Workspace are built (see [As built](#as-built)); the rest of this page is
-not yet. Vendor pages
+Google Workspace, Copilot Studio, Slack, GitHub and Okta are all built (see
+[As built](#as-built)). Vendor pages
 were read on 2026-12-28; they change, so a name marked **unconfirmed** has to be
 checked on a real export before its parser ships.
 
@@ -41,9 +41,11 @@ muster import-saas VENDOR --tenant SLUG --account ID KIND=FILE [KIND=FILE...]
 What the first release of `muster import-saas` does, where it differs from the
 sections below or is narrower:
 
-- It reads `microsoft` (Entra kinds) and `google`. The other vendors and
-  `copilot-studio-inventory` are refused with exit 2; the scope catalogue holds
-  Microsoft Graph, Exchange Online and Google entries only.
+- It reads all five vendors and every kind in the table above. The scope
+  catalogue holds Microsoft Graph, Exchange Online, Copilot Studio connector
+  operations, Slack, GitHub, Okta and Google entries, each citing a vendor page.
+  A name that could not be confirmed on a vendor page stays marked unconfirmed
+  where it is described below.
 - The account must be listed in `saas_accounts` of `tenant.toml` (exit 3
   otherwise). A census leaves out an account that is no longer listed.
 - A set that is partial is refused without `--partial`. A partial import never
@@ -60,6 +62,42 @@ sections below or is narrower:
   and a scope that was not imported recently is stale. A SaaS import can give
   records for its own account only; a record that names a host, or whose ID does
   not follow from its fields, is refused (snapshot format 1.2).
+- Stored form: a Google token's user is stored as `user` (not `user_key`) and a
+  GitHub permission as `{"name", "level"}`. The structural redaction pass
+  replaces the value under a member called `key` or `user_key`, so those names
+  cannot hold data. The permission pairs are objects, not two-element arrays.
+- Owners are read in tiers (sponsor, owner, maker). A tier whose people are all
+  unaccountable (disabled, departed, a shared account, a bot, a group) does not
+  answer, and the next tier is read; those people stay in the count. Names
+  ending in `[bot]` are shared accounts. GitHub actors are sign-in names, so
+  `owners.csv` and the users check match them by login.
+- Copilot Studio: the operation is `ReplyToV3` (and `ReplyToV2`), not
+  `ReplyToEmailV3`, which does not exist. A connector with no operation list is
+  kept as one permission with an empty operation name. When the inventory
+  counts more operations than it lists, an unknown permission is added and the
+  import says how many agents fall short. Rows of another type are counted per
+  type (at most 20 types are named). `owners.csv` keys are
+  `saas:microsoft:<environment>/<agent name>`.
+- Slack: an app that is in the approved list and in no installed list is
+  capped at presumed and carries no owner; the approver is never read. The CSV
+  column names are unconfirmed.
+- GitHub: an app is keyed by its app ID, or its slug when there is no ID.
+  `owners.csv` keys are `saas:github:<app id>`. `events` of an installation is
+  not read. In the audit log only `integration_installation.create` is kept; how
+  an event names its app (`name` or `integration`) is unconfirmed, so both are
+  matched, without case.
+- Okta: a response body does carry `_links.next` for governance owners and AI
+  agents; a next link there makes the file partial. For `okta-apps` the host
+  check reads `_links.self` only, because the logo links point at a CDN. Several
+  files of one Okta kind are joined with a notice and are not by themselves a
+  partial set. An active grant whose `source` is neither `ADMIN` nor `END_USER`
+  is read as an admin grant and flagged unreadable. Where
+  `oauthClient.clientId` and `signOnProvider.appInstanceId` sit in an AI agent
+  response is unconfirmed.
+- Rules that cannot be evaluated are listed with the import: MS-082 for Google
+  and Slack; MS-080 and MS-082 for Okta without `okta-grants`; MS-080 for Copilot
+  Studio without connector operations; MS-082 for Copilot Studio without sharing
+  data.
 - The report has a section "SaaS imports" and `census.json` has `notices`: the
   rules each import could not evaluate, a partial import, and the lines that
   say what was left out of the reading (other apps are counted, not listed).
@@ -116,8 +154,8 @@ format `muster.saas-import/1.0`
 Values of unread fields are dropped while reading and never stored. Kept values
 go through the structural redaction pass of [redaction.md](redaction.md) before
 they are written. Lists that a vendor keys by name (GitHub `permissions`) are
-stored as arrays of pairs, so a secret hidden in a map key is redacted like any
-other value.
+stored as a list of name and level pairs, so a secret hidden in a map key is
+redacted like any other value.
 
 The file is read back with the same bounds it was written with and is checked
 against its schema; the major version must be 1.
@@ -543,7 +581,7 @@ connector references; the two connector IDs are **unconfirmed**.
 | Ability | `connectorId` and `operationId` | Broad |
 |---|---|---|
 | read mail | `shared_office365`: `GetEmailsV3` | no |
-| send mail | `shared_office365`: `SendEmailV2`, `ReplyToEmailV3`, `ForwardEmail_V2` | yes |
+| send mail | `shared_office365`: `SendEmailV2`, `ReplyToV3`, `ReplyToV2`, `ForwardEmail_V2` | yes |
 | read files | `shared_sharepointonline`: `GetFileContent`, `GetFileItems` | no |
 | write files | `shared_sharepointonline`: `CreateFile`, `UpdateFile`, `DeleteFile` | no |
 | write repo | none listed yet | |

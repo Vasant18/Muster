@@ -84,15 +84,16 @@ formats are in [formats.md](architecture/formats.md).
 
 ### Every schema and what reads it
 
-"Written now" is the version this build writes. "Not built" means the format is
-described in [formats.md](architecture/formats.md) and has no code yet. A test
-(`TestSupportPage...` in `cmd/muster`) fails when a schema is missing from this
-table, or when a version here differs from the code.
+"Written now" is the version this build writes. A row that says "not built"
+would mean the format is described in [formats.md](architecture/formats.md) and
+has no code yet; no row says that now. A test (`TestSupportPage...` in
+`cmd/muster`) fails when a schema is missing from this table, or when a version
+here differs from the code.
 
 | Schema | Written now | Read by Muster | Older minor | Newer minor | Newer major |
 |---|---|---|---|---|---|
 | `muster.bundle` | 1.1 | yes | read (1.0) | read; unknown fields counted (note 1) | refused |
-| `muster.snapshot` | 1.4 | yes | read (1.0 to 1.3) | read, unless a record has an unknown field (note 2) | refused |
+| `muster.snapshot` | 1.5 | yes | read (1.0 to 1.4) | read, unless a record has an unknown field (note 2) | refused |
 | `muster.census` | 1.0 | no, written for other tools | none | none | none |
 | `muster.tenant` | 1.2 | yes | read (1.0, 1.1) | read; unknown keys ignored with no note (note 3) | refused |
 | `muster.accepted` | 1.0 | yes | read | unknown key at the top: file refused; in an entry: entry not applied and reported (note 4) | refused |
@@ -114,8 +115,8 @@ table, or when a version here differs from the code.
 | `muster.lowcode-catalog` | 1.0 | built in only (note 6) | read | unknown field: refused | refused |
 | `muster.redaction` | 1.0 | built in only (note 7) | none | refused | refused |
 | `muster.allowlist` | 1.0 | built in only (note 7) | none | refused | refused |
-| `muster.cloud-import` | not built | no | none | none | none |
-| `muster.cloud-catalog` | not built | no | none | none | none |
+| `muster.cloud-import` | 1.0 | yes, stored imports (note 5) | none older exists | unknown field: refused | refused |
+| `muster.cloud-catalog` | 1.0 | built in only (note 6) | read | unknown field: refused | refused |
 
 1. **Bundle.** A newer minor version may carry fields this build does not
    know, anywhere in the manifest. They are not used. `muster info` prints how
@@ -134,9 +135,9 @@ table, or when a version here differs from the code.
    whole. An entry with an unknown key is not applied, and the census reports
    it as an invalid acceptance, so the finding stays open.
 5. **Stored imports.** `muster census` reads the imports that `import-saas`,
-   `import-lowcode` and `import-network` stored. One that cannot be read is
-   named on stderr and left out, the other imports and bundles are still used,
-   and the command ends with exit code 3.
+   `import-lowcode`, `import-network` and `import-cloud` stored. One that
+   cannot be read is named on stderr and left out, the other imports and
+   bundles are still used, and the command ends with exit code 3.
 6. **Built-in data.** These files are inside the program. A customer cannot
    supply one: `catalog.local.toml` is not read by this release. The schema
    check protects the build, not a customer's files.

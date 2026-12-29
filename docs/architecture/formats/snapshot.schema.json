@@ -37,6 +37,10 @@
         "catalog": {
           "type": "string"
         },
+        "ai_domains": {
+          "type": "string",
+          "description": "Version of the AI domain list the network imports were read with. Added in 1.4."
+        },
         "collectors": {
           "type": "object",
           "additionalProperties": {
@@ -74,6 +78,11 @@
           "repo": {
             "type": "string",
             "description": "Set for a repository bundle: the repository's name."
+          },
+          "network": {
+            "type": "string",
+            "pattern": "^(zeek|proxy|veil):.+$",
+            "description": "Set for a network import: its source. The host is then the source's scope. Added in 1.4."
           },
           "saas": {
             "type": "string",
@@ -195,6 +204,16 @@
           "minimum": 0
         },
         "stale_lowcode": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "network_sources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_network": {
           "type": "array",
           "items": {
             "type": "string"
@@ -366,7 +385,13 @@
               "saas-info",
               "lowcode-rule-not-evaluated",
               "lowcode-import-partial",
-              "lowcode-info"
+              "lowcode-info",
+              "network-window",
+              "network-import-partial",
+              "network-rule-not-evaluated",
+              "network-dropped",
+              "network-unmatched",
+              "network-info"
             ]
           },
           "entry": {

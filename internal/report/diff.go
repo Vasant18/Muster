@@ -88,6 +88,11 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 			[]seg{wf("low-code accounts read: %d, was %d", t.LowCodeAccounts, f.LowCodeAccounts)},
 			[]seg{wf("low-code accounts not seen recently: %d, was %d", len(t.StaleLowCode), len(f.StaleLowCode))})
 	}
+	if t.NetworkSources+f.NetworkSources+len(t.StaleNetwork)+len(f.StaleNetwork) > 0 {
+		covered = append(covered,
+			[]seg{wf("network sources read: %d, was %d", t.NetworkSources, f.NetworkSources)},
+			[]seg{wf("network sources not seen recently: %d, was %d", len(t.StaleNetwork), len(f.StaleNetwork))})
+	}
 	doc = append(doc, heading{2, []seg{w("Coverage")}}, list{items: covered})
 	return writeMD(doc)
 }
@@ -135,6 +140,17 @@ func lowcodeAccounts(c Coverage) string {
 		return ". 1 low-code account read"
 	}
 	return fmt.Sprintf(". %d low-code accounts read", c.LowCodeAccounts)
+}
+
+// networkSources is the sentence about network sources, empty when none were read.
+func networkSources(c Coverage) string {
+	switch c.NetworkSources {
+	case 0:
+		return ""
+	case 1:
+		return ". 1 network source read"
+	}
+	return fmt.Sprintf(". %d network sources read", c.NetworkSources)
 }
 
 // places say where an agent that has no host was read.

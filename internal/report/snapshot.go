@@ -70,7 +70,8 @@ type Bundle struct {
 	Repo        model.Text // set for a repository bundle
 	SaaS        model.Text // set for a SaaS import: "vendor:account"
 	LowCode     model.Text // set for a low-code import: "platform:account"
-	Agents      []model.ID // the agents of a repository bundle or SaaS or low-code import
+	Network     model.Text // set for a network import: its source
+	Agents      []model.ID // the agents of a repository bundle, SaaS, low-code or network import
 }
 
 // Coverage says how much of the tenant the census saw.
@@ -87,6 +88,8 @@ type Coverage struct {
 	StaleSaaS       []model.Text
 	LowCodeAccounts int
 	StaleLowCode    []model.Text
+	NetworkSources  int
+	StaleNetwork    []model.Text
 }
 
 // Diff is what changed between two censuses of one tenant, as census.Diff
@@ -139,6 +142,7 @@ type view struct {
 	repoOf    map[model.ID]model.Text
 	saasOf    map[model.ID]model.Text
 	lowcodeOf map[model.ID]model.Text
+	netOf     map[model.ID]model.Text
 }
 
 func newView(s Snapshot, cat *catalog.Catalog) *view {
@@ -147,10 +151,13 @@ func newView(s Snapshot, cat *catalog.Catalog) *view {
 	}
 	s, foreign := s.OwnOnly()
 	v := &view{s: s, cat: cat, foreign: foreign, byID: map[model.ID]model.Record{}, scores: map[model.ID]analysis.Score{},
-		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}, saasOf: map[model.ID]model.Text{}, lowcodeOf: map[model.ID]model.Text{}}
+		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}, saasOf: map[model.ID]model.Text{}, lowcodeOf: map[model.ID]model.Text{},
+		netOf: map[model.ID]model.Text{}}
 	for _, in := range s.Inputs {
 		for _, id := range in.Agents {
-			if !in.SaaS.IsZero() {
+			if !in.Network.IsZero() {
+				v.netOf[id] = in.Network
+			} else if !in.SaaS.IsZero() {
 				v.saasOf[id] = in.SaaS
 			} else if !in.LowCode.IsZero() {
 				v.lowcodeOf[id] = in.LowCode

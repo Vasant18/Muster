@@ -79,9 +79,11 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	} else if err != nil {
 		return nil, a.fail("snapshots", err)
 	}
-	repos, accounts, flows := 0, 0, 0
+	repos, accounts, flows, sources := 0, 0, 0, 0
 	for _, in := range snap.Inputs {
 		switch {
+		case in.Network != "":
+			sources++
 		case in.Repo != "":
 			repos++
 		case in.SaaS != "":
@@ -100,7 +102,10 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if flows > 0 {
 		also += fmt.Sprintf(", %d low-code account(s)", flows)
 	}
-	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows, also, len(snap.Findings))
+	if sources > 0 {
+		also += fmt.Sprintf(", %d network source(s)", sources)
+	}
+	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows-sources, also, len(snap.Findings))
 	return snap, worst
 }
 
@@ -137,12 +142,19 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	}
 	opt := ingest.Options{Tenant: t.Slug, Catalog: cat, Allowlist: al, Clock: a.clock}
 	bundles, worst := a.hostBundles(t, opt, previous)
+	networks, code := a.networkBundles(t, opt, set, bundles)
+	worst = max(worst, code)
 	repos, code := a.repoBundles(t, opt, previous)
 	bundles, worst = append(bundles, repos...), max(worst, code)
 	accounts, code := a.saasBundles(t, opt, set, previous)
 	bundles, worst = append(bundles, accounts...), max(worst, code)
 	flows, code := a.lowcodeBundles(t, opt, set, previous)
 	bundles, worst = append(bundles, flows...), max(worst, code)
+	bundles = append(bundles, networks...)
+	aiVersion := ""
+	if len(networks) > 0 {
+		aiVersion = cat.AIList.Version
+	}
 	if len(bundles) == 0 {
 		a.say("no usable bundle; add one with muster import")
 		return nil, max(worst, exitRefused)
@@ -150,7 +162,7 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	snap, err := census.Take(census.Options{Tenant: t.Slug, Muster: version, Clock: a.clock,
 		Settings: census.Settings{HostStaleDays: set.HostStaleDays, RegistryStaleDays: set.RegistryStaleDays,
 			AcceptMaxDays: set.AcceptMaxDays, ExpectedHosts: set.ExpectedHosts, SkillSourcesAllowed: set.SkillSourcesAllowed},
-		Catalog: cat, CatalogVersion: cat.Version, Weights: inputs.weights, Accepted: accepted,
+		Catalog: cat, CatalogVersion: cat.Version, AIDomains: aiVersion, Weights: inputs.weights, Accepted: accepted,
 		Owners: inputs.owners, Registry: inputs.registry}, bundles, previous)
 	if errors.Is(err, census.ErrInput) || errors.Is(err, census.ErrAccepted) {
 		return nil, a.unreadable("census", err)

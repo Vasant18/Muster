@@ -43,6 +43,10 @@ type Bundle struct {
 	// A low-code import names its platform and account ("platform:account")
 	// and no host, as a SaaS import does.
 	LowCode string
+
+	// A network import names its source ("zeek:sensor", "proxy:name",
+	// "veil:plane") and no host; Take fills Host.
+	Network string
 }
 
 // Settings are the tenant settings a snapshot uses. Zero values take the
@@ -76,6 +80,7 @@ type Options struct {
 	Settings       Settings
 	Catalog        *catalog.Catalog
 	CatalogVersion string
+	AIDomains      string // version of the AI domain list; empty when no network import was read
 	Weights        analysis.Weights
 	Accepted       []Acceptance // accepted.toml; nil when there is none
 	Registry       *Registry    // nil: the registry is not compared
@@ -120,7 +125,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	}
 
 	snap := &Snapshot{Schema: Schema, Tenant: opt.Tenant, TakenAt: now, Muster: opt.Muster,
-		Versions: Versions{Catalog: opt.CatalogVersion}}
+		Versions: Versions{Catalog: opt.CatalogVersion, AIDomains: opt.AIDomains}}
 	merged := map[model.ID]model.Record{}
 	runHosts := map[model.ID]bool{}
 	var prevIdx map[model.ID]model.Record
@@ -136,7 +141,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			recent = append(recent, b)
 			continue
 		}
-		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode,
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network,
 			CollectedAt: b.CollectedAt.UTC(), Stale: true, Instructions: held[b.Host]})
 	}
 	bs = recent
@@ -155,7 +160,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 			notes = append(notes, n)
 		}
-		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, CollectedAt: b.CollectedAt.UTC(),
+		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network, CollectedAt: b.CollectedAt.UTC(),
 			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
 		for _, e := range entries {
 			if e.b != i {
@@ -365,7 +370,7 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 		}
 		if b.SaaS != "" {
 			vendor, account, ok := strings.Cut(b.SaaS, ":")
-			if b.Host != "" || b.Repo != "" || b.LowCode != "" || !ok || len(saasTools[vendor]) == 0 || account == "" {
+			if b.Host != "" || b.Repo != "" || b.LowCode != "" || b.Network != "" || !ok || len(saasTools[vendor]) == 0 || account == "" {
 				return nil, fmt.Errorf("%w: bundle %d names a SaaS account with a host or a repository, or none", ErrInput, i)
 			}
 			b.Host = SaaSScope(tenant, vendor, account)
@@ -373,10 +378,17 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 		}
 		if b.LowCode != "" {
 			platform, account, ok := strings.Cut(b.LowCode, ":")
-			if b.Host != "" || b.Repo != "" || b.SaaS != "" || !ok || !validLowCodePlatform(platform) || account == "" {
+			if b.Host != "" || b.Repo != "" || b.SaaS != "" || b.Network != "" || !ok || !validLowCodePlatform(platform) || account == "" {
 				return nil, fmt.Errorf("%w: bundle %d names a low-code account with a host, a repository or a SaaS account, or none", ErrInput, i)
 			}
 			b.Host = LowCodeScope(tenant, platform, account)
+			bs[i] = b
+		}
+		if b.Network != "" {
+			if b.Host != "" || b.Repo != "" || b.SaaS != "" || b.LowCode != "" || !networkSource(b.Network) {
+				return nil, fmt.Errorf("%w: bundle %d names a network source with a host, a repository or an account, or a source that is not one", ErrInput, i)
+			}
+			b.Host = NetworkScope(tenant, b.Network)
 			bs[i] = b
 		}
 		switch {
@@ -487,6 +499,8 @@ func coverage(inputs []Input, expected int) Coverage {
 		if !live[in.Host] {
 			if in.LowCode != "" {
 				c.LowCodeAccounts++
+			} else if in.Network != "" {
+				c.NetworkSources++
 			} else if in.SaaS != "" {
 				c.SaaSAccounts++
 			} else if in.Repo != "" {
@@ -505,6 +519,8 @@ func coverage(inputs []Input, expected int) Coverage {
 		case !in.Stale || live[in.Host]:
 		case in.LowCode != "":
 			c.StaleLowCode = append(c.StaleLowCode, in.LowCode)
+		case in.Network != "":
+			c.StaleNetwork = append(c.StaleNetwork, in.Network)
 		case in.SaaS != "":
 			c.StaleSaaS = append(c.StaleSaaS, in.SaaS)
 		case in.Repo != "":
@@ -520,6 +536,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	c.StaleSaaS = slices.Compact(c.StaleSaaS)
 	slices.Sort(c.StaleLowCode)
 	c.StaleLowCode = slices.Compact(c.StaleLowCode)
+	slices.Sort(c.StaleNetwork)
+	c.StaleNetwork = slices.Compact(c.StaleNetwork)
 	return c
 }
 

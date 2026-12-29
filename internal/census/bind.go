@@ -209,6 +209,8 @@ func bind(tenant string, bundles []Bundle, previous *Snapshot) []*boundRecord {
 			e := &boundRecord{b: i, host: b.Host, rec: r}
 			if b.LowCode != "" {
 				e.proven, e.reason = lowcodeLocal(tenant, b.LowCode, r)
+			} else if b.Network != "" {
+				e.proven, e.reason = networkLocal(tenant, r)
 			} else if b.SaaS != "" {
 				e.proven, e.reason = saasLocal(tenant, b.SaaS, r)
 			} else if b.Repo != "" {

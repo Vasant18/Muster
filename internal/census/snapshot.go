@@ -17,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.3"
+	Schema      = "muster.snapshot/1.4"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -39,6 +39,7 @@ type Snapshot struct {
 // Versions are the versions of the data that made the snapshot.
 type Versions struct {
 	Catalog    string            `json:"catalog,omitempty"`
+	AIDomains  string            `json:"ai_domains,omitempty"` // Added in 1.4.
 	Collectors map[string]string `json:"collectors,omitempty"`
 }
 
@@ -53,6 +54,7 @@ type Input struct {
 	Repo          string     `json:"repo,omitempty"`    // set for a repository; Host is then its scope
 	SaaS          string     `json:"saas,omitempty"`    // vendor:account of a SaaS import; Host is then its scope. Added in 1.2.
 	LowCode       string     `json:"lowcode,omitempty"` // platform:account of a low-code import; Host is then its scope. Added in 1.3.
+	Network       string     `json:"network,omitempty"` // source of a network import; Host is then its scope. Added in 1.4.
 	CollectedAt   time.Time  `json:"collected_at"`
 	Carried       bool       `json:"carried,omitempty"`
 	Stale         bool       `json:"stale,omitempty"`
@@ -81,6 +83,8 @@ type Coverage struct {
 	StaleSaaS       []string   `json:"stale_saas,omitempty"`
 	LowCodeAccounts int        `json:"lowcode_accounts,omitzero"`
 	StaleLowCode    []string   `json:"stale_lowcode,omitempty"`
+	NetworkSources  int        `json:"network_sources,omitzero"`
+	StaleNetwork    []string   `json:"stale_network,omitempty"`
 }
 
 // Line is the sentence every report opens with.

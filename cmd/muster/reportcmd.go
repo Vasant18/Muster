@@ -300,8 +300,8 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 	agents := agentIDs(s)
 	for _, in := range s.Inputs {
 		b := report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
-			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo), SaaS: model.T(in.SaaS), LowCode: model.T(in.LowCode)}
-		if in.Repo != "" || in.SaaS != "" || in.LowCode != "" {
+			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo), SaaS: model.T(in.SaaS), LowCode: model.T(in.LowCode), Network: model.T(in.Network)}
+		if in.Repo != "" || in.SaaS != "" || in.LowCode != "" || in.Network != "" {
 			for _, id := range in.Records {
 				if agents[id] {
 					b.Agents = append(b.Agents, id)
@@ -327,7 +327,7 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 func reportNotices(s *census.Snapshot) []report.Notice {
 	var out []report.Notice
 	for _, n := range s.Notices {
-		if strings.HasPrefix(n.Reason, "saas-") || strings.HasPrefix(n.Reason, "lowcode-") {
+		if strings.HasPrefix(n.Reason, "saas-") || strings.HasPrefix(n.Reason, "lowcode-") || strings.HasPrefix(n.Reason, "network-") {
 			out = append(out, report.Notice{Reason: n.Reason, Scope: n.Name, Message: n.Message})
 		}
 	}
@@ -341,7 +341,8 @@ func reportCoverage(c census.Coverage) report.Coverage {
 	out := report.Coverage{HostsCollected: c.HostsCollected, FilesRead: c.FilesRead, FilesSkipped: c.FilesSkipped,
 		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts, ReposScanned: c.ReposScanned,
 		StaleRepos: model.Texts(c.StaleRepos...), SaaSAccounts: c.SaaSAccounts, StaleSaaS: model.Texts(c.StaleSaaS...),
-		LowCodeAccounts: c.LowCodeAccounts, StaleLowCode: model.Texts(c.StaleLowCode...)}
+		LowCodeAccounts: c.LowCodeAccounts, StaleLowCode: model.Texts(c.StaleLowCode...),
+		NetworkSources: c.NetworkSources, StaleNetwork: model.Texts(c.StaleNetwork...)}
 	if c.HostsExpected != nil {
 		out.HostsExpected = *c.HostsExpected
 	}

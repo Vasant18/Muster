@@ -34,6 +34,10 @@
         "catalog": {
           "type": "string"
         },
+        "ai_domains": {
+          "type": "string",
+          "description": "Version of the AI domain list the network imports were read with. Added in 1.3."
+        },
         "collectors": {
           "type": "object",
           "additionalProperties": {
@@ -79,6 +83,10 @@
           "lowcode": {
             "type": "string",
             "description": "Set for a low-code import: platform and account, as platform:account."
+          },
+          "network": {
+            "type": "string",
+            "description": "Set for a network import: its source, such as zeek:sensor."
           }
         }
       }
@@ -138,6 +146,16 @@
           "minimum": 0
         },
         "stale_lowcode": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "network_sources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_network": {
           "type": "array",
           "items": {
             "type": "string"
@@ -607,6 +625,7 @@
             "saas-declared",
             "lowcode-declared",
             "lowcode-creator",
+            "network-user",
             "file-owner",
             "commit-author",
             "consent",

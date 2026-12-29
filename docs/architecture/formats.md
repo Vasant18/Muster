@@ -9,7 +9,7 @@ applies to the decoded data.
 | File | Kind | Schema | Written by | Read by |
 |---|---|---|---|---|
 | `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
-| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.3` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
+| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.4` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
 | `tenant.toml` | `muster.tenant/1.2` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
 | `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
@@ -134,7 +134,7 @@ One file per `muster census` run:
 
 ```json
 {
-  "schema": "muster.snapshot/1.3",
+  "schema": "muster.snapshot/1.4",
   "tenant": "acme",
   "taken_at": "2027-01-08T10:00:00Z",
   "muster": "0.1.0",

@@ -523,3 +523,37 @@ func TestVeilSeedEmpty(t *testing.T) {
 		t.Error("an empty census does not deny everything and say so")
 	}
 }
+
+// FuzzVeilSeedName: whatever a server is called, both files stay in shape,
+// the name is allowed only as itself, and no other decision moves.
+func FuzzVeilSeedName(f *testing.F) {
+	for _, n := range hostileNames {
+		f.Add(n)
+	}
+	f.Add("gmail")
+	f.Add("a\x00b")
+	base := export.VeilSeed(veilCensus("acme", officeServers()...), nil)
+	var baseDP dpFile
+	if err := strictToml(base.Policy, &baseDP); err != nil {
+		f.Fatal(err)
+	}
+	for i := range baseDP.MCP.Rules {
+		baseDP.MCP.Rules[i].cond, _ = parseCEL(baseDP.MCP.Rules[i].When, "server", "tool")
+	}
+	f.Fuzz(func(t *testing.T, name string) {
+		srvs := append(officeServers(), srv{name: name, pkg: "x@1", pin: model.PinExact, classes: []model.Class{ing, out}, by: []string{"claude-code"}})
+		out := export.VeilSeed(veilCensus("acme", srvs...), nil)
+		dp, _ := checkPolicy(t, out.Policy), checkAuthz(t, out.Authz)
+		for _, other := range []string{"gmail", "shell", "crm", "zzz", "", "true"} {
+			if other == name {
+				continue
+			}
+			for _, tool := range []string{"read", "send_email", "run_command"} {
+				d, b := dp.decide(other, tool), baseDP.decide(other, tool)
+				if (d.Denied != "") != (b.Denied != "") || (d.Allowed != "") != (b.Allowed != "") || len(d.Noted) != len(b.Noted) {
+					t.Fatalf("the name %q changed the decision for %q.%q", name, other, tool)
+				}
+			}
+		}
+	})
+}

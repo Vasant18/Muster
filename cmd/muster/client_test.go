@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Vasant18/muster/internal/census"
 	"github.com/Vasant18/muster/internal/model"
 )
 
@@ -155,6 +156,28 @@ func TestClientReportTrendCountsTheEarlierCensus(t *testing.T) {
 	})
 	if m[1] != strconv.Itoa(first) {
 		t.Errorf("before = %s, the first census had %d urgent open findings", m[1], first)
+	}
+}
+
+// TestReportDiffCountsTheEarlierOpenFindings: the counts the trend starts
+// from are the earlier census's open findings, by severity, and no other.
+func TestReportDiffCountsTheEarlierOpenFindings(t *testing.T) {
+	finding := func(rule string, sev model.Severity, state model.FindingState) model.Finding {
+		return model.Finding{Common: model.Common{ID: model.FindingID("acme", rule, "", nil), Tenant: "acme"},
+			Rule: rule, Severity: sev, State: state}
+	}
+	old := &census.Snapshot{Tenant: "acme", Findings: []model.Finding{
+		finding("MS-001", model.Critical, model.StateOpen), finding("MS-002", model.Critical, model.StateOpen),
+		finding("MS-003", model.High, model.StateAccepted), finding("MS-004", model.Medium, ""),
+		finding("MS-005", model.Low, model.StateFixed)}}
+	next := &census.Snapshot{Tenant: "acme", Findings: []model.Finding{finding("MS-001", model.Critical, model.StateOpen)}}
+	d, err := census.Compare(old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reportDiff(old, next, d).OpenBefore
+	if got[model.Critical] != 2 || got[model.Medium] != 1 || got[model.High] != 0 || got[model.Low] != 0 || len(got) != 2 {
+		t.Errorf("open before: %v", got)
 	}
 }
 

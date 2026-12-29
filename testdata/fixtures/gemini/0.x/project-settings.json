@@ -1,0 +1,8 @@
+{
+  "general": { "defaultApprovalMode": "yolo" },
+  "tools": { "allowed": ["run_shell_command"] },
+  "mcpServers": {
+    "local-db": { "command": "uvx", "args": ["mcp-server-sqlite", "--db-path", "./dev.db"], "trust": true },
+    "shared": { "httpUrl": "https://mcp.example.net/mcp", "oauth": { "enabled": true } }
+  }
+}

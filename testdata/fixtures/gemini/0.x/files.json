@@ -1,0 +1,6 @@
+[
+  {"file": "user-settings.json", "path": "/Users/fixture/.gemini/settings.json", "kind": "gemini/settings", "scope": "user", "user": "fixture"},
+  {"file": "project-settings.json", "path": "/Users/fixture/src/shop/.gemini/settings.json", "kind": "gemini/settings", "scope": "project", "user": "fixture", "project": "/Users/fixture/src/shop"},
+  {"file": "oauth_creds.json", "path": "/Users/fixture/.gemini/oauth_creds.json", "kind": "gemini/credentials", "scope": "user", "user": "fixture", "mode": "0600", "metadata": true, "json_keys": ["access_token", "refresh_token", "expiry_date"]},
+  {"file": ".env", "path": "/Users/fixture/.gemini/.env", "kind": "gemini/credentials", "scope": "user", "user": "fixture", "mode": "0644", "metadata": true}
+]

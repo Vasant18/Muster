@@ -1,0 +1,33 @@
+// Gemini CLI user settings, sections layout.
+{
+  "general": { "defaultApprovalMode": "auto_edit", "vimMode": true },
+  "security": { "auth": { "selectedType": "oauth-personal" }, "disableYoloMode": false },
+  "tools": {
+    "sandbox": false,
+    "allowed": ["run_shell_command(git status)", "ReadFileTool"],
+    "exclude": ["web_fetch", "ShellTool(rm)"],
+    "core": ["read_file", "run_shell_command"]
+  },
+  "mcp": { "allowed": ["docs", "build", "remote-http", "remote-sse", "no-transport"], "excluded": ["old-server"] },
+  "mcpServers": {
+    "docs": {
+      "command": "npx",
+      "args": ["-y", "@example/docs-server@1.2.0"],
+      "env": { "DOCS_TOKEN": "MUSTER-REDACTED-l32-0123456789ab", "REGION": "eu", "LOG_PATH": "$HOME/logs" },
+      "cwd": "./tools",
+      "timeout": 30000,
+      "includeTools": ["search", "fetch_page"],
+      "excludeTools": ["delete_page"]
+    },
+    "build": { "command": "python3", "args": ["serve.py"], "trust": true },
+    "remote-http": {
+      "httpUrl": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "MUSTER-REDACTED-l64-abcdef012345" }
+    },
+    "remote-sse": { "url": "http://192.0.2.10:8080/sse", "trust": "yes" },
+    "no-transport": { "description": "declares nothing to run" },
+    "old-server": { "command": "node", "args": ["old.js"] }
+  },
+  "ui": { "theme": "dark" },
+  "futureSection": { "x": 1 }
+}

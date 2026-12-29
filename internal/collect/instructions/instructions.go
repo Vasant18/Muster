@@ -53,7 +53,7 @@ func (Collector) Name() string    { return name }
 func (Collector) Version() string { return version }
 
 // kinds are the instruction files read; the part before the slash is the tool.
-var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions"}
+var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions", "gemini/instructions"}
 
 // Claims takes the instruction files of each tool.
 func (Collector) Claims(f collect.File) bool { return slices.Contains(kinds, f.Kind) }

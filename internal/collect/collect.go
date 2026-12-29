@@ -199,12 +199,12 @@ func ProjectKey(p, user string) string {
 
 // ToolDirs are the per-tool directories a project keeps its settings in: a file
 // under one of them belongs to the directory that holds it.
-var ToolDirs = []string{".claude", ".cursor", ".vscode", ".codex", ".github"}
+var ToolDirs = []string{".claude", ".cursor", ".vscode", ".codex", ".gemini", ".github"}
 
 // ProjectRoot is the project a project or local file belongs to: the root
 // the bundle gave, else worked out from the path the same way for every kind
 // of file. Files under a tool directory (".claude", ".cursor", ".vscode",
-// ".codex", ".github": settings, skills, rules, subagents) belong to the
+// ".codex", ".gemini", ".github": settings, skills, rules, subagents) belong to the
 // directory that holds it; any other file (.mcp.json, CLAUDE.md, AGENTS.md)
 // belongs to its own directory.
 func ProjectRoot(f File) string {

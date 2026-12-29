@@ -1,0 +1,15 @@
+{
+  "theme": "Default",
+  "selectedAuthType": "oauth-personal",
+  "coreTools": ["ReadFileTool", "ShellTool(ls)"],
+  "allowedTools": ["ShellTool(git log)", "run_shell_command(npm test)"],
+  "excludeTools": ["run_shell_command(rm -rf)"],
+  "allowMCPServers": ["alpha", "beta"],
+  "excludeMCPServers": ["beta"],
+  "autoAccept": true,
+  "mcpServers": {
+    "alpha": { "command": "node", "args": ["alpha.js"], "env": { "ALPHA_API_KEY": "${ALPHA_API_KEY}" } },
+    "beta": { "command": "node", "args": ["beta.js"], "trust": true },
+    "gamma": { "command": "node", "args": ["gamma.js"] }
+  }
+}

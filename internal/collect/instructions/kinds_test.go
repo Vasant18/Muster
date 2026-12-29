@@ -86,7 +86,7 @@ func TestEveryFormatIsReadAndTiedToItsTool(t *testing.T) {
 }
 
 func TestOtherKindsAreNotClaimed(t *testing.T) {
-	for _, kind := range []string{"codex/config", "codex/skill", "cursor/mcp", "gemini/instructions", "openclaw/instructions", ""} {
+	for _, kind := range []string{"codex/config", "codex/skill", "cursor/mcp", "gemini/settings", "gemini/credentials", "openclaw/config", "openclaw/skill", "openclaw/instructions", ""} {
 		if (instructions.Collector{}).Claims(collect.File{Kind: kind}) {
 			t.Errorf("claims %q", kind)
 		}

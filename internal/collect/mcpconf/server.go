@@ -130,7 +130,7 @@ func entryShapeNotes(c Ctx, n *parse.Node, ptr string) []model.Note {
 			out = append(out, collect.ShapeNoteAt(c.Source, c.Path, at, v.Line, want))
 		}
 	}
-	for _, key := range []string{"command", "url", "serverUrl", "type", "headersHelper", "cwd", "bearer_token_env_var"} {
+	for _, key := range []string{"command", "url", "serverUrl", "httpUrl", "type", "headersHelper", "cwd", "bearer_token_env_var"} {
 		for _, v := range n.All(key) {
 			if v.Kind != parse.String && v.Kind != parse.Null {
 				note(v, ptr+"/"+key, "string")
@@ -179,6 +179,7 @@ func server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
 	if len(urls) == 0 {
 		urls = strs(n.All("serverUrl")) // some tools write serverUrl
 	}
+	urls = append(urls, strs(n.All("httpUrl"))...) // Gemini CLI's streamable HTTP endpoint
 	argSets := [][]string{}
 	for _, a := range n.All("args") {
 		argSets = append(argSets, strList(a))

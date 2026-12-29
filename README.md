@@ -15,8 +15,7 @@ companies. There is no server, no account and no agent to install.
 
 ![Where Muster sits: bundles are collected on customer machines and repositories, carried by hand to an analyst machine, and turned into reports](docs/diagrams/muster-where.png)
 
-The diagram shows where the design goes. In this release the Gemini CLI and
-OpenClaw files are collected but not interpreted, and the only hand-off to
+The diagram shows where the design goes. In this release the only hand-off to
 another product is to AgentShield.
 
 ## Three days with it
@@ -139,6 +138,8 @@ pin becomes a finding of its own.
 | VS Code | `mcp.json`, `settings.json` | early |
 | GitHub Copilot | `mcp-config.json`, `config.json`, instruction and agent files | early |
 | Codex CLI | `config.toml`, `AGENTS.md`, skills | early |
+| Gemini CLI | `settings.json` with approval mode, tool rules and servers; `GEMINI.md` | early |
+| OpenClaw | `openclaw.json` with the gateway, channels and keys; skills | early |
 | Background services | systemd units, launchd property lists, Compose files that run an agent | early |
 | Repositories | workflows, composite actions, package manifests, Dockerfiles, agent framework imports; hidden text in instruction, rule and skill files | ready |
 
@@ -147,11 +148,9 @@ confirmed against many real installs. [docs/collect.md](docs/collect.md) lists
 the version behind each.
 
 Instruction files (`CLAUDE.md`, Cursor rules, Copilot instruction and agent
-files, `AGENTS.md`) are scanned for hidden text only; Muster does not judge
-what they say, except that MCP servers declared in a Copilot agent file are
-read and judged like any other server. Everything of Gemini CLI and OpenClaw is collected and
-listed as "not parsed": **Muster does not check their contents**, including for
-hidden text.
+files, `AGENTS.md`, `GEMINI.md`) are scanned for hidden text only; Muster does
+not judge what they say, except that MCP servers declared in a Copilot agent
+file are read and judged like any other server.
 
 A Claude Code with no `defaultMode` is read as being in auto mode, which is how
 current versions start; set it to say which mode you mean
@@ -184,7 +183,7 @@ and caches are never read.
 | Collection kit holding the binary and one customer's key | ready |
 | Plan file that registers agents in AgentShield, for a person to review and run | early |
 | `sh` and PowerShell scripts that write a bundle | early |
-| Interpreting Gemini CLI and OpenClaw files; Windsurf | planned |
+| Windsurf | planned |
 | Importing SaaS grant exports and network logs | planned |
 | One view across several customers | planned |
 

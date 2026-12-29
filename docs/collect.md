@@ -91,11 +91,12 @@ like a secret, is over 255 bytes or cannot be written is left out, and the
 bundle says that names are missing. File names can say something about your
 work: check them in `bundle.json` before you send it.
 
-Gemini CLI and OpenClaw files are collected and listed as **not parsed**.
-Claude Desktop extensions are not collected.
+OpenClaw's extra skill folders (`skills.load.extraDirs`), its workspace skills
+outside `.openclaw/skills`, and a config named by `OPENCLAW_CONFIG_PATH` are not
+collected. Claude Desktop extensions are not collected.
 
-`CLAUDE.md`, Cursor rules, Copilot instruction and agent files and `AGENTS.md`
-are scanned for hidden text (the first 64 KiB); what they say is not judged.
+`CLAUDE.md`, Cursor rules, Copilot instruction and agent files, `AGENTS.md` and
+`GEMINI.md` are scanned for hidden text (the first 64 KiB); what they say is not judged.
 Skill and subagent definitions are scanned the same way, front matter included.
 Such a file is tied to its tool only when the bundle also shows that tool's
 configuration or skills; its hidden-text findings are reported either way. MCP servers declared in a Copilot agent file are
@@ -167,6 +168,8 @@ not interpreted, and a file it cannot parse is reported.
 | Claude Desktop | config file; extension manifest 0.3 | The file as the application writes it |
 | Codex CLI | 0.x | Written to the `config.toml` format; key names checked against a real install |
 | Cursor | 1.x | Documentation only; not confirmed on a current install |
+| Gemini CLI | 0.x, sections and flat settings layouts | Documentation and the published settings schema; not confirmed on a current install |
+| OpenClaw | 2026.x | Documentation only; not confirmed on a current install. Gateway `bind` names and `auth` modes are the least certain |
 | VS Code and Copilot | 1.10x | Documentation; the Copilot `config.json` key names seen on a real install. The `chat.tools.*` and `chat.mcp.*` settings are not confirmed |
 | Services | systemd, launchd, Compose | Documentation; image names not confirmed |
 | Repository scan | GitHub Actions and common manifests | Documentation and made-up repositories |

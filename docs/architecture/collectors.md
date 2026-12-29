@@ -344,36 +344,106 @@ change the user's server.
 
 ## Gemini CLI
 
-Deferred to v0.2.
-
 | Kind | Path |
 |---|---|
-| `gemini/settings` | `~/.gemini/settings.json`, `<project>/.gemini/settings.json` **[d]** |
-| `gemini/instructions` | `~/.gemini/GEMINI.md`, `<project>/GEMINI.md` |
+| `gemini/settings` | `~/.gemini/settings.json`, `<project>/.gemini/settings.json` (JSON with comments) **[d]** |
+| `gemini/instructions` | `~/.gemini/GEMINI.md`, `<project>/GEMINI.md` (scanned for hidden text by the instructions collector) |
 | credential (metadata only) | `~/.gemini/oauth_creds.json`, `~/.gemini/gemini-credentials.json`, `~/.gemini/.env`, `<project>/.gemini/.env` **[t]** |
 
+Both layouts of the settings file are read, and a file may hold both: the
+sections layout (`general`, `tools`, `mcp`, `mcpServers`) and the older flat
+one (`approvalMode`, `allowedTools`, `excludeTools`, `coreTools`,
+`allowMCPServers`, `excludeMCPServers`).
+
 `mcpServers.<name>`: `command,args,env,cwd,url,httpUrl,headers,timeout,trust,
-includeTools,excludeTools` **[d]**. `trust: true` makes the server's tools
-`autonomous` and raises `MS-024`. Other settings keys that may change
-autonomy are **to confirm** from fixtures; until then autonomy is `ask` with a
-note. The successor product's state database is not read (limits).
+includeTools,excludeTools,oauth` **[d]**. `url` (SSE) and `httpUrl` (streamable
+HTTP) are both remote; an entry with both gives both. `trust: true` makes the
+server's tools `autonomous` and raises `MS-024`. `includeTools` narrows the
+server's tools to the list; `excludeTools` removes tools, and wins over
+`includeTools`.
+
+**Approval mode.** `general.defaultApprovalMode` (or the flat `approvalMode`)
+becomes `permission_mode`. The documentation lists `default`, `auto_edit` and
+`plan` for the file and says only the command line sets `yolo`. A file that
+says `yolo` is read as `yolo` and noted; any other value, or one of another
+kind, is noted and read as `yolo`, the loosest. Several readings take the
+loosest.
+
+**Tool rules.** `tools.allowed` (`allowedTools`) lists tools that run without
+asking, `tools.exclude` (`excludeTools`) tools that are off. Each is a
+`Permission` (allow or deny) written with the tool's catalogue name, so that a
+class name (`ShellTool(git status)`) judges the same tool as
+`run_shell_command(git status)`. A list that cannot be read in full, or that
+runs past 1,000 rules, also adds an allow rule for every tool. `tools.core`
+(`coreTools`) restricts the built-in tools to a list: it is noted and read as no
+restriction.
+
+**Which servers are on.** `mcp.allowed` (`allowMCPServers`) and `mcp.excluded`
+(`excludeMCPServers`) name servers. A server is active unless it is excluded or
+an allow list does not name it; an empty allow list filters nothing. A list
+that cannot be read in full is not applied, and the context is not marked
+`mcp_state=known`. Allow lists of several readings add up; an exclusion counts
+only when every reading has it. A project file's lists apply to its own servers
+only.
+
+**Not read.** Extensions, hooks, command-line flags, servers switched off with a
+command, and the trusted-folders file. Gemini CLI ignores a project's settings
+in a folder it does not trust; the project file is read as applied. The
+successor product's state database is not read (limits).
 
 ## OpenClaw
 
-Deferred to v0.2.
-
 | Kind | Path |
 |---|---|
-| `openclaw/config` | `~/.openclaw/openclaw.json` (JSON5) **[d]**; also the path in `OPENCLAW_CONFIG_PATH` when given to the collector with `--openclaw-config` |
-| `openclaw/skill` | `~/.openclaw/skills/*/SKILL.md`, `<workspace>/skills/*/SKILL.md`, and each directory in `skills.load.extraDirs` (only if under a home; never an absolute system path) |
+| `openclaw/config` | `~/.openclaw/openclaw.json` (JSON5) **[d]** |
+| `openclaw/skill` | `~/.openclaw/skills/*/SKILL.md`, `<project>/skills/*/SKILL.md`; read as Claude Code skills are |
 
-Fields: `gateway.bind`/host and port, `gateway.auth` presence, provider keys
-(literal or `env:NAME`), channel sections (names and token presence),
-`skills.entries.<key>.env` and `.apiKey`, `security.installPolicy` **[d]**.
-Records: `Agent(kind=local-assistant)`, `Credential` per literal key, channel
-`Capability` (`ingest-untrusted` from chat channels, `communicate-out` from
-sending), `MS-090` when the gateway binds a non-loopback address or has no
-auth, `MS-091` for literal keys.
+Fields: `gateway.bind`/`customBindHost`/`port`, `gateway.auth`, every value
+under a secret-like name (provider keys, channel tokens, `env`,
+`skills.entries.<key>.apiKey` and `.env`), `channels.<name>`,
+`skills.load.extraDirs`, `security.installPolicy` **[d]**.
+Records: `Agent(kind=local-assistant)`, `Credential` per literal key or
+reference, two `Capability` per chat channel, `MS-090` when the gateway binds a
+non-loopback address or has no auth, `MS-091` for literal keys.
+
+**Gateway.** `gateway_bind` is where it listens and `gateway_auth` whether it
+asks for a token or a password.
+
+| Written | `gateway_bind` |
+|---|---|
+| `bind: "loopback"` or no `bind` | `127.0.0.1` (the documented default) |
+| `bind: "lan"` | `0.0.0.0` |
+| `bind: "custom"` | `customBindHost`, or `unknown` when it is missing |
+| an address or name | as written (`tailnet`, `auto` and `::` are not loopback) |
+
+`port` is added as `host:port`. The gateway asks for authentication when
+`gateway.auth` holds a non-empty `token` or `password` (a literal or a
+reference), or is a non-empty string, and its `mode` is not `none`, `off` or
+`disabled`; a token that only the environment holds does not show. Readings
+that differ (a key written twice) take the riskier side: the address that is
+not loopback, and no authentication. A value of the wrong kind is noted: a bind
+reads as `unknown`, a section or `auth` of the wrong kind as no authentication.
+A file with no gateway section records neither and says so.
+
+**Channels.** Every entry of `channels` except `defaults` is a chat channel
+unless its `enabled` is plain `false`. It gives `ingest-untrusted` (what people
+write to the assistant) and `communicate-out` (its answers), both `autonomous`,
+since nothing says a person is asked. A channel of the wrong kind still counts,
+with a note. At most 200 channels are read; the rest are counted in a note.
+
+**Credentials.** A value under a secret-like name, at any depth, is a
+credential: a literal (a placeholder, or any value under such a name) or a
+reference (`env:NAME`, `${NAME}`). A map with a `source` under such a name is a
+reference. Values under `env` and `vars` are environment variables. A secret
+written as a map key is found as in every file. At most 5,000 are read; a note
+counts the rest. A bind or an install policy over 255 bytes is noted and not
+copied (the bind reads as `unknown`).
+
+**Not read.** The extra skill folders `skills.load.extraDirs` names are counted
+in a note and not collected, and so are a workspace's skills outside
+`~/.openclaw/skills`; `OPENCLAW_CONFIG_PATH` and the `--openclaw-config` flag
+are not built. Environment variables and start-up flags can change the gateway
+address, token and keys, and no file shows them.
 
 ## Services that run agents
 
@@ -517,8 +587,8 @@ show a setting the tool ignores, never miss one the tool uses.
 | cursor | user and project `mcp.json`, `envFile`, rules |
 | vscode / copilot | legacy `mcp.json` with `inputs`, new `mcp-config.json`, both present at once |
 | codex | config with profiles, sandbox settings, MCP tables, trusted projects |
-| gemini (v0.2) | settings with `trust`, `includeTools`, `httpUrl` |
-| openclaw (v0.2) | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, extra skill dirs |
+| gemini | settings in both layouts with `trust`, `includeTools`, `httpUrl`, tool rules, approval mode and server filters |
+| openclaw | JSON5 with comments, gateway on `0.0.0.0` and on `127.0.0.1`, literal and `env:` keys, channels, extra skill dirs |
 | services | a systemd unit and a plist that run an agent; a compose file with an agent image |
 | repo | the workflows in [testing.md](testing.md); Python and TypeScript projects for each framework in the research table |
 

@@ -14,6 +14,17 @@
 - A census files each SaaS account as a scope of its own and reports it as
   such (snapshots are written as `muster.snapshot/1.2`). The report and
   `census.json` say which rules an import could not evaluate.
+- Gemini CLI settings are read: the approval mode, tool rules, MCP servers
+  (`url`, `httpUrl`, `trust`, `includeTools`, `excludeTools`) and the lists that
+  say which servers connect, in both the sections and the flat layout. A
+  trusted server raises `MS-024`. `GEMINI.md` is scanned for hidden text.
+- OpenClaw configuration is read: the gateway's address and whether it asks for
+  authentication (`MS-090`), the keys and tokens it holds (`MS-091` for a
+  literal one), and each chat channel as a way for outside text to come in and
+  answers to go out. OpenClaw skills are read like other skills.
+- The ingest of a bundle no longer lists Gemini CLI and OpenClaw files as not
+  parsed. The extra skill folders OpenClaw names are counted in a note and not
+  collected.
 
 ### Fixed
 

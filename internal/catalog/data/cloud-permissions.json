@@ -482,6 +482,192 @@
       "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#web-and-mobile"
     },
     {
+      "provider": "azure",
+      "action": "Foundry User",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/concepts/rbac-foundry#built-in-roles"
+    },
+    {
+      "provider": "azure",
+      "action": "mcp",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "code_interpreter",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "shell",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "local_shell",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "apply_patch",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "computer_use_preview",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "file_search",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "azure_ai_search",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "sharepoint_grounding_preview",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "fabric_dataagent_preview",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "fabric_iq_preview",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "work_iq_preview",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "web_search",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "web_search_preview",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "bing_grounding",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "bing_custom_search_preview",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "browser_automation",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
+      "provider": "azure",
+      "action": "browser_automation_preview",
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/toolbox-overview#supported-tools"
+    },
+    {
       "provider": "gcp",
       "action": "roles/owner",
       "classes": [

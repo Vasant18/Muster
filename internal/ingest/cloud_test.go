@@ -232,3 +232,33 @@ func TestCloudBundleDoesNotDependOnOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestCloudNeededKeepsWhatACensusReadsFrom(t *testing.T) {
+	base := awsImport(t, at)
+	all := func(int, cloud.Agent) bool { return true }
+	oldComplete := stored(variant(base, at.Add(-48*time.Hour), false, all))
+	complete := stored(variant(base, at, false, all))
+	p1 := stored(variant(base, at.Add(24*time.Hour), true, all))
+	p2 := stored(variant(base, at.Add(48*time.Hour), true, all))
+	names := func(c []ingest.CloudImport) []string {
+		var out []string
+		for _, x := range c {
+			out = append(out, x.SHA256)
+		}
+		slices.Sort(out)
+		return out
+	}
+	// Partial imports newer than the last complete one are all needed, and the complete one; older ones are not.
+	got := ingest.Needed([]ingest.CloudImport{oldComplete, p1, complete, p2})
+	if want := names([]ingest.CloudImport{complete, p1, p2}); !slices.Equal(names(got), want) {
+		t.Errorf("kept %d imports, want the complete one and the two partial ones", len(got))
+	}
+	// A newer complete import makes everything older unneeded.
+	newest := stored(variant(base, at.Add(72*time.Hour), false, all))
+	if got := ingest.Needed([]ingest.CloudImport{oldComplete, p1, complete, p2, newest}); len(got) != 1 || got[0].SHA256 != newest.SHA256 {
+		t.Errorf("kept %d imports beside a newer complete one", len(got))
+	}
+	if got := ingest.Needed(nil); len(got) != 0 {
+		t.Errorf("kept %d of nothing", len(got))
+	}
+}

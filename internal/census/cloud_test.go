@@ -199,6 +199,32 @@ func TestCloudBundleCannotClaimMoreThanItsAccount(t *testing.T) {
 				Evidence: []model.Evidence{{Pointer: model.T("x")}}}}
 			b.Records = append(b.Records, h)
 		},
+		"a local server": func(b *Bundle) {
+			m := &model.McpServer{Name: model.T("local"), Transport: model.TransportStdio, Command: model.T("node")}
+			m.Common = model.Common{ID: model.NewID(tn, model.KindMcpServer, "cloud", "local"), Kind: model.KindMcpServer, Tenant: tn, Confidence: model.Declared,
+				Evidence: []model.Evidence{{Pointer: model.T("x")}}}
+			b.Records = append(b.Records, m)
+		},
+		"a context with a project": func(b *Bundle) {
+			for _, r := range b.Records {
+				if c, ok := r.(*model.Context); ok {
+					c.Project = model.T("/srv/app")
+					return
+				}
+			}
+		},
+		"a credential of another kind": func(b *Bundle) {
+			c := &model.Credential{Place: model.PlaceFile, KeyName: model.T("K")}
+			for _, r := range b.Records {
+				if a, ok := r.(*model.Agent); ok {
+					c.Agent = a.ID
+					break
+				}
+			}
+			c.Common = model.Common{ID: model.CredentialID(tn, c.Agent, c.Place, "", "K"), Kind: model.KindCredential, Tenant: tn, Confidence: model.Declared,
+				Evidence: []model.Evidence{{Pointer: model.T("x")}}}
+			b.Records = append(b.Records, c)
+		},
 		"a permission that is not a cloud one": func(b *Bundle) {
 			for _, r := range b.Records {
 				if p, ok := r.(*model.Permission); ok {
@@ -414,12 +440,22 @@ func TestCloudCIAgentsNeverFold(t *testing.T) {
 	rb := repoBundle(t, "support-bot", "name: triage\non: issues\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: anthropics/claude-code-action@v1\n", at)
 	before := len(ciAgents(take(t, opts(at), []Bundle{rb}, nil)))
 	if before == 0 {
-		t.Skip("workflow gave no CI agent")
+		t.Fatal("the workflow gave no CI agent")
 	}
-	snap := take(t, opts(at), []Bundle{cb, rb}, nil)
-	if got := len(ciAgents(snap)); got != before {
-		t.Errorf("CI agents went from %d to %d beside a cloud import", before, got)
+	// The resource names the repository of the CI agent; the CI agent stays its own record.
+	for _, a := range cloudAgents(take(t, opts(at), []Bundle{cb}, nil)) {
+		if a.Modes[model.ModeCloudRepo].Raw() == "support-bot" {
+			snap := take(t, opts(at), []Bundle{cb, rb}, nil)
+			if got := len(ciAgents(snap)); got != before {
+				t.Errorf("CI agents went from %d to %d beside a cloud import", before, got)
+			}
+			if cloudAgent(t, snap, a.Name.Raw()).Modes[model.ModeCloudFramework].Raw() != "" || !hasNotice(snap, NoticeCloudLink) {
+				t.Error("a CI agent was taken for the code of a cloud agent")
+			}
+			return
+		}
 	}
+	t.Fatal("no cloud agent names the repository")
 }
 
 func TestParseCodeLinks(t *testing.T) {

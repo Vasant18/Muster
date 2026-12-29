@@ -414,3 +414,35 @@ func TestCloudDiffNamesTheAccount(t *testing.T) {
 		t.Errorf("diff.md does not name the cloud account:\n%s", d)
 	}
 }
+
+func TestCloudCensusLeavesOutAnImportOlderThanWhatItRead(t *testing.T) {
+	ta := cloudTenant(t)
+	specs := ta.awsSpecs(t, "x", nil)
+	if c := ta.importAWS(t, []string{"--exported-at", "2027-01-05"}, specs...); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	ta.later(time.Hour)
+	if c := ta.importAWS(t, []string{"--exported-at", "2027-01-07"}, specs...); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	if c := ta.do("census"); c != exitOK {
+		t.Fatalf("census: %d %s", c, ta.err.String())
+	}
+	var newest string
+	for _, f := range ta.storedCloudFiles(t) {
+		if strings.Contains(gunzipFile(t, f), `"exported_at":"2027-01-07`) {
+			newest = f
+		}
+	}
+	if newest == "" {
+		t.Fatal("the newer import is not stored")
+	}
+	if err := os.Remove(newest); err != nil {
+		t.Fatal(err)
+	}
+	ta.later(time.Hour)
+	ta.err.Reset()
+	if c := ta.do("census"); c == exitOK || !strings.Contains(ta.err.String(), "newer import") {
+		t.Errorf("exit %d: %s", c, ta.err.String())
+	}
+}

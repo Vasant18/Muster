@@ -218,10 +218,37 @@ verdict(P, U, X):
 ```
 
 `narrowed_to_public(cap)`: the capability's reach is narrowed (filesystem
-server args) to relative paths inside a project checkout (no `..`, no
-absolute, home or variable paths) and the agent has no credential record at
-all. Muster never assumes a narrowing it cannot see; a `Read(./docs/**)`
-allow with a deny on everything else is not yet read as a narrowing.
+server args, or Claude Code's read rules below) to relative paths inside a
+project checkout (no `..`, no absolute, home or variable paths) and the agent
+has no credential record at all. A project that is a home folder, a system
+folder or a whole disk is not a checkout. Muster never assumes a narrowing it
+cannot see.
+
+### Claude Code reading narrowed to the project
+
+The `Read`, `Glob`, `Grep` and `LS` tools of a project context are narrowed
+only when all of these hold (`TestReadsNarrowedToTheProject`,
+`TestReadsNotProvedNarrow`):
+
+- something refuses the rest: the mode is `dontAsk`, or a deny rule is `Read`
+  or `Read(//**)`;
+- at least one allow rule is `Read(<relative path>)`, such as
+  `Read(./docs/**)`;
+- no allow rule, and no skill's `allowed-tools`, can take a file tool outside
+  the project: a rule for `Read`, `Glob`, `Grep`, `LS`, `Edit`, `Write` or
+  their relatives needs a relative path, and `*` or a bare name reaches
+  further;
+- the mode is `default`, `plan`, `acceptEdits`, `dontAsk` or unset, and no
+  subagent loosens it to auto or bypass;
+- no additional directory is outside the project;
+- no `PreToolUse` or `PermissionRequest` hook applies, because a hook can
+  approve a call;
+- every Claude Code settings file of the host was read: nothing skipped,
+  refused, of the wrong shape or left out by a limit.
+
+The shell is judged on its own: while `Bash` is not denied, the private data
+leg stays `possible`. Muster reads no file of the project, so a link inside the
+project that points outside it is not seen.
 
 ### Claude Code's sandbox
 

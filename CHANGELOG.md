@@ -4,6 +4,9 @@
 
 ### Added
 
+- Claude Code read rules that keep reading inside a project (a relative
+  `Read(...)` allow, with everything else refused) narrow the private data
+  leg. A filesystem server in a home folder no longer counts as narrowed.
 - A skill's and a plugin's declared version is recorded, and a change that
   comes with a new version is no longer reported as an unannounced one
   (MS-061).

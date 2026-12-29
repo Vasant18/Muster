@@ -16,14 +16,15 @@ var now = time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 
 // world builder for synthetic records.
 type bld struct {
-	recs     []model.Record
-	prev     *bld
-	notes    []model.Note
-	owners   []OwnerEntry
-	authors  []Commit
-	accepted []Accepted
-	registry bool
-	stale    []StaleEntry
+	recs        []model.Record
+	prev        *bld
+	notes       []model.Note
+	owners      []OwnerEntry
+	authors     []Commit
+	accepted    []Accepted
+	registry    bool
+	stale       []StaleEntry
+	hostSources map[model.ID]map[model.ID]bool
 }
 
 func sha(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
@@ -128,7 +129,7 @@ var cat = func() *catalog.Catalog {
 }()
 
 func (b *bld) input() Input {
-	in := Input{Records: b.recs, Notes: b.notes, Catalog: cat, Weights: DefaultWeights(), Accepted: b.accepted,
+	in := Input{Records: b.recs, Notes: b.notes, Catalog: cat, Weights: DefaultWeights(), Accepted: b.accepted, HostSources: b.hostSources,
 		Owners: b.owners, Authors: b.authors, RegistryLoaded: b.registry, Stale: b.stale, Now: now}
 	if b.prev != nil {
 		in.Previous = b.prev.recs

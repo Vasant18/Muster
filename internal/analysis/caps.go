@@ -266,6 +266,7 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 		cs = append(cs, w.ciCaps(ca)...)
 	} else if a != nil {
 		web, _ := mode(a, ca.c, model.ModeWebSearch)
+		narrowed := w.readNarrowing(ca)
 		for _, t := range w.cat.ToolsOf(a.Tool) {
 			if a.Tool == "codex" && t.Name == "web_search" && !truthy(web.val) {
 				continue
@@ -273,7 +274,11 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 			ref := toolRef{names: []string{t.Name}, readOnly: t.ReadOnly, write: slices.Contains(t.Classes, model.WriteData)}
 			aut := ca.autonomy(ref)
 			for _, cl := range t.Classes {
-				cs = append(cs, cand{class: cl, aut: aut, reach: defaultReach(cl), from: a.ID, tool: t.Name, evidence: a.Evidence})
+				x := cand{class: cl, aut: aut, reach: defaultReach(cl), from: a.ID, tool: t.Name, evidence: a.Evidence}
+				if cl == model.ReadPrivateData {
+					x.narrowed = narrowed
+				}
+				cs = append(cs, x)
 			}
 		}
 	}
@@ -551,7 +556,7 @@ func pathArgs(s *model.McpServer) string {
 // and the agent has no secret-like files in its evidence. Muster never
 // assumes a narrowing it cannot see.
 func (w *world) narrowedToPublic(ca *ctxAnalysis, narrowed string) bool {
-	if narrowed == "" || isUserContext(ca.c) {
+	if narrowed == "" || isUserContext(ca.c) || !isCheckout(ca.c.Project.Raw()) {
 		return false
 	}
 	for _, p := range strings.Split(narrowed, "\n") {

@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/siem-finding.schema.json",
+  "title": "One line of siem-findings.jsonl: a finding, or a note that something was left out",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schema",
+        "type",
+        "timestamp",
+        "tenant",
+        "id",
+        "rule",
+        "rule_title",
+        "severity",
+        "severity_score",
+        "status",
+        "subject",
+        "subject_kind",
+        "fix",
+        "labels",
+        "evidence",
+        "evidence_total"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "muster.siem-finding/1.0"
+        },
+        "type": {
+          "const": "finding"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the census was taken."
+        },
+        "tenant": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^fnd_[0-9a-f]{12}$",
+          "description": "The finding ID. It is the same in every export of the finding, and differs between tenants."
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^MS-[0-9]{3}$"
+        },
+        "rule_title": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "severity_score": {
+          "enum": [
+            0,
+            3,
+            5,
+            8,
+            10
+          ],
+          "description": "CEF severity: info 0, low 3, medium 5, high 8, critical 10."
+        },
+        "status": {
+          "enum": [
+            "open",
+            "accepted",
+            "closed"
+          ]
+        },
+        "close_reason": {
+          "enum": [
+            "fixed",
+            "accepted",
+            "subject removed",
+            "unknown"
+          ],
+          "description": "Only with status closed."
+        },
+        "subject": {
+          "type": "string",
+          "description": "ID of the record the finding is about, in the terminal form of safeout.Term."
+        },
+        "subject_kind": {
+          "type": "string"
+        },
+        "subject_name": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string",
+          "description": "From the catalogue, never from input."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pointer": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "evidence_total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Places of evidence the finding has; evidence lists the first five."
+        },
+        "opened": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closed": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The census that found it closed; only with status closed."
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "accepted": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "expires": {
+              "type": "string"
+            }
+          }
+        },
+        "muster": {
+          "type": "string"
+        },
+        "catalog": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema",
+        "type",
+        "timestamp",
+        "tenant",
+        "written",
+        "left_out"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "muster.siem-finding/1.0"
+        },
+        "type": {
+          "const": "limits"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tenant": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "written": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "left_out": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Findings cut by a limit."
+        },
+        "left_out_why": {
+          "enum": [
+            "limit",
+            "size"
+          ]
+        },
+        "foreign": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Records or findings of another tenant that were left out."
+        },
+        "malformed": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Findings left out: no valid ID or rule, a repeated ID, or no valid tenant."
+        }
+      }
+    }
+  ]
+}

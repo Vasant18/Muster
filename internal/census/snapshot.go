@@ -17,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.1"
+	Schema      = "muster.snapshot/1.2"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -51,6 +51,7 @@ type Input struct {
 	SHA256        string     `json:"sha256"`
 	Host          model.ID   `json:"host"`
 	Repo          string     `json:"repo,omitempty"` // set for a repository; Host is then its scope
+	SaaS          string     `json:"saas,omitempty"` // vendor:account of a SaaS import; Host is then its scope. Added in 1.2.
 	CollectedAt   time.Time  `json:"collected_at"`
 	Carried       bool       `json:"carried,omitempty"`
 	Stale         bool       `json:"stale,omitempty"`
@@ -75,6 +76,8 @@ type Coverage struct {
 	StaleHosts     []model.ID `json:"stale_hosts"`
 	ReposScanned   int        `json:"repos_scanned,omitzero"`
 	StaleRepos     []string   `json:"stale_repos,omitempty"`
+	SaaSAccounts   int        `json:"saas_accounts,omitzero"`
+	StaleSaaS      []string   `json:"stale_saas,omitempty"`
 }
 
 // Line is the sentence every report opens with.
@@ -135,17 +138,19 @@ type Notice struct {
 
 // Notice reasons.
 const (
-	NoticeAcceptInvalid   = "acceptance-invalid"
-	NoticeAcceptExpired   = "acceptance-expired"
-	NoticeAcceptStale     = "acceptance-stale"
-	NoticeAcceptOutgrown  = "acceptance-outgrown"
-	NoticeRegistryOff     = "registry-not-compared"
-	NoticeMapMissing      = "registry-map-missing"
-	NoticeMapDisabled     = "registry-map-disabled"
-	NoticeMapInvalid      = "registry-map-invalid"
-	NoticeRegistryInvalid = "registry-entry-invalid"
-	NoticeRecordRefused   = "bundle-record-refused"
-	NoticeRecordConflict  = "bundle-record-conflict"
+	NoticeAcceptInvalid    = "acceptance-invalid"
+	NoticeAcceptExpired    = "acceptance-expired"
+	NoticeAcceptStale      = "acceptance-stale"
+	NoticeAcceptOutgrown   = "acceptance-outgrown"
+	NoticeRegistryOff      = "registry-not-compared"
+	NoticeMapMissing       = "registry-map-missing"
+	NoticeMapDisabled      = "registry-map-disabled"
+	NoticeMapInvalid       = "registry-map-invalid"
+	NoticeRegistryInvalid  = "registry-entry-invalid"
+	NoticeRecordRefused    = "bundle-record-refused"
+	NoticeRecordConflict   = "bundle-record-conflict"
+	NoticeRuleNotEvaluated = "saas-rule-not-evaluated"
+	NoticeSaaSPartial      = "saas-import-partial"
 )
 
 type wire struct {

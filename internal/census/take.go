@@ -8,6 +8,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Vasant18/muster/internal/analysis"
@@ -32,6 +33,12 @@ type Bundle struct {
 	// A repository bundle names the repository and no host; Take fills Host.
 	Repo    string
 	Authors []analysis.Commit
+
+	// A SaaS import names its vendor and account ("vendor:account") and no
+	// host; Take fills Host. Notices are the statements about this import
+	// that go into the snapshot as they are.
+	SaaS    string
+	Notices []Notice
 }
 
 // Settings are the tenant settings a snapshot uses. Zero values take the
@@ -125,7 +132,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			recent = append(recent, b)
 			continue
 		}
-		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo,
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS,
 			CollectedAt: b.CollectedAt.UTC(), Stale: true, Instructions: held[b.Host]})
 	}
 	bs = recent
@@ -144,7 +151,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 			notes = append(notes, n)
 		}
-		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, CollectedAt: b.CollectedAt.UTC(),
+		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, CollectedAt: b.CollectedAt.UTC(),
 			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
 		for _, e := range entries {
 			if e.b != i {
@@ -183,6 +190,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 
 	notes, totals := refusals(bs, refused)
 	snap.Notices = append(snap.Notices, notes...)
+	for _, b := range bs {
+		snap.Notices = append(snap.Notices, b.Notices...)
+	}
 	for i, n := range inputs {
 		snap.Inputs[n].Refused = totals[i]
 	}
@@ -349,6 +359,14 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 			b.Host = RepoScope(tenant, b.Repo)
 			bs[i] = b
 		}
+		if b.SaaS != "" {
+			vendor, account, ok := strings.Cut(b.SaaS, ":")
+			if b.Host != "" || b.Repo != "" || !ok || saasTools[vendor] == "" || account == "" {
+				return nil, fmt.Errorf("%w: bundle %d names a SaaS account with a host or a repository, or none", ErrInput, i)
+			}
+			b.Host = SaaSScope(tenant, vendor, account)
+			bs[i] = b
+		}
 		switch {
 		case b.Host.Kind() != model.KindHost:
 			return nil, fmt.Errorf("%w: bundle %d has no host ID", ErrInput, i)
@@ -455,7 +473,9 @@ func coverage(inputs []Input, expected int) Coverage {
 			continue
 		}
 		if !live[in.Host] {
-			if in.Repo != "" {
+			if in.SaaS != "" {
+				c.SaaSAccounts++
+			} else if in.Repo != "" {
 				c.ReposScanned++
 			} else {
 				c.HostsCollected++
@@ -469,6 +489,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	for _, in := range inputs {
 		switch {
 		case !in.Stale || live[in.Host]:
+		case in.SaaS != "":
+			c.StaleSaaS = append(c.StaleSaaS, in.SaaS)
 		case in.Repo != "":
 			c.StaleRepos = append(c.StaleRepos, in.Repo)
 		case !slices.Contains(c.StaleHosts, in.Host):
@@ -478,6 +500,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	slices.Sort(c.StaleHosts)
 	slices.Sort(c.StaleRepos)
 	c.StaleRepos = slices.Compact(c.StaleRepos)
+	slices.Sort(c.StaleSaaS)
+	c.StaleSaaS = slices.Compact(c.StaleSaaS)
 	return c
 }
 

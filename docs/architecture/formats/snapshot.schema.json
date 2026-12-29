@@ -75,6 +75,11 @@
             "type": "string",
             "description": "Set for a repository bundle: the repository's name."
           },
+          "saas": {
+            "type": "string",
+            "pattern": "^(microsoft|google|slack|github|okta):.+$",
+            "description": "Set for a SaaS import: vendor:account. The host is then the account's scope. Added in 1.2."
+          },
           "carried": {
             "type": "boolean",
             "description": "Kept from the previous snapshot: the host was not collected in this run."
@@ -165,6 +170,16 @@
           "minimum": 0
         },
         "stale_repos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "saas_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_saas": {
           "type": "array",
           "items": {
             "type": "string"
@@ -330,7 +345,9 @@
               "registry-map-invalid",
               "registry-entry-invalid",
               "bundle-record-refused",
-              "bundle-record-conflict"
+              "bundle-record-conflict",
+              "saas-rule-not-evaluated",
+              "saas-import-partial"
             ]
           },
           "entry": {

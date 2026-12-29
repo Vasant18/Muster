@@ -1,0 +1,93 @@
+{
+  "records": [
+    {
+      "id": "agt_a9a17c21ecd6",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "observed",
+      "evidence": [
+        {
+          "source": "src_579ee12c0bd6",
+          "path": "n8n/workflows.json",
+          "line": 2
+        }
+      ],
+      "name": "Support intake",
+      "agent_kind": "workflow-agent",
+      "tool": "agentforce",
+      "owner": "own_9177dbef554a",
+      "owner_source": "lowcode-declared",
+      "modes": {
+        "lowcode_account": "acct",
+        "lowcode_exposure": "internal",
+        "lowcode_id": "wf-1",
+        "lowcode_owner_state": "active",
+        "lowcode_run_as": "agent-user",
+        "lowcode_starts": "unattended",
+        "lowcode_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_6b5121a26c67"
+      ]
+    },
+    {
+      "id": "ctx_6b5121a26c67",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_579ee12c0bd6",
+          "path": "n8n/workflows.json",
+          "line": 2
+        }
+      ],
+      "agent": "agt_a9a17c21ecd6",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_645dd4f42b3e",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_6b5121a26c67",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "lowcode:identity:AgentforceServiceAgentUser"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_7aeacb4898ff",
+          "path": "n8n/users.json",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

@@ -42,6 +42,10 @@ func (w *world) attributeOwners() {
 			w.saasOwner(a)
 			continue
 		}
+		if isLowCode(a) {
+			w.lowcodeOwner(a)
+			continue
+		}
 		if a.OwnerSource == model.OwnerSaaSDeclared && a.Owner != "" {
 			continue
 		}

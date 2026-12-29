@@ -264,6 +264,8 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 	a := ca.a
 	if isSaaS(a) {
 		cs = append(cs, w.saasCaps(ca)...)
+	} else if isLowCode(a) {
+		cs = append(cs, w.lowcodeCaps(ca)...)
 	} else if a != nil && a.AgentKind == model.CIAgent {
 		cs = append(cs, w.ciCaps(ca)...)
 	} else if a != nil {

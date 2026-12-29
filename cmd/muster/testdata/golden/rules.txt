@@ -81,6 +81,18 @@ MS-081  high             A SaaS agent has no accountable owner
 MS-082  high             A SaaS agent has access that the whole account granted
         labels: ASI03
         points: 8 high
+MS-086  high / medium    A low-code agent that anyone can start can act
+        labels: ASI01, ASI03
+        points: 8 high, 6 medium
+MS-087  high             The model of a low-code agent can choose to run code
+        labels: ASI05
+        points: 8 high
+MS-088  high             A low-code agent runs as a highly privileged identity
+        labels: ASI03
+        points: 8 high
+MS-089  high             A low-code agent has no accountable owner
+        labels: ASI03, ASI10
+        points: 10 high
 MS-090  critical         A local assistant's gateway listens beyond this machine or has no authentication
         labels: ASI03, ASI10
         points: 35 critical

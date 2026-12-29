@@ -1,0 +1,2 @@
+{"association":{"clusterName":"prod","namespace":"agents","serviceAccount":"pi-sa","roleArn":"arn:aws:iam::210987654321:role/pod-id-role","associationArn":"arn:aws:eks:us-east-1:123456789012:podidentityassociation/prod/a-0123456789abcdef0","associationId":"a-0123456789abcdef0"}}
+{"associations":[{"clusterName":"prod","namespace":"agents","serviceAccount":"pi-sa","associationId":"a-0123456789abcdef0"}]}

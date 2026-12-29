@@ -47,7 +47,7 @@ stops with `refused: loose-mode`.
 ### tenant.toml
 
 ```toml
-schema = "muster.tenant/1.0"
+schema = "muster.tenant/1.1"
 name = "Acme Ltd"
 slug = "acme"
 created = "2027-01-02T09:00:00Z"
@@ -56,6 +56,7 @@ registry_stale_days = 30
 accept_max_days = 365
 expected_hosts = 12
 skill_sources_allowed = ["github.com/acme/skills"]
+saas_accounts = ["google:acme.example", "github:acme"]
 ```
 
 | Key | Default | Range | Meaning |

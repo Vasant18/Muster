@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -78,7 +79,7 @@ func TestTenantInitLayoutAndModes(t *testing.T) {
 		t.Errorf("key id %q", id)
 	}
 	toml, _ := tn.ReadFile("tenant.toml", 1<<20)
-	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.0"`) {
+	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.1"`) {
 		t.Errorf("tenant.toml:\n%s", toml)
 	}
 	if _, err := h.Create("acme", "again", clk); !errors.Is(err, ErrExists) {
@@ -286,6 +287,46 @@ func TestSettings(t *testing.T) {
 	if _, err := a.Settings(newer); !errors.Is(err, model.ErrNewerSchema) {
 		t.Errorf("newer schema: %v", err)
 	}
+}
+
+func TestSettingsSaaSAccounts(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	with := func(accounts ...string) func([]byte, any) error {
+		return func(_ []byte, v any) error {
+			*v.(*Settings) = Settings{Schema: "muster.tenant/1.1", Slug: "acme", SaaSAccounts: accounts}
+			return nil
+		}
+	}
+	s, err := a.Settings(with("microsoft:8d1f2c3a-0000-4000-8000-000000000000", "google:acme.example", "github:acme"))
+	if err != nil || !s.OwnsSaaSAccount("google", "acme.example") || !s.OwnsSaaSAccount("github", "acme") {
+		t.Fatalf("listed accounts: %+v, %v", s.SaaSAccounts, err)
+	}
+	if s.OwnsSaaSAccount("google", "other.example") || s.OwnsSaaSAccount("slack", "acme.example") {
+		t.Error("an account that is not listed, or listed for another vendor, is owned")
+	}
+	for name, list := range map[string][]string{
+		"unknown vendor":  {"salesforce:acme"},
+		"no separator":    {"acme.example"},
+		"empty account":   {"google:"},
+		"control byte":    {"google:acme\n.example"},
+		"duplicate":       {"slack:T012AB3C4", "slack:T012AB3C4"},
+		"too long":        {"okta:" + strings.Repeat("a", 254)},
+		"too many":        manyAccounts(101),
+		"whitespace only": {"github:   "},
+	} {
+		if _, err := a.Settings(with(list...)); reasonOf(err) != ReasonBadName {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func manyAccounts(n int) []string {
+	var out []string
+	for i := range n {
+		out = append(out, "github:org"+strconv.Itoa(i))
+	}
+	return out
 }
 
 func TestHomeLinkRefused(t *testing.T) {

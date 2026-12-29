@@ -228,7 +228,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 }
 
 // TenantSchema is the tenant.toml schema this build writes.
-var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 0}.String()
+var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 1}.String()
 
 func tenantTOML(name, slug, created string) []byte {
 	var b strings.Builder
@@ -272,6 +272,39 @@ type Settings struct {
 	ExpectedHosts       int      `json:"expected_hosts,omitempty" toml:"expected_hosts,omitempty"`
 	ShowHostnamesInMSP  bool     `json:"show_hostnames_in_msp_view,omitempty" toml:"show_hostnames_in_msp_view,omitempty"`
 	SkillSourcesAllowed []string `json:"skill_sources_allowed,omitempty" toml:"skill_sources_allowed,omitempty"`
+	// SaaSAccounts are the vendor accounts this tenant owns, as "vendor:ID".
+	SaaSAccounts []string `json:"saas_accounts,omitempty" toml:"saas_accounts,omitempty"`
+}
+
+// SaaSVendors are the vendors a SaaS export can come from.
+var SaaSVendors = []string{"microsoft", "google", "slack", "github", "okta"}
+
+const maxSaaSAccounts = 100
+
+// OwnsSaaSAccount reports whether the tenant lists the account for the vendor.
+func (s Settings) OwnsSaaSAccount(vendor, account string) bool {
+	return slices.Contains(s.SaaSAccounts, vendor+":"+account)
+}
+
+func checkSaaSAccounts(list []string) error {
+	if len(list) > maxSaaSAccounts {
+		return refused(ReasonBadName)
+	}
+	seen := map[string]bool{}
+	for _, e := range list {
+		vendor, account, ok := strings.Cut(e, ":")
+		if !ok || !slices.Contains(SaaSVendors, vendor) || len(account) == 0 || len(account) > 253 ||
+			strings.TrimSpace(account) == "" || seen[e] {
+			return refused(ReasonBadName)
+		}
+		for _, r := range account {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 {
+				return refused(ReasonBadName)
+			}
+		}
+		seen[e] = true
+	}
+	return nil
 }
 
 // Settings reads tenant.toml with decode, which the caller supplies (the
@@ -304,6 +337,7 @@ func (t *Tenant) Settings(decode func([]byte, any) error) (Settings, error) {
 		setDefault(&s.HostStaleDays, 30, 1, 365),
 		setDefault(&s.RegistryStaleDays, 30, 1, 365),
 		setDefault(&s.AcceptMaxDays, 365, 1, 730),
+		checkSaaSAccounts(s.SaaSAccounts),
 	); err != nil {
 		return s, err
 	}

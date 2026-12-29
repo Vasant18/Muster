@@ -11,7 +11,7 @@ applies to the decoded data.
 | `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
 | `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.1` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
-| `tenant.toml` | `muster.tenant/1.0` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
+| `tenant.toml` | `muster.tenant/1.1` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
 | `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
 | `weights.toml` | `muster.weights/1.0` | [weights](formats/weights.schema.json) | people | `analysis` |
 | `catalog.local.toml` | `muster.catalog/1.0` | [catalog](formats/catalog.schema.json) | people | `catalog` (merged over the built-in one) |
@@ -157,7 +157,7 @@ define every record type.
 ## tenant.toml
 
 ```toml
-schema = "muster.tenant/1.0"
+schema = "muster.tenant/1.1"
 name = "Acme Ltd"
 slug = "acme"                 # [a-z0-9-]{1,40}; the directory name
 created = 2027-01-02T09:00:00Z
@@ -166,6 +166,7 @@ registry_stale_days = 30      # MS-042 after this many days unseen
 accept_max_days = 365         # longest allowed acceptance
 expected_hosts = 12           # optional; coverage line uses it
 show_hostnames_in_msp_view = false
+saas_accounts = ["google:acme.example"]   # vendor:account; import-saas takes only these
 ```
 
 ## accepted.toml

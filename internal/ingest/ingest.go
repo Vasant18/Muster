@@ -309,10 +309,8 @@ func (r *reader) standIn(path string) model.ID {
 	if id, ok := r.sources[path]; ok {
 		return id
 	}
-	id := model.NewID(r.opt.Tenant, model.KindSource, "skipped", string(r.host), path)
-	s := &model.Source{Path: model.T(path), Parse: model.ParseNotParsed,
-		Common: model.Common{ID: id, Kind: model.KindSource, Tenant: r.opt.Tenant, Confidence: model.Declared,
-			Evidence: []model.Evidence{{Source: id, Path: model.T(path)}}}}
+	s := SkippedSource(r.opt.Tenant, r.host, path)
+	id := s.ID
 	p, ok := r.place(path, false)
 	if !ok {
 		p, ok = r.place(path, true)
@@ -327,6 +325,15 @@ func (r *reader) standIn(path string) model.ID {
 	r.sources[path] = id
 	r.out.Records = append(r.out.Records, s)
 	return id
+}
+
+// SkippedSource stands for a file or folder of a host or repository that was
+// not read, so that its finding is that host's or repository's own.
+func SkippedSource(tenant string, host model.ID, path string) *model.Source {
+	id := model.NewID(tenant, model.KindSource, "skipped", string(host), path)
+	return &model.Source{Path: model.T(path), Parse: model.ParseNotParsed,
+		Common: model.Common{ID: id, Kind: model.KindSource, Tenant: tenant, Confidence: model.Declared,
+			Evidence: []model.Evidence{{Source: id, Path: model.T(path)}}}}
 }
 
 // skipped lists what was not collected. Files dropped at import come first and

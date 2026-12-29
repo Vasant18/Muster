@@ -118,6 +118,31 @@ func TestALinkThroughALinkedFolderIsSaid(t *testing.T) {
 	}
 }
 
+// Findings of different repositories, or of different targets, must not be one.
+func TestALinkHasASourceOfItsOwn(t *testing.T) {
+	source := func(repo, path, target string) model.ID {
+		res := Scan(Input{Tenant: tenant, Repo: repo, Catalog: cat, Clock: clock.Fixed{T: now},
+			Links: []Link{{Path: path, Target: target}}})
+		if len(res.Notes) != 1 {
+			t.Fatalf("%+v", res.Notes)
+		}
+		for _, r := range res.Records {
+			if s, ok := r.(*model.Source); ok && s.ID == res.Notes[0].Source && s.Collector == "repo" && s.Path.Raw() == path {
+				return s.ID
+			}
+		}
+		t.Fatalf("no source for the note: %+v", res.Records)
+		return ""
+	}
+	first := source("a", "CLAUDE.md", "/x")
+	for name, other := range map[string]model.ID{"another repository": source("b", "CLAUDE.md", "/x"),
+		"another target": source("a", "CLAUDE.md", "/y"), "another path": source("a", "AGENTS.md", "/x")} {
+		if other == first {
+			t.Error(name)
+		}
+	}
+}
+
 // A target that leaves the repository is not the file of the same name inside it.
 func TestALinkOutOfTheRepositoryIsNotCovered(t *testing.T) {
 	for path, target := range map[string]string{"CLAUDE.md": "../shared/AGENTS.md", "sub/CLAUDE.md": "../../shared/AGENTS.md"} {

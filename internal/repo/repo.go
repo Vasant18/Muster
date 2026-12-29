@@ -359,7 +359,14 @@ func (s *scanner) linked(links []Link) {
 		if t, ok := follow(p, l.Target, isLink); ok && s.files[t] != nil && Classify(t) == Instructions {
 			continue
 		}
-		s.notes = append(s.notes, model.Note{Rule: "MS-902", Reason: "link", Path: model.T(p),
+		// Its own source keeps the finding apart from another repository's or target's.
+		id := model.NewID(s.in.Tenant, model.KindSource, "link", s.in.Repo, p, l.Target)
+		s.recs = append(s.recs, &model.Source{
+			Common: model.Common{ID: id, Kind: model.KindSource, Tenant: s.in.Tenant, Confidence: model.Declared,
+				Evidence: []model.Evidence{{Source: id, Path: model.T(p)}}},
+			Path: model.T(p), Collector: Collector, CollectorVersion: Version, Parse: model.ParseNotParsed,
+		})
+		s.notes = append(s.notes, model.Note{Rule: "MS-902", Reason: "link", Source: id, Path: model.T(p),
 			Message: model.T("a link to instructions is not followed")})
 	}
 }

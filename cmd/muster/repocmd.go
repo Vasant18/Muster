@@ -20,6 +20,7 @@ import (
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/census"
+	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 	"github.com/Vasant18/muster/internal/redact"
@@ -365,12 +366,7 @@ func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan,
 		links = append(links, repo.Link{Path: l.Path.Raw(), Target: l.Target.Raw()})
 	}
 	scan := repo.Scan(repo.Input{Tenant: t.Slug, Repo: name, Files: c.files, Links: links, Catalog: cat, Clock: a.clock})
-	// An import reports these from the manifest.
-	for _, s := range c.skipped {
-		if p := s.Path.Raw(); repo.Steers(p) {
-			scan.Notes = append(scan.Notes, model.Note{Rule: "MS-902", Reason: "file-not-collected", Path: s.Path, Message: s.Reason})
-		}
-	}
+	unread(t.Slug, name, c, &scan)
 	res, notices := census.Analyse(analysis.Input{Records: scan.Records, Notes: scan.Notes, Catalog: cat,
 		Weights: inputs.weights, Owners: inputs.owners, Authors: commits,
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now}, accepted, set.AcceptMaxDays)
@@ -390,6 +386,22 @@ func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan,
 			Repo:   &bundle.Repo{Name: model.T(name)},
 			Limits: bundle.ManifestLimits{MaxFile: repo.LockBytes, MaxFiles: repo.MaxCodeFiles, MaxDepth: repoMaxDepth},
 		}}, exitOK
+}
+
+// unread adds what a scan did not read; an import reports the same from the
+// bundle's manifest, under the same subjects.
+func unread(tenantSlug, name string, c *checkout, scan *repo.Result) {
+	scope := census.RepoScope(tenantSlug, name)
+	for _, s := range c.skipped {
+		p := s.Path.Raw()
+		if !repo.Steers(p) {
+			continue
+		}
+		src := ingest.SkippedSource(tenantSlug, scope, p)
+		src.Collector, src.CollectorVersion = repo.Collector, repo.Version
+		scan.Records = append(scan.Records, src)
+		scan.Notes = append(scan.Notes, model.Note{Rule: "MS-902", Reason: "file-not-collected", Source: src.ID, Path: s.Path, Message: s.Reason})
+	}
 }
 
 // printFindings lists findings, the most severe first, each with the subject

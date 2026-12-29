@@ -105,3 +105,56 @@ func TestAChangedInstructionFileIsDriftForItsOwnRepository(t *testing.T) {
 		t.Errorf("one repository took the text another already held: %d", n)
 	}
 }
+
+func subjects(out, rule, path string) []string {
+	var got []string
+	for _, m := range findingLine.FindAllStringSubmatch(out, -1) {
+		if m[1] == rule && strings.Contains(m[0], " "+path+" ") {
+			got = append(got, m[2])
+		}
+	}
+	return got
+}
+
+func TestUnreadFilesOfTwoRepositoriesAreTwoFindings(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	seen := map[string]map[string]string{}
+	for _, name := range []string{"widgets", "gadgets"} {
+		dir := filepath.Join(ta.dir, name)
+		write(t, filepath.Join(dir, "GEMINI.md"), "ok\xff\x00\x01\n")
+		if err := os.Symlink("/etc/hosts", filepath.Join(dir, "CLAUDE.md")); err != nil {
+			t.Fatal(err)
+		}
+		ta.out.Reset()
+		if c := ta.do("repo", dir); c != exitOK {
+			t.Fatalf("repo: exit %d: %s", c, ta.err.String())
+		}
+		for _, p := range []string{"GEMINI.md", "CLAUDE.md"} {
+			got := subjects(ta.out.String(), "MS-902", p)
+			if len(got) != 1 {
+				t.Fatalf("%s %s: %d findings:\n%s", name, p, len(got), ta.out.String())
+			}
+			if seen[p] == nil {
+				seen[p] = map[string]string{}
+			}
+			seen[p][got[0]] = name
+		}
+	}
+	for p, m := range seen {
+		if len(m) != 2 {
+			t.Errorf("%s: both repositories have the same subject, so accepting one hides the other", p)
+		}
+	}
+	if c := ta.do("census"); c != exitOK {
+		t.Fatalf("census: exit %d: %s", c, ta.err.String())
+	}
+	census := reportFiles(t, ta)["census.json"]
+	for p, m := range seen {
+		for subject := range m {
+			if !strings.Contains(census, subject) {
+				t.Errorf("%s: the census does not know the finding by the subject repo printed (%s)", p, subject)
+			}
+		}
+	}
+}

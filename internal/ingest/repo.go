@@ -45,7 +45,7 @@ func Repo(opt Options, name string, b *bundle.Bundle) (census.Bundle, error) {
 	r.out.Notes = scan.Notes
 	r.out.FilesRead = len(files)
 	for _, rec := range scan.Records {
-		if s, ok := rec.(*model.Source); ok {
+		if s, ok := rec.(*model.Source); ok && s.SHA256 != "" { // a link is not a file
 			switch s.Parse {
 			case model.ParseRefused, model.ParseNotParsed, model.ParseTooLarge, model.ParseBinary:
 				r.out.FilesUnparsed++

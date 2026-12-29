@@ -94,8 +94,8 @@ func longestRun(s string, c byte) int {
 
 // CSV is one cell value for encoding/csv, which does the quoting. It is on one
 // line with invisible runes escaped, and a value that a spreadsheet would run
-// as a formula (first non-blank character = + - @, or a tab or CR) gets a
-// leading "'".
+// as a formula (first character after spaces and quotes is = + - @, a tab or
+// CR) gets a leading "'".
 func CSV(t model.Text) string {
 	s := Term(t)
 	if formulaStart(s) || formulaStart(t.Raw()) {
@@ -104,8 +104,10 @@ func CSV(t model.Text) string {
 	return s
 }
 
+// formulaStart looks past spaces and quotes: some importers drop them before
+// they read the cell.
 func formulaStart(s string) bool {
-	s = strings.TrimLeft(s, " ")
+	s = strings.TrimLeft(s, " \"'")
 	return s != "" && strings.IndexByte("=+-@\t\r", s[0]) >= 0
 }
 

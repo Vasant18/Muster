@@ -1,0 +1,805 @@
+{
+  "schema": "muster.scopes/1.0",
+  "scopes": [
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.Read",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.Read.Shared",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.ReadWrite",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.ReadWrite.Shared",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.ReadBasic",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.Send",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Mail.Send.Shared",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Files.Read",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Files.Read.All",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Sites.Read.All",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Files.ReadWrite",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Files.ReadWrite.AppFolder",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Files.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Sites.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Sites.FullControl.All",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Application.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "AppRoleAssignment.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "DelegatedPermissionGrant.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Directory.ReadWrite.All",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "Directory.AccessAsUser.All",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000003-0000-0000-c000-000000000000",
+      "name": "RoleManagement.ReadWrite.Directory",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "IMAP.AccessAsUser.All",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "IMAP.AccessAsApp",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "POP.AccessAsUser.All",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "POP.AccessAsApp",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "SMTP.Send",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "SMTP.SendAsApp",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "EWS.AccessAsUser.All",
+      "kind": "any",
+      "abilities": [
+        "read-mail",
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/exchange-web-services/how-to-authenticate-an-ews-application-by-using-oauth"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "00000002-0000-0ff1-ce00-000000000000",
+      "name": "full_access_as_app",
+      "kind": "any",
+      "abilities": [
+        "read-mail",
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/exchange/client-developer/exchange-web-services/how-to-authenticate-an-ews-application-by-using-oauth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://mail.google.com/",
+      "kind": "any",
+      "abilities": [
+        "read-mail",
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/gmail.readonly",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/gmail.modify",
+      "kind": "any",
+      "abilities": [
+        "read-mail",
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/gmail.send",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/gmail.compose",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/gmail.metadata",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive.readonly",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive.meet.readonly",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive.file",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive.scripts",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/drive.metadata*",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/admin.directory.*",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/workspace/admin/directory/v1/guides/authorizing",
+      "except_suffix": ".readonly"
+    },
+    {
+      "vendor": "google",
+      "resource": "",
+      "name": "https://www.googleapis.com/auth/cloud-platform",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developers.google.com/identity/protocols/oauth2/scopes"
+    }
+  ],
+  "agent_names": [
+    {
+      "tool": "entra",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    },
+    {
+      "tool": "copilot-studio",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    },
+    {
+      "tool": "google-workspace",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    },
+    {
+      "tool": "slack",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    },
+    {
+      "tool": "github-app",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    },
+    {
+      "tool": "okta",
+      "words": [
+        "anthropic",
+        "autogpt",
+        "chatgpt",
+        "claude",
+        "cline",
+        "copilot",
+        "cursor",
+        "deepseek",
+        "devin",
+        "fireflies",
+        "gemini",
+        "grok",
+        "jasper",
+        "langchain",
+        "mistral",
+        "n8n",
+        "notion ai",
+        "openai",
+        "otter",
+        "perplexity",
+        "windsurf",
+        "zapier"
+      ]
+    }
+  ]
+}

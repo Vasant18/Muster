@@ -17,7 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/model"
 )
 
-//go:embed data/catalog.json data/standards.json data/roles.json
+//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json
 var data embed.FS
 
 // Server is a known MCP server.
@@ -158,6 +158,9 @@ type Catalog struct {
 	SkillSourcesAllowed []string      `json:"skill_sources_allowed,omitempty"`
 	TypoTargets         []string      `json:"typo_targets,omitempty"`
 
+	SaaSScopes     []SaaSScope     `json:"-"`
+	SaaSAgentNames []SaaSAgentName `json:"-"`
+
 	StandardsVersion string            `json:"-"`
 	Standards        map[string]Labels `json:"-"`
 	RolesVersion     string            `json:"-"`
@@ -216,6 +219,14 @@ func loadBuiltin() (*Catalog, error) {
 		return nil, err
 	}
 	c.RolesVersion, c.Roles = ro.Version, ro.Roles
+	if b, err = data.ReadFile("data/scopes.json"); err != nil {
+		return nil, err
+	}
+	sc, err := ParseScopes(b)
+	if err != nil {
+		return nil, err
+	}
+	c.SaaSScopes, c.SaaSAgentNames = sc.SaaSScopes, sc.SaaSAgentNames
 	return c, nil
 }
 

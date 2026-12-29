@@ -636,6 +636,754 @@
       ],
       "broad": true,
       "source": "https://developers.google.com/identity/protocols/oauth2/scopes"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_office365",
+      "name": "GetEmailsV3",
+      "kind": "any",
+      "abilities": [
+        "read-mail"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/office365/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_office365",
+      "name": "SendEmailV2",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/connectors/office365/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_office365",
+      "name": "ReplyToV3",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/connectors/office365/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_office365",
+      "name": "ReplyToV2",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/connectors/office365/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_office365",
+      "name": "ForwardEmail_V2",
+      "kind": "any",
+      "abilities": [
+        "send-mail"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": true,
+      "source": "https://learn.microsoft.com/en-us/connectors/office365/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_sharepointonline",
+      "name": "GetFileContent",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/sharepointonline/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_sharepointonline",
+      "name": "GetFileItems",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/sharepointonline/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_sharepointonline",
+      "name": "CreateFile",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/sharepointonline/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_sharepointonline",
+      "name": "UpdateFile",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/sharepointonline/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "shared_sharepointonline",
+      "name": "DeleteFile",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/connectors/sharepointonline/"
+    },
+    {
+      "vendor": "microsoft",
+      "resource": "copilot-studio",
+      "name": "web-search",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "ingest-untrusted"
+      ],
+      "broad": false,
+      "source": "https://learn.microsoft.com/en-us/microsoft-copilot-studio/admin-agent-inventory"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "chat:write",
+      "kind": "any",
+      "abilities": [
+        "post-chat"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "chat:write.public",
+      "kind": "any",
+      "abilities": [
+        "post-chat"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "chat:write.customize",
+      "kind": "any",
+      "abilities": [
+        "post-chat"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "incoming-webhook",
+      "kind": "any",
+      "abilities": [
+        "post-chat"
+      ],
+      "classes": [
+        "communicate-out"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "channels:history",
+      "kind": "any",
+      "abilities": [
+        "read-chat"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "groups:history",
+      "kind": "any",
+      "abilities": [
+        "read-chat"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "im:history",
+      "kind": "any",
+      "abilities": [
+        "read-chat"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "mpim:history",
+      "kind": "any",
+      "abilities": [
+        "read-chat"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "search:read*",
+      "kind": "any",
+      "abilities": [
+        "read-chat"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "files:read",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "search:read.files",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "remote_files:read",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "files:write",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "remote_files:write",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "remote_files:share",
+      "kind": "any",
+      "abilities": [
+        "write-files"
+      ],
+      "classes": [
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "admin",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "slack",
+      "resource": "",
+      "name": "admin.*",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.slack.dev/reference/scopes"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "contents:read",
+      "kind": "any",
+      "abilities": [
+        "read-files"
+      ],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "contents:write",
+      "kind": "any",
+      "abilities": [
+        "read-files",
+        "write-files",
+        "write-repo"
+      ],
+      "classes": [
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "workflows:write",
+      "kind": "any",
+      "abilities": [
+        "write-repo"
+      ],
+      "classes": [
+        "execute-code",
+        "persist",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "administration:write",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "organization_administration:write",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "members:write",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "secrets:write",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "organization_secrets:write",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "issues:read",
+      "kind": "any",
+      "abilities": [
+        "read-issues"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "pull_requests:read",
+      "kind": "any",
+      "abilities": [
+        "read-issues"
+      ],
+      "classes": [
+        "ingest-untrusted",
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "issues:write",
+      "kind": "any",
+      "abilities": [
+        "read-issues",
+        "write-issues"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "github",
+      "resource": "",
+      "name": "pull_requests:write",
+      "kind": "any",
+      "abilities": [
+        "read-issues",
+        "write-issues"
+      ],
+      "classes": [
+        "communicate-out",
+        "ingest-untrusted",
+        "read-private-data",
+        "write-data"
+      ],
+      "broad": false,
+      "source": "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.users.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.apps.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.groups.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.roles.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.policies.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.authorizationServers.manage",
+      "kind": "any",
+      "abilities": [
+        "admin"
+      ],
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "broad": true,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.users.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.apps.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.groups.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.roles.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.policies.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
+    },
+    {
+      "vendor": "okta",
+      "resource": "",
+      "name": "okta.authorizationServers.read",
+      "kind": "any",
+      "abilities": [],
+      "classes": [
+        "read-private-data"
+      ],
+      "broad": false,
+      "source": "https://developer.okta.com/docs/api/oauth2/"
     }
   ],
   "agent_names": [

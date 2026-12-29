@@ -204,3 +204,96 @@ func TestSaaSExactBeatsPrefix(t *testing.T) {
 		t.Errorf("the shorter prefix applies: %+v", g)
 	}
 }
+
+func TestSaaSLookupOtherVendors(t *testing.T) {
+	c := mustBuiltin(t)
+	rd, ing, out, wr := model.ReadPrivateData, model.IngestUntrusted, model.CommunicateOut, model.WriteData
+	cases := []struct {
+		name                          string
+		vendor, resource, scope, kind string
+		known, broad                  bool
+		classes                       []model.Class
+		abilities                     []string
+	}{
+		{"copilot sends mail", "microsoft", "shared_office365", "SendEmailV2", "application", true, true, []model.Class{out}, []string{"send-mail"}},
+		{"copilot replies", "microsoft", "shared_office365", "ReplyToV3", "delegated", true, true, []model.Class{out}, []string{"send-mail"}},
+		{"copilot forwards", "microsoft", "shared_office365", "ForwardEmail_V2", "application", true, true, []model.Class{out}, []string{"send-mail"}},
+		{"copilot reads mail", "microsoft", "shared_office365", "GetEmailsV3", "delegated", true, false, []model.Class{rd, ing}, []string{"read-mail"}},
+		{"copilot reads files", "microsoft", "shared_sharepointonline", "GetFileContent", "application", true, false, []model.Class{rd}, []string{"read-files"}},
+		{"copilot writes files", "microsoft", "shared_sharepointonline", "DeleteFile", "application", true, false, []model.Class{wr}, []string{"write-files"}},
+		{"copilot connector IDs compare without case", "microsoft", "SHARED_Office365", "sendemailv2", "application", true, true, []model.Class{out}, []string{"send-mail"}},
+		{"copilot unknown operation", "microsoft", "shared_office365", "Brand.New.Operation", "application", false, false, nil, nil},
+		{"a connector the catalogue lacks", "microsoft", "shared_other", "SendEmailV2", "application", false, false, nil, nil},
+		{"copilot web search", "microsoft", "copilot-studio", "web-search", "application", true, false, []model.Class{ing}, nil},
+		{"slack posts", "slack", "", "chat:write", "application", true, false, []model.Class{out}, []string{"post-chat"}},
+		{"slack webhook", "slack", "", "incoming-webhook", "application", true, false, []model.Class{out}, []string{"post-chat"}},
+		{"slack history", "slack", "", "channels:history", "delegated", true, false, []model.Class{rd, ing}, []string{"read-chat"}},
+		{"slack search prefix", "slack", "", "search:read.public", "delegated", true, false, []model.Class{rd, ing}, []string{"read-chat"}},
+		{"slack search files beats the prefix", "slack", "", "search:read.files", "delegated", true, false, []model.Class{rd}, []string{"read-files"}},
+		{"slack files write", "slack", "", "files:write", "delegated", true, false, []model.Class{wr}, []string{"write-files"}},
+		{"slack admin", "slack", "", "admin", "application", true, true, []model.Class{model.ManageIdentity, wr}, []string{"admin"}},
+		{"slack admin prefix", "slack", "", "admin.users:write", "delegated", true, true, []model.Class{model.ManageIdentity, wr}, []string{"admin"}},
+		{"slack administer-like name is not admin", "slack", "", "administrator.read", "delegated", false, false, nil, nil},
+		{"github contents write is not broad", "github", "", "contents:write", "application", true, false, []model.Class{rd, wr}, []string{"read-files", "write-files", "write-repo"}},
+		{"github contents read", "github", "", "contents:read", "application", true, false, []model.Class{rd}, []string{"read-files"}},
+		{"github workflows", "github", "", "workflows:write", "application", true, true, []model.Class{wr, model.ExecuteCode, model.Persist}, []string{"write-repo"}},
+		{"github administration", "github", "", "administration:write", "application", true, true, []model.Class{model.ManageIdentity, wr}, []string{"admin"}},
+		{"github org secrets", "github", "", "organization_secrets:write", "application", true, true, []model.Class{model.ManageIdentity, wr}, []string{"admin"}},
+		{"github issues read", "github", "", "issues:read", "application", true, false, []model.Class{rd, ing}, []string{"read-issues"}},
+		{"github pull requests write", "github", "", "pull_requests:write", "application", true, false, []model.Class{rd, ing, out, wr}, []string{"read-issues", "write-issues"}},
+		{"github metadata is unknown", "github", "", "metadata:read", "application", false, false, nil, nil},
+		{"okta manage", "okta", "", "okta.users.manage", "application", true, true, []model.Class{model.ManageIdentity, wr}, []string{"admin"}},
+		{"okta read", "okta", "", "okta.apps.read", "delegated", true, false, []model.Class{rd}, nil},
+		{"okta unknown scope", "okta", "", "okta.somethingNew.manage", "delegated", false, false, nil, nil},
+		{"a Slack name is not Okta's", "okta", "", "admin", "delegated", false, false, nil, nil},
+		{"an Okta name is not GitHub's", "github", "", "okta.users.manage", "application", false, false, nil, nil},
+	}
+	for _, tc := range cases {
+		g := c.SaaSLookup(tc.vendor, tc.resource, tc.scope, tc.kind)
+		if g.Known != tc.known || g.Broad != tc.broad {
+			t.Errorf("%s: known %v broad %v, want %v %v", tc.name, g.Known, g.Broad, tc.known, tc.broad)
+			continue
+		}
+		if !tc.known {
+			continue
+		}
+		got := slices.Clone(g.Classes)
+		want := slices.Clone(tc.classes)
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: classes %v, want %v", tc.name, got, want)
+		}
+		if !slices.Equal(g.Abilities, tc.abilities) && !(len(g.Abilities) == 0 && len(tc.abilities) == 0) {
+			t.Errorf("%s: abilities %v, want %v", tc.name, g.Abilities, tc.abilities)
+		}
+	}
+}
+
+func TestEveryVendorHasScopesAndAgentNames(t *testing.T) {
+	c := mustBuiltin(t)
+	for _, v := range []string{"microsoft", "google", "slack", "github", "okta"} {
+		n := 0
+		for _, e := range c.SaaSScopes {
+			if e.Vendor == v {
+				n++
+				if !strings.HasPrefix(e.Source, "https://") {
+					t.Errorf("%s %s has no vendor page", v, e.Name)
+				}
+			}
+		}
+		if n == 0 {
+			t.Errorf("no scope of %s", v)
+		}
+	}
+	for _, tool := range []string{"entra", "copilot-studio", "google-workspace", "slack", "github-app", "okta"} {
+		if _, ok := c.SaaSAgentWord(tool, "Claude helper"); !ok {
+			t.Errorf("%s has no agent names", tool)
+		}
+	}
+	for _, e := range c.SaaSScopes {
+		if e.Vendor == "slack" && e.Resource != "" || e.Vendor == "github" && e.Resource != "" || e.Vendor == "okta" && e.Resource != "" || e.Vendor == "google" && e.Resource != "" {
+			t.Errorf("%s %s: only Microsoft entries have a resource", e.Vendor, e.Name)
+		}
+	}
+}

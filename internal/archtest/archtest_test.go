@@ -99,7 +99,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 func TestLayerTable(t *testing.T) {
 	cases := map[string]layer{
 		"cmd/muster": cmdLayer, "internal/model": baseLayer, "internal/catalog": baseLayer,
-		"internal/collect/codex": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
+		"internal/collect/codex": coreLayer, "internal/collect/gemini": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
 		"internal/testkit/schemacheck": testOnly, "scripts": toolLayer, "internal/model/sub": unknownLayer,
 		"internal/walk/x": unknownLayer, "internal/other": unknownLayer, "cmd/other": unknownLayer,
 	}

@@ -23,7 +23,9 @@ import (
 	"github.com/Vasant18/muster/internal/collect/claudedesktop"
 	"github.com/Vasant18/muster/internal/collect/codex"
 	"github.com/Vasant18/muster/internal/collect/cursor"
+	"github.com/Vasant18/muster/internal/collect/gemini"
 	"github.com/Vasant18/muster/internal/collect/instructions"
+	"github.com/Vasant18/muster/internal/collect/openclaw"
 	"github.com/Vasant18/muster/internal/collect/services"
 	"github.com/Vasant18/muster/internal/collect/vscode"
 	"github.com/Vasant18/muster/internal/model"
@@ -49,7 +51,7 @@ type Options struct {
 var collectors = []collect.Collector{
 	claudecode.Collector{}, claudedesktop.Collector{}, instructions.Collector{},
 	cursor.Collector{}, codex.Collector{}, vscode.Collector{}, vscode.CopilotCollector{},
-	services.Collector{},
+	gemini.Collector{}, openclaw.Collector{}, services.Collector{},
 }
 
 // CollectorVersions names each collector of this build and its version.

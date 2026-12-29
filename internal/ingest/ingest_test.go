@@ -113,7 +113,7 @@ func office() *maker {
 		`{"permissions":{"defaultMode":"bypassPermissions","allow":["Bash(*)"]}}`)
 	m.file("~alice/.claude.json", "claude-code/state", "user",
 		`{"mcpServers":{"files":{"command":"npx","args":["-y","@example/files@1.0.0"]}}}`)
-	m.file("~alice/.gemini/settings.json", "gemini/settings", "user", `{}`)
+	m.file("~alice/.windsurf/mcp.json", "windsurf/mcp", "user", `{}`)
 	m.b.Manifest.CredentialFiles = []bundle.CredentialFile{{Path: model.T("~alice/.claude/.credentials.json"),
 		Mode: "0644", JSONKeys: model.Texts("claudeAiOauth")}}
 	m.skip("~alice/.claude/.credentials.json", "credential-file: metadata only")
@@ -152,7 +152,7 @@ func TestBundleBecomesACensus(t *testing.T) {
 			t.Error("a credential file has no digest")
 		}
 	}
-	if got := findings(snap, "MS-900"); !slices.Contains(got, "~alice/.gemini/settings.json") {
+	if got := findings(snap, "MS-900"); !slices.Contains(got, "~alice/.windsurf/mcp.json") {
 		t.Errorf("unread file not reported: %v", got)
 	}
 	if got := findings(snap, "MS-902"); !slices.Equal(got, []string{"~alice/.claude/settings.local.json"}) {
@@ -300,12 +300,12 @@ func TestBundleForAnotherTenantIsRefused(t *testing.T) {
 // must still show.
 func TestSharedContentKeepsTheUnreadState(t *testing.T) {
 	for name, order := range map[string][2]string{
-		"unread first": {"gemini/settings", "claude-code/settings"},
-		"read first":   {"claude-code/settings", "gemini/settings"},
+		"unread first": {"windsurf/mcp", "claude-code/settings"},
+		"read first":   {"claude-code/settings", "windsurf/mcp"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newBundle()
-			paths := map[string]string{"gemini/settings": "~alice/.gemini/settings.json",
+			paths := map[string]string{"windsurf/mcp": "~alice/.windsurf/mcp.json",
 				"claude-code/settings": "~alice/.claude/settings.json"}
 			for _, kind := range order {
 				m.file(paths[kind], kind, "user", `{}`)

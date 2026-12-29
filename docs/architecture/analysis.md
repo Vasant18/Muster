@@ -158,10 +158,20 @@ A class's autonomy in a context is the **loosest** autonomy of any active tool
 in it (`autonomous` > `unknown` > `ask` > `deny`), recorded with the tool that
 set it.
 
+**Files that give a different permission mode** are not reduced to one value:
+which is looser depends on the product and on what managed settings turn off.
+The mode keeps one for display and `permission_mode_readings` keeps them all;
+each is judged as above and the loosest effect stands, a mode that asks over
+one that refuses (`TestTwoReadingsOfTheModeTakeTheLoosestEffect`). For other
+settings with an order, a value the order does not list ranks just under the
+loosest one.
+
 **Claude Code with no mode configured is in auto mode.** A mode is configured
-when the winning `defaultMode` is `default`, `manual`, `plan` or `dontAsk`
-(spelled exactly) or a loosening mode (any case). Otherwise, unset or a value
-Claude Code does not know, the effective mode is `auto`, unless managed
+when the winning `defaultMode` is `default`, `manual`, `plan`, `dontAsk` or
+`acceptEdits`, spelled exactly, or `auto` or `bypassPermissions` in any case (a
+loose reading of a value at least as loose as the fallback hides nothing).
+Otherwise, unset or a value Claude Code does not know (another product's
+`auto_edit` or `yolo` among them), the effective mode is `auto`, unless managed
 settings hold `disableAutoMode = "disable"`, which also sets aside a configured
 `auto`. Only managed settings count for that key
 (`TestAnUnsetClaudeCodeModeIsAuto`). The reason is in

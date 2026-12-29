@@ -59,8 +59,9 @@
 
 ### Fixed
 
-- When two readings of one setting are merged and one holds a value Muster does
-  not know, the unknown one is kept in either order.
+- Files that give a different permission mode are all kept and judged, so
+  neither an unknown value nor a mode that refuses hides a looser one. Merging
+  other settings no longer depends on which file was read first.
 - MS-061 compares each instruction file's path on its own host or repository.
   Files of the same content or the same path elsewhere no longer hide a change
   or look like one. Snapshots are written as `muster.snapshot/1.1`.

@@ -354,3 +354,10 @@ func TestNetworkCapitalsInATokenDoNotHideIt(t *testing.T) {
 		}
 	}
 }
+
+func TestNetworkColumnWithNoProxyFileRefused(t *testing.T) {
+	o := opts(t, "zeek:z")
+	o.Columns = map[string]string{"user": "login"}
+	d := dnsTSV([6]string{epoch(10, 0, 1), "10.20.1.5", "api.anthropic.com", "NOERROR", "-", "300"})
+	refusedWith(t, []File{textFile(ZeekDNS, d)}, o, CodeUsage)
+}

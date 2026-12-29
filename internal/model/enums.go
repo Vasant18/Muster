@@ -132,6 +132,7 @@ const (
 	FrameworkApp     AgentKind = "framework-app"
 	CIAgent          AgentKind = "ci-agent"
 	SaaSAgent        AgentKind = "saas-agent"
+	CloudAgent       AgentKind = "cloud-agent"
 	WorkflowAgent    AgentKind = "workflow-agent"
 	ObservedClient   AgentKind = "observed-client"
 )
@@ -141,6 +142,8 @@ type OwnerSource string
 
 const (
 	OwnerSaaSDeclared    OwnerSource = "saas-declared"
+	OwnerCloudDeclared   OwnerSource = "cloud-declared"
+	OwnerCloudCreator    OwnerSource = "cloud-creator"
 	OwnerLowcodeDeclared OwnerSource = "lowcode-declared"
 	OwnerLowcodeCreator  OwnerSource = "lowcode-creator"
 	OwnerNetworkUser     OwnerSource = "network-user"

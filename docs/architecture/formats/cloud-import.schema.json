@@ -103,7 +103,8 @@
         "identities": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/identity"}},
         "owner_tags": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/owner_tag"}},
         "repo": {"$ref": "#/$defs/text"},
-        "host_network": {"$ref": "#/$defs/tristate"}
+        "host_network": {"$ref": "#/$defs/tristate"},
+        "privileged": {"type": "boolean"}
       }
     },
     "tool": {

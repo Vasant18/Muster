@@ -283,6 +283,7 @@ type Agent struct {
 	OwnerTags    []OwnerTag `json:"owner_tags,omitempty"`
 	Repo         string     `json:"repo,omitempty"`
 	HostNetwork  Tristate   `json:"host_network,omitempty"`
+	Privileged   bool       `json:"privileged,omitempty"`
 }
 
 // Tool is something an agent can use.

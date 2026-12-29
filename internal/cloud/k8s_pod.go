@@ -428,6 +428,7 @@ func (r *reader) k8sFinishAgents(st *k8sState, idents map[string]*k8sIdent) {
 			if p.identity {
 				a.HostNetwork = mergeHostNet(a.HostNetwork, p.hostNet)
 			}
+			a.Privileged = a.Privileged || p.privileged
 		}
 		before := len(rows.Secrets)
 		r.envSecrets(o.file, a.Resource, pairs)

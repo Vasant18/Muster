@@ -118,6 +118,32 @@ const (
 	ModeNetCut         = "user.net_evidence_omitted" // usage rows not cited as evidence
 )
 
+// Agent.Modes keys of a cloud agent, set by the importers. Any agent that has
+// cloud_provider is a cloud inventory record, whatever its agent_kind.
+const (
+	ModeCloudProvider     = "cloud_provider"      // aws, azure, gcp or kubernetes
+	ModeCloudAccount      = "cloud_account"       // the account, subscription, project or cluster the import is of
+	ModeCloudResource     = "cloud_resource"      // the resource the agent's ID is built from
+	ModeCloudState        = "cloud_state"         // enabled, disabled or unknown (unknown counts as enabled)
+	ModeCloudLocation     = "cloud_location"      // region, project, or namespace
+	ModeCloudIdentity     = "cloud_identity"      // "<how> <identity>", one per line
+	ModeCloudToken        = "cloud_token"         // kubernetes: mounted, not-mounted or unknown
+	ModeCloudExposure     = "cloud_exposure"      // public, cluster or host-network, one per line
+	ModeCloudEndpointAuth = "cloud_endpoint_auth" // none, when an endpoint accepts unauthenticated callers
+	ModeCloudSecrets      = "cloud_secrets"       // names of referenced secrets, one per line
+	ModeCloudShared       = "cloud_shared"        // true when the identity is shared with other agents
+	ModeCloudConditions   = "cloud_conditions"    // how many grants carry a condition that was not evaluated
+	ModeCloudUnmapped     = "cloud_unmapped"      // what the catalogue could not map, one per line
+	ModeCloudWhy          = "cloud_why"           // why the resource is an agent
+	ModeCloudRepo         = "cloud_repo"          // repository named by a tag, label or annotation
+	ModeCloudOwner        = "cloud_owner"         // declared owner values in order of preference, one per line
+	ModeCloudCreator      = "cloud_creator"       // who created the resource, from the audit events
+	ModeCloudCarried      = "cloud_carried"       // true when a partial import lacks the agent and an earlier one had it
+	ModeCloudLinked       = "cloud_linked"        // identities whose grants came from another import, one per line
+	ModeCloudCode         = "cloud_code"          // repositories folded into this agent, one per line
+	ModeCloudFramework    = "cloud_framework"     // frameworks found in the folded repositories, one per line
+)
+
 // AllSkills in claude_skills_on stands for an override map that could not be read.
 const AllSkills = "*"
 

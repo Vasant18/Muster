@@ -1321,6 +1321,88 @@
       "admin": false,
       "secrets": false,
       "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create selfsubjectaccessreviews",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#discovery-roles"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create selfsubjectrulesreviews",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#discovery-roles"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create selfsubjectreviews",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#discovery-roles"
+    },
+    {
+      "provider": "aws",
+      "action": "AMAZON.CodeInterpreter",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-enable-code-interpretation.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ANTHROPIC.Bash",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-computer-use.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ANTHROPIC.Computer",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-computer-use.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ANTHROPIC.TextEditor",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-computer-use.html"
+    },
+    {
+      "provider": "aws",
+      "action": "AMAZON.UserInput",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-user-input.html"
+    },
+    {
+      "provider": "aws",
+      "action": "knowledge-base",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-kb-add.html"
     }
   ],
   "signals": [

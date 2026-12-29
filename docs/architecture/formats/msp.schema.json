@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/msp.schema.json",
+  "title": "Muster MSP summary (muster msp --format json)",
+  "type": "object",
+  "required": ["schema", "generated_at", "limits", "totals", "tenants", "unread"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.msp/1\\.[0-9]+$"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "limits": {
+      "type": "object",
+      "required": ["max_tenants", "max_snapshot_bytes", "tenants_found", "tenants_skipped"],
+      "additionalProperties": false,
+      "properties": {
+        "max_tenants": {"type": "integer", "minimum": 1},
+        "max_snapshot_bytes": {"type": "integer", "minimum": 1},
+        "tenants_found": {"type": "integer", "minimum": 0},
+        "tenants_skipped": {"type": "integer", "minimum": 0}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": ["tenants", "unread", "agents", "unknown_agents", "critical", "high", "new_this_week", "hosts_collected", "hosts_expected", "stale_inputs"],
+      "additionalProperties": false,
+      "properties": {
+        "tenants": {"type": "integer", "minimum": 0},
+        "unread": {"type": "integer", "minimum": 0},
+        "agents": {"type": "integer", "minimum": 0},
+        "unknown_agents": {"type": "integer", "minimum": 0},
+        "critical": {"type": "integer", "minimum": 0},
+        "high": {"type": "integer", "minimum": 0},
+        "new_this_week": {"type": "integer", "minimum": 0},
+        "hosts_collected": {"type": "integer", "minimum": 0},
+        "hosts_expected": {"type": "integer", "minimum": 0},
+        "stale_inputs": {"type": "integer", "minimum": 0}
+      }
+    },
+    "tenants": {"type": "array", "items": {"$ref": "#/$defs/tenant"}},
+    "unread": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tenant", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+          "reason": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "delta": {"type": "integer"},
+    "names": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 200}},
+    "tenant": {
+      "type": "object",
+      "required": ["slug", "name", "taken_at", "age_days", "agents", "unknown_agents", "open_findings", "new_this_week", "top_score", "score_bands", "coverage", "trend"],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+        "name": {"type": "string"},
+        "taken_at": {"type": "string", "format": "date-time"},
+        "age_days": {"$ref": "#/$defs/count"},
+        "agents": {"$ref": "#/$defs/count"},
+        "unknown_agents": {"$ref": "#/$defs/count"},
+        "open_findings": {
+          "type": "object",
+          "required": ["critical", "high", "medium", "low", "info"],
+          "additionalProperties": false,
+          "properties": {
+            "critical": {"$ref": "#/$defs/count"},
+            "high": {"$ref": "#/$defs/count"},
+            "medium": {"$ref": "#/$defs/count"},
+            "low": {"$ref": "#/$defs/count"},
+            "info": {"$ref": "#/$defs/count"}
+          }
+        },
+        "new_this_week": {"$ref": "#/$defs/count"},
+        "top_score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "score_bands": {
+          "type": "object",
+          "required": ["0-24", "25-49", "50-74", "75-100"],
+          "additionalProperties": false,
+          "properties": {
+            "0-24": {"$ref": "#/$defs/count"},
+            "25-49": {"$ref": "#/$defs/count"},
+            "50-74": {"$ref": "#/$defs/count"},
+            "75-100": {"$ref": "#/$defs/count"}
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "required": ["hosts_collected", "stale_hosts", "stale_repos", "stale_saas"],
+          "additionalProperties": false,
+          "properties": {
+            "hosts_collected": {"$ref": "#/$defs/count"},
+            "hosts_expected": {"$ref": "#/$defs/count"},
+            "stale_hosts": {"$ref": "#/$defs/count"},
+            "stale_repos": {"$ref": "#/$defs/count"},
+            "stale_saas": {"$ref": "#/$defs/count"}
+          }
+        },
+        "trend": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["since", "agents", "critical", "high", "open_findings", "opened", "closed"],
+              "additionalProperties": false,
+              "properties": {
+                "since": {"type": "string", "format": "date-time"},
+                "agents": {"$ref": "#/$defs/delta"},
+                "critical": {"$ref": "#/$defs/delta"},
+                "high": {"$ref": "#/$defs/delta"},
+                "open_findings": {"$ref": "#/$defs/delta"},
+                "opened": {"$ref": "#/$defs/count"},
+                "closed": {"$ref": "#/$defs/count"}
+              }
+            }
+          ]
+        },
+        "trend_note": {"type": "string", "pattern": "^[a-z0-9-]{1,60}$"},
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "agents": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "required": ["name", "score"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {"type": "string", "maxLength": 200},
+                  "score": {"type": "integer", "minimum": 0, "maximum": 100}
+                }
+              }
+            },
+            "stale_hosts": {"$ref": "#/$defs/names"},
+            "stale_repos": {"$ref": "#/$defs/names"},
+            "stale_saas": {"$ref": "#/$defs/names"},
+            "omitted": {"$ref": "#/$defs/count"}
+          }
+        },
+        "foreign_dropped": {"$ref": "#/$defs/count"}
+      }
+    }
+  }
+}

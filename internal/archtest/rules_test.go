@@ -52,7 +52,7 @@ func layerOf(rel string) layer {
 			return unknownLayer
 		}
 		return baseLayer
-	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas":
+	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp":
 		return coreLayer
 	case "walk", "bundle", "tenant", "store", "ingest":
 		if strings.Contains(strings.TrimPrefix(rel, "internal/"), "/") {
@@ -387,7 +387,8 @@ func checkSource(p pkg, add func(string, ...any)) error {
 	fset := token.NewFileSet()
 	l := layerOf(p.rel)
 	renderer := p.rel == "internal/report" || strings.HasPrefix(p.rel, "internal/report/") ||
-		p.rel == "internal/export" || strings.HasPrefix(p.rel, "internal/export/")
+		p.rel == "internal/export" || strings.HasPrefix(p.rel, "internal/export/") ||
+		p.rel == "internal/msp"
 	collector := strings.HasPrefix(p.rel, "internal/collect/")
 	for _, name := range p.goFiles {
 		f, err := parser.ParseFile(fset, filepath.Join(p.dir, name), nil, parser.SkipObjectResolution)

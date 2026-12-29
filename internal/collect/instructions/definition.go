@@ -44,6 +44,7 @@ func ReadSkill(f collect.File, root *parse.Node) SkillFile {
 	if strings.TrimSpace(s.Name) == "" {
 		s.Name = s.Dir[strings.LastIndexByte(s.Dir, '/')+1:]
 	}
+	s.HasScripts = f.SiblingsCut // a name not seen may be a script
 	for _, sib := range f.Siblings {
 		n := strings.ToLower(sib.Raw())
 		if n != "skill.md" && !strings.HasSuffix(n, ".md") {

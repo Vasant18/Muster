@@ -237,6 +237,16 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "siblings": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Added in 1.1: for a SKILL.md, the names of the files in its folder by relative path; a name ending in / was not looked into. Names are hostile text.",
+            "items": {"type": "string", "minLength": 1, "maxLength": 255}
+          },
+          "siblings_cut": {
+            "type": "boolean",
+            "description": "Added in 1.1: names are missing from siblings."
           }
         }
       }

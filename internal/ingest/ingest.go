@@ -168,7 +168,7 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 	for i, f := range r.m.Files {
 		in := collect.Input{File: collect.File{Path: f.Path, Kind: f.Kind, Scope: f.Scope, User: f.User,
 			Project: f.Project, SHA256: f.SHA256, Size: f.Size, Mode: f.Mode, UID: f.UID, MTime: f.MTime,
-			Truncated: f.Truncated}}
+			Truncated: f.Truncated, Siblings: f.Siblings, SiblingsCut: f.SiblingsCut}}
 		if !gone[f.Path.Raw()] {
 			in.Text = b.Files[i]
 		}

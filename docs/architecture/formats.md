@@ -8,7 +8,7 @@ applies to the decoded data.
 
 | File | Kind | Schema | Written by | Read by |
 |---|---|---|---|---|
-| `bundle.json` inside a bundle | `muster.bundle/1.0` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
+| `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
 | `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.1` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
 | `tenant.toml` | `muster.tenant/1.0` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
@@ -90,7 +90,7 @@ over 100:1 (a "zip bomb"). Each refusal is exit code 3 with the reason.
 
 ```json
 {
-  "schema": "muster.bundle/1.0",
+  "schema": "muster.bundle/1.1",
   "tenant": "acme",
   "collector": {"kind": "binary", "version": "0.1.0",
                 "catalog": "2026.12.1", "redaction": "textual+structural/1"},

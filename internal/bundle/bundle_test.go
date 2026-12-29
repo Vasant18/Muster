@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -387,4 +388,26 @@ func FuzzBundleRead(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestSkillFolderNamesAreBounded(t *testing.T) {
+	for name, tc := range map[string]struct {
+		siblings []string
+		ok       bool
+	}{
+		"a full list":   {slices.Repeat([]string{"a.sh"}, MaxSiblings), true},
+		"one too many":  {slices.Repeat([]string{"a.sh"}, MaxSiblings+1), false},
+		"the long name": {[]string{strings.Repeat("n", MaxSiblingName)}, true},
+		"a longer name": {[]string{strings.Repeat("n", MaxSiblingName+1)}, false},
+		"an empty name": {[]string{""}, false},
+	} {
+		ms := unpack(t, build(t))
+		setManifest(t, ms, func(m map[string]any) {
+			m["files"].([]any)[0].(map[string]any)["siblings"] = tc.siblings
+		})
+		_, err := Read(bytes.NewReader(pack(t, ms)), Limits{})
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }

@@ -42,7 +42,7 @@ mu_max_entries=5000
 # BEGIN GENERATED: redaction data (go generate ./scripts)
 mu_catalog_version='1'
 mu_rules_version='1'
-mu_schema='muster.bundle/1.0'
+mu_schema='muster.bundle/1.1'
 mu_instruction_bytes=65536
 
 mu_shapes() {
@@ -1316,10 +1316,108 @@ mb_file() {
 	fi
 	mb_stat_meta "$mb_p"
 	mb_user_fields
+	mb_sib=
+	case $mb_fkind in
+	*skill)
+		case $1 in
+		SKILL.md) mb_skill . ;;
+		*/SKILL.md) mb_skill "${1%/*}" ;;
+		esac
+		;;
+	esac
 	mb_json "$mb_shown"
-	printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s}\n' \
+	printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s%s}\n' \
 		"$mb_nfiles" "$mb_j" "$mb_fkind" "$mb_fscope" "$mb_fields" "$(mu_sha <"$mb_copy")" \
-		"$(($(wc -c <"$mb_copy")))" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated" >>"$mb_w/files"
+		"$(($(wc -c <"$mb_copy")))" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated" "$mb_sib" >>"$mb_w/files"
+}
+
+# mb_skill sets mb_sib to the manifest members that name the files beside the
+# SKILL.md in folder $1 of the place, level by level. Nothing is opened.
+mb_skill() {
+	mb_sroot=${mb_base:-/}
+	if [ "$1" != . ]; then
+		mb_lstat "$1" && [ "$mb_kind" = dir ] || {
+			mb_sib=',"siblings_cut":true'
+			return
+		}
+		mb_sroot=$mb_p
+	fi
+	mb_snames=
+	mb_scut=
+	mb_sn=0
+	mb_sdepth=0
+	mb_sfull=0
+	printf '\n' >"$mb_w/slevel"
+	while [ -s "$mb_w/slevel" ] && [ $mb_sfull = 0 ]; do
+		: >"$mb_w/snext"
+		while IFS= read -r mb_sdir <&8; do
+			[ $mb_sfull = 0 ] || break
+			mb_skill_dir "$mb_sdir"
+		done 8<"$mb_w/slevel"
+		cat "$mb_w/snext" >"$mb_w/slevel"
+		mb_sdepth=$((mb_sdepth + 1))
+	done
+	[ -z "$mb_snames" ] || mb_sib=",\"siblings\":[$mb_snames]"
+	[ -z "$mb_scut" ] || mb_sib="$mb_sib,\"siblings_cut\":true"
+}
+
+# mb_skill_dir lists folder $1 of the skill folder, "" for the folder itself.
+mb_skill_dir() {
+	mb_sa=${mb_sroot%/}${1:+/$1}
+	if [ ! -r "${mb_sa:-/}" ] || [ ! -x "${mb_sa:-/}" ]; then
+		mb_scut=1
+		return
+	fi
+	: >"$mb_w/snames"
+	set +f
+	for mb_e in "$mb_sa"/* "$mb_sa"/.*; do
+		set -f
+		mb_name=${mb_e##*/}
+		case $mb_name in
+		. | ..) continue ;;
+		esac
+		[ -e "$mb_e" ] || [ -h "$mb_e" ] || continue
+		case $mb_name in
+		*"$mu_nl"*)
+			mb_scut=1
+			continue
+			;;
+		esac
+		printf '%s\n' "$mb_name" >>"$mb_w/snames"
+	done
+	set -f
+	sort "$mb_w/snames" >"$mb_w/ssorted"
+	if [ "$(wc -l <"$mb_w/ssorted")" -gt "$mu_max_entries" ]; then
+		mb_scut=1
+		head -n "$mu_max_entries" "$mb_w/ssorted" >"$mb_w/snames"
+		cat "$mb_w/snames" >"$mb_w/ssorted"
+	fi
+	while IFS= read -r mb_name <&5; do
+		mb_sr=${1:+$1/}$mb_name
+		[ "$mb_sr" != SKILL.md ] || continue
+		mb_e=$mb_sa/$mb_name
+		if [ -h "$mb_e" ] || [ ! -f "$mb_e" ]; then
+			if [ ! -h "$mb_e" ] && [ -d "$mb_e" ] && [ "$mb_sdepth" -lt 2 ]; then
+				printf '%s\n' "$mb_sr" >>"$mb_w/snext"
+				continue
+			fi
+			mb_sr=$mb_sr/
+		fi
+		# A name that cannot be written as it is, or looks like a secret, is left out.
+		printf '%s' "$mb_sr" >"$mb_w/sname"
+		if [ ${#mb_sr} -gt 255 ] || ! mu_text_ok "$mb_w/sname" || printf '%s\n' "$mb_sr" | grep -aEq -e "$mu_any"; then
+			mb_scut=1
+			continue
+		fi
+		if [ $mb_sn -ge 100 ]; then
+			mb_scut=1
+			mb_sfull=1
+			break
+		fi
+		mb_sn=$((mb_sn + 1))
+		mb_json "$mb_sr"
+		mb_snames=$mb_snames${mb_snames:+,}$mb_j
+	done 5<"$mb_w/ssorted"
 }
 
 # mb_credential records a credential file: its metadata and the names of its

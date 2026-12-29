@@ -148,6 +148,26 @@ func (w *Walker) Close() error { return w.root.Close() }
 // Limits returns the limits in force.
 func (w *Walker) Limits() Limits { return w.lim }
 
+// List returns the entries of the folder rel, in name order, without following
+// a link or leaving a note; complete is false when some could not be listed.
+func (w *Walker) List(rel string) (ents []Entry, complete bool) {
+	w.mu.Lock()
+	before := len(w.notes)
+	w.mu.Unlock()
+	err := w.Walk(rel, func(e Entry) error {
+		ents = append(ents, e)
+		if e.Type == TypeDir {
+			return SkipDir
+		}
+		return nil
+	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	complete = err == nil && len(w.notes) == before
+	w.notes = w.notes[:before]
+	return ents, complete
+}
+
 // Notes returns a copy of the notes left so far.
 func (w *Walker) Notes() []model.Note {
 	w.mu.Lock()

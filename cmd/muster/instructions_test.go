@@ -65,3 +65,37 @@ func TestServersOfACopilotAgentFileAreJudged(t *testing.T) {
 		t.Error("the census still says the servers are not read")
 	}
 }
+
+// The names a bundle carries reach the skill's record, and nothing else.
+func TestAnImportedSkillWithAScriptIsSaidToHaveOne(t *testing.T) {
+	for name, file := range map[string]bundle.File{
+		"a script":      {Siblings: model.Texts("run‮.sh")},
+		"names missing": {SiblingsCut: true},
+	} {
+		ta := newTestApp(t)
+		ta.initAcme(t)
+		file.Path, file.Kind, file.Scope = model.T("~bob/.claude/skills/x/SKILL.md"), "claude-code/skill", "user"
+		file.User, file.Mode = model.T("bob"), "0600"
+		b := oneFileBundle(t, ta, t0.Add(-time.Hour), file, "---\nname: x\n---\n")
+		for _, args := range [][]string{{"import", b}, {"census"}, {"report"}} {
+			if c := ta.do(args...); c != exitOK {
+				t.Fatalf("%v: exit %d: %s", args, c, ta.err.String())
+			}
+		}
+		snap, _ := latestSnapshot(t, ta)
+		found := false
+		for _, r := range snap.Records {
+			if s, ok := r.(*model.Skill); ok {
+				found = s.HasScripts
+			}
+		}
+		if !found {
+			t.Errorf("%s: the skill has no scripts", name)
+		}
+		for out, text := range reportFiles(t, ta) {
+			if strings.Contains(text, "‮") || strings.Contains(text, "run") && strings.Contains(text, ".sh") {
+				t.Errorf("%s: %s holds a file name", name, out)
+			}
+		}
+	}
+}

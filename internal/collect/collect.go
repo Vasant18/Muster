@@ -37,6 +37,8 @@ type File struct {
 	// Siblings are the names of the other entries in the file's directory,
 	// when the walker listed them (skill directories); nil when unknown.
 	Siblings []model.Text
+	// SiblingsCut says the names of the folder's files are not all of them.
+	SiblingsCut bool
 }
 
 // Input is one file for one collector.

@@ -50,3 +50,24 @@ func TestSkillDeclaredVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestAScriptBesideASkill(t *testing.T) {
+	for name, x := range map[string]struct {
+		siblings []string
+		cut      bool
+		want     bool
+	}{
+		"none":                     {nil, false, false},
+		"markdown only":            {[]string{"refs/a.md", "B.MD", "refs/SKILL.md"}, false, false},
+		"a script":                 {[]string{"run.sh"}, false, true},
+		"a script below":           {[]string{"refs/a.py"}, false, true},
+		"a folder not looked into": {[]string{"a/b/c.md/"}, false, true},
+		"names missing":            {[]string{"a.md"}, true, true},
+		"every name missing":       {nil, true, true},
+	} {
+		f := collect.File{Path: model.T("~/.claude/skills/a/SKILL.md"), Siblings: model.Texts(x.siblings...), SiblingsCut: x.cut}
+		if got := ReadSkill(f, nil).HasScripts; got != x.want {
+			t.Errorf("%s: has scripts %v", name, got)
+		}
+	}
+}

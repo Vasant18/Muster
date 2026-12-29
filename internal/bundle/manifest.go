@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/Vasant18/muster/internal/model"
@@ -10,7 +11,7 @@ import (
 // SchemaMajor and SchemaMinor are the manifest version this build writes.
 const (
 	SchemaMajor = 1
-	SchemaMinor = 0
+	SchemaMinor = 1 // 1.1 added the names of the files in a skill folder
 )
 
 // Schema is the schema string this build writes.
@@ -89,7 +90,19 @@ type File struct {
 	MTime      string      `json:"mtime,omitempty"`
 	Redactions *Redactions `json:"redactions,omitempty"`
 	Truncated  bool        `json:"truncated,omitzero"`
+	// Siblings are the names of the files in the folder of a SKILL.md, by
+	// relative path; a name ending in "/" was not looked into. SiblingsCut
+	// says that names are missing.
+	Siblings    []model.Text `json:"siblings,omitempty"`
+	SiblingsCut bool         `json:"siblings_cut,omitzero"`
 }
+
+// Bounds of the names listed for one skill folder.
+const (
+	MaxSiblings     = 100
+	MaxSiblingName  = 255
+	MaxSiblingDepth = 3
+)
 
 type Redactions struct {
 	Textual    int `json:"textual"`
@@ -161,7 +174,7 @@ func (m *Manifest) check(lim Limits) bool {
 			!modePattern.MatchString(f.Mode) ||
 			(f.Scope != "" && !oneOf(f.Scope, "managed", "user", "project", "local", "system", "repo")) ||
 			(f.OrigSize != nil && *f.OrigSize < 0) ||
-			(f.MTime != "" && !dateTime(f.MTime)) {
+			(f.MTime != "" && !dateTime(f.MTime)) || !siblingsOK(f.Siblings) {
 			return false
 		}
 	}
@@ -171,4 +184,10 @@ func (m *Manifest) check(lim Limits) bool {
 		}
 	}
 	return true
+}
+
+func siblingsOK(names []model.Text) bool {
+	return len(names) <= MaxSiblings && !slices.ContainsFunc(names, func(n model.Text) bool {
+		return n.IsZero() || len(n.Raw()) > MaxSiblingName
+	})
 }

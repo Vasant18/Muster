@@ -110,6 +110,8 @@ func newWorld(t testing.TB) *world {
 	put(t, filepath.Join(home, ".codex", "AGENTS.md"), strings.Repeat("y", 70000))
 	put(t, filepath.Join(project, "compose.prod.yml"), "\ufeffservices:\r\n  a:\r\n    environment:\r\n      DB_PASSWORD: "+secret("pw-"+tokens.Fill(14, tokens.Alpha, 13))+"\r\n")
 
+	skillFolders(t, w, tok)
+
 	// Things a collector must record or refuse, never follow or open.
 	put(t, filepath.Join(home, "elsewhere.json"), "{}\n")
 	symlink(t, filepath.Join(home, "elsewhere.json"), filepath.Join(home, ".cursor", "mcp.json"))
@@ -125,6 +127,48 @@ func newWorld(t testing.TB) *world {
 	os.Chmod(filepath.Join(home, ".gemini", "GEMINI.md"), 0)
 	put(t, filepath.Join(home, ".ssh", "id_ed25519"), "not on the allowlist "+secret(tokens.Fill(30, tokens.Alpha, 9))+"\n")
 	return w
+}
+
+// skillFolders gives skills the folder contents whose names a bundle lists.
+func skillFolders(t testing.TB, w *world, tok func(string, int) string) {
+	t.Helper()
+	skill := func(base, name string, files ...string) string {
+		dir := filepath.Join(base, ".claude", "skills", name)
+		put(t, filepath.Join(dir, "SKILL.md"), "---\nname: "+name+"\n---\n")
+		for _, f := range files {
+			put(t, filepath.Join(dir, filepath.FromSlash(f)), "x\n")
+		}
+		return dir
+	}
+	odd := []string{"run.sh", "SKILL.md.bak", "refs/a.md", "refs/SKILL.md", "refs/deep/b.py", "refs/deep/er/c.py", "a b.txt", ".env",
+		"é.sh", "x&<y>.js", "key-" + tok("github-classic", 20) + ".sh", "refs/key-" + tok("gitlab", 21)}
+	if runtime.GOOS != "windows" {
+		odd = append(odd, `q"uote.sh`, `back\slash`, "tab\there.sh", "ctl\x01", "two\nlines.sh")
+	}
+	dir := skill(w.home, "contents", odd...)
+	symlink(t, filepath.Join(w.home, "elsewhere.json"), filepath.Join(dir, "linked.md"))
+	symlink(t, "refs", filepath.Join(dir, "more"))
+	mkfifo(t, filepath.Join(dir, "pipe"))
+	skill(w.home, "markdown-only", "notes.md", "more/OTHER.MD")
+	skill(w.home, "long-names", strings.Repeat("d", 120)+"/"+strings.Repeat("f", 140), "short.sh")
+	var many []string
+	for i := range 130 {
+		many = append(many, fmt.Sprintf("f%03d.md", i))
+	}
+	skill(w.home, "crowded", many...)
+	skill(w.home, "just-full", many[:100]...)
+	skill(w.project, "in-project", "tool.py")
+	locked := skill(w.home, "half-locked", "closed/hidden.sh", "open.md")
+	if runtime.GOOS != "windows" {
+		chmod := func(p string, m os.FileMode) {
+			if err := os.Chmod(p, m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		chmod(filepath.Join(locked, "closed"), 0)
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(locked, "closed"), 0o700) })
+	}
+	put(t, filepath.Join(w.home, ".codex", "skills-real", "SKILL.md"), "x\n")
 }
 
 // windowsSystem is what a program on Windows needs to start at all.
@@ -814,4 +858,49 @@ func TestScriptBundleEnvironment(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The names beside a SKILL.md travel with it: enough to say it has scripts,
+// never a secret or a file's content.
+func TestBundlesNameTheFilesOfASkillFolder(t *testing.T) {
+	w := newWorld(t)
+	bin := musterBinary(t)
+	out := filepath.Join(t.TempDir(), "out")
+	args := []string{"--home", w.home + "/", "--projects", w.project + "/"}
+	if r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append([]string{bin, "collect", "--out", out}, args...)...); r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	b := readBundle(t, out)
+	got := map[string]bundle.File{}
+	for _, f := range b.Manifest.Files {
+		if strings.HasSuffix(f.Path.Raw(), "/SKILL.md") {
+			p := strings.Split(f.Path.Raw(), "/")
+			got[p[len(p)-2]] = f
+		}
+	}
+	names := func(skill string) []string {
+		var out []string
+		for _, n := range got[skill].Siblings {
+			out = append(out, n.Raw())
+		}
+		return out
+	}
+	for _, want := range []string{"run.sh", "SKILL.md.bak", "refs/a.md", "refs/SKILL.md", "refs/deep/b.py", "refs/deep/er/", "a b.txt", ".env", "linked.md/", "more/"} {
+		if !slices.Contains(names("contents"), want) {
+			t.Errorf("contents lacks %q: %q", want, names("contents"))
+		}
+	}
+	for skill, want := range map[string]struct {
+		count int
+		cut   bool
+	}{"markdown-only": {2, false}, "long-names": {1, true}, "crowded": {bundle.MaxSiblings, true}, "just-full": {bundle.MaxSiblings, false},
+		"in-project": {1, false}, "deploy": {0, false}} {
+		if f := got[skill]; len(f.Siblings) != want.count || f.SiblingsCut != want.cut {
+			t.Errorf("%s: %d names, cut %v, want %d, %v", skill, len(f.Siblings), f.SiblingsCut, want.count, want.cut)
+		}
+	}
+	if !got["contents"].SiblingsCut || runtime.GOOS != "windows" && !got["half-locked"].SiblingsCut {
+		t.Error("names that were left out are not said")
+	}
+	noSecrets(t, w, b, onlyBundle(t, out), result{})
 }

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Bundles name the files in each skill folder (`muster.bundle/1.1`), so a
+  skill with a script beside `SKILL.md` is said to have scripts. An older
+  Muster reads these bundles and ignores the names.
 - `muster repo` looks for hidden text in `CLAUDE.md`, `AGENTS.md`, rules,
   skills and other instruction files, and says when one of them was not read.
 - Claude Code read rules that keep reading inside a project (a relative
@@ -68,8 +71,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-323848767c8cc12e99cc4feb65222ff0c520c9dbabd2ea75f7a213279503076d  collect-unix.sh
-9a0a60c898e3194bf1c2306323c0a8b104cea72a27b8de59bff35a4d3c8c94bb  collect-windows.ps1
+4f3c4c8e386a531170df903e61671571c7bc5c2f88947c4994321c028bf9bb89  collect-unix.sh
+7f95574bee4be43abd6bae4697141dbd4a6c0cdda77a1827eb5319c424f3d035  collect-windows.ps1
 ```
 
 ## v0.1.0 - 2026-12-27

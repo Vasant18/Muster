@@ -89,7 +89,7 @@ Fields read and records produced:
 | `~/.claude.json` `projects.<path>.mcpServers`, `.enabledMcpjsonServers[]`, `.disabledMcpjsonServers[]`, `.disabledMcpServers[]`, `.allowedTools[]`, `.hasTrustDialogAccepted` **[v]** | `Context` per project; which `.mcp.json` servers are active | |
 | `.mcp.json` `mcpServers.<name>` | `McpServer`; active in the project context when enabled per above or by `enableAllProjectMcpServers` | `active = unknown` when no state file was collected |
 | managed `allowedMcpServers[]`, `deniedMcpServers[]` (by `serverName`, `serverCommand`, `serverUrl`) | filters: denied servers are inactive in every context | |
-| skill front matter `name`, `description`, `allowed-tools`, `version`; presence of non-Markdown files in the skill directory | `Skill` (`has_scripts`) | description is hostile text |
+| skill front matter `name`, `description`, `allowed-tools`, `version`; names of the files in the skill directory | `Skill` (`has_scripts`) | description and names are hostile text |
 
 **Precedence** (decided per context): managed, then command-line flags (not
 visible to a file scan: noted in limits), then local, then project, then user.
@@ -390,6 +390,22 @@ the agent. Environment files, `env_file`, `extends` and `include` are not
 followed, and each is noted. Agents, variables, secrets, commands, long
 command lines and nested shells are capped, and a note gives the number not
 read.
+
+## Skill folders
+
+For every collected `SKILL.md` the binary and both scripts list its folder,
+level by level, by name only (`siblings` in the manifest, bundle 1.1). Folders
+are listed to two levels below the skill's own; a deeper folder, a link and
+anything that is not a regular file are named with a trailing `/` and not
+looked into. No link is followed and nothing is opened. At most 100 names, each
+at most 255 bytes, in byte order within a folder; a name past a limit, not
+UTF-8, with a line break or shaped like a secret is left out, as is a folder
+that cannot be listed, and `siblings_cut` says so.
+
+`has_scripts` is true when a name is not a Markdown file (`.md`), which takes
+in folders not looked into, or when names are missing. A Finder `.DS_Store` is
+such a file. The names go no further than the bundle: a record keeps only
+`has_scripts`.
 
 ## Instruction files
 

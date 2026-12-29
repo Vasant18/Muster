@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 # BEGIN GENERATED: redaction data (go generate ./scripts)
 $MuCatalogVersion = '1'
 $MuRulesVersion = '1'
-$MuSchema = 'muster.bundle/1.0'
+$MuSchema = 'muster.bundle/1.1'
 $MuInstructionBytes = 65536
 $MuShapes = @(
     @{ Name = 'anthropic'; Kind = 'whole'; Pattern = 'sk-ant-[A-Za-z0-9_-]{20,}' }
@@ -902,6 +902,12 @@ function Add-File($Place, $Rule, [string]$Rel) {
         $content = $cut
         $truncated = ',"truncated":true'
     }
+    $siblings = ''
+    if ($Rule[3].EndsWith('skill', $Ordinal) -and ($Rel.Equals('SKILL.md', $Ordinal) -or $Rel.EndsWith('/SKILL.md', $Ordinal))) {
+        $dir = ''
+        if ($Rel.Contains('/')) { $dir = $Rel.Substring(0, $Rel.LastIndexOf([char]'/')) }
+        $siblings = Get-SkillNames $Place $dir
+    }
     $who = ''
     if ($Place.User) { $who = '"user":' + (ConvertTo-Json1 $Place.User) + ',' }
     if ($Place.Project) { $who += '"project":' + (ConvertTo-Json1 $Place.Project) + ',' }
@@ -911,7 +917,72 @@ function Add-File($Place, $Rule, [string]$Rel) {
     $script:Files.Add('{"n":' + $script:Contents.Count + ',"path":' + (ConvertTo-Json1 $shown) +
         ',"kind":"' + $Rule[3] + '","scope":"' + $Rule[4] + '",' + $who +
         '"sha256":"' + (Get-Sha256 $content) + '","size":' + $content.Length + ',"orig_size":' + $r.Stat.Size +
-        ',"mode":"' + (Get-Mode $r.Stat.Perm) + '",' + $uid + '"mtime":"' + (Get-MTime $e.Path) + '"' + $truncated + '}')
+        ',"mode":"' + (Get-Mode $r.Stat.Perm) + '",' + $uid + '"mtime":"' + (Get-MTime $e.Path) + '"' + $truncated + $siblings + '}')
+}
+
+# Get-SkillNames gives the manifest members that name the files beside a
+# SKILL.md in Dir, level by level. Nothing is opened.
+function Get-SkillNames($Place, [string]$Dir) {
+    $root = $Place.Base
+    if ($Dir) {
+        $e = Find-Entry $Place $Dir
+        if ($null -eq $e -or $e.Why -or $e.Kind -cne 'dir') { return ',"siblings_cut":true' }
+        $root = $e.Path
+    }
+    $listed = New-Object 'Collections.Generic.List[string]'
+    $cut = $false
+    $full = $false
+    $level = New-Object 'Collections.Generic.List[string]'
+    $level.Add('')
+    for ($depth = 0; $level.Count -and -not $full; $depth++) {
+        $next = New-Object 'Collections.Generic.List[string]'
+        foreach ($sub in $level) {
+            if ($full) { break }
+            $folder = $root
+            if ($sub) { foreach ($seg in $sub.Split([char]'/')) { $folder = Join-Name $folder $seg } }
+            if (-not (Test-Readable $folder) -or -not (Test-Searchable $folder)) { $cut = $true; continue }
+            $names = New-Object 'Collections.Generic.List[string]'
+            $order = New-Object 'Collections.Generic.List[string]'
+            try {
+                foreach ($path in [IO.Directory]::EnumerateFileSystemEntries($folder)) {
+                    $name = [IO.Path]::GetFileName($path)
+                    $lost = $name.IndexOf([char]0xFFFD) -ge 0 -and $null -eq (Get-Stat (Join-Name $folder $name))
+                    if ($lost -or $name.IndexOf([char]10) -ge 0) { $cut = $true; continue }
+                    $names.Add($name)
+                    $order.Add([BitConverter]::ToString($Loose.GetBytes($name)))
+                }
+            } catch {
+                $cut = $true
+                continue
+            }
+            [string[]]$keys = $order.ToArray()
+            [string[]]$sorted = $names.ToArray()
+            [Array]::Sort($keys, $sorted, [StringComparer]::Ordinal)
+            $count = $sorted.Length
+            if ($count -gt $MuMaxEntries) { $cut = $true; $count = $MuMaxEntries }
+            for ($i = 0; $i -lt $count; $i++) {
+                $name = $sorted[$i]
+                $rel = $name
+                if ($sub) { $rel = "$sub/$name" }
+                if ($rel -ceq 'SKILL.md') { continue }
+                $st = Get-Stat (Join-Name $folder $name)
+                if ($null -eq $st) { $cut = $true; continue }
+                if ($st.Kind -cne 'file') {
+                    if ($st.Kind -ceq 'dir' -and $depth -lt 2) { $next.Add($rel); continue }
+                    $rel += '/'
+                }
+                # A name that looks like a secret, or is too long, is left out.
+                if ($Loose.GetByteCount($rel) -gt 255 -or $script:AnyShape.IsMatch($rel)) { $cut = $true; continue }
+                if ($listed.Count -ge 100) { $cut = $true; $full = $true; break }
+                $listed.Add((ConvertTo-Json1 $rel))
+            }
+        }
+        $level = $next
+    }
+    $members = ''
+    if ($listed.Count) { $members = ',"siblings":[' + [string]::Join(',', $listed) + ']' }
+    if ($cut) { $members += ',"siblings_cut":true' }
+    return $members
 }
 
 # Find-Names lists, in byte order, the paths under Dir whose last name matches

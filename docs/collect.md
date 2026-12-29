@@ -83,6 +83,13 @@ never copied.
 
 History, transcripts, sessions, todo lists and caches are never read.
 
+For each `SKILL.md`, the bundle also names the files in that skill's folder
+and two levels of folders below it (at most 100 names), so that Muster can say
+whether the skill has scripts. Those files are not opened. A name that looks
+like a secret, is over 255 bytes or cannot be written is left out, and the
+bundle says that names are missing. File names can say something about your
+work: check them in `bundle.json` before you send it.
+
 Gemini CLI and OpenClaw files are collected and listed as **not parsed**.
 Claude Desktop extensions are not collected.
 

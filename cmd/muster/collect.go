@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
@@ -627,8 +628,47 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 		uid := st.UID
 		f.UID = &uid
 	}
+	if strings.HasSuffix(e.Kind, "skill") && path.Base(rel) == "SKILL.md" {
+		f.Siblings, f.SiblingsCut = c.skillFolder(p.w, path.Dir(rel))
+	}
 	c.files = append(c.files, f)
 	c.contents = append(c.contents, text)
+}
+
+// skillFolder names the files beside the SKILL.md in dir, level by level.
+// Nothing is opened. cut says that names are missing: a folder or name that
+// could not be listed, or more than the bundle holds.
+func (c *collector) skillFolder(w *walk.Walker, dir string) (names []model.Text, cut bool) {
+	queue := []string{dir}
+	for i := 0; i < len(queue); i++ {
+		ents, complete := w.List(queue[i])
+		cut = cut || !complete
+		for _, e := range ents {
+			rel := e.Path
+			if dir != "." {
+				rel = strings.TrimPrefix(e.Path, dir+"/")
+			}
+			switch {
+			case rel == "SKILL.md":
+				continue
+			case e.Type == walk.TypeDir && strings.Count(rel, "/") < bundle.MaxSiblingDepth-1:
+				queue = append(queue, e.Path)
+				continue
+			case e.Type != walk.TypeRegular:
+				rel += "/"
+			}
+			// A name that cannot be written as it is, or looks like a secret, is left out.
+			if len(rel) > bundle.MaxSiblingName || !utf8.ValidString(rel) || strings.Contains(rel, "\n") || c.eng.MatchesShape([]byte(rel)) {
+				cut = true
+				continue
+			}
+			if len(names) == bundle.MaxSiblings {
+				return names, true
+			}
+			names = append(names, model.T(rel))
+		}
+	}
+	return names, cut
 }
 
 // credential records an auth file's metadata and its top-level key names,

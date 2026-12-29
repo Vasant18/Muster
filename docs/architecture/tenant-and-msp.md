@@ -19,7 +19,7 @@ $MUSTER_HOME/                          0700
         hst_5a1b9e0c7d21/
           acme-alice-mbp-20270108T091244Z.muster.tgz        0400
           acme-alice-mbp-20270108T091244Z.muster.tgz.sha256 0400
-      repos/                           0700  repo bundles, same naming
+      repos/                           0700  repo bundles, same naming, 0600 and replaced when written again
       saas/                            0700  SaaS imports, 0400 each (later release)
       lowcode/                         0700  low-code imports, 0400 each
       cloud/                           0700  cloud imports, 0400 each (later release)
@@ -40,7 +40,8 @@ $MUSTER_HOME/                          0700
         20270108T100000Z/              report.html, report.md, census.json, audit.csv, diff.md, agentshield-plan.sh, client-report.html, client-report.md
 ```
 
-Muster sets the umask to `077` at start. Files it writes are created with the
+Muster sets the umask to `077` in the commands that write a tenant, a scan or an
+eval folder. Every file it writes is created with the explicit
 mode above and checked after creation (a group-writable `MUSTER_HOME` is
 refused with exit 3, the same way `ssh` refuses a loose key file).
 

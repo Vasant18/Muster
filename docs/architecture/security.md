@@ -11,7 +11,7 @@ lives.
 | Threat | Control | Where | Test |
 |---|---|---|---|
 | A config makes Muster read a secret file through a link | `lstat` first; open with `O_NOFOLLOW`; `os.SameFile` between the `lstat` and the open handle; links recorded, never followed | `walk` | `TestWalkNeverFollowsLinks`, `TestWalkRaceSwapToLink` (swaps a file for a link between lstat and open) |
-| `../` or absolute paths inside configs | paths from configs are data (`model.Text`); only `walk` builds paths, from the allowlist and the homes | `walk`, `collect` | `TestConfigPathsNeverOpened` (planted path to a canary file; the canary's access time and the walker's open log show no read) |
+| `../` or absolute paths inside configs | paths from configs are data (`model.Text`); only `walk` builds paths, from the allowlist and the homes | `walk`, `collect` | `TestPluginReferencesNeverLeaveThePluginsDirectory` (a plugin file that points at another user's file, an absolute path or a sibling is named in a note and not resolved), `TestProjectBehindALinkAndASlashIsRefused` (a project folder behind a link into another home is refused) |
 | Huge, deep or slow files | size limits before read; `parse.Limits` (depth, nodes, aliases, string length, time); bounded tar reader | `parse`, `bundle` | `FuzzParse*`, `TestBillionLaughsBounded`, `TestYAMLCycleBounded`, `TestZipBombRefused` |
 | A secret is copied into a bundle, the store, a report, a log or an error | textual pass before write; structural pass after; fingerprints keyed; errors never carry content | `redact`, `collect`, `bundle` | `TestNoPlantedSecretAnywhere` (scans every byte Muster writes, including stderr, for every planted secret and its base64, hex and URL-encoded forms) and `TestNoWorldSecretAnywhere` (the same over every simulated world): **build gate** |
 | Muster runs a command named in a config | no process package in the binary | all | `archtest.TestNoExec` (import graph of `./cmd/muster`, built packages only) |
@@ -22,7 +22,7 @@ lives.
 | CSV formula injection | leading `'` on formula starts | `safeout` | `TestCSVFormulaGuard` |
 | Shell injection through the AgentShield plan | safe word alphabet; comments sanitised; review guard variable | `export` | `TestPlanNoUnsafeWord`, `TestPlanParsesWithShN` |
 | Prompt injection aimed at whoever reads the report with an assistant | evidence never in headings; a "quoted data" label; JSON keeps evidence in separate fields | `report` | `TestOutputsAreInert` (every simulated world, the hostile one among them) |
-| A planted file hides an agent | parse failures and skips are findings (MS-900, MS-902); coverage line in every report | `collect`, `census` | `TestUnreadableConfigIsAFinding` |
+| A planted file hides an agent | parse failures and skips are findings (MS-900, MS-902); coverage line in every report | `collect`, `census` | `TestCollectSaysWhyAFileWasNotRead`, `TestUnreadReportsWhatAScanDidNotRead` |
 | A planted file forges a clean result after collection | bundle digests; `verify`; snapshots keep input digests; mode 0400 | `bundle`, `store` | `TestTamperedBundleRefused` |
 | Cross-tenant leakage | `os.Root`; per-tenant keys; renderers get one snapshot value | `tenant`, `report` | isolation tests in [tenant-and-msp.md](tenant-and-msp.md) |
 | Collection script altered before use | script digests in `SHA256SUMS` and the release notes; scripts are short and readable | `scripts`, release | `TestScriptsMatchAllowlist`, release checklist |

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strings"
@@ -119,22 +120,49 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 			noAuto = true
 		}
 	}
+	claude := a != nil && a.Tool == "claude-code" && a.AgentKind == model.CodingAgent
+	readings := modes(a, c, model.ModePermissionReadings)
 	var keep []modeEntry
 	for _, e := range modes(a, c, model.ModePermission) {
-		v := norm(e.val)
-		ignored := (v == "bypasspermissions" || v == "auto") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
-		if v == "bypasspermissions" && disabled || v == "auto" && noAuto {
-			ignored = true
+		values := []string{e.val}
+		for _, r := range readings {
+			if r.scope == e.scope && r.ctx == e.ctx {
+				values = append(values, strings.Split(r.val, "\n")...)
+			}
 		}
-		if ignored {
-			attempted = append(attempted, e)
-			continue
+		slices.Sort(values)
+		var best modeEntry
+		found := false
+		for _, value := range slices.Compact(values) {
+			x := e
+			x.val = strings.TrimSpace(value)
+			v := norm(x.val)
+			ignored := (v == "bypasspermissions" || v == "auto") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
+			if v == "bypasspermissions" && disabled || v == "auto" && noAuto {
+				ignored = true
+			}
+			if ignored {
+				attempted = append(attempted, x)
+				continue
+			}
+			// A value Claude Code does not know leaves it in its starting mode.
+			if claude && !knownClaudeMode(x.val) {
+				x.key, x.val = "", "auto"
+				if noAuto {
+					x.val = "default"
+				}
+			}
+			if !found || looserEffect(x.val, best.val) {
+				best, found = x, true
+			}
 		}
-		keep = append(keep, e)
+		if found {
+			keep = append(keep, best)
+		}
 	}
 	eff, ok = pick(keep)
-	// Claude Code starts in auto mode when no mode it knows is configured.
-	if a != nil && a.Tool == "claude-code" && a.AgentKind == model.CodingAgent && !noAuto && !(ok && knownClaudeMode(eff.val)) {
+	// Claude Code starts in auto mode when no mode is configured.
+	if claude && !noAuto && !ok {
 		eff, ok = modeEntry{name: model.ModePermission, val: "auto"}, true
 	}
 	// A subagent definition can only loosen: the agent can run as the subagent,
@@ -173,6 +201,27 @@ func knownClaudeMode(v string) bool {
 	return loosening(v) > 0
 }
 
+// looserEffect orders two permission modes by what they let run unasked, then
+// by what they refuse: dontAsk and plan refuse, the default asks.
+func looserEffect(a, b string) bool {
+	if la, lb := loosening(a), loosening(b); la != lb {
+		return la > lb
+	}
+	asks := func(v string) int {
+		switch permissive(v) {
+		case "dontAsk":
+			return 0
+		case "plan":
+			return 1
+		}
+		return 2
+	}
+	if x, y := asks(a), asks(b); x != y {
+		return x > y
+	}
+	return a > b
+}
+
 // loosening ranks a permission mode by how much autonomy it gives: 0 for the
 // modes that ask or restrict and for any value that is not a known loosening
 // mode, 1 for accepting edits, 2 for auto, 3 for bypass.
@@ -195,7 +244,7 @@ var modeOrder = map[string][]string{
 	model.ModeSandbox:    {"read-only", "workspace-write", "danger-full-access"},
 
 	// Any other value is unknown, which ranks looser: auto counts as off only on "disable".
-	model.ModeDisableAuto:         {"disable"},
+	model.ModeDisableAuto:         {"disable", "off"},
 	model.ModeSandboxEnabled:      {"true", "false", "unknown"},
 	model.ModeSandboxAutoAllow:    {"false", "true"},
 	model.ModeSandboxRetry:        {"false", "true"},
@@ -228,7 +277,7 @@ func modeRank(name, v string) int {
 var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandboxHosts: true, model.ModeSandboxOpenings: true,
 	model.ModeAutoMode: true, model.ModeSkillsOn: true, model.ModeSubagentTools: true, model.ModeTerminalAutoApprove: true,
 	model.ModeEditsAutoApprove: true, model.ModeURLsAutoApprove: true, model.ModeTrustedFolders: true, model.ModeCITriggers: true,
-	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true}
+	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true, model.ModePermissionReadings: true}
 
 func union(a, b string) string {
 	l := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)
@@ -263,6 +312,12 @@ func LooserModes(m, o map[string]model.Text) map[string]model.Text {
 			m[k] = model.T(both(old.Raw(), v.Raw()))
 			continue
 		}
+		// Which of two modes is looser depends on the tool and on what is
+		// turned off, so both are kept for permissionMode to judge.
+		if ok && name == model.ModePermission && old.Raw() != v.Raw() {
+			rk := strings.Replace(k, model.ModePermission, model.ModePermissionReadings, 1)
+			m[rk] = model.T(union(union(old.Raw(), v.Raw()), cmp.Or(m[rk].Raw(), old.Raw())))
+		}
 		if !ok || looserMode(name, v.Raw(), old.Raw()) {
 			if m == nil {
 				m = map[string]model.Text{}
@@ -273,14 +328,17 @@ func LooserModes(m, o map[string]model.Text) map[string]model.Text {
 	return m
 }
 
-// looserMode reports whether a is looser than b for the named setting. An
-// unknown value counts as looser than a known one (riskier reading).
+// looserMode reports whether a is looser than b for the named setting. A value
+// the setting's order does not list ranks just under its loosest one, which it
+// must not hide, and over the rest.
 func looserMode(name, a, b string) bool {
-	ra, rb := modeRank(name, a), modeRank(name, b)
-	if (ra == -1) != (rb == -1) {
-		return ra == -1
+	rank := func(v string) float64 {
+		if r := modeRank(name, v); r >= 0 {
+			return float64(r)
+		}
+		return float64(len(modeOrder[name])) - 1.5
 	}
-	if ra != rb {
+	if ra, rb := rank(a), rank(b); ra != rb {
 		return ra > rb
 	}
 	return a > b

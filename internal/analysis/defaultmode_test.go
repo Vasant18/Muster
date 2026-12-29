@@ -67,7 +67,7 @@ func TestAnUnsetClaudeCodeModeIsAuto(t *testing.T) {
 		}
 	}
 	_, why := bash(t, nil)
-	if !strings.Contains(why, "no permission mode is configured") {
+	if !strings.Contains(why, "no permission mode Claude Code knows is configured") {
 		t.Errorf("MS-030 says %q", why)
 	}
 }
@@ -123,12 +123,118 @@ func TestTwoReadingsOfDisableAutoModeTakeTheLooser(t *testing.T) {
 	}
 }
 
-func TestAnUnknownValueWinsAMergeInEitherOrder(t *testing.T) {
-	for _, pair := range [][2]string{{"plan", "careful"}, {"careful", "plan"}, {"bypassPermissions", "careful"}, {"careful", "bypassPermissions"}} {
-		m := LooserModes(map[string]model.Text{"user.permission_mode": model.T(pair[0])},
-			map[string]model.Text{"user.permission_mode": model.T(pair[1])})
-		if got := m["user.permission_mode"].Raw(); got != "careful" {
-			t.Errorf("%q with %q kept %q", pair[0], pair[1], got)
+// merged is Claude Code's Bash and Write when two files give the permission
+// mode differently, in the order given.
+func merged(t *testing.T, first, second string, noAuto bool) (bash, write model.Autonomy) {
+	t.Helper()
+	m := LooserModes(map[string]model.Text{"user.permission_mode": model.T(first)},
+		map[string]model.Text{"user.permission_mode": model.T(second)})
+	modes := map[string]string{}
+	for k, v := range m {
+		modes[k] = v.Raw()
+	}
+	if noAuto {
+		modes["managed.disableAutoMode"] = "disable"
+	}
+	b := &bld{}
+	_, c := plain(b, modes)
+	for _, x := range b.run().Capabilities {
+		switch {
+		case x.Context == c.ID && x.Class == model.ExecuteCode:
+			bash = x.Autonomy
+		case x.Context == c.ID && x.Class == model.WriteData:
+			write = x.Autonomy
+		}
+	}
+	return bash, write
+}
+
+// An unknown reading must not hide a looser known one, nor be hidden by a
+// stricter one, in either order.
+func TestTwoReadingsOfTheModeTakeTheLoosestEffect(t *testing.T) {
+	const ask, run = model.Ask, model.Autonomous
+	for _, x := range []struct {
+		a, b        string
+		noAuto      bool
+		bash, write model.Autonomy
+	}{
+		{"careful", "bypassPermissions", true, run, run},
+		{"careful", "bypassPermissions", false, run, run},
+		{"careful", "acceptEdits", true, ask, run},
+		{"careful", "acceptEdits", false, run, run},
+		{"careful", "default", true, ask, ask},
+		{"careful", "default", false, run, run},
+		{"careful", "plan", false, run, run},
+		{"careful", "dontAsk", true, ask, ask},
+		{"dontAsk", "acceptEdits", true, ask, run},
+		{"dontAsk", "default", true, ask, ask},
+		{"plan", "default", true, ask, ask},
+	} {
+		for _, o := range [][2]string{{x.a, x.b}, {x.b, x.a}} {
+			bash, write := merged(t, o[0], o[1], x.noAuto)
+			if bash != x.bash || write != x.write {
+				t.Errorf("%q then %q (auto off %v): Bash %q Write %q, want %q %q", o[0], o[1], x.noAuto, bash, write, x.bash, x.write)
+			}
+		}
+	}
+}
+
+// A setting with its own order keeps its loosest known value over an unknown
+// one, and an unknown one over the rest.
+func TestAnUnknownValueHidesNoLooserSetting(t *testing.T) {
+	for _, x := range []struct{ name, a, b, want string }{
+		{model.ModeApproval, "careful", "never", "never"},
+		{model.ModeApproval, "careful", "untrusted", "careful"},
+		{model.ModeSandbox, "careful", "danger-full-access", "danger-full-access"},
+		{model.ModeSandbox, "careful", "read-only", "careful"},
+		{model.ModeSandboxAutoAllow, "careful", "true", "true"},
+		{model.ModeSandboxAutoAllow, "careful", "false", "careful"},
+		{model.ModeDisableAuto, "careful", "disable", "careful"},
+	} {
+		for _, o := range [][2]string{{x.a, x.b}, {x.b, x.a}} {
+			k := "user." + x.name
+			m := LooserModes(map[string]model.Text{k: model.T(o[0])}, map[string]model.Text{k: model.T(o[1])})
+			if got := m[k].Raw(); got != x.want {
+				t.Errorf("%s: %q then %q kept %q", x.name, o[0], o[1], got)
+			}
+		}
+	}
+}
+
+// A project file's loosening mode is reported whichever reading the merge
+// shows first.
+func TestAProjectModeIsReportedFromEveryReading(t *testing.T) {
+	for _, pair := range [][2]string{{"auto", "acceptEdits"}, {"dontAsk", "acceptEdits"}, {"bypassPermissions", "acceptEdits"}} {
+		for _, o := range [][2]string{pair, {pair[1], pair[0]}} {
+			b := &bld{}
+			a, _ := plain(b, nil)
+			c := project(b, a)
+			k := "project.permission_mode@" + string(c.ID)
+			for key, v := range LooserModes(map[string]model.Text{k: model.T(o[0])}, map[string]model.Text{k: model.T(o[1])}) {
+				a.Modes[key] = v
+			}
+			if !slices.ContainsFunc(b.run().Findings, func(f model.Finding) bool { return f.Rule == "MS-033" && f.Severity == model.High }) {
+				t.Errorf("%q then %q: no high MS-033", o[0], o[1])
+			}
+		}
+	}
+}
+
+// Records that already hold several readings keep them all when merged again.
+func TestReadingsOfMergedRecordsAreAllKept(t *testing.T) {
+	const k = "user.permission_mode"
+	two := func(a, b string) map[string]model.Text {
+		return LooserModes(map[string]model.Text{k: model.T(a)}, map[string]model.Text{k: model.T(b)})
+	}
+	for name, m := range map[string]map[string]model.Text{
+		"equal first readings": LooserModes(two("bypassPermissions", "acceptEdits"), two("default", "bypassPermissions")),
+		"the other order":      LooserModes(two("default", "bypassPermissions"), two("bypassPermissions", "acceptEdits")),
+		"a third value":        LooserModes(two("bypassPermissions", "acceptEdits"), map[string]model.Text{k: model.T("default")}),
+		"added to a single":    LooserModes(map[string]model.Text{k: model.T("default")}, two("bypassPermissions", "acceptEdits")),
+	} {
+		want := "acceptEdits\nbypassPermissions\ndefault"
+		if got := m["user.permission_mode_readings"].Raw(); got != want {
+			t.Errorf("%s: readings %q", name, got)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -400,11 +401,21 @@ func (w *world) modeRules() {
 			}
 			switch {
 			case name == model.ModePermission:
-				switch permissive(v.Raw()) {
-				case "bypass", "auto":
-					w.emit("MS-033", subj, model.Info, "", k+" tries "+v.Raw()+" from a project file; current versions ignore it", modeEvidence(a, name), k)
-				case "acceptEdits", "yolo", "auto_edit":
-					w.emit("MS-033", subj, model.High, "", k+" sets "+v.Raw()+" from a project file", modeEvidence(a, name), k)
+				// Files that differ keep every reading; one that applies outranks one that is ignored.
+				readings := a.Modes[strings.Replace(k, model.ModePermission, model.ModePermissionReadings, 1)].Raw()
+				ignored, applied := "", ""
+				for _, x := range append([]string{v.Raw()}, strings.Split(readings, "\n")...) {
+					switch permissive(x) {
+					case "bypass", "auto":
+						ignored = cmp.Or(ignored, x)
+					case "acceptEdits", "yolo", "auto_edit":
+						applied = cmp.Or(applied, x)
+					}
+				}
+				if applied != "" {
+					w.emit("MS-033", subj, model.High, "", k+" sets "+applied+" from a project file", modeEvidence(a, name), k)
+				} else if ignored != "" {
+					w.emit("MS-033", subj, model.Info, "", k+" tries "+ignored+" from a project file; current versions ignore it", modeEvidence(a, name), k)
 				}
 			case name == model.ModeSubagentPermission:
 				switch permissive(v.Raw()) {
@@ -451,7 +462,7 @@ func (w *world) modeRules() {
 			pm, _, _ := permissionMode(ca.a, c)
 			why, key = "permission mode "+pm.val+" lets tools that write or run code act without asking", pm.key
 			if pm.key == "" {
-				why = "no permission mode is configured, so Claude Code starts in auto mode: tools that write or run code act without asking"
+				why = "no permission mode Claude Code knows is configured, so it starts in auto mode: tools that write or run code act without asking"
 			}
 			if _, n, _ := parseModeKey(pm.key); n == model.ModeSubagentPermission {
 				why = "a subagent's permission mode " + pm.val + " lets tools that write or run code act without asking"

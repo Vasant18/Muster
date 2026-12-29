@@ -200,6 +200,8 @@ func TestIsSecretKey(t *testing.T) {
 		"api_key": true, "API-KEY": true, "Api.Key": true, "my_token": true, "session": true,
 		"OPENAI_API_KEY": true, "x_credentials": true, "public_key": false, "Public-Key": false,
 		"max_tokens": false, "keys": false, "monkey": false, "name": false, "keychain": false,
+		"botToken": true, "appToken": true, "accessToken": true, "refreshToken": true, "clientSecret": true,
+		"signingSecret": true, "privateKey": true, "secretAccessKey": true, "xbotToken": false, "tokenizer": false,
 	} {
 		if got := e.IsSecretKey(name); got != want {
 			t.Errorf("IsSecretKey(%q) = %v", name, got)

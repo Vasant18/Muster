@@ -74,6 +74,28 @@ const (
 	ModeSaaSQuarantined = "saas_quarantined"  // true when the vendor says the agent is quarantined
 )
 
+// Agent.Modes keys of a low-code agent (agent_kind workflow-agent), set by the importers.
+const (
+	ModeLowcodeID          = "lowcode_id"           // the platform's stable ID; the agent's ID is built from it
+	ModeLowcodeAccount     = "lowcode_account"      // the account the import was filed under
+	ModeLowcodeState       = "lowcode_state"        // enabled, disabled or unknown (unknown counts as enabled)
+	ModeLowcodeWhy         = "lowcode_why"          // why the item is an agent: vendor, node:<type>, ai-step:<app> or host:<host>
+	ModeLowcodeTrigger     = "lowcode_trigger"      // kind:authentication of the loosest enabled trigger
+	ModeLowcodeExposure    = "lowcode_exposure"     // anonymous, url-secret, authenticated or internal
+	ModeLowcodeStarts      = "lowcode_starts"       // unattended, person or unknown: whether a run starts without a person
+	ModeLowcodeRunAs       = "lowcode_run_as"       // agent-user, invoking-user, owner, connection-owner or unknown
+	ModeLowcodeRunAsUser   = "lowcode_run_as_user"  // the user name of the agent user, when the files name one
+	ModeLowcodeAudience    = "lowcode_audience"     // external, internal or unknown
+	ModeLowcodeSandbox     = "lowcode_sandbox"      // sandbox, production or unknown
+	ModeLowcodeCalls       = "lowcode_calls"        // IDs of the workflows this one calls, one per line
+	ModeLowcodeUnmapped    = "lowcode_unmapped"     // node types that the catalogue does not list, one per line
+	ModeLowcodeDynamic     = "lowcode_dynamic"      // names of read fields that held an expression, one per line
+	ModeLowcodeTopics      = "lowcode_topics"       // Agentforce: how many topics
+	ModeLowcodeOwnerState  = "lowcode_owner_state"  // active, unchecked, disabled, departed or none
+	ModeLowcodeOwnerDetail = "lowcode_owner_detail" // how the owner state was reached, in words with counts
+	ModeLowcodeCarried     = "lowcode_carried"      // true when a partial import lacks the agent and an earlier one had it
+)
+
 // AllSkills in claude_skills_on stands for an override map that could not be read.
 const AllSkills = "*"
 

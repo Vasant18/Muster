@@ -140,11 +140,13 @@ const (
 type OwnerSource string
 
 const (
-	OwnerSaaSDeclared OwnerSource = "saas-declared"
-	OwnerFileOwner    OwnerSource = "file-owner"
-	OwnerCommitAuthor OwnerSource = "commit-author"
-	OwnerConsent      OwnerSource = "consent"
-	OwnerNone         OwnerSource = "none"
+	OwnerSaaSDeclared    OwnerSource = "saas-declared"
+	OwnerLowcodeDeclared OwnerSource = "lowcode-declared"
+	OwnerLowcodeCreator  OwnerSource = "lowcode-creator"
+	OwnerFileOwner       OwnerSource = "file-owner"
+	OwnerCommitAuthor    OwnerSource = "commit-author"
+	OwnerConsent         OwnerSource = "consent"
+	OwnerNone            OwnerSource = "none"
 )
 
 // Registry is an agent's standing against the AgentShield registry.
@@ -267,6 +269,7 @@ const (
 	PlaceKeychainPresumed Place = "keychain-presumed"
 	PlaceHelperCommand    Place = "helper-command"
 	PlaceConfigLiteral    Place = "config-literal"
+	PlaceReference        Place = "platform-reference"
 )
 
 // Literal reports whether the credential's value sits in the file itself.

@@ -75,6 +75,10 @@
           "saas": {
             "type": "string",
             "description": "Set for a SaaS import: vendor and account, as vendor:account."
+          },
+          "lowcode": {
+            "type": "string",
+            "description": "Set for a low-code import: platform and account, as platform:account."
           }
         }
       }
@@ -124,6 +128,16 @@
           "minimum": 0
         },
         "stale_saas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lowcode_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_lowcode": {
           "type": "array",
           "items": {
             "type": "string"
@@ -591,6 +605,8 @@
         "owner_source": {
           "enum": [
             "saas-declared",
+            "lowcode-declared",
+            "lowcode-creator",
             "file-owner",
             "commit-author",
             "consent",
@@ -1190,7 +1206,8 @@
             "file",
             "keychain-presumed",
             "helper-command",
-            "config-literal"
+            "config-literal",
+            "platform-reference"
           ]
         },
         "key_name": {

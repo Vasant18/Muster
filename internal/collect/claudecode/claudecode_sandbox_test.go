@@ -36,6 +36,9 @@ func localSettings(body string) file {
 	return file{path: projPath + "/.claude/settings.local.json", kind: "claude-code/settings", scope: "local", project: projPath, body: body}
 }
 
+// noAuto keeps a context with no mode set asking.
+var noAuto = managedSettings(`{"permissions":{"disableAutoMode":"disable"}}`)
+
 func managedSettings(body string) file {
 	return file{path: "/etc/claude-code/managed-settings.json", kind: "claude-code/settings", scope: "managed", body: body}
 }
@@ -308,10 +311,10 @@ func TestAServerRunsOutsideTheSandbox(t *testing.T) {
 
 func TestSandboxAutoAllowRunsBashWithoutAsking(t *testing.T) {
 	on := `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}`
-	if got := analyse(t, userSettings(`{}`)).autonomy(t, "", model.ExecuteCode); got != model.Ask {
+	if got := analyse(t, noAuto, userSettings(`{}`)).autonomy(t, "", model.ExecuteCode); got != model.Ask {
 		t.Fatalf("Bash asks by default, got %s", got)
 	}
-	if got := analyse(t, userSettings(on)).autonomy(t, "", model.ExecuteCode); got != model.Autonomous {
+	if got := analyse(t, noAuto, userSettings(on)).autonomy(t, "", model.ExecuteCode); got != model.Autonomous {
 		t.Errorf("sandboxed Bash runs unprompted: %s", got)
 	}
 	for name, doc := range map[string]string{
@@ -323,7 +326,7 @@ func TestSandboxAutoAllowRunsBashWithoutAsking(t *testing.T) {
 		// Older versions turned auto-allow on by default, and the version is not known.
 		"autoAllow left unset": `{"sandbox":{"enabled":true}}`,
 	} {
-		if got := analyse(t, userSettings(doc)).autonomy(t, "", model.ExecuteCode); got != model.Autonomous {
+		if got := analyse(t, noAuto, userSettings(doc)).autonomy(t, "", model.ExecuteCode); got != model.Autonomous {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
@@ -333,12 +336,12 @@ func TestSandboxAutoAllowRunsBashWithoutAsking(t *testing.T) {
 		"auto-allow off": `{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":false}}`,
 		"sandbox off":    `{"sandbox":{"autoAllowBashIfSandboxed":true}}`,
 	} {
-		if got := analyse(t, userSettings(doc)).autonomy(t, "", model.ExecuteCode); got == model.Autonomous {
+		if got := analyse(t, noAuto, userSettings(doc)).autonomy(t, "", model.ExecuteCode); got == model.Autonomous {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
 	// It covers shell commands only.
-	a := analyse(t, userSettings(on))
+	a := analyse(t, noAuto, userSettings(on))
 	if got := a.autonomy(t, "", model.WriteData); got != model.Ask {
 		t.Errorf("Write still asks: %s", got)
 	}
@@ -353,7 +356,7 @@ func TestSandboxAutoAllowDefaultFollowsTheVersion(t *testing.T) {
 		"2.1.324": model.Ask, "2.2.0": model.Ask, "3.0.0": model.Ask,
 		"2.1.323": model.Autonomous, "2.1.x": model.Autonomous, "2.0.999": model.Autonomous, "junk": model.Autonomous, "2.1": model.Autonomous,
 	} {
-		if got := analyse(t, unset, state(v)).autonomy(t, "", model.ExecuteCode); got != want {
+		if got := analyse(t, noAuto, unset, state(v)).autonomy(t, "", model.ExecuteCode); got != want {
 			t.Errorf("version %q: %s, want %s", v, got, want)
 		}
 	}

@@ -37,7 +37,7 @@ func ciAgent(b *bld, modes map[string]string) *model.Agent {
 // examples are the worked examples of the analysis design, A to H.
 var examples = map[string]func() *bld{
 	"A": func() *bld { b := &bld{}; gmailAndFetch(b, "bypassPermissions"); return b },
-	"B": func() *bld { b := &bld{}; gmailAndFetch(b, ""); return b },
+	"B": func() *bld { b := &bld{}; gmailAndFetch(b, "default"); return b },
 	"C": func() *bld {
 		b := &bld{}
 		a := b.agent("codex", model.CodingAgent, "alice", map[string]string{"user.sandbox_mode": "workspace-write", "user.network_access": "false"})

@@ -27,6 +27,7 @@ set -eu
 # name in the configuration: Claude Code
 # evidence: ~ubuntu/.claude.json; MS-001 high
 # mode mcp_state@ctx_5553f8012197: known
+# mode user.permission_mode: default
 # suggested role: developer-assistant (from capabilities: read-private-data, ingest-untrusted, communicate-out, execute-code, write-data, persist)
 # skipped: no owner was found; register it by hand once one is known
 
@@ -59,7 +60,8 @@ set -eu
 
 # agt_7d574d17bd21 claude-code on hst_f36ae946b0c0, owner account:ben
 # name in the configuration: Claude Code
-# evidence: ~ben/.claude/settings.json
+# evidence: ~ben/.claude.json
 # mode mcp_state@ctx_5e2fcc2cd297: known
+# mode user.permission_mode: default
 # suggested role: developer-assistant (from capabilities: read-private-data, ingest-untrusted, communicate-out, execute-code, write-data, persist)
 # skipped: name has characters outside the safe set

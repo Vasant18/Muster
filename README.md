@@ -153,6 +153,10 @@ read and judged like any other server. Everything of Gemini CLI and OpenClaw is 
 listed as "not parsed": **Muster does not check their contents**, including for
 hidden text.
 
+A Claude Code with no `defaultMode` is read as being in auto mode, which is how
+current versions start; set it to say which mode you mean
+([why](docs/architecture/collectors.md#claude-code-the-starting-mode)).
+
 Credential files such as `.codex/auth.json` are never copied. Only their size,
 mode, time and top-level key names are recorded. History, transcripts, sessions
 and caches are never read.

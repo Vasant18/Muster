@@ -450,6 +450,9 @@ func (w *world) modeRules() {
 		case (ca.pmode == "bypass" || ca.pmode == "auto" || ca.pmode == "yolo") && loose:
 			pm, _, _ := permissionMode(ca.a, c)
 			why, key = "permission mode "+pm.val+" lets tools that write or run code act without asking", pm.key
+			if pm.key == "" {
+				why = "no permission mode is configured, so Claude Code starts in auto mode: tools that write or run code act without asking"
+			}
 			if _, n, _ := parseModeKey(pm.key); n == model.ModeSubagentPermission {
 				why = "a subagent's permission mode " + pm.val + " lets tools that write or run code act without asking"
 			}

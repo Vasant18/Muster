@@ -36,6 +36,10 @@
 
 ### Changed
 
+- A Claude Code with no `defaultMode` is read as being in auto mode, as current
+  versions start, so MS-030 appears for it and its verdicts can rise. The first
+  census after upgrading shows this. `disableAutoMode` in managed settings is
+  read and turns it off; set `defaultMode` to say which mode is meant.
 - The HTML report no longer splits IDs and short words across lines; long paths
   wrap after a separator.
 - A scheme word before a token, as in `Authorization: Bearer <token>`, is kept
@@ -55,6 +59,8 @@
 
 ### Fixed
 
+- When two readings of one setting are merged and one holds a value Muster does
+  not know, the unknown one is kept in either order.
 - MS-061 compares each instruction file's path on its own host or repository.
   Files of the same content or the same path elsewhere no longer hide a change
   or look like one. Snapshots are written as `muster.snapshot/1.1`.

@@ -16,7 +16,7 @@ var settingsKeys = []string{
 	"$schema", "apiKeyHelper", "attribution", "autoMode", "autoUpdates", "autoUpdatesChannel", "awsAuthRefresh",
 	"awsCredentialExport", "allowManagedMcpServersOnly", "allowManagedPermissionRulesOnly", "allowedMcpServers",
 	"alwaysThinkingEnabled", "cleanupPeriodDays", "companyAnnouncements", "deniedMcpServers",
-	"disableAllHooks", "disableBypassPermissionsMode", "disabledMcpjsonServers", "effortLevel",
+	"disableAllHooks", "disableAutoMode", "disableBypassPermissionsMode", "disabledMcpjsonServers", "effortLevel",
 	"enableAllProjectMcpServers", "enabledMcpjsonServers", "enabledPlugins", "env", "extraKnownMarketplaces",
 	"feedbackSurveyRate", "forceLoginMethod", "forceLoginOrgUUID", "hooks", "includeCoAuthoredBy", "model",
 	"modelSettings", "otelHeadersHelper", "outputStyle", "permissions", "respectGitignore", "sandbox",
@@ -24,7 +24,7 @@ var settingsKeys = []string{
 }
 
 // flags are the settings that travel in Agent.Modes as written.
-var flags = []string{model.ModeDisableBypass, model.ModeManagedRulesOnly, model.ModeDisableAllHooks,
+var flags = []string{model.ModeDisableBypass, model.ModeDisableAuto, model.ModeManagedRulesOnly, model.ModeDisableAllHooks,
 	model.ModeManagedMcpOnly, model.ModeEnableAllProjectMcp}
 
 // helpers are settings whose command prints a credential.
@@ -55,6 +55,13 @@ func (b *builder) settings() {
 					b.mode(t, key(model.ModePermission), v)
 				} else {
 					b.shape(t, m, "/permissions/defaultMode", "string")
+				}
+			}
+			for _, v := range perms.All(model.ModeDisableAuto) {
+				if s, ok := scalar(v); ok {
+					b.mode(t, key(model.ModeDisableAuto), s)
+				} else {
+					b.shape(t, v, "/permissions/disableAutoMode", "string")
 				}
 			}
 			for _, list := range perms.All("additionalDirectories") {

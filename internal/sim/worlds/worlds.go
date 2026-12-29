@@ -132,6 +132,10 @@ func (m *machine) put(path string, data []byte, mode ...uint32) {
 	m.files = append(m.files, f)
 }
 
+func (m *machine) has(path string) bool {
+	return slices.ContainsFunc(m.files, func(f sim.File) bool { return f.Path == path })
+}
+
 func (m *machine) drop(path string) {
 	m.files = slices.DeleteFunc(m.files, func(f sim.File) bool { return f.Path == path })
 }

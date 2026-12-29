@@ -158,7 +158,17 @@ A class's autonomy in a context is the **loosest** autonomy of any active tool
 in it (`autonomous` > `unknown` > `ask` > `deny`), recorded with the tool that
 set it.
 
-Product defaults: Claude Code and Gemini ask, except read-only tools; Codex
+**Claude Code with no mode configured is in auto mode.** A mode is configured
+when the winning `defaultMode` is `default`, `manual`, `plan` or `dontAsk`
+(spelled exactly) or a loosening mode (any case). Otherwise, unset or a value
+Claude Code does not know, the effective mode is `auto`, unless managed
+settings hold `disableAutoMode = "disable"`, which also sets aside a configured
+`auto`. Only managed settings count for that key
+(`TestAnUnsetClaudeCodeModeIsAuto`). The reason is in
+[collectors.md](collectors.md#claude-code-the-starting-mode).
+
+Product defaults (when no mode says otherwise): Claude Code, only with auto
+mode disabled, and Gemini ask, except read-only tools; Codex
 runs inside its sandbox without asking under `on-request` and `on-failure`
 (the default) and asks under `untrusted`; Claude Desktop and VS Code ask;
 Cursor is `unknown`; OpenClaw and CI agents run without a human.
@@ -239,8 +249,8 @@ only when all of these hold (`TestReadsNarrowedToTheProject`,
   the project: a rule for `Read`, `Glob`, `Grep`, `LS`, `Edit`, `Write` or
   their relatives needs a relative path, and `*` or a bare name reaches
   further;
-- the mode is `default`, `plan`, `acceptEdits`, `dontAsk` or unset, and no
-  subagent loosens it to auto or bypass;
+- the mode is `default`, `manual`, `plan`, `acceptEdits` or `dontAsk`, and no
+  subagent loosens it to auto or bypass (an unset mode is auto);
 - no additional directory is outside the project;
 - no `PreToolUse` or `PermissionRequest` hook applies, because a hook can
   approve a call;

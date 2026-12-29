@@ -49,6 +49,6 @@ None.
 ## Coverage
 
 - now 3 hosts collected; the expected number is not set; before, 3 hosts collected; the expected number is not set
-- files read: 10, was 11
+- files read: 11, was 12
 - files that could not be parsed: 0, was 0
 - hosts not seen recently: 0, was 0

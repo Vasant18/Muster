@@ -505,7 +505,7 @@ func TestServersOfAnAgentFileRunUnasked(t *testing.T) {
 		b := &bld{}
 		copilot := b.agent("copilot", model.CodingAgent, "alice", nil)
 		there := b.ctx(copilot, "~alice/proj", "")
-		claude := b.agent("claude-code", model.CodingAgent, "alice", nil)
+		claude := b.agent("claude-code", model.CodingAgent, "alice", map[string]string{"user.permission_mode": "default"})
 		other := b.ctx(claude, "~alice/proj", "")
 		known(claude, other)
 		s := b.stdio(there, "notes", "npx", []string{x.pkg}, x.pkg, model.PinExact)

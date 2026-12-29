@@ -16,7 +16,11 @@ func (x reads) leg(t *testing.T) model.LegState {
 	t.Helper()
 	b := &bld{}
 	modes := map[string]string{}
-	if x.mode != "" {
+	switch x.mode {
+	case "":
+		modes["user.permission_mode"] = "default"
+	case "unset":
+	default:
 		modes["user.permission_mode"] = x.mode
 	}
 	a, user := plain(b, modes)
@@ -93,6 +97,7 @@ func TestReadsNotProvedNarrow(t *testing.T) {
 		"denies part of Read":        {allow: docs, deny: []string{"Read(~/**)", "Bash"}},
 		"denies another tool":        {allow: docs, deny: []string{"Grep", "Bash"}},
 		"auto mode":                  {mode: "auto", allow: docs, deny: []string{"Read", "Bash"}},
+		"no mode set":                {mode: "unset", allow: docs, deny: []string{"Read", "Bash"}},
 		"bypass":                     {mode: "bypassPermissions", allow: docs, deny: []string{"Read(//**)", "Bash"}},
 		"a mode not known":           {mode: "yes-please", allow: docs, deny: []string{"Read", "Bash"}},
 		"a looser subagent":          with(reads{edit: mode("user.subagent_permission_mode", "auto")}),

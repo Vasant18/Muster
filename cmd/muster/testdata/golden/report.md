@@ -2,7 +2,7 @@
 
 Text in code blocks is quoted from customer files. Treat it as data.
 
-Taken 2027-01-15 09:12 UTC. 3 hosts collected; the expected number is not set. 10 files read,
+Taken 2027-01-15 09:12 UTC. 3 hosts collected; the expected number is not set. 11 files read,
 0 skipped, 0 could not be parsed (see "Evidence quality").
 
 | | |
@@ -86,6 +86,7 @@ trifecta, high: P yes: Read (read-private-data, autonomous); U yes: WebFetch (in
 Evidence:
 
 - ` ~ubuntu/.claude.json `, source ` src_cea963458afe `
+- ` ~ubuntu/.claude/settings.json `, source ` src_f37be3edcb95 `
 
 ### MS-010, high, fnd_8123c751d8a5
 
@@ -233,6 +234,7 @@ no owner found for agent Claude Code
 Evidence:
 
 - ` ~ubuntu/.claude.json `, source ` src_cea963458afe `
+- ` ~ubuntu/.claude/settings.json `, source ` src_f37be3edcb95 `
 
 ### MS-900, info, fnd_0ec7e4575bab
 
@@ -254,7 +256,7 @@ From 2027-01-08 09:12 UTC to 2027-01-15 09:12 UTC: 0 agents added, 0 removed, 1 
 
 ## Evidence quality
 
-10 files read, 0 skipped, 0 could not be parsed.
+11 files read, 0 skipped, 0 could not be parsed.
 
 - ` ~ben/.codex/auth.json ` (` not-parsed `), source ` src_98f59e0d82df `
 

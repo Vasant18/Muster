@@ -78,8 +78,9 @@ Fields read and records produced:
 | Field | Record | Notes |
 |---|---|---|
 | `permissions.allow[]`, `.ask[]`, `.deny[]` | `Permission` per rule, per scope | rule text kept verbatim (it is evidence) |
-| `permissions.defaultMode` | `Agent.modes["permission_mode"]` per scope | values `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` **[v]** |
+| `permissions.defaultMode` | `Agent.modes["permission_mode"]` per scope | values `default` (or `manual`), `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` **[v]** |
 | `permissions.additionalDirectories[]` | widens file reach of read tools | |
+| `permissions.disableAutoMode` (or at the top level) | `Agent.modes["disableAutoMode"]` | honoured from managed settings |
 | `disableBypassPermissionsMode`, `allowManagedPermissionRulesOnly`, `disableAllHooks`, `allowManagedMcpServersOnly`, `enableAllProjectMcpServers` | `Agent.modes[...]` | managed or user |
 | `hooks.<Event>[].matcher`, `.hooks[].type`, `.command`, `.url` | `Hook` per handler | `command` kept as redacted text, never run |
 | `env.<NAME>` | `Credential` (literal or reference) when NAME is secret-like; otherwise ignored | names of all env keys listed in `extras` |
@@ -99,6 +100,20 @@ except that `bypassPermissions` and `auto` set in project or local scope are
 ignored by current versions **[d]** (recorded, flagged by `MS-033` as
 "attempted", not applied). `allowManagedPermissionRulesOnly = true` drops
 user, project and local rules.
+
+### Claude Code: the starting mode
+
+With no mode configured, Claude Code's public changelog says: from 2.1.284,
+"interactive terminal and VS Code sessions start in auto mode when no
+permission mode is configured, on every plan and provider"; from 2.1.283 that
+already held for third-party providers and with telemetry off; before that it
+depended on the plan. Muster reads an unset or unknown mode as `auto` whatever
+the recorded version, because the version a census sees
+(`lastReleaseNotesSeen`) can be older than the one installed, and the plan is
+in no file. This over-reports an install that really is older, and `claude -p`
+and Agent SDK runs, which start asking from 2.1.302. An organisation that turns
+auto mode off with `disableAutoMode` in managed settings is read as asking.
+Setting `defaultMode` makes the reading exact.
 
 **Agent and contexts.** One `Agent` per (host, OS user, `claude-code`). One
 `Context` for the user scope and one per project seen in `~/.claude.json` or
@@ -236,9 +251,8 @@ nothing.
 | Plugins loaded from elsewhere (`--plugin-dir`, a local-directory marketplace) | no configuration file says where they are; `enabledPlugins` still records them |
 | Commands and agents more than one folder down | the allowlist has no recursive pattern |
 | What a mod's code approves | code is not interpreted; the module is reported as a hook |
-| `disableAutoMode`, `useAutoModeDuringPlan`, `disableSkillShellExecution`, marketplace and plugin-only restrictions | they only tighten, so leaving them out never makes an agent look safer |
+| `useAutoModeDuringPlan`, `disableSkillShellExecution`, marketplace and plugin-only restrictions | they only tighten, so leaving them out never makes an agent look safer |
 | `allowed-tools` of a user's or project's own skills, and `.claude/commands/` | not read in this version: only plugins' are |
-| The starting mode when `defaultMode` is unset | it depends on the version and the surface; it is read as `default`, though current interactive sessions start in `auto` |
 
 ## Claude Desktop
 

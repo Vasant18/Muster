@@ -338,7 +338,7 @@ func TestTheAllowlistReachesAPluginsFiles(t *testing.T) {
 }
 
 func TestAProjectOnlyPluginsRulesStayInTheProject(t *testing.T) {
-	files := append([]file{userSettings(`{}`), projectSettings(toolOn)}, components(cached)...)
+	files := append([]file{noAuto, userSettings(`{}`), projectSettings(toolOn)}, components(cached)...)
 	a := analyse(t, files...)
 	if got := a.autonomy(t, "", model.ExecuteCode); got != model.Ask {
 		t.Errorf("another context's Bash still asks: %s", got)

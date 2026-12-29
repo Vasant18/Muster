@@ -1,6 +1,7 @@
 package worlds
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -98,6 +99,9 @@ func (m *machine) servers(g *gen, tool string, servers ...server) {
 	switch tool {
 	case toolClaude:
 		m.put(claudeJSON, doc(map[string]any{"numStartups": 1 + g.r.IntN(400), "mcpServers": serverMap(false, servers)}))
+		if !m.has(claudeSettings) {
+			m.settings("", nil, nil)
+		}
 	case toolVSCode:
 		m.put(vscodeJSON, doc(map[string]any{"servers": serverMap(true, servers)}))
 	case toolCodex:
@@ -107,12 +111,10 @@ func (m *machine) servers(g *gen, tool string, servers ...server) {
 	}
 }
 
-// settings writes Claude Code's user settings.
+// settings writes Claude Code's user settings. The mode is always written: an
+// unset one starts Claude Code in auto mode, which is a finding of its own.
 func (m *machine) settings(mode string, deny []string, more map[string]any) {
-	perms := map[string]any{}
-	if mode != "" {
-		perms["defaultMode"] = mode
-	}
+	perms := map[string]any{"defaultMode": cmp.Or(mode, "default")}
 	if len(deny) > 0 {
 		perms["deny"] = deny
 	}

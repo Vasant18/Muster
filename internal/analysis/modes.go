@@ -106,19 +106,24 @@ func norm(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 
 // permissionMode resolves the effective permission mode and lists the
 // loosening values that were set but are not applied (project and local
-// bypass or auto, or bypass disabled by managed settings).
+// bypass or auto, or one that managed settings disable).
 func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, attempted []modeEntry) {
-	disabled := false
+	disabled, noAuto := false, false
 	for _, e := range modes(a, c, model.ModeDisableBypass) {
 		if e.scope == model.ScopeManaged && truthy(e.val) {
 			disabled = true
+		}
+	}
+	for _, e := range modes(a, c, model.ModeDisableAuto) {
+		if e.scope == model.ScopeManaged && e.val == "disable" {
+			noAuto = true
 		}
 	}
 	var keep []modeEntry
 	for _, e := range modes(a, c, model.ModePermission) {
 		v := norm(e.val)
 		ignored := (v == "bypasspermissions" || v == "auto") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
-		if v == "bypasspermissions" && disabled {
+		if v == "bypasspermissions" && disabled || v == "auto" && noAuto {
 			ignored = true
 		}
 		if ignored {
@@ -128,6 +133,10 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 		keep = append(keep, e)
 	}
 	eff, ok = pick(keep)
+	// Claude Code starts in auto mode when no mode it knows is configured.
+	if a != nil && a.Tool == "claude-code" && a.AgentKind == model.CodingAgent && !noAuto && !(ok && knownClaudeMode(eff.val)) {
+		eff, ok = modeEntry{name: model.ModePermission, val: "auto"}, true
+	}
 	// A subagent definition can only loosen: the agent can run as the subagent,
 	// so the effective mode is the loosest of the settings' mode and every
 	// subagent mode that applies. It is ranked by what it does to autonomy, not
@@ -140,7 +149,7 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 	subs := modes(a, c, model.ModeSubagentPermission)
 	sort.Slice(subs, func(i, j int) bool { return subs[i].key < subs[j].key })
 	for _, e := range subs {
-		if norm(e.val) == "bypasspermissions" && disabled {
+		if norm(e.val) == "bypasspermissions" && disabled || norm(e.val) == "auto" && noAuto {
 			continue
 		}
 		cur := 0
@@ -152,6 +161,16 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 		}
 	}
 	return eff, ok, attempted
+}
+
+// knownClaudeMode reports a value Claude Code reads. A mode that restricts
+// must be written exactly; one that loosens is read in any case, as elsewhere.
+func knownClaudeMode(v string) bool {
+	switch v {
+	case "default", "manual", "plan", "dontAsk":
+		return true
+	}
+	return loosening(v) > 0
 }
 
 // loosening ranks a permission mode by how much autonomy it gives: 0 for the
@@ -175,6 +194,8 @@ var modeOrder = map[string][]string{
 	model.ModeApproval:   {"untrusted", "on-request", "on-failure", "never"},
 	model.ModeSandbox:    {"read-only", "workspace-write", "danger-full-access"},
 
+	// Any other value is unknown, which ranks looser: auto counts as off only on "disable".
+	model.ModeDisableAuto:         {"disable"},
 	model.ModeSandboxEnabled:      {"true", "false", "unknown"},
 	model.ModeSandboxAutoAllow:    {"false", "true"},
 	model.ModeSandboxRetry:        {"false", "true"},
@@ -185,6 +206,9 @@ var modeOrder = map[string][]string{
 
 // modeRank returns the looseness rank of a value, or -1 when unknown.
 func modeRank(name, v string) int {
+	if name == model.ModePermission && norm(v) == "manual" {
+		v = "default"
+	}
 	o, ok := modeOrder[name]
 	if !ok {
 		if truthy(v) {
@@ -253,8 +277,8 @@ func LooserModes(m, o map[string]model.Text) map[string]model.Text {
 // unknown value counts as looser than a known one (riskier reading).
 func looserMode(name, a, b string) bool {
 	ra, rb := modeRank(name, a), modeRank(name, b)
-	if ra == -1 && rb != -1 {
-		return true
+	if (ra == -1) != (rb == -1) {
+		return ra == -1
 	}
 	if ra != rb {
 		return ra > rb

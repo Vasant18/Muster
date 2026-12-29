@@ -88,14 +88,14 @@
   "coverage": {
     "old": {
       "hosts_collected": 3,
-      "files_read": 11,
+      "files_read": 12,
       "files_skipped": 0,
       "files_unparsed": 0,
       "stale_hosts": []
     },
     "new": {
       "hosts_collected": 3,
-      "files_read": 10,
+      "files_read": 11,
       "files_skipped": 0,
       "files_unparsed": 0,
       "stale_hosts": []

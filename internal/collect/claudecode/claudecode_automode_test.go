@@ -88,7 +88,7 @@ func TestAutoModeInAProjectFileIsIgnored(t *testing.T) {
 }
 
 func TestAutoModeOutsideAutoModeRaisesNothing(t *testing.T) {
-	a := analyse(t, userSettings(`{"autoMode":{"soft_deny":[]}}`))
+	a := analyse(t, noAuto, userSettings(`{"autoMode":{"soft_deny":[]}}`))
 	if f := a.findings("MS-030"); len(f) != 0 {
 		t.Errorf("%+v", f)
 	}

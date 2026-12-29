@@ -15,6 +15,7 @@ const (
 	ModeNetwork                    = "network_access"               // codex workspace-write network: true or false
 	ModeWebSearch                  = "web_search"                   // codex web search tool enabled: true or false
 	ModeDisableBypass              = "disableBypassPermissionsMode" // "disable" or "true"
+	ModeDisableAuto                = "disableAutoMode"              // claude-code: "disable" in managed settings turns auto mode off
 	ModeManagedRulesOnly           = "allowManagedPermissionRulesOnly"
 	ModeDisableAllHooks            = "disableAllHooks"
 	ModeManagedMcpOnly             = "allowManagedMcpServersOnly"

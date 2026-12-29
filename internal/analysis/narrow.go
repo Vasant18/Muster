@@ -21,7 +21,7 @@ func (w *world) readNarrowing(ca *ctxAnalysis) string {
 	}
 	pm, _, _ := permissionMode(ca.a, ca.c)
 	switch norm(pm.val) {
-	case "", "default", "plan", "acceptedits", "dontask":
+	case "", "default", "manual", "plan", "acceptedits", "dontask":
 	default:
 		return ""
 	}

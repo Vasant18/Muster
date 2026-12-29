@@ -146,3 +146,13 @@ func TestTheLooserSandboxStands(t *testing.T) {
 		}
 	}
 }
+
+func TestTwoReadingsOfAVersionCountAsNone(t *testing.T) {
+	for _, x := range []struct{ a, b, want string }{{"1.0", "1.0", "1.0"}, {"1.0", "2.0", ""}, {"1.0", "", ""}, {"", "2.0", ""}} {
+		s := &model.Skill{Version: model.T(x.a)}
+		combine(s, &model.Skill{Version: model.T(x.b)})
+		if s.Version.Raw() != x.want {
+			t.Errorf("%q with %q gave %q", x.a, x.b, s.Version.Raw())
+		}
+	}
+}

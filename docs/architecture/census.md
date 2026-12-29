@@ -174,6 +174,15 @@ the last. An accepted drift finding stays listed as accepted
 (`TestDriftStaysOpenUntilTheValueChanges`, `TestDriftFindingsAreHeld`,
 `TestDriftAfterASecondMove`).
 
+A skill's declared version is `version` or `metadata.version` in `SKILL.md`,
+or `version` in a plugin's manifest. MS-061 stays quiet only when both readings
+name a version and the two differ: a version that was added or removed,
+written with two different values or not one plain word
+(letters, digits, `.`, `+`, `_`, `-`, at most 64) is no version. The author of
+a change can also change its version, so this rule finds silent edits, not
+hostile releases. Instruction files declare no version
+(`TestSkillDriftAndDeclaredVersion`).
+
 ## Accepted risks
 
 ```

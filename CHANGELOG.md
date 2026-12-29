@@ -4,6 +4,9 @@
 
 ### Added
 
+- A skill's and a plugin's declared version is recorded, and a change that
+  comes with a new version is no longer reported as an unannounced one
+  (MS-061).
 - Claude Code's `sandbox`, `autoMode` and `skillOverrides` settings are read.
 - What a plugin loads from its own directory is collected and read: its
   servers, hooks, language servers, monitors, commands, skills and agents.

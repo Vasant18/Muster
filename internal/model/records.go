@@ -130,6 +130,7 @@ type Skill struct {
 	Source        Text   `json:"source,omitzero"`
 	Dir           Text   `json:"dir,omitzero"`
 	Digest        string `json:"digest,omitempty"`
+	Version       Text   `json:"version,omitzero"` // declared by the skill; "" when absent or unreadable
 	HasScripts    bool   `json:"has_scripts,omitempty"`
 	DeclaredTools []Text `json:"declared_tools,omitempty"`
 	Agent         ID     `json:"agent,omitempty"`

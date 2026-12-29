@@ -111,3 +111,57 @@ func TestDriftAfterASecondMove(t *testing.T) {
 		}
 	}
 }
+
+type skillAt struct{ dir, version, digest, file string }
+
+func skills(list ...skillAt) *bld {
+	b := &bld{}
+	a, _ := plain(b, nil)
+	for _, x := range list {
+		s := b.skill(a, x.dir, "github.com/anthropics/skills/"+x.dir, false, sha(x.digest))
+		s.Version = model.T(x.version)
+		if x.file != "" {
+			s.Evidence = []model.Evidence{{Source: s.Evidence[0].Source, Path: model.T(x.file)}}
+		}
+	}
+	return b
+}
+
+func TestSkillDriftAndDeclaredVersion(t *testing.T) {
+	for _, x := range []struct {
+		name     string
+		was, now []skillAt
+		fires    int
+	}{
+		{"same version", []skillAt{{"pdf", "1.0", "1", ""}}, []skillAt{{"pdf", "1.0", "2", ""}}, 1},
+		{"no version", []skillAt{{"pdf", "", "1", ""}}, []skillAt{{"pdf", "", "2", ""}}, 1},
+		{"new version", []skillAt{{"pdf", "1.0", "1", ""}}, []skillAt{{"pdf", "1.1", "2", ""}}, 0},
+		{"version removed", []skillAt{{"pdf", "1.0", "1", ""}}, []skillAt{{"pdf", "", "2", ""}}, 1},
+		{"version added", []skillAt{{"pdf", "", "1", ""}}, []skillAt{{"pdf", "1.0", "2", ""}}, 1},
+		{"nothing changed", []skillAt{{"pdf", "1.0", "1", ""}}, []skillAt{{"pdf", "1.0", "1", ""}}, 0},
+		{"two files in one folder, unchanged", []skillAt{{"pdf", "1.0", "1", ""}, {"pdf", "", "3", "manifest"}},
+			[]skillAt{{"pdf", "1.0", "1", ""}, {"pdf", "", "3", "manifest"}}, 0},
+		{"two files in one folder, one changed", []skillAt{{"pdf", "1.0", "1", ""}, {"pdf", "", "3", "manifest"}},
+			[]skillAt{{"pdf", "1.0", "1", ""}, {"pdf", "", "4", "manifest"}}, 1},
+		{"two files in one folder, only the other bumped", []skillAt{{"pdf", "1.0", "1", ""}, {"pdf", "", "3", "manifest"}},
+			[]skillAt{{"pdf", "1.1", "2", ""}, {"pdf", "", "4", "manifest"}}, 1},
+		{"a file added beside an unchanged one", []skillAt{{"pdf", "", "3", "manifest"}},
+			[]skillAt{{"pdf", "", "1", ""}, {"pdf", "", "3", "manifest"}}, 0},
+		{"same content under another file name", []skillAt{{"pdf", "", "1", ""}, {"pdf", "", "3", "manifest"}},
+			[]skillAt{{"pdf", "", "1", "renamed"}}, 0},
+		{"new content under another file name", []skillAt{{"pdf", "1.0", "1", ""}},
+			[]skillAt{{"pdf", "1.0", "2", "renamed"}}, 1},
+	} {
+		cur := skills(x.now...)
+		cur.prev = skills(x.was...)
+		got := map[model.ID]bool{}
+		for _, f := range cur.run().Findings {
+			if f.Rule == "MS-061" {
+				got[f.Subject] = true
+			}
+		}
+		if len(got) != x.fires {
+			t.Errorf("%s: fired for %d skills, want %d", x.name, len(got), x.fires)
+		}
+	}
+}

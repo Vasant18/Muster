@@ -1,6 +1,7 @@
 package instructions
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
@@ -27,10 +28,11 @@ func Definition(in collect.Input) (*parse.Tree, *model.Note, []model.Note) {
 
 // SkillFile is what a SKILL.md says about its skill.
 type SkillFile struct {
-	Name, Dir             string
+	Name, Dir, Version    string
 	Tools                 []string
 	HasScripts, Ambiguous bool
 	BadTools              *parse.Node // allowed-tools of a kind that is not read
+	BadVersion            *parse.Node // a version that is not read
 }
 
 // ReadSkill reads a SKILL.md's front matter (root is nil when there is none)
@@ -53,6 +55,7 @@ func ReadSkill(f collect.File, root *parse.Node) SkillFile {
 		s.BadTools = tools
 	}
 	s.Tools = ToolList(tools)
+	s.Version, s.BadVersion = DeclaredVersion(root)
 	s.Ambiguous = root.Ambiguous("name") || root.Ambiguous("allowed-tools")
 	return s
 }
@@ -60,9 +63,31 @@ func ReadSkill(f collect.File, root *parse.Node) SkillFile {
 // Record is the skill as one agent has it.
 func (s SkillFile) Record(c model.Common, digest string, agent model.ID) *model.Skill {
 	r := &model.Skill{Common: c, Name: model.T(s.Name), Dir: model.T(s.Dir), Digest: digest, HasScripts: s.HasScripts,
-		DeclaredTools: model.Texts(s.Tools...), Agent: agent}
+		Version: model.T(s.Version), DeclaredTools: model.Texts(s.Tools...), Agent: agent}
 	r.Ambiguous = s.Ambiguous
 	return r
+}
+
+// A version is one plain word, so two values that look alike are alike.
+var versionWord = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$`)
+
+// DeclaredVersion is the version a skill or plugin declares under version or
+// metadata.version. Values that disagree, or one that is not a plain word, are
+// not read, and the node is returned.
+func DeclaredVersion(root *parse.Node) (string, *parse.Node) {
+	nodes := root.All("version")
+	for _, m := range root.All("metadata") {
+		nodes = append(nodes, m.All("version")...)
+	}
+	version := ""
+	for _, n := range nodes {
+		ok := n.Kind == parse.String || n.Kind == parse.Number
+		if !ok || !versionWord.MatchString(n.Value) || (version != "" && n.Value != version) {
+			return "", n
+		}
+		version = n.Value
+	}
+	return version, nil
 }
 
 // ToolList reads a tools value written as a list or as one string of names

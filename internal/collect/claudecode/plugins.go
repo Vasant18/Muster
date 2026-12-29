@@ -53,6 +53,10 @@ func (b *builder) plugin() {
 		name = r.entry
 	}
 	source := pluginSource(root, b.in.File.Path.Raw())
+	version, badVersion := instructions.DeclaredVersion(root)
+	if badVersion != nil && len(b.targets) > 0 {
+		b.shape(b.targets[0], badVersion, "/version", "plain version")
+	}
 	for ti, t := range b.targets {
 		on := b.loadsIn(t, r, root)
 		if len(on) == 0 {
@@ -63,7 +67,7 @@ func (b *builder) plugin() {
 		}
 		// Its bin folder and scripts are not collected, so it reads as carrying them.
 		s := &model.Skill{Name: model.T(name), Source: model.T(source), Dir: model.T(dir), Digest: b.in.File.SHA256,
-			HasScripts: true, Agent: t.agent.ID}
+			Version: model.T(version), HasScripts: true, Agent: t.agent.ID}
 		s.Common = t.c.Common(model.SkillID(b.in.Tenant, t.agent.ID, dir, b.in.File.SHA256), model.KindSkill, t.c.Ev(root.Line, ""))
 		s.Ambiguous = root.Ambiguous("name")
 		b.add(s)

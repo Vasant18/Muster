@@ -288,10 +288,13 @@ var ruleCases = map[string][2]func() *bld{
 			return cur
 		},
 		func() *bld {
-			b := &bld{}
-			a, _ := plain(b, nil)
-			b.skill(a, "pdf", "github.com/anthropics/skills/pdf", false, sha("2"))
-			return b
+			prev, cur := &bld{}, &bld{}
+			a, _ := plain(prev, nil)
+			prev.skill(a, "pdf", "github.com/anthropics/skills/pdf", false, sha("1")).Version = model.T("1.0")
+			a, _ = plain(cur, nil)
+			cur.skill(a, "pdf", "github.com/anthropics/skills/pdf", false, sha("2")).Version = model.T("1.1")
+			cur.prev = prev
+			return cur
 		},
 	},
 	"MS-062": {note("MS-062"), nothing},

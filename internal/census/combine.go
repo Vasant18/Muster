@@ -68,6 +68,9 @@ func combine(r, o model.Record) {
 	case *model.Skill:
 		y := o.(*model.Skill)
 		x.HasScripts = x.HasScripts || y.HasScripts
+		if x.Version.Raw() != y.Version.Raw() {
+			x.Version = model.Text{} // two readings: neither counts as a new version
+		}
 		x.DeclaredTools = unionText(x.DeclaredTools, y.DeclaredTools)
 	}
 }

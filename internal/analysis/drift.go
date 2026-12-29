@@ -143,12 +143,36 @@ func looser(name, was, now string) bool {
 }
 
 func (w *world) driftSkills(prev *world) {
+	type folder struct {
+		agent model.ID
+		dir   string
+	}
+	here := map[folder][]string{}
 	for _, s := range w.skills {
-		for _, p := range prev.skills {
-			if p.Agent == s.Agent && p.Dir.Equal(s.Dir) && p.Digest != "" && s.Digest != "" && p.Digest != s.Digest {
-				w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("skill %s changed: digest %s became %s", s.Name.Raw(), short(p.Digest), short(s.Digest)),
-					append(p.Evidence, s.Evidence...), p.Digest, s.Digest)
+		f := folder{s.Agent, s.Dir.Raw()}
+		here[f] = append(here[f], s.Digest)
+	}
+	there := map[folder][]*model.Skill{}
+	for _, p := range prev.skills {
+		f := folder{p.Agent, p.Dir.Raw()}
+		there[f] = append(there[f], p)
+	}
+	for _, s := range w.skills {
+		f := folder{s.Agent, s.Dir.Raw()}
+		// A folder can hold a plugin's manifest and its skill: only a digest that is gone was replaced.
+		if s.Digest == "" || slices.ContainsFunc(there[f], func(p *model.Skill) bool { return p.Digest == s.Digest }) {
+			continue
+		}
+		was := slices.DeleteFunc(slices.Clone(there[f]), func(p *model.Skill) bool { return !sameFile(p, s) })
+		if len(was) == 0 {
+			was = there[f]
+		}
+		for _, p := range was {
+			if p.Digest == "" || slices.Contains(here[f], p.Digest) || newVersion(p.Version.Raw(), s.Version.Raw()) {
+				continue
 			}
+			w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("skill %s changed: digest %s became %s", s.Name.Raw(), short(p.Digest), short(s.Digest)),
+				append(p.Evidence, s.Evidence...), p.Digest, s.Digest)
 		}
 	}
 	for _, s := range w.sources {
@@ -163,6 +187,17 @@ func (w *world) driftSkills(prev *world) {
 		}
 	}
 }
+
+// sameFile reports that two records were read from a file of the same path.
+func sameFile(a, b *model.Skill) bool {
+	return slices.ContainsFunc(a.Evidence, func(x model.Evidence) bool {
+		return slices.ContainsFunc(b.Evidence, func(y model.Evidence) bool { return x.Path.Equal(y.Path) })
+	})
+}
+
+// newVersion reports that the author declared the change: both readings name a
+// version and they differ.
+func newVersion(was, now string) bool { return was != "" && now != "" && was != now }
 
 func instructionSource(s *model.Source) bool {
 	return strings.HasSuffix(s.Collector, "instructions") || strings.HasSuffix(s.Collector, "/rules") || s.Format == "instructions"

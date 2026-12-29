@@ -35,6 +35,7 @@ func skill(s *scaffold.Sink) {
 	}
 	sf := instructions.ReadSkill(s.In.File, root)
 	s.Shape(sf.BadTools, "/allowed-tools", "list or string")
+	s.Shape(sf.BadVersion, "/version", "plain version")
 	id := model.SkillID(s.In.Tenant, s.Agent.ID, sf.Dir, s.In.File.SHA256)
 	s.Add(sf.Record(s.Ctx.Common(id, model.KindSkill, s.Ctx.Ev(0, "")), s.In.File.SHA256, s.Agent.ID))
 }

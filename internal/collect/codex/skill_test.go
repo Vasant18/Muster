@@ -78,6 +78,10 @@ func TestSkillValuesOfTheWrongKindAreSaid(t *testing.T) {
 	if !shapeAt(res, "/allowed-tools") {
 		t.Error("no note for allowed-tools")
 	}
+	res = skillFrom(t, "---\nversion: [1]\n---\n")
+	if !shapeAt(res, "/version") || skillOf(t, res).Version.Raw() != "" {
+		t.Error("no note for a version that is not read")
+	}
 	res = skillFrom(t, "---\n- allowed-tools\n---\n")
 	skillOf(t, res)
 	if !shapeAt(res, "") {

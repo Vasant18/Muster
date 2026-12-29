@@ -390,3 +390,30 @@ func TestAHooksFileWithOnlyADescriptionIsNotAnEventMap(t *testing.T) {
 		t.Error("a description is not an event")
 	}
 }
+
+func TestPluginAndSkillVersionsAreRecorded(t *testing.T) {
+	a := analyse(t, []file{
+		{path: home + "/.claude/settings.json", kind: "claude-code/settings", scope: "user", body: toolOn},
+		manifest(cached, `{"name":"tool","version":"2.3.0"}`),
+		{path: home + "/.claude/skills/pdf/SKILL.md", kind: "claude-code/skill", scope: "user", body: "---\nname: pdf\nversion: 1.10\n---\n"},
+		{path: home + "/.claude/skills/bad/SKILL.md", kind: "claude-code/skill", scope: "user", body: "---\nname: bad\nversion: [1]\n---\n"},
+	}...)
+	got := map[string]string{}
+	for _, s := range of[*model.Skill](a.census) {
+		if s.Digest != "" {
+			got[s.Name.Raw()] = s.Version.Raw()
+		}
+	}
+	if got["tool"] != "2.3.0" || got["pdf"] != "1.10" || got["bad"] != "" {
+		t.Errorf("versions %q", got)
+	}
+	noted := func(c census) bool {
+		return slices.ContainsFunc(c.notes, func(n model.Note) bool { return n.Pointer.Raw() == "/version" && n.Rule == "MS-901" })
+	}
+	if !noted(a.census) {
+		t.Error("no note for the skill version that was not read")
+	}
+	if !noted(analyse(t, userSettings(toolOn), manifest(cached, `{"name":"tool","version":{}}`)).census) {
+		t.Error("no note for the plugin version that was not read")
+	}
+}

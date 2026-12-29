@@ -40,6 +40,9 @@ func (b *builder) skill() {
 	if sf.BadTools != nil && len(b.targets) > 0 {
 		b.shape(b.targets[0], sf.BadTools, "/allowed-tools", "list or string")
 	}
+	if sf.BadVersion != nil && len(b.targets) > 0 {
+		b.shape(b.targets[0], sf.BadVersion, "/version", "plain version")
+	}
 	for _, t := range b.targets {
 		id := model.SkillID(b.in.Tenant, t.agent.ID, sf.Dir, b.in.File.SHA256)
 		b.add(sf.Record(t.c.Common(id, model.KindSkill, t.c.Ev(0, "")), b.in.File.SHA256, t.agent.ID))

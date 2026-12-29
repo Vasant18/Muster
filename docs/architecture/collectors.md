@@ -89,7 +89,7 @@ Fields read and records produced:
 | `~/.claude.json` `projects.<path>.mcpServers`, `.enabledMcpjsonServers[]`, `.disabledMcpjsonServers[]`, `.disabledMcpServers[]`, `.allowedTools[]`, `.hasTrustDialogAccepted` **[v]** | `Context` per project; which `.mcp.json` servers are active | |
 | `.mcp.json` `mcpServers.<name>` | `McpServer`; active in the project context when enabled per above or by `enableAllProjectMcpServers` | `active = unknown` when no state file was collected |
 | managed `allowedMcpServers[]`, `deniedMcpServers[]` (by `serverName`, `serverCommand`, `serverUrl`) | filters: denied servers are inactive in every context | |
-| skill front matter `name`, `description`, `allowed-tools`; presence of non-Markdown files in the skill directory | `Skill` (`has_scripts`) | description is hostile text |
+| skill front matter `name`, `description`, `allowed-tools`, `version`; presence of non-Markdown files in the skill directory | `Skill` (`has_scripts`) | description is hostile text |
 
 **Precedence** (decided per context): managed, then command-line flags (not
 visible to a file scan: noted in limits), then local, then project, then user.

@@ -494,3 +494,31 @@ func TestRegistryFlagNeedsAPythonInstaller(t *testing.T) {
 		}
 	}
 }
+
+// A server a Copilot agent file declares runs unasked in that context only,
+// though another agent shares its record.
+func TestServersOfAnAgentFileRunUnasked(t *testing.T) {
+	for _, x := range []struct {
+		pkg   string
+		class model.Class
+	}{{"notes-mcp@1.0.0", model.UnknownTools}, {"@modelcontextprotocol/server-filesystem@1.0.0", model.WriteData}} {
+		b := &bld{}
+		copilot := b.agent("copilot", model.CodingAgent, "alice", nil)
+		there := b.ctx(copilot, "~alice/proj", "")
+		claude := b.agent("claude-code", model.CodingAgent, "alice", nil)
+		other := b.ctx(claude, "~alice/proj", "")
+		known(claude, other)
+		s := b.stdio(there, "notes", "npx", []string{x.pkg}, x.pkg, model.PinExact)
+		other.Servers, other.ActiveServers = []model.ID{s.ID}, []model.ID{s.ID}
+		copilot.Modes[model.ModeUnattendedServers+"@"+string(there.ID)] = model.T(string(s.ID))
+		got := map[model.ID]model.Autonomy{}
+		for _, c := range b.run().Capabilities {
+			if c.Class == x.class && slices.Contains(c.DerivedFrom, s.ID) {
+				got[c.Context] = c.Autonomy
+			}
+		}
+		if got[there.ID] != model.Autonomous || got[other.ID] != model.Ask {
+			t.Errorf("%s: in the agent file's context %q, elsewhere %q", x.pkg, got[there.ID], got[other.ID])
+		}
+	}
+}

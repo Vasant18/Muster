@@ -35,3 +35,33 @@ func TestAReportNamesAnInstructionFileWhoseToolTheBundleDoesNotShow(t *testing.T
 		t.Error("the finding's subject is not the file")
 	}
 }
+
+// The server rules judge a server declared in a Copilot agent file, and its
+// secrets are redacted on the way in.
+func TestServersOfACopilotAgentFileAreJudged(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	secret := "ghp_" + strings.Repeat("Ab3", 12)
+	b := oneFileBundle(t, ta, t0.Add(-time.Hour), bundle.File{Path: model.T("~bob/p/.github/agents/a.md"),
+		Kind: "copilot/instructions", Scope: "project", User: model.T("bob"), Project: model.T("~bob/p"), Mode: "0600"},
+		"---\nmcp-servers:\n  loose:\n    type: local\n    command: npx\n    args: [\"-y\", \"some-server\"]\n    env:\n      TOKEN: "+secret+"\n---\nbody\n")
+	for _, args := range [][]string{{"import", b}, {"census"}, {"report"}} {
+		if c := ta.do(args...); c != exitOK {
+			t.Fatalf("%v: exit %d: %s", args, c, ta.err.String())
+		}
+	}
+	census := reportFiles(t, ta)["census.json"]
+	for _, want := range []string{`"rule": "MS-020"`, `"rule": "MS-010"`, `"loose"`, "GitHub Copilot"} {
+		if !strings.Contains(census, want) {
+			t.Errorf("census.json has no %s", want)
+		}
+	}
+	for name, out := range reportFiles(t, ta) {
+		if strings.Contains(out, secret) {
+			t.Errorf("%s holds the secret", name)
+		}
+	}
+	if strings.Contains(census, "not read") {
+		t.Error("the census still says the servers are not read")
+	}
+}

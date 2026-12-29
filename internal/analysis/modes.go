@@ -204,7 +204,7 @@ func modeRank(name, v string) int {
 var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandboxHosts: true, model.ModeSandboxOpenings: true,
 	model.ModeAutoMode: true, model.ModeSkillsOn: true, model.ModeSubagentTools: true, model.ModeTerminalAutoApprove: true,
 	model.ModeEditsAutoApprove: true, model.ModeURLsAutoApprove: true, model.ModeTrustedFolders: true, model.ModeCITriggers: true,
-	model.ModeCISecrets: true, model.ModeCIUses: true}
+	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true}
 
 func union(a, b string) string {
 	l := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)

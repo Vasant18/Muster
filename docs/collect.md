@@ -91,7 +91,7 @@ are scanned for hidden text (the first 64 KiB); what they say is not judged.
 Skill and subagent definitions are scanned the same way, front matter included.
 Such a file is tied to its tool only when the bundle also shows that tool's
 configuration or skills; its hidden-text findings are reported either way. MCP servers declared in a Copilot agent file are
-counted and reported, not read.
+read like other MCP configuration, and their secrets are redacted.
 
 ## Check what you send
 

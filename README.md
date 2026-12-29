@@ -148,8 +148,8 @@ the version behind each.
 
 Instruction files (`CLAUDE.md`, Cursor rules, Copilot instruction and agent
 files, `AGENTS.md`) are scanned for hidden text only; Muster does not judge
-what they say. MCP servers declared in a Copilot agent file are counted and
-reported as not read. Everything of Gemini CLI and OpenClaw is collected and
+what they say, except that MCP servers declared in a Copilot agent file are
+read and judged like any other server. Everything of Gemini CLI and OpenClaw is collected and
 listed as "not parsed": **Muster does not check their contents**, including for
 hidden text.
 

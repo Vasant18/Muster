@@ -9,7 +9,7 @@ import (
 	"github.com/Vasant18/muster/internal/testkit/collecttest"
 )
 
-var countMessage = regexp.MustCompile(`^(\d+ time\(s\)|only the first \d+ bytes were read|\d+ MCP server\(s\) declared in this agent file are not read)$`)
+var countMessage = regexp.MustCompile(`^(\d+ time\(s\)|only the first \d+ bytes were read|\d+ MCP server name\(s\) listed without a definition)$`)
 
 // FuzzCollectInstructions feeds arbitrary bytes to the instruction scanner.
 // Its notes carry counts and positions, never the file's text.
@@ -30,7 +30,7 @@ func FuzzCollectInstructions(f *testing.F) {
 			if n.Reason == collect.ReasonInternal {
 				t.Fatalf("failed on %d bytes", len(data))
 			}
-			if n.Rule == "MS-062" || n.Rule == "MS-902" || n.Reason == collect.ReasonLimits {
+			if n.Rule == "MS-062" || n.Reason == "truncated" || n.Reason == collect.ReasonLimits {
 				if !countMessage.MatchString(n.Message.Raw()) {
 					t.Fatalf("a note must carry a count, got %d bytes of message", len(n.Message.Raw()))
 				}

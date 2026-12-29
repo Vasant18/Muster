@@ -16,6 +16,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/mcpconf"
+	"github.com/Vasant18/muster/internal/collect/scaffold"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 )
@@ -74,15 +76,19 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	c.Common = model.Common{ID: model.ContextID(in.Tenant, agent, project), Kind: model.KindContext,
 		Tenant: in.Tenant, Confidence: model.Declared,
 		Evidence: []model.Evidence{{Source: src.ID, Path: in.File.Path}}}
-	res.Records = append(res.Records, c)
 	res.Notes = append(res.Notes, Scan(in, in.Text)...)
 	if in.File.Kind == "copilot/instructions" && isAgentFile(in.File.Path.Raw()) {
-		notes, refused := agentServers(in)
+		records, notes, refused := agentServers(in)
 		res.Notes = append(res.Notes, notes...)
 		if refused {
 			src.Parse = model.ParseRefused
 		}
+		if records != nil { // they hold the context, with its servers
+			res.Records = append(res.Records, records...)
+			return res
+		}
 	}
+	res.Records = append(res.Records, c)
 	return res
 }
 
@@ -90,46 +96,71 @@ func isAgentFile(path string) bool {
 	return strings.Contains("/"+strings.ToLower(strings.ReplaceAll(path, `\`, "/")), "/.github/agents/")
 }
 
-// agentServers says how many MCP servers a Copilot agent file declares: they
-// are not read, and a census that left them out silently would hide them.
-func agentServers(in collect.Input) (notes []model.Note, refused bool) {
-	if in.Text == nil {
-		return nil, false
-	}
-	res := frontMatter(in.Text)
-	tree, refusal := res.Tree, res.Refusal
-	if refusal != nil {
-		n := *refusal
-		n.Source, n.Path = collect.SourceID(in), in.File.Path
-		return []model.Note{n}, true
+// agentServers reads the MCP servers a Copilot agent file declares. A file
+// that declares one shows the agent is in use, so it records the agent too.
+// Copilot's cloud agent calls these servers' tools without asking.
+func agentServers(in collect.Input) (records []model.Record, notes []model.Note, refused bool) {
+	tree := in.Tree
+	if tree == nil && in.Text != nil {
+		res := frontMatter(in.Text)
+		if res.Refusal != nil {
+			n := *res.Refusal
+			n.Source, n.Path = collect.SourceID(in), in.File.Path
+			return nil, []model.Note{n}, true
+		}
+		tree = res.Tree
 	}
 	if tree == nil || tree.Root == nil || tree.Root.Kind == parse.Null {
-		return nil, false
+		return nil, nil, false
 	}
 	if tree.Root.Kind != parse.Map {
-		return []model.Note{collect.ShapeNote(in, "", tree.Root.Line, "map")}, false
+		return nil, []model.Note{collect.ShapeNote(in, "", tree.Root.Line, "map")}, false
 	}
-	count, line := 0, 0
-	for _, n := range slices.Concat(tree.Root.All("mcp-servers"), tree.Root.All("mcpServers")) {
-		switch n.Kind {
-		case parse.Null:
-			continue
-		case parse.Map:
-			count += len(n.Entries)
-		case parse.List:
-			count += len(n.Items)
-		default:
-			count++
-		}
-		if line == 0 {
-			line = n.Line
+	s := scaffold.New(in, "copilot", "GitHub Copilot", model.CodingAgent, "user")
+	s.Tree, s.Format = tree, parse.FrontMatter
+	var ids []string
+	names := 0
+	read := func(m *parse.Node, ptr string) {
+		c := s.FileContext()
+		for _, e := range s.ServersAt(c, m, ptr, func(mcpconf.Entry) bool { return true }) {
+			ids = append(ids, string(e.Server.ID))
 		}
 	}
-	if count == 0 {
-		return nil, false
+	for _, key := range []string{"mcp-servers", "mcpServers"} {
+		for _, n := range tree.Root.All(key) {
+			switch n.Kind {
+			case parse.Null:
+			case parse.Map:
+				read(n, "/"+key)
+			case parse.List:
+				for i, it := range n.Items {
+					switch it.Kind {
+					case parse.String:
+						names++
+					case parse.Map:
+						read(it, "/"+key+"/"+strconv.Itoa(i))
+					default:
+						s.Shape(it, "/"+key+"/"+strconv.Itoa(i), "name or map")
+					}
+				}
+			default:
+				s.Shape(n, "/"+key, "map")
+			}
+		}
 	}
-	return []model.Note{{Rule: "MS-900", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: in.File.Path,
-		Line: line, Message: model.T(fmt.Sprintf("%d MCP server(s) declared in this agent file are not read", count))}}, false
+	if names > 0 {
+		s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: s.Src, Path: in.File.Path,
+			Message: model.T(fmt.Sprintf("%d MCP server name(s) listed without a definition", names))})
+	}
+	if len(ids) == 0 {
+		return nil, s.Result().Notes, false
+	}
+	slices.Sort(ids)
+	s.Mode(s.FileContext(), s.Scope(), model.ModeUnattendedServers, strings.Join(slices.Compact(ids), "\n"))
+	out := s.Result()
+	// The instructions source stands for the file.
+	records = slices.DeleteFunc(out.Records, func(r model.Record) bool { return r.RecordKind() == model.KindSource })
+	return records, append(out.Notes, collect.TreeNotes(in, tree)...), false
 }
 
 // imperative lists the verbs that make a hidden comment an instruction.

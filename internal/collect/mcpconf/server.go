@@ -224,7 +224,8 @@ func stdio(c Ctx, name string, n *parse.Node, ptr string, line int, cmd string, 
 	s := &model.McpServer{Name: model.T(name), Transport: model.TransportStdio, Command: model.T(cmd),
 		Args: model.Texts(args...), Package: model.T(l.Package), Pin: l.Pin}
 	s.Common = c.Common(model.McpStdioID(c.Tenant, cmd, args...), model.KindMcpServer, c.Ev(line, ptr))
-	if t, ok := n.Get("type").Str(); ok && !strings.EqualFold(strings.TrimSpace(t), "stdio") {
+	// Copilot calls a stdio server "local".
+	if t, ok := n.Get("type").Str(); ok && !strings.EqualFold(strings.TrimSpace(t), "stdio") && !strings.EqualFold(strings.TrimSpace(t), "local") {
 		s.Ambiguous = true // a type that says remote, with a command
 	}
 	s.CatalogEntry = match(c.Catalog, l, cmd, "")

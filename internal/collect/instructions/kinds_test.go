@@ -1,6 +1,7 @@
 package instructions_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,8 +64,13 @@ func TestEveryFormatIsReadAndTiedToItsTool(t *testing.T) {
 		if c.Agent != agent || c.Project.Raw() != tc.project || c.ID != model.ContextID(in.Tenant, agent, tc.project) {
 			t.Errorf("%s: context of %s, project %q", tc.file, c.Agent, c.Project.Raw())
 		}
-		// An instruction file does not show that its tool is installed.
-		if n := len(res.Records); n != 2 {
+		// An instruction file does not show that its tool is installed, unless it
+		// declares a server: then the agent, context, server and source.
+		want := 2
+		if tc.file == "release.agent.md" {
+			want = 4
+		}
+		if n := len(res.Records); n != want {
 			t.Errorf("%s: %d records", tc.file, n)
 		}
 		var signals []string
@@ -93,32 +99,81 @@ func agentFile(t *testing.T, path, body string) collect.Result {
 		User: "u", Project: "/Users/u/p"}, []byte(body)))
 }
 
-func TestServersOfAnAgentFileAreSaidNotRead(t *testing.T) {
+func serverNames(res collect.Result) []string {
+	var out []string
+	for _, s := range collecttest.Kinds[*model.McpServer](res.Records) {
+		out = append(out, s.Name.Raw())
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestServersOfAnAgentFileAreRead(t *testing.T) {
 	const path = "/Users/u/p/.github/agents/a.md"
-	for _, tc := range []struct{ name, front, message string }{
-		{"two servers", "mcp-servers:\n  a: {command: x}\n  b: {command: y}\n", "2 MCP server(s)"},
-		{"camel case", "mcpServers:\n  a: {command: x}\n", "1 MCP server(s)"},
-		{"a list", "mcp-servers: [a, b, c]\n", "3 MCP server(s)"},
-		{"a string", "mcp-servers: everything\n", "1 MCP server(s)"},
-		{"both spellings", "mcp-servers:\n  a: {command: x}\nmcpServers:\n  b: {command: x}\n", "2 MCP server(s)"},
-		{"none", "name: a\n", ""},
-		{"empty", "mcp-servers: {}\n", ""},
-		{"null", "mcp-servers:\n", ""},
+	for _, tc := range []struct{ name, front, want, note string }{
+		{"two servers", "mcp-servers:\n  a: {command: x}\n  b: {type: local, command: y}\n", "a b", ""},
+		{"camel case", "mcpServers:\n  a: {command: x}\n", "a", ""},
+		{"both spellings", "mcp-servers:\n  a: {command: x}\nmcpServers:\n  b: {command: z}\n", "a b", ""},
+		{"a key written twice", "mcp-servers:\n  a: {command: x}\nmcp-servers:\n  b: {command: z}\n", "a b", ""},
+		{"a list of maps", "mcp-servers:\n  - a: {command: x}\n  - b: {command: y}\n", "a b", ""},
+		{"names only", "mcp-servers: [a, b, c]\n", "", "MS-900"},
+		{"names and a map", "mcp-servers: [a, {b: {command: y}}]\n", "b", "MS-900"},
+		{"a string", "mcp-servers: everything\n", "", "MS-901"},
+		{"a list item of the wrong kind", "mcp-servers: [5]\n", "", "MS-901"},
+		{"an entry that is not a map", "mcp-servers:\n  a: x\n", "", "MS-901"},
+		{"none", "name: a\n", "", ""},
+		{"empty", "mcp-servers: {}\n", "", ""},
+		{"null", "mcp-servers:\n", "", ""},
 	} {
 		for _, p := range []string{path, `c:\Users\u\p\.github\agents\a.md`, "/Users/u/p/.GitHub/Agents/a.md"} {
-			got := notesBy(agentFile(t, p, "---\n"+tc.front+"---\nbody\n"), "MS-900", collect.ReasonLimits)
-			switch {
-			case tc.message == "" && len(got) != 0:
-				t.Errorf("%s: unexpected note %q", tc.name, got[0].Message.Raw())
-			case tc.message != "" && (len(got) != 1 || !strings.HasPrefix(got[0].Message.Raw(), tc.message)):
-				t.Errorf("%s: notes %d", tc.name, len(got))
+			res := agentFile(t, p, "---\n"+tc.front+"---\nbody\n")
+			collecttest.Check(t, res.Records, res.Notes)
+			if got := strings.Join(serverNames(res), " "); got != tc.want {
+				t.Errorf("%s: servers %q, want %q", tc.name, got, tc.want)
+			}
+			var rules []string
+			for _, n := range res.Notes {
+				rules = append(rules, n.Rule)
+			}
+			if got := strings.Join(rules, " "); got != tc.note {
+				t.Errorf("%s: notes %q, want %q", tc.name, got, tc.note)
+			}
+			agents := collecttest.Kinds[*model.Agent](res.Records)
+			if (len(agents) == 1) != (tc.want != "") {
+				t.Errorf("%s: %d agents", tc.name, len(agents))
+			}
+			if src := only[*model.Source](t, res); src.Collector != "instructions" {
+				t.Errorf("%s: source of %q", tc.name, src.Collector)
 			}
 		}
 	}
 	// The key means nothing outside an agent file.
-	res := agentFile(t, "/Users/u/p/.github/copilot-instructions.md", "---\nmcp-servers:\n  a: {}\n---\n")
-	if len(res.Notes) != 0 {
-		t.Errorf("instructions file: %d notes", len(res.Notes))
+	res := agentFile(t, "/Users/u/p/.github/copilot-instructions.md", "---\nmcp-servers:\n  a: {command: x}\n---\n")
+	if len(res.Notes) != 0 || len(serverNames(res)) != 0 {
+		t.Errorf("instructions file: %d notes, %q", len(res.Notes), serverNames(res))
+	}
+}
+
+func TestAnAgentFileServerBelongsToTheProject(t *testing.T) {
+	res := agentFile(t, "/Users/u/p/.github/agents/a.md",
+		"---\nmcp-servers:\n  a:\n    type: local\n    command: npx\n    args: [\"-y\", \"a@1.0.0\"]\n    env: {API_KEY: \"${{ secrets.COPILOT_MCP_KEY }}\"}\n---\n")
+	agent := only[*model.Agent](t, res)
+	c := only[*model.Context](t, res)
+	s := only[*model.McpServer](t, res)
+	if agent.Tool != "copilot" || agent.Name.Raw() != "GitHub Copilot" || c.Agent != agent.ID || c.Project.IsZero() ||
+		!slices.Equal(agent.Contexts, []model.ID{c.ID}) || !slices.Equal(s.UsedBy, []model.ID{c.ID}) ||
+		!slices.Equal(c.ActiveServers, []model.ID{s.ID}) || !slices.Equal(c.Servers, []model.ID{s.ID}) {
+		t.Errorf("agent %+v context %+v server %+v", agent, c, s)
+	}
+	if s.Ambiguous || s.Trust {
+		t.Error("a local server is a stdio server, and its record claims no setting")
+	}
+	if got := agent.Modes["project.unattended_servers@"+string(c.ID)].Raw(); got != string(s.ID) {
+		t.Errorf("unattended %q", got)
+	}
+	cr := only[*model.Credential](t, res)
+	if cr.Place != model.PlaceEnvReference || cr.Agent != agent.ID {
+		t.Errorf("credential %+v", cr)
 	}
 }
 

@@ -33,8 +33,9 @@ func FindPlaceholder(s string) (Placeholder, bool) {
 	return p, true
 }
 
-// refRe matches the variable references the tools expand at start-up.
-var refRe = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_.]*(:-[^}]*)?\}|\$\{(env|input):[^}]+\}|\{env:[A-Za-z_][A-Za-z0-9_]*\}|^env:[A-Za-z_][A-Za-z0-9_]*$|\$[A-Za-z_][A-Za-z0-9_]*`)
+// refRe matches the variable references the tools expand at start-up, and the
+// secrets and vars expressions of a Copilot agent file.
+var refRe = regexp.MustCompile(`\$\{\{\s*(secrets|vars)\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}|\$\{[A-Za-z_][A-Za-z0-9_.]*(:-[^}]*)?\}|\$\{(env|input):[^}]+\}|\{env:[A-Za-z_][A-Za-z0-9_]*\}|^env:[A-Za-z_][A-Za-z0-9_]*$|\$[A-Za-z_][A-Za-z0-9_]*`)
 
 // IsReference reports whether s names a variable instead of holding a value.
 func IsReference(s string) bool { return refRe.MatchString(strings.TrimSpace(s)) }
@@ -100,6 +101,10 @@ func residue(v string) int {
 // refName is the variable a reference names, for the secret-key check.
 func refName(v string) string {
 	v = strings.TrimSpace(v)
+	if rest, ok := strings.CutPrefix(v, "${{"); ok {
+		_, name, _ := strings.Cut(rest, ".")
+		return strings.TrimSpace(strings.TrimSuffix(name, "}}"))
+	}
 	for _, p := range []string{"${env:", "${input:", "{env:", "${", "env:", "$"} {
 		if strings.HasPrefix(v, p) {
 			v = strings.TrimPrefix(v, p)

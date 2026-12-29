@@ -403,9 +403,19 @@ hidden character that front matter spells as a YAML escape (`"\u200B"`) counts
 as that character, whatever the quoting. Skill and subagent definitions are scanned the same way. A
 file over the limit says that it was cut (`MS-902`). When the bundle shows no
 agent of that tool, the context is dropped: the file does not say the tool is
-installed. The `Source` and its `MS-062` findings stay. MCP servers declared in a Copilot agent
-file (`.github/agents/`) are counted in an `MS-900` note and not read. Digest
+installed. The `Source` and its `MS-062` findings stay. Digest
 changes between snapshots feed `MS-061`.
+
+**Servers in Copilot agent files.** The `mcp-servers` (or `mcpServers`) of a
+`.github/agents/` file are read as a map of servers, or a list of such maps;
+`type: local` is stdio. A file that declares one shows Copilot is in use, so
+the `instructions` collector then records the agent, the project's context,
+the servers and their credentials; the server rules judge them. Copilot's
+cloud agent calls a configured server's tools without asking, so in that
+context they run unattended (`unattended_servers` on the agent, one server ID
+a line). The mark is not on the server record, which another agent can share.
+A list item that is only a name has no definition to read and is counted in an
+`MS-900` note. The server's `tools` list is not read: every tool counts.
 
 ## Repository scan
 

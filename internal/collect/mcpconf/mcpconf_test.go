@@ -715,3 +715,20 @@ func TestSecretWrittenWhereAVariableNameBelongs(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubExpressionsAreReferences(t *testing.T) {
+	for _, x := range []struct {
+		key, value string
+		want       mcpconf.Value
+	}{
+		{"API_KEY", "${{ secrets.COPILOT_MCP_KEY }}", mcpconf.Reference},
+		{"REGION", "${{ vars.API_TOKEN }}", mcpconf.Reference},
+		{"REGION", "${{ vars.COPILOT_MCP_REGION }}", mcpconf.NotSecret},
+		{"API_KEY", "abcdefghij${{ secrets.X }}", mcpconf.Literal},
+		{"API_KEY", "${{ 'not-a-reference' }}", mcpconf.Literal},
+	} {
+		if got, _ := mcpconf.Classify(x.key, x.value); got != x.want {
+			t.Errorf("%s=%s: %d, want %d", x.key, x.value, got, x.want)
+		}
+	}
+}

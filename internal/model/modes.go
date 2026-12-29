@@ -51,6 +51,7 @@ const (
 	ModeAutoMode            = "claude_auto_mode"                    // what autoMode loosens in the auto mode classifier, one per line
 	ModeSkillsOff           = "claude_skills_off"                   // skillOverrides "off", one name per line
 	ModeSkillsOn            = "claude_skills_on"                    // skillOverrides of any other value, one name per line
+	ModeUnattendedServers   = "unattended_servers"                  // IDs of servers a Copilot agent file declares, one per line
 )
 
 // AllSkills in claude_skills_on stands for an override map that could not be read.

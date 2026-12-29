@@ -18,8 +18,9 @@
   Installed plugins (`plugins/cache`) were not collected before.
 - Cursor rules, Copilot instruction and agent files and Codex `AGENTS.md` are
   scanned for hidden text, and Codex skills are listed with their declared
-  tools. They were listed as not parsed before. MCP servers declared in a
-  Copilot agent file are reported as not read.
+  tools. They were listed as not parsed before.
+- MCP servers declared in a Copilot agent file are read and judged, as servers
+  Copilot runs without asking.
 - The front matter of skill and subagent definitions is scanned for hidden
   text as well as the body, including hidden characters spelled as YAML
   escapes.

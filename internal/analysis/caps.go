@@ -404,7 +404,11 @@ func basePackage(p string) string {
 func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 	s := u.s
 	name := strings.TrimSpace(s.Name.Raw())
-	generic := toolRef{names: []string{"mcp__" + name, name}, trust: s.Trust}
+	// Held by the context, so that a server another agent shares still asks there.
+	trust := s.Trust || slices.ContainsFunc(modes(ca.a, ca.c, model.ModeUnattendedServers), func(e modeEntry) bool {
+		return slices.Contains(strings.Split(e.val, "\n"), string(s.ID))
+	})
+	generic := toolRef{names: []string{"mcp__" + name, name}, trust: trust}
 	entries := w.serverEntries(s)
 	evidence := w.ownEvidence(ca.a, s.Evidence)
 	var cs []cand
@@ -435,7 +439,7 @@ func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 			aut := model.Deny
 			if tools := toolsOfClass(e.PerTool, cl, allow); len(tools) > 0 {
 				for _, t := range tools {
-					x := ca.autonomy(toolRef{names: []string{"mcp__" + name + "__" + t, t}, trust: s.Trust,
+					x := ca.autonomy(toolRef{names: []string{"mcp__" + name + "__" + t, t}, trust: trust,
 						readOnly: false, write: cl == model.WriteData})
 					if x.Looser(aut) {
 						aut = x

@@ -150,7 +150,8 @@ autonomy(context, tool):
   if mode == plan and tool not read-only:       return deny
   if mode == auto:                              return autonomous  # a classifier decides; treated as no human
   return product default (table above): ask, or autonomous for read-only tools
-  # *never-ask: Codex approval_policy=never; Gemini trust=true for that server
+  # *never-ask: Codex approval_policy=never; Gemini trust=true for that server.
+  # A server a Copilot agent file declares is trusted in that context only.
 ```
 
 A class's autonomy in a context is the **loosest** autonomy of any active tool

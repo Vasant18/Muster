@@ -368,6 +368,9 @@ positive and negative fixtures named in the table are in
 | MS-073 | ci-agent step `uses: owner/action@ref` where ref is not a 40-hex commit | medium | the `uses` line | `@<40 hex>` |
 | MS-090 | local assistant gateway bound to a non-loopback address (`0.0.0.0`, `::`, a LAN IP) or with auth absent | critical | the gateway keys | `127.0.0.1` with auth |
 | MS-091 | literal provider or channel key in a local assistant config | high | placeholder line | `env:NAME` |
+| MS-080 | enabled `saas-agent` with an `allow` or `ask` permission whose catalogue entry is `broad` (Microsoft Graph `.ReadWrite.All` and `.FullControl.All` count even when unlisted); a disabled app never fires | high | the broad permissions | only `Mail.Read`, `Files.Read` or `drive.file`; a custom API's `Mail.Send` |
+| MS-081 | enabled `saas-agent` with no accountable owner: none declared, or each declared owner is disabled, departed, shared or not a person; replaces MS-100 for these agents | high | the agent and the owner state | one active owner or sponsor; an owner declared while the users export is absent or partial (`unchecked`) |
+| MS-082 | enabled `saas-agent` whose reach is `tenant`: consent for all users, or an application permission | high | the agent | consent by single users only |
 | MS-100 | agent whose owner attribution failed | medium | the agent | owner from owners.csv |
 | MS-110 | drift: a permission or mode became looser than in the previous snapshot (order below) | high | both snapshots' evidence | first snapshot |
 | MS-111 | drift: a server kept its name in a context but its package, command or URL changed | high | old and new | version bump of the same package with an exact pin (that is info in the diff) |
@@ -401,8 +404,8 @@ owner(agent):
       when it looks like a person (not in SHARED = {root, admin, administrator,
       ubuntu, ec2-user, runner, build, ci, jenkins, docker, nobody, www-data}))
   3. repo agents: the most frequent author in --authors for the workflow file  -> commit-author
-  4. consent grantor (SaaS, later release)               -> consent
-  5. none -> MS-100
+  4. consent grantor (SaaS: the one user who consented)    -> consent
+  5. none -> MS-100 (a SaaS agent: MS-081)
 ```
 
 A shared account is never an owner (`TestSharedAccountNeverOwner`).
@@ -428,7 +431,7 @@ Default points (overridable in `weights.toml`):
 | MS-020 | 12 stdio, 8 remote |
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
 | MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |
-| MS-100, MS-041 | 10 |
+| MS-100, MS-041, MS-081 | 10 |
 | other rules | 6 medium, 8 high, 10 critical |
 | info and low rules, MS-9xx | 0 |
 

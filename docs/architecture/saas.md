@@ -6,7 +6,9 @@ the export steps below are run by the customer's administrator, with the
 administrator's own tools and sign-in.
 
 Every file is hostile input. It may be edited, cut short, from another account,
-or built to break a parser or a report. Nothing here is built yet. Vendor pages
+or built to break a parser or a report. The importers for Microsoft Entra and
+Google Workspace are built (see [As built](#as-built)); the rest of this page is
+not yet. Vendor pages
 were read on 2026-12-28; they change, so a name marked **unconfirmed** has to be
 checked on a real export before its parser ships.
 
@@ -33,6 +35,35 @@ muster import-saas VENDOR --tenant SLUG --account ID KIND=FILE [KIND=FILE...]
   alias table. It names a header; it cannot change how a value is read.
 - `--exported-at` is when the export was made; the default is the oldest file
   modification time. A time in the future is refused.
+
+## As built
+
+What the first release of `muster import-saas` does, where it differs from the
+sections below or is narrower:
+
+- It reads `microsoft` (Entra kinds) and `google`. The other vendors and
+  `copilot-studio-inventory` are refused with exit 2; the scope catalogue holds
+  Microsoft Graph, Exchange Online and Google entries only.
+- The account must be listed in `saas_accounts` of `tenant.toml` (exit 3
+  otherwise). A census leaves out an account that is no longer listed.
+- A set that is partial is refused without `--partial`. A partial import never
+  proves absence: the census joins it with the last complete import of the same
+  account, keeps each agent, permission and owner that one had and this one
+  lacks, marks the agent `saas_carried`, and says how many were carried.
+- An export older than the newest stored import of the account is refused. A
+  census that already read a newer import of an account leaves an older one out.
+- The owner state `none` means no owner was declared; the other states are as
+  listed under Owners. An owner is never called departed because a partial or
+  absent users export lacks them.
+- Each account is filed in the census as a scope, like a repository: it has an
+  ID and a coverage line, it is not a host and is not counted in host coverage,
+  and a scope that was not imported recently is stale. A SaaS import can give
+  records for its own account only; a record that names a host, or whose ID does
+  not follow from its fields, is refused (snapshot format 1.2).
+- The report has a section "SaaS imports" and `census.json` has `notices`: the
+  rules each import could not evaluate, a partial import, and the lines that
+  say what was left out of the reading (other apps are counted, not listed).
+  The same lines are printed by `muster import-saas`.
 
 ## Account binding
 
@@ -220,7 +251,7 @@ can read mail and send mail on its own has all three legs of the trifecta.
 census takes the newest import of each scope as an input
 (`bundle` = file name, `sha256`, `host` = scope ID, `collected_at` = export
 time). The input gains an optional `saas` field naming vendor and account
-(`muster.snapshot/1.1`). A scope older than `host_stale_days` is marked stale. A
+(`muster.snapshot/1.2`). A scope older than `host_stale_days` is marked stale. A
 scope is not a host and does not count in the host coverage numbers.
 
 ## Owners

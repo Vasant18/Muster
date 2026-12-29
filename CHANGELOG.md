@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `muster import-saas` reads Microsoft Entra and Google Workspace exports
+  (CSV and JSON) into a stored import. An app that is an AI agent, or holds a
+  broad permission, becomes an agent in the census. The original files are not
+  kept: only the fields Muster reads are stored, redacted. The tenant lists the
+  accounts it owns in `saas_accounts` (`muster.tenant/1.1`).
+- Three rules: `MS-080` for broad SaaS permissions, `MS-081` for a SaaS agent
+  with no accountable owner, `MS-082` for access granted to the whole account.
+- A census files each SaaS account as a scope of its own and reports it as
+  such (snapshots are written as `muster.snapshot/1.2`). The report and
+  `census.json` say which rules an import could not evaluate.
+
+### Fixed
+
+- Reading a large JSON file no longer takes time that grows with the square of
+  its size when it has many lines.
+
 ## v0.1.1 - 2026-12-29
 
 ### Added

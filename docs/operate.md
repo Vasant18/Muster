@@ -40,6 +40,22 @@ muster report --tenant acme
 
 Importing the same bundle twice does nothing and says `already imported`.
 
+## SaaS exports
+
+List the account in `tenant.toml` (`saas_accounts = ["microsoft:<directory ID>"]`),
+export the files as [saas.md](architecture/saas.md) describes, then:
+
+```
+muster import-saas microsoft --tenant acme --account <directory ID> \
+  entra-service-principals=sp.json entra-grants=grants.csv entra-users=users.csv
+muster census --tenant acme
+```
+
+The command prints what it could not read. A set cut short (a next-page marker
+still open) is refused unless you give `--partial`; such an import never removes
+an agent an earlier complete import had. Run it again with a newer export to
+update an account.
+
 ## Accept a risk
 
 ```

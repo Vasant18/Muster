@@ -79,13 +79,15 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	} else if err != nil {
 		return nil, a.fail("snapshots", err)
 	}
-	repos, accounts := 0, 0
+	repos, accounts, flows := 0, 0, 0
 	for _, in := range snap.Inputs {
 		switch {
 		case in.Repo != "":
 			repos++
 		case in.SaaS != "":
 			accounts++
+		case in.LowCode != "":
+			flows++
 		}
 	}
 	also := ""
@@ -95,7 +97,10 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if accounts > 0 {
 		also += fmt.Sprintf(", %d SaaS account(s)", accounts)
 	}
-	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts, also, len(snap.Findings))
+	if flows > 0 {
+		also += fmt.Sprintf(", %d low-code account(s)", flows)
+	}
+	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows, also, len(snap.Findings))
 	return snap, worst
 }
 
@@ -136,6 +141,8 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	bundles, worst = append(bundles, repos...), max(worst, code)
 	accounts, code := a.saasBundles(t, opt, set, previous)
 	bundles, worst = append(bundles, accounts...), max(worst, code)
+	flows, code := a.lowcodeBundles(t, opt, set, previous)
+	bundles, worst = append(bundles, flows...), max(worst, code)
 	if len(bundles) == 0 {
 		a.say("no usable bundle; add one with muster import")
 		return nil, max(worst, exitRefused)
@@ -325,6 +332,52 @@ func (a *app) saasBundles(t *tenant.Tenant, opt ingest.Options, set tenant.Setti
 			earlier = &c
 		}
 		cb, err := ingest.SaaS(opt, s, earlier)
+		if err != nil {
+			a.say("%s: refused: %s", term(s.Name), term(err.Error()))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		out = append(out, cb)
+	}
+	return out, worst
+}
+
+// lowcodeBundles reads the newest stored import of each low-code account the
+// tenant lists. A partial one is joined with the last complete import of that
+// account.
+func (a *app) lowcodeBundles(t *tenant.Tenant, opt ingest.Options, set tenant.Settings, previous *census.Snapshot) ([]census.Bundle, int) {
+	stored, worst := a.storedLowCode(t)
+	type account struct{ platform, id string }
+	newest := map[account]ingest.LowCodeImport{}
+	complete := map[account]ingest.LowCodeImport{}
+	for _, s := range stored { // oldest first
+		k := account{s.Imp.Platform, s.Imp.Account}
+		newest[k] = s
+		if !s.Imp.Partial {
+			complete[k] = s
+		}
+	}
+	last := lastRead(previous)
+	var out []census.Bundle
+	for _, k := range slices.SortedFunc(maps.Keys(newest), func(x, y account) int {
+		return strings.Compare(x.platform+":"+x.id, y.platform+":"+y.id)
+	}) {
+		s := newest[k]
+		if !set.OwnsLowCodeAccount(k.platform, k.id) {
+			a.say("%s: left out: %s:%s is no longer in lowcode_accounts", term(s.Name), term(k.platform), term(k.id))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		if s.Imp.ExportedAt.Before(last[census.LowCodeScope(t.Slug, k.platform, k.id)]) {
+			a.say("%s: left out: the last census read a newer import of this account", term(s.Name))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		var earlier *ingest.LowCodeImport
+		if c, ok := complete[k]; ok && s.Imp.Partial {
+			earlier = &c
+		}
+		cb, err := ingest.LowCode(opt, s, earlier)
 		if err != nil {
 			a.say("%s: refused: %s", term(s.Name), term(err.Error()))
 			worst = max(worst, exitRefused)

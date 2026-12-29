@@ -85,6 +85,7 @@ func commands() []command {
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"import-saas", "import-saas VENDOR --account ID KIND=FILE... [--tenant SLUG] [--exported-at TIME] [--partial] [--column FIELD=HEADER]...", (*app).saasCmd},
 		{"msp", "msp [--format table|json|md | --json]", (*app).mspCmd},
+		{"import-lowcode", "import-lowcode PLATFORM --account ID KIND=PATH... [--tenant SLUG] [--exported-at TIME] [--partial] [--complete] [--column FIELD=HEADER]...", (*app).lowcodeCmd},
 		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
 		{"scan", "scan [--fail-on LEVEL]", (*app).scanCmd},
 		{"sim", "sim WORLD --out DIR", (*app).simCmd},

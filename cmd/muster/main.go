@@ -83,6 +83,7 @@ func commands() []command {
 		{"eval", "eval WORLD [--out FILE]", (*app).evalCmd},
 		{"export", "export agentshield-plan [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
+		{"import-saas", "import-saas VENDOR --account ID KIND=FILE... [--tenant SLUG] [--exported-at TIME] [--partial] [--column FIELD=HEADER]...", (*app).saasCmd},
 		{"registry", "registry [--tenant SLUG] FILE", (*app).registryCmd},
 		{"scan", "scan [--fail-on LEVEL]", (*app).scanCmd},
 		{"sim", "sim WORLD --out DIR", (*app).simCmd},

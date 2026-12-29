@@ -24,6 +24,7 @@ table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.9rem}
 th,td{text-align:left;vertical-align:top;padding:.35rem .5rem;border-bottom:1px solid var(--line)}
 th{color:var(--muted);font-weight:600}
 code.q{font:.85em ui-monospace,"SF Mono",Menlo,monospace;background:var(--quote);padding:.05rem .3rem;border-radius:3px;overflow-wrap:anywhere}
+code.q .w{white-space:nowrap}
 p.label{margin:.6rem 0 0;font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 pre.evidence{margin:.2rem 0 .6rem;padding:.6rem .8rem;background:var(--quote);border:1px solid var(--line);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere;font:.85rem/1.45 ui-monospace,"SF Mono",Menlo,monospace}
 ol li,ul li{margin:.25rem 0}
@@ -125,7 +126,7 @@ func htmlSegs(segs []seg) string {
 				o.WriteString("(empty)")
 				continue
 			}
-			o.WriteString(`<code class="q">` + safeout.HTML(s.t) + "</code>")
+			o.WriteString(`<code class="q">` + safeout.HTMLWrap(s.t) + "</code>")
 		}
 	}
 	return o.String()

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-w5PEZEkeXczOb2Buw4qxq9K0BVLhtCV7GKujTyapH+c='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-O4JJ+3bTU4cNO0/vz3ahz76RORosi/s9U1ws4BB8UVM='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent census: Acme Ltd</title>
@@ -18,6 +18,7 @@ table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.9rem}
 th,td{text-align:left;vertical-align:top;padding:.35rem .5rem;border-bottom:1px solid var(--line)}
 th{color:var(--muted);font-weight:600}
 code.q{font:.85em ui-monospace,"SF Mono",Menlo,monospace;background:var(--quote);padding:.05rem .3rem;border-radius:3px;overflow-wrap:anywhere}
+code.q .w{white-space:nowrap}
 p.label{margin:.6rem 0 0;font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 pre.evidence{margin:.2rem 0 .6rem;padding:.6rem .8rem;background:var(--quote);border:1px solid var(--line);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere;font:.85rem/1.45 ui-monospace,"SF Mono",Menlo,monospace}
 ol li,ul li{margin:.25rem 0}
@@ -40,91 +41,91 @@ strong{color:var(--crit)}
 </table>
 <h2>Top risks</h2>
 <ol>
-<li><strong>critical, MS-001</strong> agent <code class="q">claude-code</code> on <code class="q">hst_59e040fea34b</code> (owner <code class="q">alice@example.com</code>): <code class="q">reads mail (gmail, autonomous), reads web pages (fetch), can send (gmail)</code>. Evidence <code class="q">~/.claude/settings.json</code> line 3.</li>
-<li><strong>critical, MS-070</strong> agent <code class="q">claude-code-action</code> in <code class="q">.github/workflows/triage.yml</code> (owner <code class="q">carol@example.com</code>): <code class="q">agent runs on issue_comment with secrets.NPM_TOKEN and contents: write</code>. Evidence <code class="q">.github/workflows/triage.yml</code> line 12.</li>
-<li><strong>critical, MS-090</strong> agent <code class="q">openclaw</code> on <code class="q">hst_42b1e40a8385</code> (owner <code class="q">carol@example.com</code>): <code class="q">openclaw gateway on 0.0.0.0:18789 without auth</code>. Evidence <code class="q">~/.openclaw/openclaw.json</code> line 4.</li>
-<li><strong>high, MS-020</strong> agent <code class="q">codex</code> on <code class="q">hst_7a303ea1d1bd</code> (owner <code class="q">bob@example.com</code>): <code class="q">runs shell commands without asking (approval_policy never)</code>. Evidence <code class="q">~/.codex/config.toml</code> line 7.</li>
+<li><strong>critical, MS-001</strong> agent <code class="q"><span class="w">claude-code</span></code> on <code class="q"><span class="w">hst_59e040fea34b</span></code> (owner <code class="q"><span class="w">alice@example.com</span></code>): <code class="q"><span class="w">reads</span> <span class="w">mail</span> <span class="w">(gmail,</span> <span class="w">autonomous),</span> <span class="w">reads</span> <span class="w">web</span> <span class="w">pages</span> <span class="w">(fetch),</span> <span class="w">can</span> <span class="w">send</span> <span class="w">(gmail)</span></code>. Evidence <code class="q"><span class="w">~/.claude/settings.json</span></code> line 3.</li>
+<li><strong>critical, MS-070</strong> agent <code class="q"><span class="w">claude-code-action</span></code> in <code class="q"><span class="w">.github/</span><wbr><span class="w">workflows/</span><wbr><span class="w">triage.yml</span></code> (owner <code class="q"><span class="w">carol@example.com</span></code>): <code class="q"><span class="w">agent</span> <span class="w">runs</span> <span class="w">on</span> <span class="w">issue_comment</span> <span class="w">with</span> <span class="w">secrets.NPM_TOKEN</span> <span class="w">and</span> <span class="w">contents:</span> <span class="w">write</span></code>. Evidence <code class="q"><span class="w">.github/</span><wbr><span class="w">workflows/</span><wbr><span class="w">triage.yml</span></code> line 12.</li>
+<li><strong>critical, MS-090</strong> agent <code class="q"><span class="w">openclaw</span></code> on <code class="q"><span class="w">hst_42b1e40a8385</span></code> (owner <code class="q"><span class="w">carol@example.com</span></code>): <code class="q"><span class="w">openclaw</span> <span class="w">gateway</span> <span class="w">on</span> <span class="w">0.0.0.0:18789</span> <span class="w">without</span> <span class="w">auth</span></code>. Evidence <code class="q"><span class="w">~/</span><wbr><span class="w">.openclaw/</span><wbr><span class="w">openclaw.json</span></code> line 4.</li>
+<li><strong>high, MS-020</strong> agent <code class="q"><span class="w">codex</span></code> on <code class="q"><span class="w">hst_7a303ea1d1bd</span></code> (owner <code class="q"><span class="w">bob@example.com</span></code>): <code class="q"><span class="w">runs</span> <span class="w">shell</span> <span class="w">commands</span> <span class="w">without</span> <span class="w">asking</span> <span class="w">(approval_policy</span> <span class="w">never)</span></code>. Evidence <code class="q"><span class="w">~/.codex/config.toml</span></code> line 7.</li>
 </ol>
 <h2>Agents</h2>
 <table>
 <thead><tr><th>Agent</th><th>Tool</th><th>Host</th><th>Owner</th><th>Trifecta</th><th>Score</th><th>Registry</th><th>Open findings</th></tr></thead>
 <tbody>
-<tr><td><code class="q">agt_9aa5deb22867</code></td><td><code class="q">claude-code</code></td><td><code class="q">hst_59e040fea34b</code></td><td><code class="q">alice@example.com</code></td><td><code class="q">trifecta</code></td><td>92</td><td><code class="q">not-compared</code></td><td>1</td></tr>
-<tr><td><code class="q">agt_2165fcd26305</code></td><td><code class="q">codex</code></td><td><code class="q">hst_7a303ea1d1bd</code></td><td><code class="q">bob@example.com</code></td><td><code class="q">trifecta</code></td><td>85</td><td><code class="q">not-compared</code></td><td>1</td></tr>
-<tr><td><code class="q">agt_c67d598b616b</code></td><td><code class="q">claude-code-action</code></td><td>none</td><td><code class="q">carol@example.com</code></td><td><code class="q">two-legs</code></td><td>80</td><td><code class="q">not-compared</code></td><td>1</td></tr>
-<tr><td><code class="q">agt_7b9d0ba446ba</code></td><td><code class="q">openclaw</code></td><td><code class="q">hst_42b1e40a8385</code></td><td><code class="q">carol@example.com</code></td><td><code class="q">two-legs</code></td><td>70</td><td><code class="q">not-compared</code></td><td>1</td></tr>
-<tr><td><code class="q">agt_f042320877d6</code></td><td><code class="q">cursor</code></td><td><code class="q">hst_59e040fea34b</code></td><td><code class="q">alice@example.com</code></td><td><code class="q">two-legs</code></td><td>41</td><td><code class="q">not-compared</code></td><td>1</td></tr>
-<tr><td><code class="q">agt_98ff8452ab15</code></td><td><code class="q">claude-desktop</code></td><td><code class="q">hst_7a303ea1d1bd</code></td><td><code class="q">bob@example.com</code></td><td><code class="q">none</code></td><td>12</td><td><code class="q">not-compared</code></td><td>0</td></tr>
-<tr><td><code class="q">agt_a86e6a97f211</code></td><td><code class="q">gemini-cli</code></td><td><code class="q">hst_7a303ea1d1bd</code></td><td>none</td><td><code class="q">none</code></td><td>6</td><td><code class="q">not-compared</code></td><td>0</td></tr>
+<tr><td><code class="q"><span class="w">agt_9aa5deb22867</span></code></td><td><code class="q"><span class="w">claude-code</span></code></td><td><code class="q"><span class="w">hst_59e040fea34b</span></code></td><td><code class="q"><span class="w">alice@example.com</span></code></td><td><code class="q"><span class="w">trifecta</span></code></td><td>92</td><td><code class="q"><span class="w">not-compared</span></code></td><td>1</td></tr>
+<tr><td><code class="q"><span class="w">agt_2165fcd26305</span></code></td><td><code class="q"><span class="w">codex</span></code></td><td><code class="q"><span class="w">hst_7a303ea1d1bd</span></code></td><td><code class="q"><span class="w">bob@example.com</span></code></td><td><code class="q"><span class="w">trifecta</span></code></td><td>85</td><td><code class="q"><span class="w">not-compared</span></code></td><td>1</td></tr>
+<tr><td><code class="q"><span class="w">agt_c67d598b616b</span></code></td><td><code class="q"><span class="w">claude-code-action</span></code></td><td>none</td><td><code class="q"><span class="w">carol@example.com</span></code></td><td><code class="q"><span class="w">two-legs</span></code></td><td>80</td><td><code class="q"><span class="w">not-compared</span></code></td><td>1</td></tr>
+<tr><td><code class="q"><span class="w">agt_7b9d0ba446ba</span></code></td><td><code class="q"><span class="w">openclaw</span></code></td><td><code class="q"><span class="w">hst_42b1e40a8385</span></code></td><td><code class="q"><span class="w">carol@example.com</span></code></td><td><code class="q"><span class="w">two-legs</span></code></td><td>70</td><td><code class="q"><span class="w">not-compared</span></code></td><td>1</td></tr>
+<tr><td><code class="q"><span class="w">agt_f042320877d6</span></code></td><td><code class="q"><span class="w">cursor</span></code></td><td><code class="q"><span class="w">hst_59e040fea34b</span></code></td><td><code class="q"><span class="w">alice@example.com</span></code></td><td><code class="q"><span class="w">two-legs</span></code></td><td>41</td><td><code class="q"><span class="w">not-compared</span></code></td><td>1</td></tr>
+<tr><td><code class="q"><span class="w">agt_98ff8452ab15</span></code></td><td><code class="q"><span class="w">claude-desktop</span></code></td><td><code class="q"><span class="w">hst_7a303ea1d1bd</span></code></td><td><code class="q"><span class="w">bob@example.com</span></code></td><td><code class="q"><span class="w">none</span></code></td><td>12</td><td><code class="q"><span class="w">not-compared</span></code></td><td>0</td></tr>
+<tr><td><code class="q"><span class="w">agt_a86e6a97f211</span></code></td><td><code class="q"><span class="w">gemini-cli</span></code></td><td><code class="q"><span class="w">hst_7a303ea1d1bd</span></code></td><td>none</td><td><code class="q"><span class="w">none</span></code></td><td>6</td><td><code class="q"><span class="w">not-compared</span></code></td><td>0</td></tr>
 </tbody>
 </table>
 <h2>Findings</h2>
 <h3>MS-001, critical, fnd_3cc1db609aa0</h3>
-<p>Subject: agent <code class="q">claude-code</code> on <code class="q">hst_59e040fea34b</code> (owner <code class="q">alice@example.com</code>)</p>
-<p>Standards: <code class="q">ASI01</code>, <code class="q">ASI02</code>, <code class="q">AML.T0051</code>, <code class="q">AML.T0086</code></p>
+<p>Subject: agent <code class="q"><span class="w">claude-code</span></code> on <code class="q"><span class="w">hst_59e040fea34b</span></code> (owner <code class="q"><span class="w">alice@example.com</span></code>)</p>
+<p>Standards: <code class="q"><span class="w">ASI01</span></code>, <code class="q"><span class="w">ASI02</span></code>, <code class="q"><span class="w">AML.T0051</span></code>, <code class="q"><span class="w">AML.T0086</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">reads mail (gmail, autonomous), reads web pages (fetch), can send (gmail)</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">~/.claude/settings.json</code> line 3 at <code class="q">/permissions/defaultMode</code>, source <code class="q">src_1a8509bddc05</code></li>
+<li><code class="q"><span class="w">~/.claude/settings.json</span></code> line 3 at <code class="q"><span class="w">/permissions/defaultMode</span></code>, source <code class="q"><span class="w">src_1a8509bddc05</span></code></li>
 </ul>
 <h3>MS-070, critical, fnd_1cda6b2841eb</h3>
-<p>Subject: agent <code class="q">claude-code-action</code> in <code class="q">.github/workflows/triage.yml</code> (owner <code class="q">carol@example.com</code>)</p>
-<p>Standards: <code class="q">ASI01</code>, <code class="q">ASI03</code>, <code class="q">AML.T0051</code></p>
+<p>Subject: agent <code class="q"><span class="w">claude-code-action</span></code> in <code class="q"><span class="w">.github/</span><wbr><span class="w">workflows/</span><wbr><span class="w">triage.yml</span></code> (owner <code class="q"><span class="w">carol@example.com</span></code>)</p>
+<p>Standards: <code class="q"><span class="w">ASI01</span></code>, <code class="q"><span class="w">ASI03</span></code>, <code class="q"><span class="w">AML.T0051</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">agent runs on issue_comment with secrets.NPM_TOKEN and contents: write</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">.github/workflows/triage.yml</code> line 12, source <code class="q">src_ba1bc296214c</code></li>
+<li><code class="q"><span class="w">.github/</span><wbr><span class="w">workflows/</span><wbr><span class="w">triage.yml</span></code> line 12, source <code class="q"><span class="w">src_ba1bc296214c</span></code></li>
 </ul>
 <h3>MS-090, critical, fnd_8059db02e209</h3>
-<p>Subject: agent <code class="q">openclaw</code> on <code class="q">hst_42b1e40a8385</code> (owner <code class="q">carol@example.com</code>)</p>
-<p>Standards: <code class="q">ASI03</code>, <code class="q">ASI10</code></p>
+<p>Subject: agent <code class="q"><span class="w">openclaw</span></code> on <code class="q"><span class="w">hst_42b1e40a8385</span></code> (owner <code class="q"><span class="w">carol@example.com</span></code>)</p>
+<p>Standards: <code class="q"><span class="w">ASI03</span></code>, <code class="q"><span class="w">ASI10</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">openclaw gateway on 0.0.0.0:18789 without auth</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">~/.openclaw/openclaw.json</code> line 4, source <code class="q">src_38b566cc7457</code></li>
+<li><code class="q"><span class="w">~/</span><wbr><span class="w">.openclaw/</span><wbr><span class="w">openclaw.json</span></code> line 4, source <code class="q"><span class="w">src_38b566cc7457</span></code></li>
 </ul>
 <h3>MS-020, high, fnd_e5f1f75bda71</h3>
-<p>Subject: agent <code class="q">codex</code> on <code class="q">hst_7a303ea1d1bd</code> (owner <code class="q">bob@example.com</code>)</p>
-<p>Standards: <code class="q">ASI04</code>, <code class="q">AML.T0010</code></p>
+<p>Subject: agent <code class="q"><span class="w">codex</span></code> on <code class="q"><span class="w">hst_7a303ea1d1bd</span></code> (owner <code class="q"><span class="w">bob@example.com</span></code>)</p>
+<p>Standards: <code class="q"><span class="w">ASI04</span></code>, <code class="q"><span class="w">AML.T0010</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">runs shell commands without asking (approval_policy never)</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">~/.codex/config.toml</code> line 7, source <code class="q">src_257ade1b7c5b</code></li>
+<li><code class="q"><span class="w">~/.codex/config.toml</span></code> line 7, source <code class="q"><span class="w">src_257ade1b7c5b</span></code></li>
 </ul>
 <h3>MS-031, medium, fnd_7f7fe4002ef3</h3>
-<p>Subject: project <code class="q">~/src/shop</code> of <code class="q">agt_f042320877d6</code></p>
-<p>Standards: <code class="q">ASI02</code>, <code class="q">AML.T0053</code></p>
+<p>Subject: project <code class="q"><span class="w">~/src/shop</span></code> of <code class="q"><span class="w">agt_f042320877d6</span></code></p>
+<p>Standards: <code class="q"><span class="w">ASI02</span></code>, <code class="q"><span class="w">AML.T0053</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">allow rule Bash(*) matches every command</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">~/.cursor/cli.json</code> line 5, source <code class="q">src_d7d00599b2ab</code></li>
+<li><code class="q"><span class="w">~/.cursor/cli.json</span></code> line 5, source <code class="q"><span class="w">src_d7d00599b2ab</span></code></li>
 </ul>
 <h2>Accepted risks</h2>
 <h3>MS-060, low, fnd_e7abba8507a4</h3>
-<p>Subject: skill <code class="q">release-notes</code> (<code class="q">skl_1a6c95a94965</code>)</p>
-<p>Standards: <code class="q">ASI04</code>, <code class="q">AML.T0010</code></p>
+<p>Subject: skill <code class="q"><span class="w">release-notes</span></code> (<code class="q"><span class="w">skl_1a6c95a94965</span></code>)</p>
+<p>Standards: <code class="q"><span class="w">ASI04</span></code>, <code class="q"><span class="w">AML.T0010</span></code></p>
 <p class="label">file content, quoted</p>
 <pre class="evidence" data-kind="quoted">skill from a source not on the allow list</pre>
 <p>Evidence:</p>
 <ul>
-<li><code class="q">~/.openclaw/skills/release-notes/SKILL.md</code> line 1, source <code class="q">src_2ef095fd6dff</code></li>
+<li><code class="q"><span class="w">~/</span><wbr><span class="w">.openclaw/</span><wbr><span class="w">skills/</span><wbr><span class="w">release-notes/</span><wbr><span class="w">SKILL.md</span></code> line 1, source <code class="q"><span class="w">src_2ef095fd6dff</span></code></li>
 </ul>
-<p>Accepted by <code class="q">carol@example.com</code> until <code class="q">2027-04-08</code>: <code class="q">Internal skill, reviewed</code></p>
+<p>Accepted by <code class="q"><span class="w">carol@example.com</span></code> until <code class="q"><span class="w">2027-04-08</span></code>: <code class="q"><span class="w">Internal</span> <span class="w">skill,</span> <span class="w">reviewed</span></code></p>
 <h2>Changes since the last census</h2>
 <p>From 2027-01-01 10:00 UTC to 2027-01-08 10:00 UTC: 2 agents added, 1 removed, 3 records changed, 2 findings new, 1 closed. Details are in diff.md.</p>
 <h2>Evidence quality</h2>
 <p>214 files read, 6 skipped, 1 could not be parsed.</p>
 <ul>
-<li><code class="q">~/.cursor/mcp.json</code> (<code class="q">not-parsed</code>), source <code class="q">src_cb7eb4f12632</code></li>
+<li><code class="q"><span class="w">~/.cursor/mcp.json</span></code> (<code class="q"><span class="w">not-parsed</span></code>), source <code class="q"><span class="w">src_cb7eb4f12632</span></code></li>
 </ul>
 <h2>Not seen recently</h2>
 <ul>
-<li>host <code class="q">hst_87e279189d99</code>: its records are left out of the analysis</li>
+<li>host <code class="q"><span class="w">hst_87e279189d99</span></code>: its records are left out of the analysis</li>
 </ul>
 <h2>Limits</h2>
 <ul>

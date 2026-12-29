@@ -36,6 +36,8 @@
 
 ### Changed
 
+- The HTML report no longer splits IDs and short words across lines; long paths
+  wrap after a separator.
 - A scheme word before a token, as in `Authorization: Bearer <token>`, is kept
   and only the token is replaced. Such a credential now carries the fingerprint
   of the token, so it matches the same token written elsewhere; the first

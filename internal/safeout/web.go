@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"html"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/model"
 )
@@ -119,4 +120,52 @@ func CSVLine(cells ...model.Text) string {
 	_ = w.Write(rec) // a strings.Builder does not fail
 	w.Flush()
 	return b.String()
+}
+
+// Longest word, and longest part of a longer one, that HTMLWrap keeps whole.
+const (
+	wholeWord = 24
+	wholePart = 32
+)
+
+// HTMLWrap is HTML for a value shown in running text or a table. A short word,
+// such as an ID, never splits; a longer one may split after a separator, and a
+// part too long to keep whole is left to the style to split.
+func HTMLWrap(t model.Text) string {
+	var b strings.Builder
+	for i, word := range strings.Split(Term(t), " ") {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		parts := []string{word}
+		if utf8.RuneCountInString(word) > wholeWord {
+			parts = splitAfter(word)
+		}
+		for j, p := range parts {
+			if j > 0 {
+				b.WriteString("<wbr>")
+			}
+			switch {
+			case p == "":
+			case utf8.RuneCountInString(p) > wholePart:
+				b.WriteString(html.EscapeString(p))
+			default:
+				b.WriteString(`<span class="w">` + html.EscapeString(p) + "</span>")
+			}
+		}
+	}
+	return b.String()
+}
+
+// splitAfter cuts a word after each separator of paths, addresses and lists.
+func splitAfter(word string) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(word)-1; i++ {
+		if strings.IndexByte(`/\,;:=&?@|>`, word[i]) >= 0 && word[i+1] != '/' && word[i+1] != '\\' && !strings.HasPrefix(word[i+1:], "u{") {
+			parts = append(parts, word[start:i+1])
+			start = i + 1
+		}
+	}
+	return append(parts, word[start:])
 }

@@ -365,3 +365,43 @@ func TestJSON(t *testing.T) {
 		t.Errorf("round trip %q: %v", back["k"], err)
 	}
 }
+
+func TestHTMLWrapBreaksOnlyAtSafePoints(t *testing.T) {
+	long := strings.Repeat("a", 40)
+	for in, want := range map[string]string{
+		"agt_20d35a8195f8":     `<span class="w">agt_20d35a8195f8</span>`,
+		"claude-code-action":   `<span class="w">claude-code-action</span>`,
+		"reads mail, can send": `<span class="w">reads</span> <span class="w">mail,</span> <span class="w">can</span> <span class="w">send</span>`,
+		"~/.openclaw/skills/release-notes/SKILL.md": `<span class="w">~/</span><wbr><span class="w">.openclaw/</span><wbr>` +
+			`<span class="w">skills/</span><wbr><span class="w">release-notes/</span><wbr><span class="w">SKILL.md</span>`,
+		long:                    long,
+		"x/" + long:             `<span class="w">x/</span><wbr>` + long,
+		strings.Repeat("<", 40): strings.Repeat("&lt;", 40),
+		"https://example.com/a-long-path-here": `<span class="w">https://</span><wbr><span class="w">example.com/</span><wbr>` +
+			`<span class="w">a-long-path-here</span>`,
+		"a  b":         `<span class="w">a</span>  <span class="w">b</span>`,
+		"<i>&\"\u202e": `<span class="w">&lt;i&gt;&amp;&#34;\u{202e}</span>`,
+		// Term writes a real hidden rune as an escape, and doubles a written backslash.
+		long + "\u202e": long + `\u{202e}`,
+		`C:\Users\someone\a-long-folder-name\file.txt`: `<span class="w">C:\\</span><wbr><span class="w">Users\\</span><wbr>` +
+			`<span class="w">someone\\</span><wbr><span class="w">a-long-folder-name\\</span><wbr><span class="w">file.txt</span>`,
+		"": "",
+	} {
+		if got := HTMLWrap(model.T(in)); got != want {
+			t.Errorf("%q:\n got %s\nwant %s", in, got, want)
+		}
+	}
+}
+
+var wrapTags = regexp.MustCompile(`<span class="w">|</span>|<wbr>`)
+
+func FuzzHTMLWrap(f *testing.F) {
+	f.Add("a/b<wbr>&amp;=c d")
+	f.Add("</span><script>")
+	f.Fuzz(func(t *testing.T, s string) {
+		x := model.T(s)
+		if got := wrapTags.ReplaceAllString(HTMLWrap(x), ""); got != HTML(x) {
+			t.Errorf("the text changed: %q, not %q", got, HTML(x))
+		}
+	})
+}

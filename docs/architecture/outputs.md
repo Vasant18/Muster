@@ -117,6 +117,9 @@ payloads in active form.
 - Evidence sits in `<pre class="evidence" data-kind="quoted">` blocks with a
   label "file content, quoted"; never in headings.
 - Prints to PDF from a browser without changes (print CSS in the same block).
+- A quoted value wraps at safe points: a word of 24 characters or less, such
+  as an ID, never splits; a longer one may split after a path, address or list
+  separator; only a part longer than 32 characters can split anywhere.
 
 ## Markdown report
 

@@ -274,7 +274,9 @@ var (
 		"table": {""}, "thead": {""}, "tbody": {""}, "tr": {""}, "th": {""}, "td": {""},
 		"ol": {""}, "ul": {""}, "li": {""}, "strong": {""}, "code": {` class="q"`, ""},
 		"pre": {` class="evidence" data-kind="quoted"`, ""},
+		"span": {` class="w"`, ""}, "wbr": {""},
 	}
+	wrapRe = regexp.MustCompile(`<span class="w">|</span>|<wbr>`)
 )
 
 func checkHTML(t *testing.T, h string, org model.Text) {
@@ -298,6 +300,9 @@ func checkHTML(t *testing.T, h string, org model.Text) {
 		t.Error("report.html: title is not the escaped name")
 	}
 	rest := quotedRe.ReplaceAllString(h, "")
+	if wrapRe.MatchString(rest) {
+		t.Error("report.html: a break point outside a quoted value")
+	}
 	for _, m := range markers {
 		if strings.Contains(rest, m) {
 			t.Errorf("report.html: %q outside quoting", m)
@@ -389,7 +394,7 @@ func TestHostileEvidenceNeutralised(t *testing.T) {
 func TestHostilePayloadsQuoted(t *testing.T) {
 	strs := reportworld.Hostile()
 	out := outputs(t, strs)
-	md, h := string(out["report.md"]), string(out["report.html"])
+	md, h := string(out["report.md"]), wrapRe.ReplaceAllString(string(out["report.html"]), "")
 	for _, p := range []string{strs.Explain070, strs.SettingsPath, strs.AliceMail, strs.Explain090} {
 		if !strings.Contains(md, safeout.MDCode(model.T(p))) && !strings.Contains(md, safeout.MDCodeCell(model.T(p))) &&
 			!strings.Contains(md, safeout.MDFence(model.T(p))) {
@@ -788,5 +793,25 @@ func TestContextWithoutProjectNamesTheAgent(t *testing.T) {
 		if strings.Contains(out, "(empty)") {
 			t.Errorf("%s names a project that is not there", name)
 		}
+	}
+}
+
+// An ID never splits: it lies whole in a span the style does not wrap.
+func TestIDsInTheReportDoNotSplit(t *testing.T) {
+	h := string(outputs(t, reportworld.Plain)["report.html"])
+	if !strings.Contains(h, "code.q .w{white-space:nowrap}") {
+		t.Fatal("the style does not keep the spans whole")
+	}
+	id := regexp.MustCompile(`\b(?:agt|ctx|mcp|skl|crd|src|hst|prm|hok|fnd)_[0-9a-f]{12}\b`)
+	spans := regexp.MustCompile(`<span class="w">[^<]*</span>`)
+	found := 0
+	for _, code := range regexp.MustCompile(`<code class="q">.*?</code>`).FindAllString(h, -1) {
+		found += len(id.FindAllString(code, -1))
+		if rest := spans.ReplaceAllString(code, ""); id.MatchString(rest) {
+			t.Errorf("an ID outside a span: %s", code)
+		}
+	}
+	if found == 0 {
+		t.Fatal("no ID in the report to check")
 	}
 }

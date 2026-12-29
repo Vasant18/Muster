@@ -355,6 +355,7 @@ positive and negative fixtures named in the table are in
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
 | MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), `sandbox.autoAllowBashIfSandboxed` where the sandbox is on, `sandbox.enabled` that turns on a sandbox which auto-allows, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
+| MS-040 | an `observed-client` whose unexplained providers include a non-shared `model-api`, `agent-platform`, `coding-assistant` or `mcp-server` entry with at least one event in the window that is not NXDOMAIN only; the client is not shared and its host, if matched, is not stale | medium when matched to a host; low when not | the usage rows | an agent that explains the provider; `chat-app` or `model-hub` entries; a `shared` entry alone; usage older than the window; a shared address |
 | MS-041 | agent with confidence `declared` or `observed` and registry status `unknown` (only after a registry comparison) | medium | the agent's first evidence | registry not loaded: rule does not run, report says "not compared" |
 | MS-042 | registry agent not matched by any census agent and `taken_at - last_matched > registry_stale_days` | low | the registry entry | — |
 | MS-050 | hook with handler `command` | medium; high when the command names a network tool or reads a project file (`$CLAUDE_PROJECT_DIR`, relative script path) | the hook | hook `type=prompt` |
@@ -381,11 +382,12 @@ positive and negative fixtures named in the table are in
 | MS-903 | the ingest structural pass found an unredacted secret in a script bundle (now redacted in the store) | critical | file and line (no value) | binary bundles (they were redacted at collection) |
 | MS-904 | two hosts gave the same record ID with different fields, and neither could prove the ID from its own fields (a shared server read differently on two hosts, or an ID two hosts both claim): the census keeps the riskier reading | high | the record's evidence | hosts that agree |
 
-Network and SaaS rules (`MS-040`, `MS-080`, `MS-081`, `MS-082`) keep the
-conditions in `DESIGN.md` and are specified with their importers in a later
-release. The SaaS rules are written out in [saas.md](saas.md). The cloud rules
-(`MS-083`, `MS-084`, `MS-085`) and the owner order of cloud agents are in
-[cloud.md](cloud.md).
+The network rule `MS-040`, the SaaS rules (`MS-080`, `MS-081`, `MS-082`) and the
+cloud rules (`MS-083`, `MS-084`, `MS-085`) are specified with their importers.
+`MS-040` and the owner order of network observations are in
+[network.md](network.md), the SaaS rules in [saas.md](saas.md), the cloud rules
+and the owner order of cloud agents in [cloud.md](cloud.md). `MS-100` does not
+apply to an `observed-client`: it is an observation, and `MS-040` is its finding.
 
 **Looseness order** (MS-110): Claude Code modes `plan` < `default` <
 `acceptEdits` < `dontAsk` (stricter for unlisted, listed separately) < `auto`

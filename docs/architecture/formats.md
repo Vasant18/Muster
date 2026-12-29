@@ -22,6 +22,8 @@ applies to the decoded data.
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
 | `cloud/<ts>-<provider>-<d>.json.gz` (later release) | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
+| `network/<ts>-<d>.json.gz` (later release) | `muster.network-import/1.0` | [network-import](formats/network-import.schema.json) | `muster import-network` | `census` |
+| `network-clients.csv` (later release) | CSV, header `client,host` | [network.md](network.md) | people | `census` |
 | `code-links.csv` (later release) | CSV, header `agent,repo` | [cloud.md](cloud.md) | people | `census` |
 | `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
 
@@ -258,7 +260,11 @@ A later release adds `scopes.json`, `muster.scopes/1.x`
 names mapped to capability classes ([saas.md](saas.md)). It also adds
 `cloud-permissions.json`, `muster.cloud-catalog/1.x`
 ([formats/cloud-catalog.schema.json](formats/cloud-catalog.schema.json)): cloud
-and cluster actions mapped to the same classes ([cloud.md](cloud.md)).
+and cluster actions mapped to the same classes ([cloud.md](cloud.md)). A later
+release adds `ai-domains.json`, `muster.ai-domains/1.x`
+([formats/ai-domains.schema.json](formats/ai-domains.schema.json)): the names AI
+services use, each with the vendor page it comes from ([network.md](network.md));
+it replaces the `ai_domains` member of `catalog.json`.
 
 Token shapes and key names (Redaction) and `allowlist.json` (collection) are
 added by the parts that own them.

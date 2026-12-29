@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/network-import.schema.json",
+  "title": "Muster network import (tenants/<slug>/network/*.json.gz, uncompressed)",
+  "type": "object",
+  "required": ["schema", "tenant", "source", "kinds", "imported_at", "window", "partial", "partial_reasons", "files", "counts", "rules_not_evaluated", "clients", "usage", "governed"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.network-import/1\\.[0-9]+$"},
+    "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+    "source": {"type": "string", "pattern": "^(zeek|proxy|veil):[A-Za-z0-9._-]{1,64}$"},
+    "kinds": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": {"enum": ["zeek-dns", "zeek-conn", "proxy-csv", "veil-audit"]}},
+    "imported_at": {"type": "string", "format": "date-time"},
+    "window": {
+      "description": "What the rows covered: earliest and latest valid time. Null when no row had one",
+      "oneOf": [{"$ref": "#/$defs/window"}, {"type": "null"}]
+    },
+    "covers": {"$ref": "#/$defs/window", "description": "The window the operator stated, when given"},
+    "partial": {"type": "boolean"},
+    "partial_reasons": {"type": "array", "maxItems": 10, "uniqueItems": true, "items": {"enum": ["unterminated-tsv", "truncated-gzip", "incomplete-last-line", "ends-before-stated-window", "starts-after-stated-window", "veil-limit-reached", "veil-lines-dropped"]}},
+    "ai_domains_version": {"type": "string", "pattern": "^[0-9]{4}\\.(0[1-9]|1[0-2])\\.[0-9]{1,4}$", "description": "The AI domain list used; absent for a VEIL audit"},
+    "files": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/input_file"}},
+    "counts": {"$ref": "#/$defs/counts"},
+    "rules_not_evaluated": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["rule", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"enum": ["MS-040"]},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    },
+    "clients": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/client"}},
+    "usage": {"type": "array", "maxItems": 4000000, "items": {"$ref": "#/$defs/usage"}},
+    "governed": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/governed"}}
+  },
+  "$defs": {
+    "window": {
+      "type": "object",
+      "required": ["start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "start": {"type": "string", "format": "date-time"},
+        "end": {"type": "string", "format": "date-time"}
+      }
+    },
+    "dropped": {
+      "type": "object",
+      "description": "Rows dropped, by reason",
+      "propertyNames": {"enum": ["bad-json", "bad-field-count", "line-too-long", "bad-encoding", "bad-time", "future-time", "bad-address", "bad-name", "out-of-scope", "no-client", "no-name"]},
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "input_file": {
+      "type": "object",
+      "required": ["kind", "sha256", "size", "expanded_size", "lines", "rows", "dropped"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["zeek-dns", "zeek-conn", "proxy-csv", "veil-audit"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0, "maximum": 536870912},
+        "expanded_size": {"type": "integer", "minimum": 0, "maximum": 2147483648},
+        "lines": {"type": "integer", "minimum": 0, "maximum": 50000000},
+        "rows": {"type": "integer", "minimum": 0, "maximum": 50000000},
+        "dropped": {"$ref": "#/$defs/dropped"},
+        "unread_fields": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 200}},
+        "columns_used": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 200}, "description": "Proxy CSV headers that were read, as written after cleaning"},
+        "partial": {"type": "boolean"}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": ["rows_read", "rows_ai", "names_not_in_list", "dropped"],
+      "additionalProperties": false,
+      "properties": {
+        "rows_read": {"type": "integer", "minimum": 0},
+        "rows_ai": {"type": "integer", "minimum": 0, "description": "Rows that matched an entry of the list"},
+        "names_not_in_list": {"type": "integer", "minimum": 0, "description": "A number; the names are not kept"},
+        "unscoped_names": {"type": "integer", "minimum": 0},
+        "shared_rows": {"type": "integer", "minimum": 0},
+        "bytes_unattributed": {"type": "integer", "minimum": 0},
+        "bytes_unknown": {"type": "integer", "minimum": 0},
+        "ambiguous_local_times": {"type": "integer", "minimum": 0},
+        "dropped": {"$ref": "#/$defs/dropped"}
+      }
+    },
+    "client": {
+      "type": "object",
+      "required": ["key", "kind", "shared", "users"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"type": "string", "pattern": "^(addr:[0-9a-f:.]{2,45}|name:[a-z0-9@_.\\\\-]{1,253}|plane:[A-Za-z0-9._-]{1,64}|invalid:[0-9a-f]{12})$"},
+        "kind": {"enum": ["address", "name", "plane", "invalid"]},
+        "label": {"type": "string", "maxLength": 253, "description": "Absent for an invalid client"},
+        "shared": {"type": "boolean"},
+        "users": {
+          "type": "object",
+          "required": ["state"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {"enum": ["none", "one", "many"]},
+            "user": {"type": "string", "pattern": "^[a-z0-9@_.\\\\-]{1,253}$", "description": "Only when the state is one"}
+          }
+        },
+        "ua_products": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["product", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "product": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,40}(/[A-Za-z0-9._-]{1,20})?$"},
+              "count": {"type": "integer", "minimum": 1}
+            }
+          }
+        },
+        "ua_truncated": {"type": "boolean"}
+      }
+    },
+    "usage": {
+      "type": "object",
+      "required": ["client", "entry", "day", "via", "events", "first_seen", "last_seen"],
+      "additionalProperties": false,
+      "properties": {
+        "client": {"type": "integer", "minimum": 0, "maximum": 99999, "description": "Index into clients"},
+        "entry": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "description": "The AI domain list's key"},
+        "category": {"enum": ["model-api", "agent-platform", "coding-assistant", "mcp-server", "model-hub", "chat-app"], "description": "The entry's category when read"},
+        "shared": {"type": "boolean", "description": "The entry's shared flag when read"},
+        "day": {"type": "string", "format": "date"},
+        "via": {"enum": ["dns-lookup", "connection", "proxy-request"]},
+        "events": {"type": "integer", "minimum": 0},
+        "nxdomain": {"type": "integer", "minimum": 0},
+        "blocked": {"type": "integer", "minimum": 0},
+        "bytes_out": {"type": "integer", "minimum": 0},
+        "bytes_in": {"type": "integer", "minimum": 0},
+        "first_seen": {"type": "string", "format": "date-time"},
+        "last_seen": {"type": "string", "format": "date-time"}
+      }
+    },
+    "governed": {
+      "type": "object",
+      "required": ["client", "day", "calls", "refused", "redacted", "monitor_only"],
+      "additionalProperties": false,
+      "properties": {
+        "client": {"type": "integer", "minimum": 0, "maximum": 99999, "description": "Index into clients; the plane"},
+        "agent": {"type": "string", "pattern": "^[a-z0-9@_.\\\\-]{1,253}$", "description": "The AgentShield agent name; absent when the line named none or it was not a valid name"},
+        "day": {"type": "string", "format": "date"},
+        "calls": {"type": "integer", "minimum": 0},
+        "refused": {"type": "integer", "minimum": 0},
+        "redacted": {"type": "integer", "minimum": 0},
+        "monitor_only": {"type": "integer", "minimum": 0},
+        "formats": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"enum": ["anthropic", "openai"]}},
+        "models": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "maxLength": 100}},
+        "servers": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "maxLength": 100}},
+        "finding_kinds": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": ["kind", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"type": "string", "pattern": "^[a-z0-9_.-]{1,64}$"},
+              "count": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    }
+  }
+}

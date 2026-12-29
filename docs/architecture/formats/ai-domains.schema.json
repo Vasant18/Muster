@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/ai-domains.schema.json",
+  "title": "Muster AI domain list (ai-domains.json)",
+  "type": "object",
+  "required": ["schema", "version", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.ai-domains/1\\.[0-9]+$"},
+    "version": {"type": "string", "pattern": "^[0-9]{4}\\.(0[1-9]|1[0-2])\\.[0-9]{1,4}$", "description": "Year, month and a counter; rises with every change to an entry"},
+    "entries": {"type": "array", "maxItems": 2000, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["key", "match", "domain", "provider", "category", "shared", "source", "confirmed"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "description": "Stable and never reused; the loader refuses a repeated key"},
+        "match": {"enum": ["exact", "suffix", "pattern"]},
+        "domain": {"type": "string", "minLength": 3, "maxLength": 253, "pattern": "^[a-z0-9*][a-z0-9*.-]*$", "description": "Lower case, no trailing dot. A pattern may use * for part of one label; the loader also refuses entries that would match too much"},
+        "provider": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"},
+        "category": {"enum": ["model-api", "agent-platform", "coding-assistant", "mcp-server", "model-hub", "chat-app"]},
+        "shared": {"type": "boolean", "description": "The name also serves things that are not AI, so one lookup says little"},
+        "tools": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"}, "description": "Catalogue tool keys that call this endpoint by default"},
+        "source": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500, "description": "The vendor page that names this host"},
+        "confirmed": {"type": "boolean", "description": "The host was read on that page; an unconfirmed entry fails the release check"},
+        "retired": {"type": "boolean", "description": "No longer matches new imports; kept so that old imports resolve the key"}
+      }
+    }
+  }
+}

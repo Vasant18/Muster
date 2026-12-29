@@ -22,6 +22,7 @@ import (
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/network"
 )
 
 const (
@@ -278,6 +279,14 @@ type Settings struct {
 	SaaSAccounts []string `json:"saas_accounts,omitempty" toml:"saas_accounts,omitempty"`
 	// LowCodeAccounts are the low-code accounts this tenant owns, as "platform:ID".
 	LowCodeAccounts []string `json:"lowcode_accounts,omitempty" toml:"lowcode_accounts,omitempty"`
+	// Network evidence: the sensors and proxies whose logs the tenant may
+	// import, the addresses and names that are its own, shared addresses
+	// (resolvers, NAT gateways), and how long usage and an address count.
+	NetworkSources     []string `json:"network_sources,omitempty" toml:"network_sources,omitempty"`
+	NetworkScope       []string `json:"network_scope,omitempty" toml:"network_scope,omitempty"`
+	NetworkShared      []string `json:"network_shared,omitempty" toml:"network_shared,omitempty"`
+	NetworkWindowDays  int      `json:"network_window_days,omitempty" toml:"network_window_days,omitempty"`
+	NetworkAddressDays int      `json:"network_address_days,omitempty" toml:"network_address_days,omitempty"`
 }
 
 // LowCodePlatforms are the platforms a low-code export can come from.
@@ -305,6 +314,28 @@ func checkLowCodeAccounts(list []string) error {
 			}
 		}
 		seen[e] = true
+	}
+	return nil
+}
+
+const maxNetworkSources = 100
+
+// ListsNetworkSource reports whether the tenant lists the source.
+func (s Settings) ListsNetworkSource(source string) bool {
+	return slices.Contains(s.NetworkSources, source)
+}
+
+func checkNetwork(s Settings) error {
+	if len(s.NetworkSources) > maxNetworkSources {
+		return refused(ReasonBadName)
+	}
+	for i, src := range s.NetworkSources {
+		if !network.ValidSource(src) || slices.Contains(s.NetworkSources[:i], src) {
+			return refused(ReasonBadName)
+		}
+	}
+	if _, err := network.NewScope(s.NetworkScope, s.NetworkShared); err != nil {
+		return refused(ReasonBadName)
 	}
 	return nil
 }
@@ -370,8 +401,11 @@ func (t *Tenant) Settings(decode func([]byte, any) error) (Settings, error) {
 		setDefault(&s.HostStaleDays, 30, 1, 365),
 		setDefault(&s.RegistryStaleDays, 30, 1, 365),
 		setDefault(&s.AcceptMaxDays, 365, 1, 730),
+		setDefault(&s.NetworkWindowDays, 30, 1, 90),
+		setDefault(&s.NetworkAddressDays, 1, 1, 7),
 		checkSaaSAccounts(s.SaaSAccounts),
 		checkLowCodeAccounts(s.LowCodeAccounts),
+		checkNetwork(s),
 	); err != nil {
 		return s, err
 	}
@@ -621,6 +655,24 @@ func (t *Tenant) StoreLowCode(name string, gz []byte) error {
 		return err
 	}
 	return createOnce(t.root, "lowcode/"+name, gz, 0o400)
+}
+
+// networkFile is the name of a stored network import: UTC time, 12 hex of its digest.
+var networkFile = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}\.json\.gz$`)
+
+// ValidNetworkName reports whether name has the form of a stored network import.
+func ValidNetworkName(name string) bool { return networkFile.MatchString(name) }
+
+// StoreNetwork keeps one network import in network/ with mode 0400. It never
+// replaces a stored import.
+func (t *Tenant) StoreNetwork(name string, gz []byte) error {
+	if !ValidNetworkName(name) {
+		return refused(ReasonBadName)
+	}
+	if err := mkdirPrivate(t.root, "network"); err != nil {
+		return err
+	}
+	return createOnce(t.root, "network/"+name, gz, 0o400)
 }
 
 // Mode reports the permission bits of a file or directory under the tenant,

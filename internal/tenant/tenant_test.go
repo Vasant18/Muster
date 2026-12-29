@@ -377,6 +377,79 @@ func TestStoreLowCodeNeverReplaces(t *testing.T) {
 	}
 }
 
+func TestSettingsNetwork(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	with := func(f func(*Settings)) func([]byte, any) error {
+		return func(_ []byte, v any) error {
+			s := Settings{Schema: "muster.tenant/1.2", Slug: "acme"}
+			f(&s)
+			*v.(*Settings) = s
+			return nil
+		}
+	}
+	s, err := a.Settings(with(func(s *Settings) {
+		s.NetworkSources = []string{"zeek:hq-sensor", "proxy:zscaler", "veil:ci-runners"}
+		s.NetworkScope = []string{"10.20.0.0/16", "2001:db8:20::/48", ".corp.acme.example"}
+		s.NetworkShared = []string{"10.20.0.53", "203.0.113.7"}
+	}))
+	if err != nil || !s.ListsNetworkSource("zeek:hq-sensor") || s.ListsNetworkSource("zeek:other") {
+		t.Fatalf("listed sources: %+v, %v", s.NetworkSources, err)
+	}
+	if s.NetworkWindowDays != 30 || s.NetworkAddressDays != 1 {
+		t.Errorf("defaults %d, %d", s.NetworkWindowDays, s.NetworkAddressDays)
+	}
+	bad := map[string]func(*Settings){
+		"source without a prefix":  func(s *Settings) { s.NetworkSources = []string{"hq-sensor"} },
+		"source with a bad prefix": func(s *Settings) { s.NetworkSources = []string{"squid:a"} },
+		"source with a newline":    func(s *Settings) { s.NetworkSources = []string{"zeek:a\nb"} },
+		"source repeated":          func(s *Settings) { s.NetworkSources = []string{"zeek:a", "zeek:a"} },
+		"source too long":          func(s *Settings) { s.NetworkSources = []string{"zeek:" + strings.Repeat("a", 65)} },
+		"scope not a network":      func(s *Settings) { s.NetworkScope = []string{"10.20.0.1"} },
+		"scope zero bits":          func(s *Settings) { s.NetworkScope = []string{"0.0.0.0/0"} },
+		"scope suffix no dot":      func(s *Settings) { s.NetworkScope = []string{"corp.acme.example"} },
+		"scope suffix bad":         func(s *Settings) { s.NetworkScope = []string{".corp acme"} },
+		"shared not an address":    func(s *Settings) { s.NetworkShared = []string{"10.20.0.0/24"} },
+		"shared zone":              func(s *Settings) { s.NetworkShared = []string{"fe80::1%eth0"} },
+		"window over 90":           func(s *Settings) { s.NetworkWindowDays = 91 },
+		"window negative":          func(s *Settings) { s.NetworkWindowDays = -1 },
+		"address days over 7":      func(s *Settings) { s.NetworkAddressDays = 8 },
+		"too many sources": func(s *Settings) {
+			for i := range 101 {
+				s.NetworkSources = append(s.NetworkSources, "zeek:s"+strconv.Itoa(i))
+			}
+		},
+	}
+	for name, f := range bad {
+		if _, err := a.Settings(with(f)); reasonOf(err) != ReasonBadName {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := a.Settings(with(func(s *Settings) { s.NetworkWindowDays, s.NetworkAddressDays = 90, 7 })); err != nil {
+		t.Errorf("the largest windows: %v", err)
+	}
+}
+
+func TestStoreNetwork(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	name := "20270108T100000Z-3f9a0c1d2e4b.json.gz"
+	if err := a.StoreNetwork(name, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StoreNetwork(name, []byte("y")); err == nil {
+		t.Error("a stored import was replaced")
+	}
+	if mode, err := a.Mode("network/" + name); err != nil || runtime.GOOS != "windows" && mode.Perm() != 0o400 {
+		t.Errorf("mode %v, %v", mode, err)
+	}
+	for _, bad := range []string{"../x.json.gz", "20270108T100000Z-3F9A0C1D2E4B.json.gz", "x.json.gz", name + "x"} {
+		if err := a.StoreNetwork(bad, []byte("x")); reasonOf(err) != ReasonBadName {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}
+
 func manyAccounts(n int) []string {
 	var out []string
 	for i := range n {

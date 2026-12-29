@@ -80,6 +80,44 @@
         "type": "string",
         "pattern": "^(n8n|zapier|agentforce):.{1,253}$"
       }
+    },
+    "network_sources": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(zeek|proxy|veil):[A-Za-z0-9._-]{1,64}$"
+      },
+      "description": "Sensors, proxies and VEIL planes whose logs import-network may read"
+    },
+    "network_scope": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "string"
+      },
+      "description": "CIDR networks and name suffixes with a leading dot that are this tenant's own"
+    },
+    "network_shared": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "string"
+      },
+      "description": "Addresses that stand for many machines: resolvers, NAT gateways, proxies"
+    },
+    "network_window_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90,
+      "default": 30
+    },
+    "network_address_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7,
+      "default": 1
     }
   }
 }

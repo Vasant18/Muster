@@ -60,6 +60,9 @@ msp_share_names = false
 skill_sources_allowed = ["github.com/acme/skills"]
 saas_accounts = ["google:acme.example", "github:acme"]
 lowcode_accounts = ["n8n:automation.acme.example", "zapier:acme", "agentforce:00D5g000001AbCdEAK"]
+network_sources = ["zeek:hq-sensor", "proxy:zscaler", "veil:ci-runners"]
+network_scope = ["10.20.0.0/16", "2001:db8:20::/48", ".corp.acme.example"]
+network_shared = ["10.20.0.53"]
 ```
 
 | Key | Default | Range | Meaning |
@@ -73,6 +76,11 @@ lowcode_accounts = ["n8n:automation.acme.example", "zapier:acme", "agentforce:00
 | `show_hostnames_in_msp_view` | `false` | | `muster msp` may name this tenant's stale hosts. Off: counts only |
 | `msp_share_names` | `false` | | `muster msp` may name this tenant's top agents and its stale repositories and accounts. Off: counts only |
 | `skill_sources_allowed` | none | | Skill sources you trust, added to the built-in `github.com/anthropics/skills`. An entry covers the paths under it |
+| `network_sources` | none | up to 100 | The sensors, proxies and VEIL planes `import-network` may read: `zeek:NAME`, `proxy:NAME`, `veil:PLANE` |
+| `network_scope` | none | up to 1,000 | The addresses (CIDR) and name suffixes (with a leading dot) that are yours. An import with none is refused |
+| `network_shared` | none | up to 1,000 | Addresses that stand for many machines (a resolver, a NAT gateway, a proxy). Their traffic is reported, never joined to a machine |
+| `network_window_days` | 30 | 1 to 90 | How far back network usage counts |
+| `network_address_days` | 1 | 1 to 7 | How long a machine's recorded address is evidence of it |
 
 Keys that Muster does not know are ignored, so check the spelling.
 

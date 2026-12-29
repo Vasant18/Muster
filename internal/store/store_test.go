@@ -154,3 +154,22 @@ func TestLatest(t *testing.T) {
 		t.Errorf("list %v", l)
 	}
 }
+
+func TestReadLimitRefusesLargeSnapshot(t *testing.T) {
+	s, _ := open(t)
+	data := []byte(`{"schema":"muster.snapshot/1.0","tenant":"acme","taken_at":"2027-01-08T10:00:00Z","records":[],"pad":"` +
+		strings.Repeat("a", 4096) + `"}`)
+	name, err := s.Write(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.ReadLimit(name, MaxCompressed, int64(len(data))); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("at the limit: %v", err)
+	}
+	if _, err := s.ReadLimit(name, MaxCompressed, int64(len(data))-1); reasonOf(err) != ReasonTooLarge {
+		t.Errorf("one byte over: %v", err)
+	}
+	if _, err := s.ReadLimit(name, 10, MaxSnapshot); reasonOf(err) != ReasonTooLarge {
+		t.Errorf("compressed over: %v", err)
+	}
+}

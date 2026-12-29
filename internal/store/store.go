@@ -196,6 +196,13 @@ func (s *Store) Latest() (string, error) {
 // a private regular file, that its content matches the digest in its name,
 // and that it belongs to this tenant.
 func (s *Store) Read(name string) ([]byte, error) {
+	return s.ReadLimit(name, MaxCompressed, MaxSnapshot)
+}
+
+// ReadLimit is Read with lower limits on the stored and the unpacked size, for
+// a caller that reads many tenants. A snapshot over either is refused as too
+// large.
+func (s *Store) ReadLimit(name string, maxCompressed, maxSnapshot int64) ([]byte, error) {
 	if !namePattern.MatchString(name) {
 		return nil, refused(ReasonBadName)
 	}
@@ -209,7 +216,7 @@ func (s *Store) Read(name string) ([]byte, error) {
 	if runtime.GOOS != "windows" && lfi.Mode().Perm()&0o077 != 0 {
 		return nil, refused(ReasonLooseMode)
 	}
-	if lfi.Size() > MaxCompressed {
+	if lfi.Size() > min(maxCompressed, MaxCompressed) {
 		return nil, refused(ReasonTooLarge)
 	}
 	f, err := s.root.OpenFile(name, openFlags, 0)
@@ -221,15 +228,16 @@ func (s *Store) Read(name string) ([]byte, error) {
 	if err != nil || !os.SameFile(lfi, ofi) || !ofi.Mode().IsRegular() {
 		return nil, refused(ReasonNotRegular)
 	}
-	gz, err := gzip.NewReader(io.LimitReader(f, MaxCompressed))
+	gz, err := gzip.NewReader(io.LimitReader(f, min(maxCompressed, MaxCompressed)))
 	if err != nil {
 		return nil, refused(ReasonCorrupt)
 	}
-	data, err := io.ReadAll(io.LimitReader(gz, MaxSnapshot+1))
+	limit := min(maxSnapshot, MaxSnapshot)
+	data, err := io.ReadAll(io.LimitReader(gz, limit+1))
 	if err != nil {
 		return nil, refused(ReasonCorrupt)
 	}
-	if len(data) > MaxSnapshot {
+	if int64(len(data)) > limit {
 		return nil, refused(ReasonTooLarge)
 	}
 	sum := sha256.Sum256(data)

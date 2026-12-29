@@ -66,16 +66,8 @@ func (c *Catalog) ToolsOf(product string) []Tool {
 	return out
 }
 
-// AIDomain reports whether host is an AI provider's API host.
-func (c *Catalog) AIDomain(host string) (AIDomain, bool) {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	for _, d := range c.AIDomains {
-		if host == d.Domain || d.Suffix && strings.HasSuffix(host, "."+d.Domain) {
-			return d, true
-		}
-	}
-	return AIDomain{}, false
-}
+// AIDomain reports which entry of the AI domain list a host name belongs to.
+func (c *Catalog) AIDomain(host string) (AIEntry, bool) { return c.AIList.Match(host) }
 
 // AgentAction finds a CI action by its "owner/repo" (any "@ref" or path is
 // ignored).

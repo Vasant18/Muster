@@ -17,7 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/model"
 )
 
-//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json data/lowcode.json
+//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json data/lowcode.json data/ai-domains.json
 var data embed.FS
 
 // Server is a known MCP server.
@@ -84,7 +84,8 @@ type Scope struct {
 	Broad    bool          `json:"broad,omitempty"`
 }
 
-// AIDomain is an AI provider's API host; Suffix matches subdomains too.
+// AIDomain is an entry of the old ai_domains member, which no longer holds
+// data: the AI domain list (ai-domains.json) replaced it.
 type AIDomain struct {
 	Domain   string `json:"domain"`
 	Suffix   bool   `json:"suffix,omitempty"`
@@ -165,6 +166,7 @@ type Catalog struct {
 	LowCodeAIHosts  []string         `json:"-"`
 	LowCodeAISteps  []LowCodeAIStep  `json:"-"`
 	LowCodeSysPerms []LowCodeSysPerm `json:"-"`
+	AIList          *AIList          `json:"-"`
 
 	StandardsVersion string            `json:"-"`
 	Standards        map[string]Labels `json:"-"`
@@ -240,6 +242,12 @@ func loadBuiltin() (*Catalog, error) {
 		return nil, err
 	}
 	c.LowCode, c.LowCodeAIHosts, c.LowCodeAISteps, c.LowCodeSysPerms = lc.LowCode, lc.LowCodeAIHosts, lc.LowCodeAISteps, lc.LowCodeSysPerms
+	if b, err = data.ReadFile("data/ai-domains.json"); err != nil {
+		return nil, err
+	}
+	if c.AIList, err = ParseAIDomains(b); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 

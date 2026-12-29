@@ -1,0 +1,271 @@
+{
+ "schema": "muster.ai-domains/1.0",
+ "version": "2026.12.1",
+ "entries": [
+  {
+   "key": "anthropic-api",
+   "match": "exact",
+   "domain": "api.anthropic.com",
+   "provider": "anthropic",
+   "category": "model-api",
+   "shared": false,
+   "tools": [
+    "claude-code"
+   ],
+   "source": "https://platform.claude.com/docs/en/api/overview",
+   "confirmed": true
+  },
+  {
+   "key": "openai-api",
+   "match": "exact",
+   "domain": "api.openai.com",
+   "provider": "openai",
+   "category": "model-api",
+   "shared": false,
+   "tools": [
+    "codex"
+   ],
+   "source": "https://platform.openai.com/docs/api-reference/introduction",
+   "confirmed": false
+  },
+  {
+   "key": "gemini-api",
+   "match": "exact",
+   "domain": "generativelanguage.googleapis.com",
+   "provider": "google",
+   "category": "model-api",
+   "shared": false,
+   "tools": [
+    "gemini"
+   ],
+   "source": "https://ai.google.dev/api",
+   "confirmed": false
+  },
+  {
+   "key": "vertex-ai-global",
+   "match": "exact",
+   "domain": "aiplatform.googleapis.com",
+   "provider": "google",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.cloud.google.com/vertex-ai/docs/reference/rest",
+   "confirmed": true
+  },
+  {
+   "key": "vertex-ai-regional",
+   "match": "pattern",
+   "domain": "*-aiplatform.googleapis.com",
+   "provider": "google",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.cloud.google.com/vertex-ai/docs/reference/rest",
+   "confirmed": true
+  },
+  {
+   "key": "azure-openai",
+   "match": "suffix",
+   "domain": "openai.azure.com",
+   "provider": "azure-openai",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/reference",
+   "confirmed": true
+  },
+  {
+   "key": "azure-ai-foundry",
+   "match": "suffix",
+   "domain": "services.ai.azure.com",
+   "provider": "azure",
+   "category": "agent-platform",
+   "shared": false,
+   "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/",
+   "confirmed": false
+  },
+  {
+   "key": "bedrock-runtime",
+   "match": "pattern",
+   "domain": "bedrock-runtime.*.amazonaws.com",
+   "provider": "aws",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock.html",
+   "confirmed": true
+  },
+  {
+   "key": "bedrock-runtime-fips",
+   "match": "pattern",
+   "domain": "bedrock-runtime-fips.*.amazonaws.com",
+   "provider": "aws",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock.html",
+   "confirmed": true
+  },
+  {
+   "key": "bedrock-agent-runtime",
+   "match": "pattern",
+   "domain": "bedrock-agent-runtime.*.amazonaws.com",
+   "provider": "aws",
+   "category": "agent-platform",
+   "shared": false,
+   "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock.html",
+   "confirmed": true
+  },
+  {
+   "key": "bedrock-agent-runtime-fips",
+   "match": "pattern",
+   "domain": "bedrock-agent-runtime-fips.*.amazonaws.com",
+   "provider": "aws",
+   "category": "agent-platform",
+   "shared": false,
+   "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock.html",
+   "confirmed": true
+  },
+  {
+   "key": "bedrock-agentcore",
+   "match": "pattern",
+   "domain": "bedrock-agentcore.*.amazonaws.com",
+   "provider": "aws",
+   "category": "agent-platform",
+   "shared": false,
+   "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock_agentcore.html",
+   "confirmed": false
+  },
+  {
+   "key": "perplexity-api",
+   "match": "exact",
+   "domain": "api.perplexity.ai",
+   "provider": "perplexity",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.perplexity.ai/",
+   "confirmed": true
+  },
+  {
+   "key": "mistral-api",
+   "match": "exact",
+   "domain": "api.mistral.ai",
+   "provider": "mistral",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.mistral.ai/api/",
+   "confirmed": false
+  },
+  {
+   "key": "cohere-api",
+   "match": "exact",
+   "domain": "api.cohere.com",
+   "provider": "cohere",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.cohere.com/reference/about",
+   "confirmed": false
+  },
+  {
+   "key": "groq-api",
+   "match": "exact",
+   "domain": "api.groq.com",
+   "provider": "groq",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://console.groq.com/docs/api-reference",
+   "confirmed": false
+  },
+  {
+   "key": "deepseek-api",
+   "match": "exact",
+   "domain": "api.deepseek.com",
+   "provider": "deepseek",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://api-docs.deepseek.com/",
+   "confirmed": false
+  },
+  {
+   "key": "xai-api",
+   "match": "exact",
+   "domain": "api.x.ai",
+   "provider": "xai",
+   "category": "model-api",
+   "shared": false,
+   "source": "https://docs.x.ai/docs/api-reference",
+   "confirmed": false
+  },
+  {
+   "key": "openrouter",
+   "match": "exact",
+   "domain": "openrouter.ai",
+   "provider": "openrouter",
+   "category": "model-api",
+   "shared": true,
+   "source": "https://openrouter.ai/docs/api-reference/overview",
+   "confirmed": false
+  },
+  {
+   "key": "github-copilot",
+   "match": "suffix",
+   "domain": "githubcopilot.com",
+   "provider": "github",
+   "category": "coding-assistant",
+   "shared": false,
+   "tools": [
+    "copilot"
+   ],
+   "source": "https://docs.github.com/en/copilot/managing-copilot/managing-github-copilot-in-your-organization/configuring-your-proxy-server-or-firewall-for-copilot",
+   "confirmed": true
+  },
+  {
+   "key": "github-copilot-proxy",
+   "match": "exact",
+   "domain": "copilot-proxy.githubusercontent.com",
+   "provider": "github",
+   "category": "coding-assistant",
+   "shared": false,
+   "tools": [
+    "copilot"
+   ],
+   "source": "https://docs.github.com/en/copilot/managing-copilot/managing-github-copilot-in-your-organization/configuring-your-proxy-server-or-firewall-for-copilot",
+   "confirmed": true
+  },
+  {
+   "key": "cursor-api",
+   "match": "exact",
+   "domain": "api2.cursor.sh",
+   "provider": "cursor",
+   "category": "coding-assistant",
+   "shared": false,
+   "source": "https://docs.cursor.com/",
+   "confirmed": false
+  },
+  {
+   "key": "chatgpt-app",
+   "match": "exact",
+   "domain": "chatgpt.com",
+   "provider": "openai",
+   "category": "chat-app",
+   "shared": true,
+   "source": "https://chatgpt.com/",
+   "confirmed": false
+  },
+  {
+   "key": "claude-app",
+   "match": "exact",
+   "domain": "claude.ai",
+   "provider": "anthropic",
+   "category": "chat-app",
+   "shared": true,
+   "source": "https://claude.ai/",
+   "confirmed": false
+  },
+  {
+   "key": "huggingface",
+   "match": "exact",
+   "domain": "huggingface.co",
+   "provider": "huggingface",
+   "category": "model-hub",
+   "shared": true,
+   "source": "https://huggingface.co/docs",
+   "confirmed": false
+  }
+ ]
+}

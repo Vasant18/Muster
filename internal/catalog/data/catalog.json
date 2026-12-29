@@ -96,19 +96,6 @@
     {"provider": "microsoft", "scope": "Files.ReadWrite.All", "classes": ["read-private-data", "ingest-untrusted", "write-data"], "broad": true},
     {"provider": "microsoft", "scope": "Directory.ReadWrite.All", "classes": ["manage-identity"], "broad": true}
   ],
-  "ai_domains": [
-    {"domain": "api.anthropic.com", "provider": "anthropic"},
-    {"domain": "api.openai.com", "provider": "openai"},
-    {"domain": "generativelanguage.googleapis.com", "provider": "google"},
-    {"domain": "aiplatform.googleapis.com", "suffix": true, "provider": "google"},
-    {"domain": "openai.azure.com", "suffix": true, "provider": "azure-openai"},
-    {"domain": "api.mistral.ai", "provider": "mistral"},
-    {"domain": "api.cohere.com", "provider": "cohere"},
-    {"domain": "api.groq.com", "provider": "groq"},
-    {"domain": "api.deepseek.com", "provider": "deepseek"},
-    {"domain": "api.x.ai", "provider": "xai"},
-    {"domain": "openrouter.ai", "provider": "openrouter", "shared": true}
-  ],
   "agent_actions": [
     {"uses": "anthropics/claude-code-action", "guard_inputs": ["allowed_non_write_users", "allowed_bots"], "open_values": ["*"]},
     {"uses": "anthropics/claude-code-base-action"},

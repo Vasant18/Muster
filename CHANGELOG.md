@@ -34,6 +34,14 @@
   parsed. The extra skill folders OpenClaw names are counted in a note and not
   collected.
 
+- `muster export veil-policy` writes a starting policy for VEIL from the
+  census: `veil-seed-policy.draft.toml` (an allow list of the MCP servers the
+  agents use, denied shell, identity and credential-read tools, and log rules
+  for what asks first) and `veil-seed-authz.draft.toml` (AgentShield roles
+  and rules that ask before a send or a store). Both are drafts in monitor
+  mode, hold no text from a file but escaped server names, stop at 100
+  servers and say so. `make test-veil` loads them with VEIL's own loaders.
+
 ### Fixed
 
 - A Google token's user was stored redacted, so an owner could not be matched to

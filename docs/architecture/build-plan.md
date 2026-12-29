@@ -114,7 +114,7 @@ Update the Status column in the same commit that finishes a part.
 | Client report | an executive report an MSP hands its client: the risk summary in plain words, the trend since the last report, what changed, what to fix first, and the MSP's own name and logo from the tenant's settings | golden reports; the logo is checked as an image and never inlined from a path outside the tenant; the report still has no scripts and the CSP test passes | — | 1 | not started |
 | SIEM and ticket exports | findings as JSON lines and CEF for a SIEM, and a CSV that ticket systems import, one ticket per finding with its fix | each format golden-tested; hostile text neutralised per format; a finding keeps one stable ID across exports so a ticket is not opened twice | — | 1 | not started |
 | MSP view | `muster msp`: the per-tenant summary in [tenant-and-msp.md](tenant-and-msp.md) | the isolation tests there pass for the summary; no evidence string and no hostname leaves a tenant unless that tenant allows it | — | 1 | built |
-| VEIL seed policy | an export of a starting VEIL policy from the census | the policy loads in VEIL's control plane in a test; nothing from evidence reaches it except through `safeout` | — | 1 | not started |
+| VEIL seed policy | an export of a starting VEIL policy from the census | the policy loads in VEIL's control plane in a test; nothing from evidence reaches it except through `safeout` | — | 1 | built |
 | Field trial | the census run with consent on machines the author did not set up, and a person's review of each finding | the README's "Measured" section gives both the simulated and the field numbers, with how many machines and who chose them | v0.1.1 | owner | not started |
 
 ### v0.3: wider reach

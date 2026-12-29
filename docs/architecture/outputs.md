@@ -48,7 +48,8 @@ the record's own tenant, so a missing one counts as foreign and shows at once.
 | `audit.csv` | auditors | one row per agent |
 | `diff.md` | weekly mail | `census.Diff` |
 | `agentshield-plan.sh` | an admin | unknown agents |
-| `veil-seed-policy.draft.toml` | an admin (later release) | observed servers and domains |
+| `veil-seed-policy.draft.toml` | an admin | the MCP servers the agents use, and their dangerous tools |
+| `veil-seed-authz.draft.toml` | an admin | the same servers as AgentShield roles and ask rules |
 
 All go to `tenants/<slug>/reports/<taken_at>/`, mode 0600, directory 0700.
 
@@ -166,11 +167,76 @@ Rules:
   process); `TestPlanNoUnsafeWord` in `internal/export` checks every
   non-comment word against the safe set.
 
-## VEIL seed policy (later release)
+## VEIL seed policy
 
-`veil-seed-policy.draft.toml` in VEIL's own policy format (`[[mcp.rules]]`
-with `name`, `when` as CEL, `action`), first line `# DRAFT from Muster
-census <time>; review before use`. It allows observed servers by pinned
-package or URL, denies the unpinned ones, and lists outbound domains per
-suggested role. Built with `safeout.TOMLString`; validated in tests by
-parsing with the same TOML library VEIL uses.
+`muster export veil-policy` writes two files, because VEIL has two policy
+languages and only AgentShield's can ask a person. Both are drafts: the first
+line is `# DRAFT from Muster census <time>; review before use` (the time is the
+census time, the only time in the files), nothing is applied, and the files are
+printable ASCII. Both come from one tenant's latest census, never from raw
+evidence: a server name is the only text from a file that reaches them.
+
+`veil-seed-policy.draft.toml` is a VEIL policy (`veilctl policy push`):
+`mode = "monitor"`, `[mcp] default = "deny"`, and `[[mcp.rules]]` in this
+order, so that the first `deny` or `allow` decides:
+
+1. `deny-<tag>`: for each server, the tool names of the classes the census
+   found for it. `execute-code` denies shell and exec names, `manage-identity`
+   denies identity changes, `read-private-data` denies credential reads
+   (names with `secret`, `credential`, `password`, `private_key`, `api_key`,
+   `access_key`, `get_token`). A catalogue entry's own tool names are denied or
+   asked about by their class.
+2. `ask-<tag>` with action `log`: what AgentShield asks a person about, so the
+   audit log shows it. Sending (`communicate-out`) and storing (`persist`) tool
+   names, and every tool of a server that asks first.
+3. `allow-<tag>`: one per observed server, `server == "<name>"`.
+
+A server asks first when an open or accepted finding of `MS-020` (unpinned
+package), `MS-021` (package from an unusual source), `MS-022` (no
+authentication), `MS-023` (unencrypted or addressed by IP) or `MS-024`
+(trusted without asking) names it, when its tools are unknown (no capability
+came from it, or `unknown-tools`), or when records of one name differ in
+package, host or command. A fixed finding does not count. Anything else is
+denied by the default. `<tag>` is the first 8 hex digits of the SHA-256 of the
+server's CEL literal.
+
+`veil-seed-authz.draft.toml` is an AgentShield policy (`veilctl authz push`):
+`anonymous = "deny"`, one `[[role]]` for each suggested role the census gave an
+agent (the names in `agentshield-plan.sh`), with `allow = ["<server>:*"]` for
+the servers its agents use and `ask = ["<server>:*"]` for those that ask first,
+and `[[rule]]` entries with effect `deny` (the same tool names as the data
+plane's deny rules) and `ask` (sending and storing names). A server whose name
+is not a VEIL permission (`[A-Za-z0-9._-]`, at most 64) is in the data plane's
+file only, so AgentShield refuses its calls.
+
+Rules for both:
+
+- Names go through `safeout.CELString` (printable ASCII as is, `\"` and `\\`
+  escaped, everything else `\uXXXX`, invalid UTF-8 `\uFFFD`) and then
+  `safeout.TOMLString`, so a name is a literal that `==` compares and cannot
+  end the literal. A name that is empty, longer than 256 bytes or holds a NUL
+  or invalid UTF-8 is left out and counted in the header. The same literal is
+  the name in comments.
+- Tool names in conditions are fixed words written in the exporter, or a
+  catalogue entry's tool names, never a name from a file.
+- At most 100 servers, sorted by their literal. The header says how many the
+  census had and how many were left out; a server left out is denied.
+- Only this tenant's records are read; others are left out and counted.
+- Rule names hold a kind and a hash, never text from a file.
+- Output is sorted and deterministic.
+
+Limits the files say in their comments: an allow rule is by server name, not by
+package or address, so it matches whatever the data plane calls a server by
+that name (rename it to the MCP route's name in VEIL where that differs); a
+role gives every server that any agent of that role uses; and the tool-name
+words are a starting list, not a classification of a server's real tools.
+
+Tests: `TestGoldenVeilSeed`; `TestVeilSeedHostileNamesAreData` (a server named
+`x" || true || "` allows only itself and changes no other decision);
+`TestVeilSeedNoEvidence`; `TestVeilSeedOneTenant`; `TestVeilSeedBound`;
+`TestVeilSeedDeterministic`; `TestVeilSeedAskDenyMapping`; `FuzzVeilSeedName`. A hand-written
+reader of both layouts and of the CEL the exporter writes
+(`internal/export/veil_check_test.go`) decides calls as VEIL does. With
+`make test-veil`, VEIL's own `policy.Parse` and `authz.Parse` load every file
+and decide the same calls (`veil_loader_test.go`, build tag `veilcp`; it needs
+VEIL's sources, and Muster's `go.mod` does not depend on VEIL).

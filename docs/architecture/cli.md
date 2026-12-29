@@ -18,6 +18,7 @@ the program reads flags, the environment or the clock.
 | `muster diff [OLD] [NEW]` | compare two snapshots (default: the last two) | snapshots | stdout or `--out` |
 | `muster report [--format html,md,json,csv]` | render the latest snapshot | snapshot, previous snapshot | `reports/<time>/` |
 | `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
+| `muster export veil-policy` | write a starting VEIL policy: data plane rules and AgentShield roles | snapshot | `reports/<time>/veil-seed-policy.draft.toml`, `veil-seed-authz.draft.toml` |
 | `muster registry FILE` | load an AgentShield agent list | the file | `registry.json` |
 | `muster accept RULE SUBJECT --reason TEXT --by EMAIL --days N` | add an acceptance | `accepted.toml` | `accepted.toml` (rewritten through a temp file and rename) |
 | `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |

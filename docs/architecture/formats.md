@@ -20,7 +20,8 @@ applies to the decoded data.
 | `registry.json` | AgentShield's `GET /v1/agents` answer | AgentShield's | `curl` or `veilctl` | `census` |
 | `muster msp --json` output | `muster.msp/1.0` | [msp](formats/msp.schema.json) | `muster msp` | MSP tooling |
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
-| `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
+| `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` | a person |
+| `veil-seed-authz.draft.toml` | AgentShield policy TOML | VEIL's | `export` | a person |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
 | `cloud/<ts>-<provider>-<d>.json.gz` (later release) | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
 | `network/<ts>-<d>.json.gz` (later release) | `muster.network-import/1.0` | [network-import](formats/network-import.schema.json) | `muster import-network` | `census` |

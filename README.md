@@ -256,7 +256,10 @@ on your machines. Measured on an 8-core Apple M2 laptop with 16 GB.
 
 **AgentShield**: `muster registry FILE` compares the census with an export of
 its agent list, and `muster export agentshield-plan` writes a script of
-registration commands. Muster never runs it. Anything else can read
+registration commands. `muster export veil-policy` writes a draft starting
+policy for VEIL from the servers the agents use (an allow list, denied
+tools, and what to ask a person about). Muster never runs or applies them.
+Anything else can read
 `census.json` or `audit.csv`.
 
 ## Inside

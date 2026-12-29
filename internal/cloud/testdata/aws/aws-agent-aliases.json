@@ -1,0 +1,2 @@
+{"of":"AGENT00001","response":{"agentAliasSummaries":[{"agentAliasId":"ALIAS00001","agentAliasName":"live","routingConfiguration":[{"agentVersion":"1"}],"agentAliasStatus":"PREPARED"}]}}
+{"of":"AGENT00002","response":{"agentAliasSummaries":[]}}

@@ -1,0 +1,2 @@
+{"of":"arn:aws:bedrock:us-east-1:123456789012:agent/AGENT00001","response":{"tags":{"owner":"alice@acme.example","team":"support","muster-repo":"support-bot"}}}
+{"of":"arn:aws:bedrock:us-east-1:123456789012:agent/AGENT00002","response":{"tags":{"team":"platform"}}}

@@ -74,10 +74,10 @@
     },
     "owner_tag": {
       "type": "object",
-      "required": ["key", "value", "from"],
+      "required": ["name", "value", "from"],
       "additionalProperties": false,
       "properties": {
-        "key": {"enum": ["owner", "muster-owner", "contact"]},
+        "name": {"enum": ["owner", "muster-owner", "contact"]},
         "value": {"$ref": "#/$defs/text"},
         "from": {"enum": ["resource", "role", "namespace", "project", "account"]}
       }
@@ -118,7 +118,7 @@
         "name": {"$ref": "#/$defs/text"},
         "type": {"$ref": "#/$defs/text"},
         "endpoint": {"$ref": "#/$defs/text"},
-        "auth": {"enum": ["none", "key", "oauth", "iam", "unknown"]},
+        "authentication": {"enum": ["none", "key", "oauth", "iam", "unknown"]},
         "approval": {"enum": ["ask", "none", "unknown"]},
         "identity": {"$ref": "#/$defs/text"},
         "enabled": {"$ref": "#/$defs/tristate"}

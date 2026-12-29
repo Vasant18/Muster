@@ -1,0 +1,15 @@
+{"UserDetailList":[],"GroupDetailList":[],"RoleDetailList":[
+{"RoleName":"BedrockAgentSupport","Arn":"arn:aws:iam::123456789012:role/service-role/BedrockAgentSupport","Tags":[{"Key":"owner","Value":"alice@acme.example"}],"RolePolicyList":[
+ {"PolicyName":"support","PolicyDocument":{"Version":"2012-10-17","Statement":[
+  {"Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::acme-docs/*"},
+  {"Effect":"Allow","Action":"secretsmanager:GetSecretValue","Resource":"arn:aws:secretsmanager:us-east-1:123456789012:secret:support-api-AbCdEf"},
+  {"Effect":"Allow","Action":["ses:SendEmail"],"Resource":"*"},
+  {"Effect":"Allow","Action":["bedrock:InvokeModel","logs:PutLogEvents"],"Resource":"*"},
+  {"Effect":"Deny","Action":"s3:DeleteObject","Resource":"*"}]}}],"AttachedManagedPolicies":[]},
+{"RoleName":"BedrockAgentOps","Arn":"arn:aws:iam::123456789012:role/BedrockAgentOps","RolePolicyList":[],"AttachedManagedPolicies":[{"PolicyName":"AdministratorAccess","PolicyArn":"arn:aws:iam::aws:policy/AdministratorAccess"}]},
+{"RoleName":"AgentCoreRuntimeRole","Arn":"arn:aws:iam::123456789012:role/AgentCoreRuntimeRole","RolePolicyList":[],"AttachedManagedPolicies":[{"PolicyName":"AmazonBedrockReadOnly","PolicyArn":"arn:aws:iam::aws:policy/AmazonBedrockReadOnly"}]},
+{"RoleName":"GatewayRole","Arn":"arn:aws:iam::123456789012:role/GatewayRole","RolePolicyList":[{"PolicyName":"invoke","PolicyDocument":"%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Action%22%3A%22lambda%3AInvokeFunction%22%2C%22Resource%22%3A%22arn%3Aaws%3Alambda%3Aus-east-1%3A123456789012%3Afunction%3Aorder-lookup%22%7D%5D%7D"}],"AttachedManagedPolicies":[]},
+{"RoleName":"OrderLookupRole","Arn":"arn:aws:iam::123456789012:role/OrderLookupRole","RolePolicyList":[{"PolicyName":"orders","PolicyDocument":{"Version":"2012-10-17","Statement":{"Effect":"Allow","Action":["dynamodb:GetItem","dynamodb:Scan"],"Resource":"arn:aws:dynamodb:us-east-1:123456789012:table/orders"}}}],"AttachedManagedPolicies":[]},
+{"RoleName":"RefundRole","Arn":"arn:aws:iam::123456789012:role/RefundRole","RolePolicyList":[{"PolicyName":"refund","PolicyDocument":{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["dynamodb:PutItem"],"Resource":"*"}]}}],"AttachedManagedPolicies":[]}],
+"Policies":[{"PolicyName":"AmazonBedrockReadOnly","Arn":"arn:aws:iam::aws:policy/AmazonBedrockReadOnly","DefaultVersionId":"v4","PolicyVersionList":[{"VersionId":"v4","IsDefaultVersion":true,"Document":{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["bedrock:Get*","bedrock:List*"],"Resource":"*"}]}}]}],
+"IsTruncated":false}

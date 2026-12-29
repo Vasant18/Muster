@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -189,38 +190,40 @@ func (w *world) driftSkills(prev *world) {
 			then[f] = append(then[f], p)
 		}
 	}
+	hosts := slices.Sorted(maps.Keys(w.in.HostSources))
 	for _, s := range w.sources {
 		if !instructionSource(s) {
 			continue
 		}
-		// Repositories and hosts share paths: a file is compared with its own host's earlier one.
-		was := slices.DeleteFunc(slices.Clone(then[file{s.Collector, s.Path.Raw()}]), func(p *model.Source) bool {
-			return !w.sameHost(p.ID, s.ID)
-		})
-		if slices.ContainsFunc(was, func(p *model.Source) bool { return p.SHA256 == s.SHA256 }) {
+		f := file{s.Collector, s.Path.Raw()}
+		changed := func(p *model.Source) {
+			w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("instruction file %s changed: digest %s became %s", s.Path.Raw(), short(p.SHA256), short(s.SHA256)),
+				append(p.Evidence, s.Evidence...), p.SHA256, s.SHA256)
+		}
+		if w.in.PreviousHostSources == nil {
+			// With no host known, only a digest that is gone was replaced.
+			if !slices.ContainsFunc(then[f], func(p *model.Source) bool { return p.SHA256 == s.SHA256 }) {
+				for _, p := range then[f] {
+					if !slices.Contains(now[f], p.SHA256) {
+						changed(p)
+					}
+				}
+			}
 			continue
 		}
-		for _, p := range was {
-			// With no host known, only a digest that is gone was replaced.
-			if w.in.HostSources != nil || !slices.Contains(now[file{s.Collector, s.Path.Raw()}], p.SHA256) {
-				w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("instruction file %s changed: digest %s became %s", s.Path.Raw(), short(p.SHA256), short(s.SHA256)),
-					append(p.Evidence, s.Evidence...), p.SHA256, s.SHA256)
+		// Repositories and hosts share paths and contents: each is compared with its own earlier files.
+		for _, h := range hosts {
+			before := w.in.PreviousHostSources[h]
+			if !w.in.HostSources[h][s.ID] || before[s.ID] {
+				continue
+			}
+			for _, p := range then[f] {
+				if before[p.ID] && p.SHA256 != s.SHA256 {
+					changed(p)
+				}
 			}
 		}
 	}
-}
-
-// sameHost reports that one host or repository gave both files.
-func (w *world) sameHost(a, b model.ID) bool {
-	if w.in.HostSources == nil {
-		return true
-	}
-	for _, set := range w.in.HostSources {
-		if set[a] && set[b] {
-			return true
-		}
-	}
-	return false
 }
 
 // sameFile reports that two records were read from a file of the same path.

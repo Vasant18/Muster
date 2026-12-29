@@ -232,7 +232,8 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 	}
 	in := analysis.Input{Records: records, Previous: prevCollected, Open: open, Catalog: opt.Catalog, Weights: opt.Weights,
 		Owners: opt.Owners, Authors: opt.Authors, RegistryLoaded: opt.Registry != nil, Stale: stale,
-		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources}
+		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources,
+		PreviousHostSources: ownedSources(nil, previous)}
 	in.AgentAuthors = repoAuthors(bs, entries)
 	for _, x := range snap.Inputs {
 		if !x.Stale {

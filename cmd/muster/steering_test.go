@@ -100,8 +100,8 @@ func TestAChangedInstructionFileIsDriftForItsOwnRepository(t *testing.T) {
 	if n := drifts(); n != 0 {
 		t.Fatalf("nothing changed, three files share a name: %d", n)
 	}
-	write(t, filepath.Join(dirs["gadgets"], "CLAUDE.md"), "Changed.\n")
+	write(t, filepath.Join(dirs["gadgets"], "CLAUDE.md"), "Another.\n")
 	if n := drifts(); n != 1 {
-		t.Errorf("one repository changed its copy of a shared file: %d", n)
+		t.Errorf("one repository took the text another already held: %d", n)
 	}
 }

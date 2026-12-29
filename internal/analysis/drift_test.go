@@ -195,3 +195,62 @@ func TestInstructionFilesOfTheSameNameAreNotOneFile(t *testing.T) {
 		}
 	}
 }
+
+// A repository that takes the text another one already holds has still changed.
+func TestInstructionDriftIsJudgedForEachHost(t *testing.T) {
+	a, bHost := model.HostID(tenant, "a"), model.HostID(tenant, "b")
+	id := func(d string) model.ID { return model.SourceID(tenant, sha(d)) }
+	files := func(digests ...string) *bld {
+		b := &bld{}
+		plain(b, nil)
+		for _, d := range digests {
+			b.add(&model.Source{Common: common(id(d), model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
+				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
+		}
+		return b
+	}
+	cur := files("1")
+	cur.prev = files("1", "2")
+	cur.hostSources = map[model.ID]map[model.ID]bool{a: {id("1"): true}, bHost: {id("1"): true, id("2"): true}}
+	cur.earlier = map[model.ID]map[model.ID]bool{a: {id("1"): true}, bHost: {id("2"): true}}
+	if got := len(drifted(cur.run())); got != 1 {
+		t.Errorf("%d findings, want 1", got)
+	}
+}
+
+func TestInstructionDriftStaysWithinItsHost(t *testing.T) {
+	id := func(d string) model.ID { return model.SourceID(tenant, sha(d)) }
+	a, bHost, c := model.HostID(tenant, "a"), model.HostID(tenant, "b"), model.HostID(tenant, "c")
+	files := func(digests ...string) *bld {
+		b := &bld{}
+		plain(b, nil)
+		for _, d := range digests {
+			b.add(&model.Source{Common: common(id(d), model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
+				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
+		}
+		return b
+	}
+	set := func(digests ...string) map[model.ID]bool {
+		m := map[model.ID]bool{}
+		for _, d := range digests {
+			m[id(d)] = true
+		}
+		return m
+	}
+	// b takes a's text; c has its own, which has nothing to do with either.
+	cur := files("1", "3")
+	cur.prev = files("1", "2", "3")
+	cur.hostSources = map[model.ID]map[model.ID]bool{a: set("1"), bHost: set("1", "2"), c: set("3")}
+	cur.earlier = map[model.ID]map[model.ID]bool{a: set("1"), bHost: set("2"), c: set("3")}
+	if got := len(drifted(cur.run())); got != 1 {
+		t.Errorf("another host's file: %d findings, want 1", got)
+	}
+	// One host that had two files of a path, and still has both, changed nothing.
+	cur = files("1", "2")
+	cur.prev = files("1", "2")
+	cur.hostSources = map[model.ID]map[model.ID]bool{a: set("1", "2")}
+	cur.earlier = map[model.ID]map[model.ID]bool{a: set("1", "2")}
+	if got := len(drifted(cur.run())); got != 0 {
+		t.Errorf("nothing changed: %d findings", got)
+	}
+}

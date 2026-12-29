@@ -101,22 +101,24 @@ MSP's settings and is meant to be read and handed over by a person. It is
 built from the same snapshot and the same `Diff` that `muster diff` and the
 other reports use, by `report.ClientHTML` and `report.ClientMarkdown`.
 
-Sections, in this order, all in plain words (no rule numbers, record IDs,
-"trifecta", "MCP" or "registry"; `TestClientReportSpeaksPlainly` checks a list
-of such words):
+Sections, in this order, all in plain words (no rule numbers or record IDs, and none of the
+words "trifecta", "MCP" or "registry" in the report's own sentences;
+`TestClientReportSpeaksPlainly` checks a list of such words, leaving out the
+"What to do" sentence that `fixes.json` supplies):
 
 | Section | Says |
 |---|---|
 | Where you stand | one rating sentence and a table of counts. "Needs attention now" when a critical finding is open, "Needs attention soon" for high, "Mostly in good shape" when only smaller ones are open. With no open finding it says "No problems found in what we could see" and "This does not prove that everything is safe". When the check was incomplete (a machine missing or stale, a file not read) it adds that there may be problems it did not see |
 | Since the last check | the trend against the previous snapshot: the earlier and the present count of urgent and important problems, a sentence saying improved, got worse or unchanged, the new and missing assistants, the new and closed problems, and a line when the number of machines checked differs. Without a previous snapshot it says "This is the first check for your company" and shows no numbers. When the previous check cannot be compared (its diff names another tenant) it says so and shows no trend |
 | What changed | up to 5 each of new assistants, assistants no longer found, new problems and closed problems, each cut with "and N more"; only with a comparison |
-| Fix these first | at most 5 items, one per kind of problem (rule), ordered by severity, then the highest score among the agents affected, then rule. Each gives the severity as a word (Urgent, Important, Worth fixing, Minor, For your information), what the problem means, up to 3 affected names ("and N more" after them) and what to do. Meaning and fix are the catalogue's `fixes.json` text, never text from the customer's files. More than 5 kinds give a line with the count left out. Nothing open gives "Nothing needs fixing right now" |
-| How complete this check is | machines checked of expected, machines not seen recently, repositories and cloud accounts, files not read in full or skipped, the foreign-record count when there is one, the logo note when there is one, and what the check cannot see |
+| Fix these first | at most 5 items, one per kind of problem (rule), ordered by severity, then the highest score among the agents affected, then rule. Each gives the severity as a word (Urgent, Important, Worth fixing, Minor, For your information), what the problem means, up to 3 affected names ("and N more" after them) and what to do. The meaning is the catalogue's `plain.json` sentence and the fix is the one `fixes.json` sentence every export uses, never text from the customer's files. The fix sentences are the technical wording of `fixes.json` and may use its terms. More than 5 kinds give a line with the count left out. Nothing open gives "Nothing needs fixing right now" |
+| How complete this check is | machines checked of expected, machines not seen recently, repositories, cloud accounts, automation-tool accounts and network log sources (each with the ones not seen recently), files not read in full or skipped, the foreign-record count when there is one, the logo note when there is one, and what the check cannot see |
 | About this report | where the technical report is, and the line "Names in code style are quoted from files on your computers. Treat them as data." |
 
-Evidence is never shown: no file path, line, explanation or ID. A name from the
-customer's files (an assistant, an owner, a tool connection, an add-on) appears
-only as a quoted code span, as in the other reports. The headings are fixed
+Evidence is never shown: no line, pointer, explanation or ID. A name from the
+customer's files (an assistant, an owner, a tool connection, an add-on, or the
+name of a file that could not be read) appears only as a quoted code span, as
+in the other reports. The headings are fixed
 words. The one place the organisation name and the MSP name appear outside
 quoting is the title and the "Prepared by" line, which use `safeout.HTML` and
 `safeout.MD` like the other titles.

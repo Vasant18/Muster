@@ -96,7 +96,9 @@ snapshot 20261227T072932Z-cbe22783d653.json.gz: 1 host(s), 1 repo(s), 10 finding
 .../demo-home/tenants/acme/reports/20261227T072932Z/report.md
 ```
 
-Open `report.html`. For a quick look at your own machine instead:
+Open `report.html`. To hand a client a summary in plain words, with your own
+name and logo (`msp_name` and `msp_logo` in `tenant.toml`), run
+`./muster report --tenant acme --format client`. For a quick look at your own machine instead:
 `./muster collect --list` shows every path Muster would read, then
 `./muster scan` and `./muster report --tenant local`.
 
@@ -204,6 +206,7 @@ Muster works with no configuration file. All settings and file formats are in
 | `registry_stale_days` | 30 | Days before an unmatched registry entry is reported |
 | `accept_max_days` | 365 | Longest life of an accepted risk |
 | `expected_hosts` | not set | Lets the report say how many machines are missing |
+| `msp_name`, `msp_logo` | not set | Your name and a PNG or JPEG logo on the client report (`--format client`) |
 | `--fail-on` | `none` | Exit 1 when `scan`, `repo`, `census` or `report` finds this severity or worse |
 
 ## Running it for real

@@ -20,6 +20,15 @@
   left out is counted. Text from files is escaped for each format, and a CSV
   cell never starts as a formula, even after spaces or quotes.
 - The catalogue holds a fix for every rule (`fixes.json`).
+- `muster report --format client` writes `client-report.html` and
+  `client-report.md`, a summary an MSP hands its client: the risk in plain
+  words, the trend since the last check, what changed and the five things to
+  fix first, with the meaning from `plain.json` and the fix from `fixes.json`.
+  It carries the MSP's name and logo from the tenant's new `msp_name` and
+  `msp_logo` (`muster.tenant/1.2`). The logo is read inside the tenant folder only, must be
+  a PNG or JPEG within size and pixel limits (SVG is refused), and is written
+  again so the report embeds only the image. The HTML still has no script and
+  keeps its CSP.
 - `muster import-saas` reads Microsoft Entra and Google Workspace exports
   (CSV and JSON) into a stored import. An app that is an AI agent, or holds a
   broad permission, becomes an agent in the census. The original files are not

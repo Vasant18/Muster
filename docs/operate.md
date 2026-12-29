@@ -40,6 +40,21 @@ muster report --tenant acme
 
 Importing the same bundle twice does nothing and says `already imported`.
 
+## A report for your client
+
+Set `msp_name` and, if you have one, `msp_logo` in the client's `tenant.toml`
+([configure.md](configure.md#tenanttoml)), then:
+
+```
+muster report --tenant acme --format client
+```
+
+This writes `client-report.html` and `client-report.md` next to the other
+report files. The page is for the client: the risk in plain words, the change
+since the last check, and at most five things to fix first. If the logo cannot
+be used (an SVG, a file that is too large, a path outside the client's folder),
+the command says why on stderr and the report is made without it.
+
 ## SaaS exports
 
 List the account in `tenant.toml` (`saas_accounts = ["microsoft:<directory ID>"]`),

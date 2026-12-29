@@ -84,6 +84,15 @@ MS-081  high             A SaaS agent has no accountable owner
 MS-082  high             A SaaS agent has access that the whole account granted
         labels: ASI03
         points: 8 high
+MS-083  high             A cloud agent holds administrator permissions
+        labels: ASI03
+        points: 12 high
+MS-084  high             A cloud agent's endpoint accepts callers that did not sign in
+        labels: ASI03, ASI07
+        points: 15 high
+MS-085  high             A cloud agent can read every secret in its account, subscription, project, cluster or namespace
+        labels: ASI03
+        points: 12 high
 MS-086  high / medium    A low-code agent that anyone can start can act
         labels: ASI01, ASI03
         points: 8 high, 6 medium

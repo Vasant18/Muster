@@ -372,6 +372,9 @@ positive and negative fixtures named in the table are in
 | MS-080 | enabled `saas-agent` with an `allow` or `ask` permission whose catalogue entry is `broad` (Microsoft Graph `.ReadWrite.All` and `.FullControl.All` count even when unlisted); a disabled app never fires | high | the broad permissions | only `Mail.Read`, `Files.Read` or `drive.file`; a custom API's `Mail.Send` |
 | MS-081 | enabled `saas-agent` with no accountable owner: none declared, or each declared owner is disabled, departed, shared or not a person; replaces MS-100 for these agents | high | the agent and the owner state | one active owner or sponsor; an owner declared while the users export is absent or partial (`unchecked`) |
 | MS-082 | enabled `saas-agent` whose reach is `tenant`: consent for all users, or an application permission | high | the agent | consent by single users only |
+| MS-083 | enabled cloud agent with an `allow` or `ask` permission whose catalogue entry is `admin`, or all actions on all resources; a wildcard action on one AWS resource does not count | high | the permissions | read-only roles; a Kubernetes token that is not mounted; a namespaced `edit` role without a wildcard |
+| MS-084 | enabled cloud agent with an endpoint whose authentication is `none` | high | the agent | an AgentCore runtime with no authorizer, which is IAM signing |
+| MS-085 | enabled cloud agent with an `allow` or `ask` permission marked `secrets` over a whole account, subscription, vault, project, cluster or namespace | high | the permissions | a grant naming one secret |
 | MS-086 | enabled `workflow-agent` whose exposure is `anonymous` (a trigger with authentication `none` and no usable IP allowlist) or `url-secret` (a generated path, or auth `url-secret`), and that holds a credential reference or a capability in `communicate-out`, `write-data`, `execute-code`, `manage-identity` or `unknown-tools` | high for `anonymous`, medium for `url-secret` | the exposure and the acting nodes | a webhook with header, basic, JWT or n8n user authentication; a non-empty IP allowlist; manual, schedule or sub-workflow triggers only; only nodes with no class; a disabled workflow |
 | MS-087 | enabled `workflow-agent` with a node run by the model (`tool`) whose catalogue class is `execute-code` and whose decision is not `ask` | high | the code tool | a Code node on a main connection; a disabled code tool; a code tool that asks first |
 | MS-088 | enabled `workflow-agent` with an `identity` permission that is `admin` (Agentforce: the system permission or profile; n8n: a node the catalogue marks `admin` that holds a credential), or a called flow in system mode without sharing | high | the permission | service permission sets only; an unresolved permission set group (unknown-tools, not admin); a flow in user mode |
@@ -407,10 +410,14 @@ network) < `workspace-write` (network) < `danger-full-access`; Codex approval
 owner(agent):
   1. saas export sponsor / maker / owner field           -> saas-declared
      low-code export declared owner / creator              -> lowcode-declared / lowcode-creator
+     cloud agents: a tag, label or annotation owner / muster-owner / contact
+     that is an e-mail address of a person                 -> cloud-declared
   2. OS user of the config file, mapped by owners.csv     -> file-owner
      (account in owners.csv with shared=false; else the account name itself
       when it looks like a person (not in SHARED = {root, admin, administrator,
       ubuntu, ec2-user, runner, build, ci, jenkins, docker, nobody, www-data}))
+  2b. cloud agents: owners.csv row cloud:<provider>:<account>:<resource> -> file-owner,
+     then the person who created the resource (audit events) -> cloud-creator
   3. repo agents: the most frequent author in --authors for the workflow file  -> commit-author
   4. consent grantor (SaaS: the one user who consented)    -> consent
   5. none -> MS-100 (a SaaS agent: MS-081; a low-code agent: MS-089)
@@ -435,6 +442,8 @@ Default points (overridable in `weights.toml`):
 | MS-001 | 40 critical, 30 high |
 | MS-002 | 20 high, 12 medium |
 | MS-070, MS-072, MS-090 | 35 |
+| MS-083, MS-085 | 12 |
+| MS-084 | 15 |
 | MS-010, MS-011, MS-022, MS-023, MS-030 | 15; MS-030 critical 20 |
 | MS-020 | 12 stdio, 8 remote |
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
@@ -466,6 +475,8 @@ a sorting aid; the report says so.
 | MS-070, MS-072 | ASI01, ASI03 | — | AML.T0051 |
 | MS-071 | ASI03 | — | — |
 | MS-090, MS-091 | ASI03, ASI10 | — | — |
+| MS-083, MS-085 | ASI03 | — | — |
+| MS-084 | ASI03, ASI07 | — | — |
 | MS-100 | ASI10 | — | — |
 | MS-111 | ASI04 | — | AML.T0110 |
 

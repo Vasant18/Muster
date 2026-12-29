@@ -75,6 +75,7 @@ func (w *world) rules() {
 	w.saasRules()
 	w.lowcodeRules()
 	w.networkRules()
+	w.cloudRules()
 	w.noteRules()
 }
 
@@ -641,7 +642,7 @@ func (w *world) assistantRules() {
 			if !loopback(host) {
 				why = append(why, "gateway listens on "+bind.val)
 			}
-			if norm(auth.val) != "present" {
+			if norm(auth.val) != "present" && norm(auth.val) != "unknown" {
 				why = append(why, "gateway has no authentication")
 			}
 			if len(why) > 0 {

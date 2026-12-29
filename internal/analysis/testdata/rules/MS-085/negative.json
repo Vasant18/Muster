@@ -1,0 +1,74 @@
+{
+  "records": [
+    {
+      "id": "agt_f6eb0089081c",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "observed",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "name": "one",
+      "agent_kind": "cloud-agent",
+      "tool": "bedrock-agent",
+      "modes": {
+        "cloud_account": "acct-1",
+        "cloud_owner": "alice@example.com",
+        "cloud_provider": "aws",
+        "cloud_resource": "res-1",
+        "cloud_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_b4cf92afb345"
+      ]
+    },
+    {
+      "id": "ctx_b4cf92afb345",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "agent": "agt_f6eb0089081c",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_f5cdc366e9ae",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_b4cf92afb345",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "cloud:role:secretsmanager:GetSecretValue",
+      "tool_pattern": "arn:aws:secretsmanager:us-east-1:123456789012:secret:one-AbCdEf"
+    }
+  ]
+}

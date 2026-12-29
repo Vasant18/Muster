@@ -1,0 +1,57 @@
+{
+  "records": [
+    {
+      "id": "agt_0ff0f6eb6d35",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "observed",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "name": "rt",
+      "agent_kind": "cloud-agent",
+      "tool": "bedrock-agent",
+      "modes": {
+        "cloud_account": "acct-1",
+        "cloud_endpoint_auth": "iam",
+        "cloud_exposure": "public",
+        "cloud_owner": "alice@example.com",
+        "cloud_provider": "aws",
+        "cloud_resource": "res-1",
+        "cloud_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_8f4bc38f6026"
+      ]
+    },
+    {
+      "id": "ctx_8f4bc38f6026",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "agent": "agt_0ff0f6eb6d35",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    }
+  ]
+}

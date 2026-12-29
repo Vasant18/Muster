@@ -141,7 +141,7 @@ func (w *world) contextParts(ca *ctxAnalysis) {
 			continue
 		}
 		ca.perms = append(ca.perms, p)
-		if !parseRule(ruleText(p)).ok {
+		if !notToolRule(ruleText(p)) && !parseRule(ruleText(p)).ok {
 			w.unparsed = append(w.unparsed, p.ID)
 		}
 	}
@@ -268,7 +268,7 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 		cs = append(cs, w.lowcodeCaps(ca)...)
 	} else if a != nil && a.AgentKind == model.CIAgent {
 		cs = append(cs, w.ciCaps(ca)...)
-	} else if a != nil {
+	} else if a != nil && !(isCloud(a) && (a.AgentKind == model.CloudAgent || cloudDisabled(a))) {
 		web, _ := mode(a, ca.c, model.ModeWebSearch)
 		narrowed := w.readNarrowing(ca)
 		for _, t := range w.cat.ToolsOf(a.Tool) {
@@ -285,6 +285,9 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 				cs = append(cs, x)
 			}
 		}
+	}
+	if isCloud(a) {
+		cs = append(cs, w.cloudCaps(ca)...)
 	}
 	for _, u := range ca.servers {
 		cs = append(cs, w.serverCaps(ca, u)...)

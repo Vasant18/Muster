@@ -1,0 +1,93 @@
+{
+  "records": [
+    {
+      "id": "agt_ac71810f77de",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "observed",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "name": "reader",
+      "agent_kind": "cloud-agent",
+      "tool": "bedrock-agent",
+      "modes": {
+        "cloud_account": "acct-1",
+        "cloud_owner": "alice@example.com",
+        "cloud_provider": "aws",
+        "cloud_resource": "res-1",
+        "cloud_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_5bc55745d409"
+      ]
+    },
+    {
+      "id": "ctx_5bc55745d409",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_ef48e5bd9e4e",
+          "path": "aws:acct-1/aws-agents"
+        }
+      ],
+      "agent": "agt_ac71810f77de",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_779c4490dde1",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_5bc55745d409",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "cloud:role:bedrock:Get*",
+      "tool_pattern": "*"
+    },
+    {
+      "id": "prm_3f19db726929",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_5bc55745d409",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "cloud:role:s3:GetObject",
+      "tool_pattern": "arn:aws:s3:::docs/*"
+    }
+  ]
+}

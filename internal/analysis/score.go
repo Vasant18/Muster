@@ -27,6 +27,7 @@ func DefaultWeights() Weights {
 		"MS-020/stdio": 12, "MS-020": 8,
 		"MS-021": 10, "MS-051": 10, "MS-091": 10, "MS-110": 10, "MS-111": 10, "MS-112": 10,
 		"MS-100": 10, "MS-041": 10, "MS-081": 10, "MS-089": 10,
+		"MS-083": 12, "MS-084": 15, "MS-085": 12,
 		// Rules without their own points score by severity.
 		"medium": 6, "high": 8, "critical": 10,
 	}

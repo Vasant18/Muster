@@ -53,6 +53,11 @@ func (w *world) attributeOwners() {
 			continue
 		}
 		a.Owner, a.OwnerSource = "", model.OwnerNone
+		if isCloud(a) {
+			if w.cloudOwner(a) {
+				continue
+			}
+		}
 		if o, ok := w.byAccount(a.OSUser.Raw()); ok {
 			w.setOwner(a, o, model.OwnerFileOwner)
 			continue
@@ -63,7 +68,11 @@ func (w *world) attributeOwners() {
 				continue
 			}
 		}
-		w.emit("MS-100", a.ID, model.Medium, "", "no owner found for agent "+a.Name.Raw(), a.Evidence)
+		note := ""
+		if isCloud(a) {
+			note = cloudOwnerNote(a)
+		}
+		w.emit("MS-100", a.ID, model.Medium, "", "no owner found for agent "+a.Name.Raw()+note, a.Evidence)
 	}
 	// Observations come last: they take the owners their host's agents have.
 	for _, a := range w.agents {

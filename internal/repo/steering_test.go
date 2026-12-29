@@ -92,6 +92,8 @@ func TestALinkToInstructionsIsSaid(t *testing.T) {
 		{"CLAUDE.md", "docs/a.md"}, {"CLAUDE.md", "src/a.py"}, {"CLAUDE.md", "/AGENTS.md"}, {"CLAUDE.md", "../AGENTS.md"}, {"CLAUDE.md", "/etc/AGENTS.md"}, {"CLAUDE.md", "missing.md"},
 		{".claude", "shared"}, {".claude/skills", "../shared"}, {".claude/skills/pdf", "x"}, {".cursor/rules", "r"},
 		{".github", "gh"}, {".github/agents", "a"}, {".github/instructions", "i"}, {"sub/AGENTS.md", "AGENTS.md"},
+		{"CLAUDE.md", "docs/../AGENTS.md"}, {"CLAUDE.md", "bin/../AGENTS.md"}, {"sub/CLAUDE.md", "x/../../AGENTS.md"},
+		{"CLAUDE.md", "AGENTS.md/"}, {"CLAUDE.md", "../../AGENTS.md"}, {".claude/CLAUDE.md", "../../AGENTS.md"},
 	} {
 		if !linked(x[0], x[1]) {
 			t.Errorf("%s -> %s: no note", x[0], x[1])
@@ -106,3 +108,12 @@ func TestALinkToInstructionsIsSaid(t *testing.T) {
 }
 
 func sha(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+
+func TestALinkThroughALinkedFolderIsSaid(t *testing.T) {
+	res := Scan(Input{Tenant: tenant, Repo: "example/app", Catalog: cat, Clock: clock.Fixed{T: now},
+		Files: []File{{Path: "shared/AGENTS.md", Data: []byte("x\n")}},
+		Links: []Link{{Path: "shared", Target: "/elsewhere"}, {Path: "CLAUDE.md", Target: "shared/AGENTS.md"}}})
+	if !slices.ContainsFunc(res.Notes, func(n model.Note) bool { return n.Reason == "link" && n.Path.Raw() == "CLAUDE.md" }) {
+		t.Errorf("%+v", res.Notes)
+	}
+}

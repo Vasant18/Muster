@@ -345,19 +345,54 @@ func (s *scanner) instructions(fs []*File) {
 // linked says which links may stand for instructions that were not read: a
 // link to a file that is read here is covered by it.
 func (s *scanner) linked(links []Link) {
+	isLink := map[string]bool{}
+	for _, l := range links {
+		if p, ok := clean(l.Path); ok {
+			isLink[p] = true
+		}
+	}
 	for _, l := range links {
 		p, ok := clean(l.Path)
 		if !ok || !Steers(p) {
 			continue
 		}
-		if !strings.HasPrefix(l.Target, "/") {
-			if t, ok := clean(path.Join(path.Dir(p), l.Target)); ok && s.files[t] != nil && Classify(t) == Instructions {
-				continue
-			}
+		if t, ok := follow(p, l.Target, isLink); ok && s.files[t] != nil && Classify(t) == Instructions {
+			continue
 		}
 		s.notes = append(s.notes, model.Note{Rule: "MS-902", Reason: "link", Path: model.T(p),
 			Message: model.T("a link to instructions is not followed")})
 	}
+}
+
+// follow says where the link at p leads, when the file system cannot read the
+// target differently from its text: ".." only at the start, and no folder on
+// the way that is itself a link.
+func follow(p, target string, isLink map[string]bool) (string, bool) {
+	at := strings.Split(p, "/")
+	at = at[:len(at)-1]
+	named := false
+	// An absolute target or an empty segment leaves "//" or a leading "/", which names no file read.
+	for _, seg := range strings.Split(target, "/") {
+		switch {
+		case named && (seg == "." || seg == ".."):
+			return "", false
+		case seg == ".":
+		case seg == "..":
+			if len(at) == 0 {
+				return "", false
+			}
+			at = at[:len(at)-1]
+		default:
+			named = true
+			at = append(at, seg)
+		}
+	}
+	for i := 1; i < len(at); i++ {
+		if isLink[strings.Join(at[:i], "/")] {
+			return "", false
+		}
+	}
+	return strings.Join(at, "/"), true
 }
 
 func (s *scanner) ev(src model.ID, p string, line int, ptr string) model.Evidence {

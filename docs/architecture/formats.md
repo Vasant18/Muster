@@ -9,9 +9,9 @@ applies to the decoded data.
 | File | Kind | Schema | Written by | Read by |
 |---|---|---|---|---|
 | `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
-| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.2` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
+| `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.3` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
-| `tenant.toml` | `muster.tenant/1.1` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
+| `tenant.toml` | `muster.tenant/1.2` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
 | `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
 | `weights.toml` | `muster.weights/1.0` | [weights](formats/weights.schema.json) | people | `analysis` |
 | `catalog.local.toml` | `muster.catalog/1.0` | [catalog](formats/catalog.schema.json) | people | `catalog` (merged over the built-in one) |
@@ -22,6 +22,8 @@ applies to the decoded data.
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` | a person |
 | `veil-seed-authz.draft.toml` | AgentShield policy TOML | VEIL's | `export` | a person |
+| `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
+| `lowcode/<ts>-<platform>-<d>.json.gz` | `muster.lowcode-import/1.0` | [lowcode-import](formats/lowcode-import.schema.json) | `muster import-lowcode` | `census` |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
 | `cloud/<ts>-<provider>-<d>.json.gz` (later release) | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
 | `network/<ts>-<d>.json.gz` (later release) | `muster.network-import/1.0` | [network-import](formats/network-import.schema.json) | `muster import-network` | `census` |
@@ -129,7 +131,7 @@ One file per `muster census` run:
 
 ```json
 {
-  "schema": "muster.snapshot/1.2",
+  "schema": "muster.snapshot/1.3",
   "tenant": "acme",
   "taken_at": "2027-01-08T10:00:00Z",
   "muster": "0.1.0",
@@ -161,7 +163,7 @@ define every record type.
 ## tenant.toml
 
 ```toml
-schema = "muster.tenant/1.1"
+schema = "muster.tenant/1.2"
 name = "Acme Ltd"
 slug = "acme"                 # [a-z0-9-]{1,40}; the directory name
 created = 2027-01-02T09:00:00Z
@@ -172,6 +174,7 @@ expected_hosts = 12           # optional; coverage line uses it
 show_hostnames_in_msp_view = false   # lets `muster msp` show this tenant's stale hostnames
 msp_share_names = false              # lets `muster msp` show this tenant's agent, repository and account names
 saas_accounts = ["google:acme.example"]   # vendor:account; import-saas takes only these
+lowcode_accounts = ["n8n:automation.acme.example"]   # platform:account; import-lowcode takes only these
 ```
 
 ## accepted.toml

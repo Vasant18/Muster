@@ -186,6 +186,7 @@ and caches are never read.
 | Windsurf | planned |
 | Importing SaaS grant exports and network logs | planned |
 | One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |
+| Importing n8n, Zapier and Agentforce exports | ready |
 
 ## Configuration
 

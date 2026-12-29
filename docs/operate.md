@@ -64,6 +64,28 @@ still open) is refused unless you give `--partial`; such an import never removes
 an agent an earlier complete import had. Run it again with a newer export to
 update an account.
 
+## Low-code platform exports
+
+List the account in `tenant.toml` (`lowcode_accounts = ["n8n:<instance>"]`,
+`zapier:<account>` or `agentforce:<org ID>`), export the files as
+[lowcode.md](architecture/lowcode.md) describes, then:
+
+```
+muster import-lowcode n8n --tenant acme --account <instance> \
+  n8n-workflows=n8n-workflows.json n8n-users=n8n-users.json
+muster import-lowcode agentforce --tenant acme --account <org ID> \
+  sf-org=sf-org.json agentforce-metadata=./metadata
+muster census --tenant acme
+```
+
+A workflow, a Zap or an agent is read as data and never run. The command stores
+only the fields Muster reads; credential values and code are not kept. An
+export cut short (a next-page marker, or a Zapier export without `--complete`)
+is refused unless you give `--partial`; a partial import never removes an agent
+that an earlier complete import had. An Agentforce metadata folder is read
+without following links: a link makes the import partial. The report lists the
+rules the platform's files cannot decide.
+
 ## Accept a risk
 
 ```

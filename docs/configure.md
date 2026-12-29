@@ -47,7 +47,7 @@ stops with `refused: loose-mode`.
 ### tenant.toml
 
 ```toml
-schema = "muster.tenant/1.1"
+schema = "muster.tenant/1.2"
 name = "Acme Ltd"
 slug = "acme"
 created = "2027-01-02T09:00:00Z"
@@ -59,6 +59,7 @@ show_hostnames_in_msp_view = false
 msp_share_names = false
 skill_sources_allowed = ["github.com/acme/skills"]
 saas_accounts = ["google:acme.example", "github:acme"]
+lowcode_accounts = ["n8n:automation.acme.example", "zapier:acme", "agentforce:00D5g000001AbCdEAK"]
 ```
 
 | Key | Default | Range | Meaning |

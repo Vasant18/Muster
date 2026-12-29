@@ -41,6 +41,19 @@
   and rules that ask before a send or a store). Both are drafts in monitor
   mode, hold no text from a file but escaped server names, stop at 100
   servers and say so. `make test-veil` loads them with VEIL's own loaders.
+- `muster import-lowcode` reads n8n workflows, Zapier exports and Salesforce
+  Agentforce metadata into a stored import. A workflow that is an AI agent
+  becomes a `workflow-agent` in the census, with its tools, credential
+  references and owners. Workflows and code are data and are never run, and no
+  credential value is stored. The tenant lists the accounts it owns in
+  `lowcode_accounts` (`muster.tenant/1.2`).
+- Four rules: `MS-086` for an agent that anyone can start and that can act,
+  `MS-087` for a model that can choose to run code, `MS-088` for an agent that
+  runs as a highly privileged identity, `MS-089` for a low-code agent with no
+  accountable owner.
+- A census files each low-code account as a scope of its own (snapshots are
+  written as `muster.snapshot/1.3`) and the report lists the rules a platform's
+  files cannot decide.
 
 ### Fixed
 

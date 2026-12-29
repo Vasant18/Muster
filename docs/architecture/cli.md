@@ -31,7 +31,9 @@ the program reads flags, the environment or the clock.
 | `muster version` | version, commit, date, catalogue and collector versions (`muster --version` prints the first three on one line) | — | stdout |
 
 Later releases add `muster net KIND FILE`,
-`muster import-saas VENDOR --account ID KIND=FILE...` ([saas.md](saas.md)) and
+`muster import-saas VENDOR --account ID KIND=FILE...` ([saas.md](saas.md)),
+`muster import-lowcode PLATFORM --account ID KIND=PATH... [--exported-at TIME] [--partial] [--complete] [--column FIELD=HEADER]...`
+([lowcode.md](lowcode.md)) and
 `muster import-cloud PROVIDER --account ID KIND=FILE...` ([cloud.md](cloud.md)).
 
 Every command except `collect`, `scan`, `verify`, `msp`, `rules`, `sim`, `eval` and

@@ -372,6 +372,10 @@ positive and negative fixtures named in the table are in
 | MS-080 | enabled `saas-agent` with an `allow` or `ask` permission whose catalogue entry is `broad` (Microsoft Graph `.ReadWrite.All` and `.FullControl.All` count even when unlisted); a disabled app never fires | high | the broad permissions | only `Mail.Read`, `Files.Read` or `drive.file`; a custom API's `Mail.Send` |
 | MS-081 | enabled `saas-agent` with no accountable owner: none declared, or each declared owner is disabled, departed, shared or not a person; replaces MS-100 for these agents | high | the agent and the owner state | one active owner or sponsor; an owner declared while the users export is absent or partial (`unchecked`) |
 | MS-082 | enabled `saas-agent` whose reach is `tenant`: consent for all users, or an application permission | high | the agent | consent by single users only |
+| MS-086 | enabled `workflow-agent` whose exposure is `anonymous` (a trigger with authentication `none` and no usable IP allowlist) or `url-secret` (a generated path, or auth `url-secret`), and that holds a credential reference or a capability in `communicate-out`, `write-data`, `execute-code`, `manage-identity` or `unknown-tools` | high for `anonymous`, medium for `url-secret` | the exposure and the acting nodes | a webhook with header, basic, JWT or n8n user authentication; a non-empty IP allowlist; manual, schedule or sub-workflow triggers only; only nodes with no class; a disabled workflow |
+| MS-087 | enabled `workflow-agent` with a node run by the model (`tool`) whose catalogue class is `execute-code` and whose decision is not `ask` | high | the code tool | a Code node on a main connection; a disabled code tool; a code tool that asks first |
+| MS-088 | enabled `workflow-agent` with an `identity` permission that is `admin` (Agentforce: the system permission or profile; n8n: a node the catalogue marks `admin` that holds a credential), or a called flow in system mode without sharing | high | the permission | service permission sets only; an unresolved permission set group (unknown-tools, not admin); a flow in user mode |
+| MS-089 | enabled `workflow-agent` with no accountable owner: none declared, or each declared owner is disabled, pending, missing from a complete users export, shared or not a person; replaces MS-100 for these agents | high | the agent and the owner state | one active owner; an owner declared while the users export is absent or partial (`unchecked`) |
 | MS-100 | agent whose owner attribution failed | medium | the agent | owner from owners.csv |
 | MS-110 | drift: a permission or mode became looser than in the previous snapshot (order below) | high | both snapshots' evidence | first snapshot |
 | MS-111 | drift: a server kept its name in a context but its package, command or URL changed | high | old and new | version bump of the same package with an exact pin (that is info in the diff) |
@@ -382,7 +386,8 @@ positive and negative fixtures named in the table are in
 | MS-903 | the ingest structural pass found an unredacted secret in a script bundle (now redacted in the store) | critical | file and line (no value) | binary bundles (they were redacted at collection) |
 | MS-904 | two hosts gave the same record ID with different fields, and neither could prove the ID from its own fields (a shared server read differently on two hosts, or an ID two hosts both claim): the census keeps the riskier reading | high | the record's evidence | hosts that agree |
 
-The network rule `MS-040`, the SaaS rules (`MS-080`, `MS-081`, `MS-082`) and the
+The low-code rules (`MS-086` to `MS-089`) are specified in
+[lowcode.md](lowcode.md). The network rule `MS-040`, the SaaS rules (`MS-080`, `MS-081`, `MS-082`) and the
 cloud rules (`MS-083`, `MS-084`, `MS-085`) are specified with their importers.
 `MS-040` and the owner order of network observations are in
 [network.md](network.md), the SaaS rules in [saas.md](saas.md), the cloud rules
@@ -401,13 +406,14 @@ network) < `workspace-write` (network) < `danger-full-access`; Codex approval
 ```
 owner(agent):
   1. saas export sponsor / maker / owner field           -> saas-declared
+     low-code export declared owner / creator              -> lowcode-declared / lowcode-creator
   2. OS user of the config file, mapped by owners.csv     -> file-owner
      (account in owners.csv with shared=false; else the account name itself
       when it looks like a person (not in SHARED = {root, admin, administrator,
       ubuntu, ec2-user, runner, build, ci, jenkins, docker, nobody, www-data}))
   3. repo agents: the most frequent author in --authors for the workflow file  -> commit-author
   4. consent grantor (SaaS: the one user who consented)    -> consent
-  5. none -> MS-100 (a SaaS agent: MS-081)
+  5. none -> MS-100 (a SaaS agent: MS-081; a low-code agent: MS-089)
 ```
 
 A shared account is never an owner (`TestSharedAccountNeverOwner`).
@@ -433,7 +439,7 @@ Default points (overridable in `weights.toml`):
 | MS-020 | 12 stdio, 8 remote |
 | MS-021, MS-051, MS-091, MS-110, MS-111, MS-112 | 10 |
 | MS-031, MS-033, MS-050, MS-060, MS-071 | 6 to 8 by severity |
-| MS-100, MS-041, MS-081 | 10 |
+| MS-100, MS-041, MS-081, MS-089 | 10 |
 | other rules | 6 medium, 8 high, 10 critical |
 | info and low rules, MS-9xx | 0 |
 

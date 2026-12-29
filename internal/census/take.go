@@ -47,6 +47,9 @@ type Bundle struct {
 	// A network import names its source ("zeek:sensor", "proxy:name",
 	// "veil:plane") and no host; Take fills Host.
 	Network string
+	// A cloud import names its provider, account and locations and no host;
+	// Take fills Host.
+	Cloud *CloudRef
 }
 
 // Settings are the tenant settings a snapshot uses. Zero values take the
@@ -86,6 +89,7 @@ type Options struct {
 	Registry       *Registry    // nil: the registry is not compared
 	Owners         []analysis.OwnerEntry
 	Authors        []analysis.Commit
+	CodeLinks      []CodeLink // code-links.csv: which cloud agent runs which repository
 }
 
 // ErrInput is returned when the bundles or the previous snapshot cannot make
@@ -141,7 +145,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			recent = append(recent, b)
 			continue
 		}
-		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network,
+		snap.Inputs = append(snap.Inputs, Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network, Cloud: b.Cloud,
 			CollectedAt: b.CollectedAt.UTC(), Stale: true, Instructions: held[b.Host]})
 	}
 	bs = recent
@@ -160,7 +164,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 			notes = append(notes, n)
 		}
-		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network, CollectedAt: b.CollectedAt.UTC(),
+		in := Input{Bundle: b.Name, SHA256: b.SHA256, Host: b.Host, Repo: b.Repo, SaaS: b.SaaS, LowCode: b.LowCode, Network: b.Network, Cloud: b.Cloud, CollectedAt: b.CollectedAt.UTC(),
 			FilesRead: b.FilesRead, FilesSkipped: b.FilesSkipped, FilesUnparsed: b.FilesUnparsed, Notes: notes}
 		for _, e := range entries {
 			if e.b != i {
@@ -234,6 +238,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			Message: fmt.Sprintf("%d records were given with different fields by more than one host; the riskier reading is used", conflicts)})
 	}
 
+	cloudAuthors, linkNotices := foldCode(snap, merged, bs, opt.CodeLinks)
+	snap.Notices = append(snap.Notices, linkNotices...)
+
 	agents := []*model.Agent{}
 	for _, id := range slices.Sorted(maps.Keys(merged)) {
 		if a, ok := merged[id].(*model.Agent); ok {
@@ -265,6 +272,9 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now, HostSources: ownSources,
 		Instructions: currentInstructions(snap.Inputs), PreviousInstructions: held}
 	in.AgentAuthors = repoAuthors(bs, entries)
+	for id, a := range cloudAuthors {
+		in.AgentAuthors[id] = a
+	}
 	for _, x := range snap.Inputs {
 		if !x.Stale {
 			in.Notes = append(in.Notes, x.Notes...)
@@ -391,6 +401,16 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 			b.Host = NetworkScope(tenant, b.Network)
 			bs[i] = b
 		}
+		if b.Cloud != nil {
+			ref := *b.Cloud
+			if b.Host != "" || b.Repo != "" || b.SaaS != "" || !slices.Contains(CloudProviders, ref.Provider) || ref.Account == "" {
+				return nil, fmt.Errorf("%w: bundle %d names a cloud account with a host, a repository or a SaaS account, or none", ErrInput, i)
+			}
+			ref.Locations = slices.Clone(ref.Locations)
+			b.Cloud = &ref
+			b.Host = CloudScope(tenant, ref.Provider, ref.Account)
+			bs[i] = b
+		}
 		switch {
 		case b.Host.Kind() != model.KindHost:
 			return nil, fmt.Errorf("%w: bundle %d has no host ID", ErrInput, i)
@@ -501,6 +521,8 @@ func coverage(inputs []Input, expected int) Coverage {
 				c.LowCodeAccounts++
 			} else if in.Network != "" {
 				c.NetworkSources++
+			} else if in.Cloud != nil {
+				c.CloudAccounts++
 			} else if in.SaaS != "" {
 				c.SaaSAccounts++
 			} else if in.Repo != "" {
@@ -521,6 +543,8 @@ func coverage(inputs []Input, expected int) Coverage {
 			c.StaleLowCode = append(c.StaleLowCode, in.LowCode)
 		case in.Network != "":
 			c.StaleNetwork = append(c.StaleNetwork, in.Network)
+		case in.Cloud != nil:
+			c.StaleCloud = append(c.StaleCloud, in.Cloud.Provider+":"+in.Cloud.Account)
 		case in.SaaS != "":
 			c.StaleSaaS = append(c.StaleSaaS, in.SaaS)
 		case in.Repo != "":
@@ -538,6 +562,8 @@ func coverage(inputs []Input, expected int) Coverage {
 	c.StaleLowCode = slices.Compact(c.StaleLowCode)
 	slices.Sort(c.StaleNetwork)
 	c.StaleNetwork = slices.Compact(c.StaleNetwork)
+	slices.Sort(c.StaleCloud)
+	c.StaleCloud = slices.Compact(c.StaleCloud)
 	return c
 }
 

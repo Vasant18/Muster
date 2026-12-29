@@ -94,6 +94,17 @@
             "pattern": "^(n8n|zapier|agentforce):.+$",
             "description": "Set for a low-code import: platform:account. The host is then the account's scope. Added in 1.3."
           },
+          "cloud": {
+            "type": "object",
+            "description": "Set for a cloud import: the provider, the account and the places the import covers. The host is then the account's scope. Added in 1.5.",
+            "additionalProperties": false,
+            "required": ["provider", "account"],
+            "properties": {
+              "provider": {"enum": ["aws", "azure", "gcp", "kubernetes"]},
+              "account": {"type": "string"},
+              "locations": {"type": "array", "items": {"type": "string"}}
+            }
+          },
           "carried": {
             "type": "boolean",
             "description": "Kept from the previous snapshot: the host was not collected in this run."
@@ -214,6 +225,16 @@
           "minimum": 0
         },
         "stale_network": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cloud_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_cloud": {
           "type": "array",
           "items": {
             "type": "string"
@@ -391,7 +412,11 @@
               "network-rule-not-evaluated",
               "network-dropped",
               "network-unmatched",
-              "network-info"
+              "network-info",
+              "cloud-rule-not-evaluated",
+              "cloud-import-partial",
+              "cloud-info",
+              "cloud-code-link"
             ]
           },
           "entry": {

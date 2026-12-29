@@ -211,6 +211,8 @@ func bind(tenant string, bundles []Bundle, previous *Snapshot) []*boundRecord {
 				e.proven, e.reason = lowcodeLocal(tenant, b.LowCode, r)
 			} else if b.Network != "" {
 				e.proven, e.reason = networkLocal(tenant, r)
+			} else if b.Cloud != nil {
+				e.proven, e.reason = cloudLocal(tenant, *b.Cloud, r)
 			} else if b.SaaS != "" {
 				e.proven, e.reason = saasLocal(tenant, b.SaaS, r)
 			} else if b.Repo != "" {

@@ -17,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.4"
+	Schema      = "muster.snapshot/1.5"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -55,6 +55,7 @@ type Input struct {
 	SaaS          string     `json:"saas,omitempty"`    // vendor:account of a SaaS import; Host is then its scope. Added in 1.2.
 	LowCode       string     `json:"lowcode,omitempty"` // platform:account of a low-code import; Host is then its scope. Added in 1.3.
 	Network       string     `json:"network,omitempty"` // source of a network import; Host is then its scope. Added in 1.4.
+	Cloud         *CloudRef  `json:"cloud,omitempty"`   // provider, account and locations of a cloud import; Host is then its scope. Added in 1.5.
 	CollectedAt   time.Time  `json:"collected_at"`
 	Carried       bool       `json:"carried,omitempty"`
 	Stale         bool       `json:"stale,omitempty"`
@@ -85,6 +86,8 @@ type Coverage struct {
 	StaleLowCode    []string   `json:"stale_lowcode,omitempty"`
 	NetworkSources  int        `json:"network_sources,omitzero"`
 	StaleNetwork    []string   `json:"stale_network,omitempty"`
+	CloudAccounts   int        `json:"cloud_accounts,omitzero"`
+	StaleCloud      []string   `json:"stale_cloud,omitempty"`
 }
 
 // Line is the sentence every report opens with.
@@ -163,6 +166,10 @@ const (
 	NoticeLowCodeRuleNotEvaluated = "lowcode-rule-not-evaluated"
 	NoticeLowCodePartial          = "lowcode-import-partial"
 	NoticeLowCodeInfo             = "lowcode-info"
+	NoticeCloudRuleNotEvaluated   = "cloud-rule-not-evaluated"
+	NoticeCloudPartial            = "cloud-import-partial"
+	NoticeCloudInfo               = "cloud-info"
+	NoticeCloudLink               = "cloud-code-link"
 )
 
 type wire struct {

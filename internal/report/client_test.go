@@ -545,3 +545,21 @@ func TestClientReportNamesTheMSPOnlyWhenSet(t *testing.T) {
 		t.Error("the MSP name is not shown")
 	}
 }
+
+// TestClientForeignDiffRecordsAreCounted: a clean snapshot with a diff that
+// carries another tenant's records still says it left them out.
+func TestClientForeignDiffRecordsAreCounted(t *testing.T) {
+	a, da := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	_, db := reportworld.SmallOfficeIn("beta", reportworld.Plain)
+	da.Added = append(slices.Clone(da.Added), db.Added...)
+	da.FindingsNew = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
+	if a.Foreign() != 0 {
+		t.Fatal("the snapshot is not clean")
+	}
+	for name, out := range map[string][]byte{"html": report.ClientHTML(a, &da, nil, report.Branding{}),
+		"md": report.ClientMarkdown(a, &da, nil, report.Branding{})} {
+		if !bytes.Contains(out, []byte("5 records of another tenant were left out")) {
+			t.Errorf("%s: the foreign records of the diff are not counted:\n%s", name, out[max(0, len(out)-900):])
+		}
+	}
+}

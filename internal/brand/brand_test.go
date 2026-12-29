@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -220,6 +221,26 @@ func TestHugeDeclaredDimensionRefused(t *testing.T) {
 	binary.BigEndian.PutUint16(j[i+7:], 65535)
 	if got := reason(t, j); got != ReasonTooBig {
 		t.Errorf("declared jpeg 65535x65535: %s", got)
+	}
+}
+
+func TestRecodedImageOverTheLimitRefused(t *testing.T) {
+	// Noise at a low quality fits the file limit; written again at the
+	// report's quality it does not fit the limit for what is embedded.
+	img := image.NewNRGBA(image.Rect(0, 0, MaxSide, MaxSide))
+	r := rand.New(rand.NewPCG(1, 2))
+	for i := range img.Pix {
+		img.Pix[i] = byte(r.Uint32())
+	}
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, img, &jpeg.Options{Quality: 25}); err != nil {
+		t.Fatal(err)
+	}
+	if b.Len() > MaxFileBytes {
+		t.Fatalf("the test file is %d bytes, over the file limit already", b.Len())
+	}
+	if got := reason(t, b.Bytes()); got != ReasonTooLarge {
+		t.Errorf("recoded image over the limit: %s", got)
 	}
 }
 

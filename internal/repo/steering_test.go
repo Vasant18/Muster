@@ -117,3 +117,14 @@ func TestALinkThroughALinkedFolderIsSaid(t *testing.T) {
 		t.Errorf("%+v", res.Notes)
 	}
 }
+
+// A target that leaves the repository is not the file of the same name inside it.
+func TestALinkOutOfTheRepositoryIsNotCovered(t *testing.T) {
+	for path, target := range map[string]string{"CLAUDE.md": "../shared/AGENTS.md", "sub/CLAUDE.md": "../../shared/AGENTS.md"} {
+		res := Scan(Input{Tenant: tenant, Repo: "example/app", Catalog: cat, Clock: clock.Fixed{T: now},
+			Files: []File{{Path: "shared/AGENTS.md", Data: []byte("x\n")}}, Links: []Link{{Path: path, Target: target}}})
+		if !slices.ContainsFunc(res.Notes, func(n model.Note) bool { return n.Reason == "link" && n.Path.Raw() == path }) {
+			t.Errorf("%s -> %s: no note: %+v", path, target, res.Notes)
+		}
+	}
+}

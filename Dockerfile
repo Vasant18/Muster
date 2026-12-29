@@ -1,6 +1,6 @@
 # The muster command line only: there is no server to run.
 FROM golang:1.27.4-alpine AS build
-ARG VERSION=v0.1.0
+ARG VERSION=v0.1.1
 ARG COMMIT=unknown
 ARG DATE=unknown
 WORKDIR /src

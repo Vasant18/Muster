@@ -20,16 +20,16 @@ downloaded.
 ## Install
 
 Download the archive for the machine and `SHA256SUMS` from the
-[v0.1.0 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.0), check
+[v0.1.1 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.1), check
 it and install the binary:
 
 ```
 shasum -a 256 -c SHA256SUMS --ignore-missing
-tar -xzf muster-v0.1.0-linux-arm64.tar.gz
-sudo install -m 755 muster-v0.1.0-linux-arm64/muster /usr/local/bin/muster
+tar -xzf muster-v0.1.1-linux-arm64.tar.gz
+sudo install -m 755 muster-v0.1.1-linux-arm64/muster /usr/local/bin/muster
 ```
 
-The same archives can be built from a checkout of the `v0.1.0` tag with
+The same archives can be built from a checkout of the `v0.1.1` tag with
 `make dist`; `make reproducible` checks that two builds are byte for byte equal.
 
 To try the examples in the archive, unpack it as yourself: Muster skips files in
@@ -42,7 +42,7 @@ For the analyst side only; collecting needs the files of the real machine.
 ```
 make docker
 docker run --rm --network none --user "$(id -u):$(id -g)" \
-    -e MUSTER_HOME=/data/muster -v "$PWD/data":/data muster:v0.1.0 version
+    -e MUSTER_HOME=/data/muster -v "$PWD/data":/data muster:v0.1.1 version
 ```
 
 Create `data/` first, so that it belongs to you. There is no compose file

@@ -65,15 +65,15 @@ critical MS-070 .github/workflows/triage.yml:8  untrusted trigger issue_comment 
 ## A first census in five minutes
 
 Download the archive for your machine and `SHA256SUMS` from the
-[v0.1.0 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.0), check
+[v0.1.1 release](https://github.com/Vasant18/Muster/releases/tag/v0.1.1), check
 it, then unpack it **as yourself**. Muster refuses to read files that belong to
 another account. You can also build the same archives from a checkout with
 `make dist` (Go 1.27 or later); two builds come out byte for byte the same.
 
 ```
 shasum -a 256 -c SHA256SUMS --ignore-missing
-tar -xzf muster-v0.1.0-linux-arm64.tar.gz
-cd muster-v0.1.0-linux-arm64
+tar -xzf muster-v0.1.1-linux-arm64.tar.gz
+cd muster-v0.1.1-linux-arm64
 export MUSTER_HOME=$PWD/demo-home
 
 ./muster tenant init acme --name "Acme Ltd"
@@ -272,7 +272,7 @@ repository audit; the script tests take about 60 minutes on a Mac.
 
 ## Status and support
 
-Version 0.1.0, an early release that has had **no independent audit**. It has
+Version 0.1.1, an early release that has had **no independent audit**. It has
 been run on macOS and Linux (arm64). The amd64 and
 Windows binaries are built but have not been run. The PowerShell script has
 been run with PowerShell 7 on Linux and never on Windows. No archive is

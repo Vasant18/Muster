@@ -5,7 +5,7 @@ FUZZTIME ?= 30s
 AUDIT    ?= $(MUSTER_AUDIT)
 
 # Release builds. The same commit and SOURCE_DATE_EPOCH give the same bytes.
-VERSION           ?= v0.1.0
+VERSION           ?= v0.1.1
 COMMIT            ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)$(shell test -z "$$(git status --porcelain 2>/dev/null)" || echo -dirty)
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 1)
 DATE               = $(shell date -u -r $(SOURCE_DATE_EPOCH) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$(SOURCE_DATE_EPOCH) +%Y-%m-%dT%H:%M:%SZ)

@@ -84,6 +84,7 @@ func commands() []command {
 		{"export", "export agentshield-plan|veil-policy|siem-jsonl|siem-cef|tickets-csv [--include accepted,closed] [--limit N] [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"import-network", "import-network --source ID KIND=FILE... [--tenant SLUG] [--tz ZONE] [--covers FROM..TO] [--filter-scope] [--partial] [--column FIELD=HEADER]...", (*app).networkCmd},
+		{"import-cloud", "import-cloud PROVIDER --account ID KIND=FILE... [--tenant SLUG] [--location PLACE]... [--exported-at TIME] [--partial]", (*app).cloudCmd},
 		{"import-saas", "import-saas VENDOR --account ID KIND=FILE... [--tenant SLUG] [--exported-at TIME] [--partial] [--column FIELD=HEADER]...", (*app).saasCmd},
 		{"msp", "msp [--format table|json|md | --json]", (*app).mspCmd},
 		{"import-lowcode", "import-lowcode PLATFORM --account ID KIND=PATH... [--tenant SLUG] [--exported-at TIME] [--partial] [--complete] [--column FIELD=HEADER]...", (*app).lowcodeCmd},

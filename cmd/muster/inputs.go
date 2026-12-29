@@ -16,6 +16,7 @@ import (
 const (
 	weightsFile     = "weights.toml"
 	ownersFile      = "owners.csv"
+	codeLinksFile   = "code-links.csv"
 	registryFile    = "registry.json"
 	registryMapFile = "registry-map.toml"
 	// registryTimeFile records when registry.json was loaded.
@@ -36,6 +37,8 @@ type censusInputs struct {
 	weights  analysis.Weights
 	owners   []analysis.OwnerEntry
 	registry *census.Registry
+
+	codeLinks []census.CodeLink
 }
 
 func (a *app) censusInputs(t *tenant.Tenant) (censusInputs, int) {
@@ -57,6 +60,16 @@ func (a *app) censusInputs(t *tenant.Tenant) (censusInputs, int) {
 	}
 	for _, n := range notes {
 		a.say("%s: %s", ownersFile, term(n))
+	}
+	data, err = readOptional(t, codeLinksFile)
+	if err == nil && data != nil {
+		in.codeLinks, notes, err = census.ParseCodeLinks(data)
+	}
+	if err != nil {
+		return in, a.unreadable(codeLinksFile, err)
+	}
+	for _, n := range notes {
+		a.say("%s: %s", codeLinksFile, term(n))
 	}
 	export, err := readOptional(t, registryFile)
 	if err != nil {

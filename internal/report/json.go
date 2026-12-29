@@ -52,6 +52,7 @@ type inputDoc struct {
 	SaaS        model.Text `json:"saas,omitzero"`
 	LowCode     model.Text `json:"lowcode,omitzero"`
 	Network     model.Text `json:"network,omitzero"`
+	Cloud       model.Text `json:"cloud,omitzero"`
 }
 
 type coverageDoc struct {
@@ -69,6 +70,8 @@ type coverageDoc struct {
 	StaleLowCode    []model.Text `json:"stale_lowcode,omitempty"`
 	NetworkSources  int          `json:"network_sources,omitzero"`
 	StaleNetwork    []model.Text `json:"stale_network,omitempty"`
+	CloudAccounts   int          `json:"cloud_accounts,omitzero"`
+	StaleCloud      []model.Text `json:"stale_cloud,omitempty"`
 }
 
 type scoreDoc struct {
@@ -115,7 +118,8 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 			ReposScanned: s.Coverage.ReposScanned, StaleRepos: s.Coverage.StaleRepos,
 			SaaSAccounts: s.Coverage.SaaSAccounts, StaleSaaS: s.Coverage.StaleSaaS,
 			LowCodeAccounts: s.Coverage.LowCodeAccounts, StaleLowCode: s.Coverage.StaleLowCode,
-			NetworkSources: s.Coverage.NetworkSources, StaleNetwork: s.Coverage.StaleNetwork},
+			NetworkSources: s.Coverage.NetworkSources, StaleNetwork: s.Coverage.StaleNetwork,
+			CloudAccounts: s.Coverage.CloudAccounts, StaleCloud: s.Coverage.StaleCloud},
 		Records: sortedRecords(s.Records),
 		Scores:  []scoreDoc{},
 		Stds:    map[string][]model.ID{},
@@ -126,7 +130,7 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 	}
 	for _, in := range s.Inputs {
 		doc.Inputs = append(doc.Inputs, inputDoc{Bundle: in.Name, SHA256: in.SHA256, Host: in.Host, CollectedAt: in.CollectedAt.UTC(),
-			Repo: in.Repo, SaaS: in.SaaS, LowCode: in.LowCode, Network: in.Network})
+			Repo: in.Repo, SaaS: in.SaaS, LowCode: in.LowCode, Network: in.Network, Cloud: in.Cloud})
 	}
 	for _, n := range s.Notices {
 		doc.Notices = append(doc.Notices, noticeDoc{Reason: n.Reason, Scope: n.Scope, Message: model.T(n.Message)})

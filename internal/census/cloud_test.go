@@ -421,3 +421,21 @@ func TestCloudCIAgentsNeverFold(t *testing.T) {
 		t.Errorf("CI agents went from %d to %d beside a cloud import", before, got)
 	}
 }
+
+func TestParseCodeLinks(t *testing.T) {
+	links, notes, err := ParseCodeLinks([]byte("agent,repo,team\ncloud:aws:123:arn:aws:bedrock:us-east-1:123:agent/A,support-bot,x\n,orders,\ncloud:gcp:p:r,\nplain-name,orders\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || links[0].Repo != "support-bot" || !strings.HasPrefix(links[0].Agent, "cloud:aws:123:arn:") {
+		t.Errorf("links %+v", links)
+	}
+	if len(notes) != 4 {
+		t.Errorf("notes %q", notes)
+	}
+	for _, bad := range []string{"", "agent\nx\n", "agent,agent,repo\n"} {
+		if _, _, err := ParseCodeLinks([]byte(bad)); err == nil {
+			t.Errorf("%q was read", bad)
+		}
+	}
+}

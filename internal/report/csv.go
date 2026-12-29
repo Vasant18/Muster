@@ -51,6 +51,8 @@ func AuditCSV(s Snapshot, cat *catalog.Catalog) []byte {
 			host = acct.Prefixed("lowcode:")
 		} else if src, ok := v.netOf[a.ID]; ok && a.Host == "" {
 			host = src.Prefixed("network:")
+		} else if acct, ok := v.cloudOf[a.ID]; ok && a.Host == "" {
+			host = acct.Prefixed("cloud:")
 		}
 		o.WriteString(safeout.CSVLine(
 			model.T(string(a.ID)), a.Name, model.T(string(a.AgentKind)), model.T(a.Tool), owner,

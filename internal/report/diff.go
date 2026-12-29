@@ -93,6 +93,11 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 			[]seg{wf("network sources read: %d, was %d", t.NetworkSources, f.NetworkSources)},
 			[]seg{wf("network sources not seen recently: %d, was %d", len(t.StaleNetwork), len(f.StaleNetwork))})
 	}
+	if t.CloudAccounts+f.CloudAccounts+len(t.StaleCloud)+len(f.StaleCloud) > 0 {
+		covered = append(covered,
+			[]seg{wf("cloud accounts read: %d, was %d", t.CloudAccounts, f.CloudAccounts)},
+			[]seg{wf("cloud accounts not seen recently: %d, was %d", len(t.StaleCloud), len(f.StaleCloud))})
+	}
 	doc = append(doc, heading{2, []seg{w("Coverage")}}, list{items: covered})
 	return writeMD(doc)
 }
@@ -153,10 +158,21 @@ func networkSources(c Coverage) string {
 	return fmt.Sprintf(". %d network sources read", c.NetworkSources)
 }
 
-// places say where an agent that has no host was read.
-type places struct{ repo, saas, lowcode map[model.ID]model.Text }
+// cloudAccounts is the sentence about cloud accounts, empty when none were read.
+func cloudAccounts(c Coverage) string {
+	switch c.CloudAccounts {
+	case 0:
+		return ""
+	case 1:
+		return ". 1 cloud account read"
+	}
+	return fmt.Sprintf(". %d cloud accounts read", c.CloudAccounts)
+}
 
-func (d Diff) places() places { return places{d.Repos, d.SaaS, d.LowCode} }
+// places say where an agent that has no host was read.
+type places struct{ repo, saas, lowcode, cloud map[model.ID]model.Text }
+
+func (d Diff) places() places { return places{d.Repos, d.SaaS, d.LowCode, d.Cloud} }
 
 func section(name string, items [][]seg) []block {
 	if len(items) == 0 {
@@ -200,6 +216,8 @@ func describe(r model.Record, where places) []seg {
 			out = append(out, w(" of SaaS account "), q(acct))
 		} else if acct, ok := where.lowcode[x.ID]; ok {
 			out = append(out, w(" of low-code account "), q(acct))
+		} else if acct, ok := where.cloud[x.ID]; ok {
+			out = append(out, w(" of cloud account "), q(acct))
 		}
 		return append(out, w(", named "), q(x.Name))
 	case *model.McpServer:

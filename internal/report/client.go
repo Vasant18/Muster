@@ -145,7 +145,7 @@ func plural(n int, one, many string) string {
 func (v *view) incomplete() bool {
 	c := v.s.Coverage
 	return c.FilesUnparsed > 0 || len(c.StaleHosts) > 0 || len(c.StaleRepos) > 0 || len(c.StaleSaaS) > 0 ||
-		len(c.StaleLowCode) > 0 || len(c.StaleNetwork) > 0 || c.HostsExpected > c.HostsCollected
+		len(c.StaleLowCode) > 0 || len(c.StaleNetwork) > 0 || len(c.StaleCloud) > 0 || c.HostsExpected > c.HostsCollected
 }
 
 // rating is the one sentence a busy reader needs.
@@ -455,6 +455,12 @@ func (v *view) completeness(b Branding) block {
 	}
 	if n := len(c.StaleNetwork); n > 0 {
 		items = append(items, []seg{wf("%d network %s not seen recently, so its traffic is left out.", n, plural(n, "log source was", "log sources were"))})
+	}
+	if n := c.CloudAccounts; n > 0 {
+		items = append(items, []seg{wf("%d cloud platform %s checked.", n, plural(n, "account was", "accounts were"))})
+	}
+	if n := len(c.StaleCloud); n > 0 {
+		items = append(items, []seg{wf("%d cloud platform %s not checked recently and left out.", n, plural(n, "account was", "accounts were"))})
 	}
 	if c.FilesUnparsed > 0 || c.FilesSkipped > 0 {
 		items = append(items, []seg{wf("%d %s could not be read in full and %d %s skipped, so something may have been missed.",

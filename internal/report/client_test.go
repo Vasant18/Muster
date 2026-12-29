@@ -568,21 +568,23 @@ func TestClientForeignDiffRecordsAreCounted(t *testing.T) {
 	}
 }
 
-func TestClientCountsLowCodeAndNetworkEvidence(t *testing.T) {
+func TestClientCountsLowCodeNetworkAndCloudEvidence(t *testing.T) {
 	s, _ := reportworld.SmallOffice(reportworld.Plain)
-	for _, rule := range []string{"MS-086", "MS-040"} {
+	for _, rule := range []string{"MS-086", "MS-040", "MS-083"} {
 		f := s.Findings[0]
 		f.Rule, f.Severity = rule, model.Critical
 		s.Findings = append(s.Findings, f)
 	}
 	s.Coverage.LowCodeAccounts, s.Coverage.StaleLowCode = 2, []model.Text{model.T("n8n:automation.acme.example")}
 	s.Coverage.NetworkSources, s.Coverage.StaleNetwork = 3, []model.Text{model.T("zeek:hq-sensor")}
+	s.Coverage.CloudAccounts, s.Coverage.StaleCloud = 4, []model.Text{model.T("aws:123456789012")}
 	s.Inputs = append(s.Inputs,
 		report.Bundle{Tenant: s.Tenant, Name: model.T("lowcode-import"), LowCode: s.Coverage.StaleLowCode[0]},
-		report.Bundle{Tenant: s.Tenant, Name: model.T("network-import"), Network: s.Coverage.StaleNetwork[0]})
+		report.Bundle{Tenant: s.Tenant, Name: model.T("network-import"), Network: s.Coverage.StaleNetwork[0]},
+		report.Bundle{Tenant: s.Tenant, Name: model.T("cloud-import"), Cloud: s.Coverage.StaleCloud[0]})
 	md := string(report.ClientMarkdown(s, nil, nil, report.Branding{}))
 	fix := section(md, "Fix these first")
-	for _, rule := range []string{"MS-086", "MS-040"} {
+	for _, rule := range []string{"MS-086", "MS-040", "MS-083"} {
 		meaning, _ := catalog.PlainMeaning(rule)
 		text, _ := catalog.FixText(rule)
 		if !strings.Contains(fix, meaning) || !strings.Contains(fix, "What to do: "+text) {
@@ -592,21 +594,26 @@ func TestClientCountsLowCodeAndNetworkEvidence(t *testing.T) {
 	done := section(md, "How complete this check is")
 	for _, want := range []string{
 		"2 automation-tool accounts were checked.", "1 automation-tool account was not checked recently and left out.",
-		"3 network log sources were read.", "1 network log source was not seen recently, so its traffic is left out."} {
+		"3 network log sources were read.", "1 network log source was not seen recently, so its traffic is left out.",
+		"4 cloud platform accounts were checked.", "1 cloud platform account was not checked recently and left out."} {
 		if !strings.Contains(done, want) {
 			t.Errorf("completeness lacks %q:\n%s", want, done)
 		}
 	}
-	if strings.Contains(md, "automation.acme.example") || strings.Contains(md, "hq-sensor") {
+	if strings.Contains(md, "automation.acme.example") || strings.Contains(md, "hq-sensor") || strings.Contains(md, "123456789012") {
 		t.Error("an account or sensor name is in the client report")
 	}
 	s.Coverage.StaleHosts, s.Coverage.HostsCollected = nil, s.Coverage.HostsExpected
-	s.Coverage.FilesUnparsed, s.Coverage.StaleLowCode, s.Coverage.StaleNetwork = 0, nil, nil
+	s.Coverage.FilesUnparsed, s.Coverage.StaleLowCode, s.Coverage.StaleNetwork, s.Coverage.StaleCloud = 0, nil, nil, nil
 	if strings.Contains(string(report.ClientMarkdown(s, nil, nil, report.Branding{})), "was not complete") {
 		t.Error("a complete check says it was not")
 	}
 	s.Coverage.StaleLowCode = []model.Text{model.T("n8n:automation.acme.example")}
 	if !strings.Contains(string(report.ClientMarkdown(s, nil, nil, report.Branding{})), "was not complete") {
 		t.Error("a stale low-code account does not make the check incomplete")
+	}
+	s.Coverage.StaleLowCode, s.Coverage.StaleCloud = nil, []model.Text{model.T("aws:123456789012")}
+	if !strings.Contains(string(report.ClientMarkdown(s, nil, nil, report.Branding{})), "was not complete") {
+		t.Error("a stale cloud account does not make the check incomplete")
 	}
 }

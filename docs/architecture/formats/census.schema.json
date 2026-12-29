@@ -89,8 +89,8 @@
             "description": "Set for a network import: its source, such as zeek:sensor."
           },
           "cloud": {
-            "type": "object",
-            "description": "Set for a cloud import: provider, account and the places it covers."
+            "type": "string",
+            "description": "Set for a cloud import: provider and account, as provider:account."
           }
         }
       }

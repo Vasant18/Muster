@@ -30,7 +30,7 @@ func (v *view) document(d *Diff) []block {
 		title{s.Org},
 		para{w(notice)},
 		para{wf("Taken %s. %s%s. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
-			stamp(s.TakenAt), hosts(c), repos(c)+saasAccounts(c)+lowcodeAccounts(c)+networkSources(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
+			stamp(s.TakenAt), hosts(c), repos(c)+saasAccounts(c)+lowcodeAccounts(c)+networkSources(c)+cloudAccounts(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
 		table{head: []string{"", ""}, rows: [][][]seg{
 			{{w("Agents")}, {agents}},
 			{{w("Agents with all three trifecta legs")}, {num(v.trifecta())}},
@@ -51,6 +51,7 @@ func (v *view) document(d *Diff) []block {
 	doc = append(doc, v.saasSection()...)
 	doc = append(doc, v.lowcodeSection()...)
 	doc = append(doc, v.networkSection()...)
+	doc = append(doc, v.cloudSection()...)
 	doc = append(doc, v.quality()...)
 	limits := list{}
 	for _, l := range Limits {
@@ -106,6 +107,8 @@ func (v *view) subject(id model.ID) []seg {
 				out = append(out, w(" of low-code account "), q(acct))
 			} else if src, ok := v.netOf[r.ID]; ok {
 				out = append(out, w(" seen by network source "), q(src))
+			} else if acct, ok := v.cloudOf[r.ID]; ok {
+				out = append(out, w(" of cloud account "), q(acct))
 			}
 		}
 		if o, ok := v.owner(r); ok && !o.Principal.IsZero() {
@@ -148,6 +151,8 @@ func (v *view) agentTable() block {
 			host = []seg{w("low-code account "), q(acct)}
 		} else if src, ok := v.netOf[a.ID]; ok {
 			host = []seg{w("network source "), q(src), w(", not matched to a host")}
+		} else if acct, ok := v.cloudOf[a.ID]; ok {
+			host = []seg{w("cloud account "), q(acct)}
 		}
 		open := 0
 		for _, f := range v.byAgent[a.ID] {
@@ -247,7 +252,7 @@ func (v *view) quality() []block {
 	out = append(out, heading{2, []seg{w("Not seen recently")}})
 	stale := slices.Clone(c.StaleHosts)
 	slices.Sort(stale)
-	if len(stale) == 0 && len(c.StaleRepos) == 0 && len(c.StaleSaaS) == 0 && len(c.StaleLowCode) == 0 && len(c.StaleNetwork) == 0 {
+	if len(stale) == 0 && len(c.StaleRepos) == 0 && len(c.StaleSaaS) == 0 && len(c.StaleLowCode) == 0 && len(c.StaleNetwork) == 0 && len(c.StaleCloud) == 0 {
 		return append(out, para{w("Every host was collected recently.")})
 	}
 	items = nil
@@ -265,6 +270,9 @@ func (v *view) quality() []block {
 	}
 	for _, r := range c.StaleNetwork {
 		items = append(items, []seg{w("network source "), q(r), w(": its traffic is left out of the analysis")})
+	}
+	for _, r := range c.StaleCloud {
+		items = append(items, []seg{w("cloud account "), q(r), w(": its records are left out of the analysis")})
 	}
 	return append(out, list{items: items})
 }
@@ -317,6 +325,22 @@ func (v *view) networkSection() []block {
 	return []block{heading{2, []seg{w("Network evidence")}},
 		para{w("A log shows only what its sensor saw. A client or host that is not listed was not seen in the covered windows; that does not mean it does not use AI services.")},
 		list{items: items}}
+}
+
+// cloudSection says what each cloud import could not decide, so that no finding
+// is not read as safe.
+func (v *view) cloudSection() []block {
+	var items [][]seg
+	for _, n := range v.s.Notices {
+		if !strings.HasPrefix(n.Reason, "cloud-") {
+			continue
+		}
+		items = append(items, []seg{q(n.Scope), w(": "), qs(n.Message)})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	return []block{heading{2, []seg{w("Cloud imports")}}, list{items: items}}
 }
 
 func sortedEvidence(es []model.Evidence) []model.Evidence {

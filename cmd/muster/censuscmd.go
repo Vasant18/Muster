@@ -19,6 +19,7 @@ import (
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/census"
+	"github.com/Vasant18/muster/internal/cloud"
 	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/store"
@@ -79,7 +80,7 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	} else if err != nil {
 		return nil, a.fail("snapshots", err)
 	}
-	repos, accounts, flows, sources := 0, 0, 0, 0
+	repos, accounts, flows, sources, clouds := 0, 0, 0, 0, 0
 	for _, in := range snap.Inputs {
 		switch {
 		case in.Network != "":
@@ -90,6 +91,8 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 			accounts++
 		case in.LowCode != "":
 			flows++
+		case in.Cloud != nil:
+			clouds++
 		}
 	}
 	also := ""
@@ -105,7 +108,10 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if sources > 0 {
 		also += fmt.Sprintf(", %d network source(s)", sources)
 	}
-	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows-sources, also, len(snap.Findings))
+	if clouds > 0 {
+		also += fmt.Sprintf(", %d cloud account(s)", clouds)
+	}
+	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows-sources-clouds, also, len(snap.Findings))
 	return snap, worst
 }
 
@@ -155,6 +161,8 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if len(networks) > 0 {
 		aiVersion = cat.AIList.Version
 	}
+	clouds, code := a.cloudBundles(t, opt, set, previous)
+	bundles, worst = append(bundles, clouds...), max(worst, code)
 	if len(bundles) == 0 {
 		a.say("no usable bundle; add one with muster import")
 		return nil, max(worst, exitRefused)
@@ -163,7 +171,7 @@ func (a *app) buildCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 		Settings: census.Settings{HostStaleDays: set.HostStaleDays, RegistryStaleDays: set.RegistryStaleDays,
 			AcceptMaxDays: set.AcceptMaxDays, ExpectedHosts: set.ExpectedHosts, SkillSourcesAllowed: set.SkillSourcesAllowed},
 		Catalog: cat, CatalogVersion: cat.Version, AIDomains: aiVersion, Weights: inputs.weights, Accepted: accepted,
-		Owners: inputs.owners, Registry: inputs.registry}, bundles, previous)
+		Owners: inputs.owners, Registry: inputs.registry, CodeLinks: inputs.codeLinks}, bundles, previous)
 	if errors.Is(err, census.ErrInput) || errors.Is(err, census.ErrAccepted) {
 		return nil, a.unreadable("census", err)
 	}
@@ -392,6 +400,46 @@ func (a *app) lowcodeBundles(t *tenant.Tenant, opt ingest.Options, set tenant.Se
 		cb, err := ingest.LowCode(opt, s, earlier)
 		if err != nil {
 			a.say("%s: refused: %s", term(s.Name), term(err.Error()))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		out = append(out, cb)
+	}
+	return out, worst
+}
+
+// cloudBundles reads the stored imports of each cloud account the tenant lists
+// into one bundle per account.
+func (a *app) cloudBundles(t *tenant.Tenant, opt ingest.Options, set tenant.Settings, previous *census.Snapshot) ([]census.Bundle, int) {
+	stored, worst := a.storedCloud(t)
+	keys := slices.Sorted(maps.Keys(stored))
+	var owned []string
+	var all []*cloud.Import
+	for _, k := range keys {
+		provider, id, _ := strings.Cut(k, ":")
+		if !set.OwnsCloudAccount(provider, id) {
+			a.say("%s: left out: %s:%s is no longer in cloud_accounts", term(stored[k][0].Name), term(provider), term(id))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		owned = append(owned, k)
+		for _, s := range stored[k] {
+			all = append(all, s.Imp)
+		}
+	}
+	links := cloud.NewLinks(t.Slug, all...)
+	last := lastRead(previous)
+	var out []census.Bundle
+	for _, k := range owned {
+		provider, id, _ := strings.Cut(k, ":")
+		cb, err := ingest.Cloud(opt, stored[k], links)
+		if err != nil {
+			a.say("%s: refused: %s", term(stored[k][0].Name), term(err.Error()))
+			worst = max(worst, exitRefused)
+			continue
+		}
+		if cb.CollectedAt.Before(last[census.CloudScope(t.Slug, provider, id)]) {
+			a.say("%s: left out: the last census read a newer import of this account", term(cb.Name))
 			worst = max(worst, exitRefused)
 			continue
 		}

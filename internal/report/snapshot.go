@@ -71,7 +71,8 @@ type Bundle struct {
 	SaaS        model.Text // set for a SaaS import: "vendor:account"
 	LowCode     model.Text // set for a low-code import: "platform:account"
 	Network     model.Text // set for a network import: its source
-	Agents      []model.ID // the agents of a repository bundle, SaaS, low-code or network import
+	Cloud       model.Text // set for a cloud import: "provider:account"
+	Agents      []model.ID // the agents of a repository bundle, SaaS, low-code, network or cloud import
 }
 
 // Coverage says how much of the tenant the census saw.
@@ -90,6 +91,8 @@ type Coverage struct {
 	StaleLowCode    []model.Text
 	NetworkSources  int
 	StaleNetwork    []model.Text
+	CloudAccounts   int
+	StaleCloud      []model.Text
 }
 
 // Diff is what changed between two censuses of one tenant, as census.Diff
@@ -107,6 +110,7 @@ type Diff struct {
 	Repos          map[model.ID]model.Text // agent to repository, in either census
 	SaaS           map[model.ID]model.Text // agent to SaaS account, in either census
 	LowCode        map[model.ID]model.Text // agent to low-code account, in either census
+	Cloud          map[model.ID]model.Text // agent to cloud account, in either census
 	// OpenBefore counts the earlier census's open findings by severity; nil
 	// when the caller does not know.
 	OpenBefore map[model.Severity]int
@@ -146,6 +150,7 @@ type view struct {
 	saasOf    map[model.ID]model.Text
 	lowcodeOf map[model.ID]model.Text
 	netOf     map[model.ID]model.Text
+	cloudOf   map[model.ID]model.Text
 }
 
 func newView(s Snapshot, cat *catalog.Catalog) *view {
@@ -155,7 +160,7 @@ func newView(s Snapshot, cat *catalog.Catalog) *view {
 	s, foreign := s.OwnOnly()
 	v := &view{s: s, cat: cat, foreign: foreign, byID: map[model.ID]model.Record{}, scores: map[model.ID]analysis.Score{},
 		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}, saasOf: map[model.ID]model.Text{}, lowcodeOf: map[model.ID]model.Text{},
-		netOf: map[model.ID]model.Text{}}
+		netOf: map[model.ID]model.Text{}, cloudOf: map[model.ID]model.Text{}}
 	for _, in := range s.Inputs {
 		for _, id := range in.Agents {
 			if !in.Network.IsZero() {
@@ -164,6 +169,8 @@ func newView(s Snapshot, cat *catalog.Catalog) *view {
 				v.saasOf[id] = in.SaaS
 			} else if !in.LowCode.IsZero() {
 				v.lowcodeOf[id] = in.LowCode
+			} else if !in.Cloud.IsZero() {
+				v.cloudOf[id] = in.Cloud
 			} else {
 				v.repoOf[id] = in.Repo
 			}

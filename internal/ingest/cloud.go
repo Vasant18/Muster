@@ -22,6 +22,69 @@ type CloudImport struct {
 	Imp    *cloud.Import
 }
 
+// newestFirst orders imports by export time, newest first; ties go by digest.
+func newestFirst(imps []CloudImport) []CloudImport {
+	sorted := slices.Clone(imps)
+	slices.SortStableFunc(sorted, func(a, b CloudImport) int {
+		return cmp.Or(-a.Imp.ExportedAt.Compare(b.Imp.ExportedAt), strings.Compare(a.SHA256, b.SHA256))
+	})
+	return sorted
+}
+
+// selection maps every place of newest-first imports to the imports it is
+// read from, newest first, ending at the first complete one. Places that share
+// a chain are grouped.
+func selection(sorted []CloudImport) (places []string, groups map[string][]string, chainOf map[string][]int) {
+	covers := make([]map[string]bool, len(sorted))
+	for i, c := range sorted {
+		covers[i] = map[string]bool{}
+		for _, l := range cloud.Locations(c.Imp) {
+			covers[i][l] = true
+			places = append(places, l)
+		}
+	}
+	slices.Sort(places)
+	places = slices.Compact(places)
+	groups, chainOf = map[string][]string{}, map[string][]int{}
+	for _, l := range places {
+		var chain []int
+		for i, c := range sorted {
+			if !covers[i][l] {
+				continue
+			}
+			chain = append(chain, i)
+			if !c.Imp.Partial {
+				break
+			}
+		}
+		key := fmt.Sprint(chain)
+		groups[key] = append(groups[key], l)
+		chainOf[key] = chain
+	}
+	return places, groups, chainOf
+}
+
+// Needed keeps the imports a census of the account can read from: for each
+// place, the newest import and everything back to the first complete one. A
+// long history is not held beyond that.
+func Needed(imps []CloudImport) []CloudImport {
+	sorted := newestFirst(imps)
+	_, _, chainOf := selection(sorted)
+	keep := map[int]bool{}
+	for _, chain := range chainOf {
+		for _, i := range chain {
+			keep[i] = true
+		}
+	}
+	var out []CloudImport
+	for i, c := range sorted {
+		if keep[i] || len(chainOf) == 0 && i == 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // Cloud turns the stored imports of one account into one bundle. Each place is
 // taken from the newest import that covers it; a partial import never proves
 // absence, so what the next older import of the place had is carried over until
@@ -41,41 +104,8 @@ func Cloud(opt Options, imps []CloudImport, links *cloud.Links) (census.Bundle, 
 		}
 	}
 	scope := string(first.Provider) + ":" + first.Account
-	sorted := slices.Clone(imps)
-	slices.SortStableFunc(sorted, func(a, b CloudImport) int {
-		return cmp.Or(-a.Imp.ExportedAt.Compare(b.Imp.ExportedAt), strings.Compare(a.SHA256, b.SHA256))
-	})
-
-	// chains maps every place to the imports it is read from, newest first,
-	// ending at the first complete one.
-	covers := make([]map[string]bool, len(sorted))
-	var places []string
-	for i, c := range sorted {
-		covers[i] = map[string]bool{}
-		for _, l := range cloud.Locations(c.Imp) {
-			covers[i][l] = true
-			places = append(places, l)
-		}
-	}
-	slices.Sort(places)
-	places = slices.Compact(places)
-	groups := map[string][]string{}
-	chainOf := map[string][]int{}
-	for _, l := range places {
-		var chain []int
-		for i, c := range sorted {
-			if !covers[i][l] {
-				continue
-			}
-			chain = append(chain, i)
-			if !c.Imp.Partial {
-				break
-			}
-		}
-		key := fmt.Sprint(chain)
-		groups[key] = append(groups[key], l)
-		chainOf[key] = chain
-	}
+	sorted := newestFirst(imps)
+	places, groups, chainOf := selection(sorted)
 
 	full := make([]*cloud.Result, len(sorted))
 	records := func(i int) cloud.Result {
@@ -166,6 +196,13 @@ func Cloud(opt Options, imps []CloudImport, links *cloud.Links) (census.Bundle, 
 	}
 	for _, k := range slices.Sorted(maps.Keys(notices)) {
 		out.Notices = append(out.Notices, notices[k])
+	}
+	for i, c := range sorted {
+		if !used[i] && len(cloud.Locations(c.Imp)) == 0 {
+			out.Notices = append(out.Notices, census.Notice{Reason: census.NoticeCloudInfo, Name: model.T(scope),
+				Message: "an import with no agents and no --location covers no place, so it removes nothing from older imports"})
+			break
+		}
 	}
 	slices.Sort(digests)
 	sum := sha256.Sum256([]byte(strings.Join(digests, "\n")))

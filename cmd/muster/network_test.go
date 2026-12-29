@@ -278,3 +278,59 @@ func TestNetworkMapRowMatchesAHost(t *testing.T) {
 		t.Fatalf("with a map row: %d medium, %d low", m, l)
 	}
 }
+
+func TestNetworkStoredNameMustMatchItsContent(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	if c := ta.importProxy(t, "p.csv", proxyHead+netTime(10, 0)+",10.20.1.5,-,api.deepseek.com,-,-,-,allowed\n"); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	src := ta.storedNetworkFiles(t)[0]
+	renamed := filepath.Join(filepath.Dir(src), "20270101T000000Z-"+strings.Repeat("a", 12)+".json.gz")
+	if err := os.Rename(src, renamed); err != nil {
+		t.Fatal(err)
+	}
+	ta.err.Reset()
+	ta.do("census")
+	if !strings.Contains(ta.err.String(), "does not match") {
+		t.Errorf("a renamed import was read: %s", ta.err.String())
+	}
+}
+
+func TestNetworkSourceRemovedFromTenantIsLeftOut(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	if c := ta.importProxy(t, "p.csv", proxyHead+netTime(10, 0)+",10.20.1.5,-,api.deepseek.com,-,-,-,allowed\n"); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	if c := ta.do("import", laptopBundle(t, ta, t0, bypass)); c != exitOK {
+		t.Fatalf("import: %d: %s", c, ta.err.String())
+	}
+	p := ta.tenantPath("tenant.toml")
+	write(t, p, strings.Replace(string(read(t, p)), `"proxy:zscaler", `, "", 1))
+	ta.err.Reset()
+	ta.do("census")
+	if !strings.Contains(ta.err.String(), "no longer in network_sources") {
+		t.Errorf("a source the tenant no longer lists was read: %s", ta.err.String())
+	}
+	snap, _ := latestSnapshot(t, ta)
+	for _, f := range snap.Findings {
+		if f.Rule == "MS-040" {
+			t.Error("a source the tenant no longer lists raised MS-040")
+		}
+	}
+}
+
+func TestNetworkTokenShapedNamesAreNotStored(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	var pl planted
+	tok := pl.add(tokens.Shapes["github-classic"].Good(21))
+	rows := proxyHead + netTime(10, 0) + ",10.20.1.5," + tok + ",api.deepseek.com,-," + tok + "," + tok + "/1.0,allowed\n"
+	if c := ta.importProxy(t, "p.csv", rows); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	body := gunzipFile(t, ta.storedNetworkFiles(t)[0])
+	for _, probe := range pl.probes() {
+		if strings.Contains(body, probe) || strings.Contains(ta.out.String()+ta.err.String(), probe) {
+			t.Errorf("a token-shaped name was kept or printed: %q", probe)
+		}
+	}
+}

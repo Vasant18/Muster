@@ -34,8 +34,8 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 			otherGone = append(otherGone, r)
 		}
 	}
-	doc = append(doc, section("New agents", records(newAgents, d.Repos))...)
-	doc = append(doc, section("Removed agents", records(goneAgents, d.Repos))...)
+	doc = append(doc, section("New agents", records(newAgents, d.places()))...)
+	doc = append(doc, section("Removed agents", records(goneAgents, d.places()))...)
 
 	groups := map[string][]Change{}
 	for _, c := range d.Changed {
@@ -53,10 +53,10 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 	doc = append(doc, section("Skills and instruction files changed", changes(groups["skills"]))...)
 	other := changes(groups["other"])
 	for _, r := range otherAdded {
-		other = append(other, append([]seg{w("added: ")}, describe(r, d.Repos)...))
+		other = append(other, append([]seg{w("added: ")}, describe(r, d.places())...))
 	}
 	for _, r := range otherGone {
-		other = append(other, append([]seg{w("removed: ")}, describe(r, d.Repos)...))
+		other = append(other, append([]seg{w("removed: ")}, describe(r, d.places())...))
 	}
 	doc = append(doc, section("Other changes", other)...)
 	if foreign > 0 {
@@ -77,6 +77,11 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 		covered = append(covered,
 			[]seg{wf("repositories scanned: %d, was %d", t.ReposScanned, f.ReposScanned)},
 			[]seg{wf("repositories not seen recently: %d, was %d", len(t.StaleRepos), len(f.StaleRepos))})
+	}
+	if t.SaaSAccounts+f.SaaSAccounts+len(t.StaleSaaS)+len(f.StaleSaaS) > 0 {
+		covered = append(covered,
+			[]seg{wf("SaaS accounts read: %d, was %d", t.SaaSAccounts, f.SaaSAccounts)},
+			[]seg{wf("SaaS accounts not seen recently: %d, was %d", len(t.StaleSaaS), len(f.StaleSaaS))})
 	}
 	doc = append(doc, heading{2, []seg{w("Coverage")}}, list{items: covered})
 	return writeMD(doc)
@@ -105,6 +110,22 @@ func repos(c Coverage) string {
 	return fmt.Sprintf(". %d repositories scanned", c.ReposScanned)
 }
 
+// saasAccounts is the sentence about SaaS accounts, empty when none were read.
+func saasAccounts(c Coverage) string {
+	switch c.SaaSAccounts {
+	case 0:
+		return ""
+	case 1:
+		return ". 1 SaaS account read"
+	}
+	return fmt.Sprintf(". %d SaaS accounts read", c.SaaSAccounts)
+}
+
+// places say where an agent that has no host was read.
+type places struct{ repo, saas map[model.ID]model.Text }
+
+func (d Diff) places() places { return places{d.Repos, d.SaaS} }
+
 func section(name string, items [][]seg) []block {
 	if len(items) == 0 {
 		return []block{heading{2, []seg{w(name)}}, para{w("None.")}}
@@ -124,7 +145,7 @@ func changeGroup(k model.Kind) string {
 	return "other"
 }
 
-func records(rs []model.Record, repoOf map[model.ID]model.Text) [][]seg {
+func records(rs []model.Record, repoOf places) [][]seg {
 	var out [][]seg
 	for _, r := range rs {
 		out = append(out, describe(r, repoOf))
@@ -134,15 +155,17 @@ func records(rs []model.Record, repoOf map[model.ID]model.Text) [][]seg {
 
 // describe names a record from its own fields, without the snapshot: a
 // removed record is not in the newer one.
-func describe(r model.Record, repoOf map[model.ID]model.Text) []seg {
+func describe(r model.Record, where places) []seg {
 	id := qid(r.RecordID())
 	switch x := r.(type) {
 	case *model.Agent:
 		out := []seg{id, w(" "), qs(x.Tool)}
 		if x.Host != "" {
 			out = append(out, w(" on "), qid(x.Host))
-		} else if repo, ok := repoOf[x.ID]; ok {
+		} else if repo, ok := where.repo[x.ID]; ok {
 			out = append(out, w(" of repository "), q(repo))
+		} else if acct, ok := where.saas[x.ID]; ok {
+			out = append(out, w(" of SaaS account "), q(acct))
 		}
 		return append(out, w(", named "), q(x.Name))
 	case *model.McpServer:

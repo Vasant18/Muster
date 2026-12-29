@@ -49,6 +49,7 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 		out.Inputs = append(out.Inputs, in)
 		hosts[in.Host] = true
 		repos[in.Repo] = true
+		repos[in.SaaS] = true
 	}
 	out.Coverage.StaleHosts = nil
 	for _, h := range s.Coverage.StaleHosts {
@@ -65,6 +66,14 @@ func (s Snapshot) OwnOnly() (Snapshot, int) {
 			continue
 		}
 		out.Coverage.StaleRepos = append(out.Coverage.StaleRepos, name)
+	}
+	out.Coverage.StaleSaaS = nil
+	for _, name := range s.Coverage.StaleSaaS {
+		if !repos[name] {
+			dropped++
+			continue
+		}
+		out.Coverage.StaleSaaS = append(out.Coverage.StaleSaaS, name)
 	}
 	for _, sc := range s.Scores {
 		if !agents[sc.Agent] {

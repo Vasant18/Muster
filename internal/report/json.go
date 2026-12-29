@@ -28,7 +28,14 @@ type censusDoc struct {
 	Scores   []scoreDoc            `json:"scores"`
 	Registry *registryDoc          `json:"registry,omitempty"`
 	Stds     map[string][]model.ID `json:"standards"`
+	Notices  []noticeDoc           `json:"notices,omitempty"`
 	Limits   []string              `json:"limits"`
+}
+
+type noticeDoc struct {
+	Reason  string     `json:"reason"`
+	Scope   model.Text `json:"scope,omitzero"`
+	Message model.Text `json:"message"`
 }
 
 type versionsDoc struct {
@@ -42,6 +49,7 @@ type inputDoc struct {
 	Host        model.ID   `json:"host"`
 	CollectedAt time.Time  `json:"collected_at"`
 	Repo        model.Text `json:"repo,omitzero"`
+	SaaS        model.Text `json:"saas,omitzero"`
 }
 
 type coverageDoc struct {
@@ -53,6 +61,8 @@ type coverageDoc struct {
 	StaleHosts     []model.ID   `json:"stale_hosts"`
 	ReposScanned   int          `json:"repos_scanned,omitzero"`
 	StaleRepos     []model.Text `json:"stale_repos,omitempty"`
+	SaaSAccounts   int          `json:"saas_accounts,omitzero"`
+	StaleSaaS      []model.Text `json:"stale_saas,omitempty"`
 }
 
 type scoreDoc struct {
@@ -96,7 +106,8 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 		Coverage: coverageDoc{HostsExpected: s.Coverage.HostsExpected, HostsCollected: s.Coverage.HostsCollected,
 			FilesRead: s.Coverage.FilesRead, FilesSkipped: s.Coverage.FilesSkipped,
 			FilesUnparsed: s.Coverage.FilesUnparsed, StaleHosts: slices.Sorted(slices.Values(s.Coverage.StaleHosts)),
-			ReposScanned: s.Coverage.ReposScanned, StaleRepos: s.Coverage.StaleRepos},
+			ReposScanned: s.Coverage.ReposScanned, StaleRepos: s.Coverage.StaleRepos,
+			SaaSAccounts: s.Coverage.SaaSAccounts, StaleSaaS: s.Coverage.StaleSaaS},
 		Records: sortedRecords(s.Records),
 		Scores:  []scoreDoc{},
 		Stds:    map[string][]model.ID{},
@@ -107,8 +118,12 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 	}
 	for _, in := range s.Inputs {
 		doc.Inputs = append(doc.Inputs, inputDoc{Bundle: in.Name, SHA256: in.SHA256, Host: in.Host, CollectedAt: in.CollectedAt.UTC(),
-			Repo: in.Repo})
+			Repo: in.Repo, SaaS: in.SaaS})
 	}
+	for _, n := range s.Notices {
+		doc.Notices = append(doc.Notices, noticeDoc{Reason: n.Reason, Scope: n.Scope, Message: model.T(n.Message)})
+	}
+
 	slices.SortFunc(doc.Inputs, func(a, b inputDoc) int {
 		return cmp.Or(cmp.Compare(a.Host, b.Host), cmp.Compare(a.SHA256, b.SHA256))
 	})

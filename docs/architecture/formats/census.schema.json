@@ -71,6 +71,10 @@
           "repo": {
             "type": "string",
             "description": "Set for a repository bundle: the repository's name."
+          },
+          "saas": {
+            "type": "string",
+            "description": "Set for a SaaS import: vendor and account, as vendor:account."
           }
         }
       }
@@ -110,6 +114,16 @@
           "minimum": 0
         },
         "stale_repos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "saas_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_saas": {
           "type": "array",
           "items": {
             "type": "string"
@@ -257,6 +271,28 @@
         "items": {
           "type": "string",
           "pattern": "^fnd_[0-9a-f]{12}$"
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "description": "what a SaaS import says about its own limits, such as a rule it could not evaluate",
+      "items": {
+        "type": "object",
+        "required": [
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       }
     },

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"flag"
@@ -287,12 +288,12 @@ func (a *app) exportCmd(args []string) int {
 func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 	out := report.Snapshot{Tenant: s.Tenant, Org: model.T(org), TakenAt: s.TakenAt, Muster: s.Muster,
 		CatalogVersion: s.Versions.Catalog, Collectors: s.Versions.Collectors, Records: s.Records, Findings: s.Findings,
-		Coverage: reportCoverage(s.Coverage), Registry: reportRegistry(s)}
+		Coverage: reportCoverage(s.Coverage), Registry: reportRegistry(s), Notices: reportNotices(s)}
 	agents := agentIDs(s)
 	for _, in := range s.Inputs {
 		b := report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
-			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo)}
-		if in.Repo != "" {
+			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo), SaaS: model.T(in.SaaS)}
+		if in.Repo != "" || in.SaaS != "" {
 			for _, id := range in.Records {
 				if agents[id] {
 					b.Agents = append(b.Agents, id)
@@ -314,10 +315,24 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 	return out
 }
 
+// reportNotices passes on what a SaaS import says about its own limits.
+func reportNotices(s *census.Snapshot) []report.Notice {
+	var out []report.Notice
+	for _, n := range s.Notices {
+		if strings.HasPrefix(n.Reason, "saas-") {
+			out = append(out, report.Notice{Reason: n.Reason, Scope: n.Name, Message: n.Message})
+		}
+	}
+	slices.SortFunc(out, func(a, b report.Notice) int {
+		return cmp.Or(cmp.Compare(a.Scope.Raw(), b.Scope.Raw()), cmp.Compare(a.Reason, b.Reason), cmp.Compare(a.Message, b.Message))
+	})
+	return out
+}
+
 func reportCoverage(c census.Coverage) report.Coverage {
 	out := report.Coverage{HostsCollected: c.HostsCollected, FilesRead: c.FilesRead, FilesSkipped: c.FilesSkipped,
 		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts, ReposScanned: c.ReposScanned,
-		StaleRepos: model.Texts(c.StaleRepos...)}
+		StaleRepos: model.Texts(c.StaleRepos...), SaaSAccounts: c.SaaSAccounts, StaleSaaS: model.Texts(c.StaleSaaS...)}
 	if c.HostsExpected != nil {
 		out.HostsExpected = *c.HostsExpected
 	}
@@ -353,6 +368,22 @@ func repoAgents(snapshots ...*census.Snapshot) map[model.ID]model.Text {
 	return out
 }
 
+// saasAgents names the SaaS account of each agent read from one.
+func saasAgents(snapshots ...*census.Snapshot) map[model.ID]model.Text {
+	out := map[model.ID]model.Text{}
+	for _, s := range snapshots {
+		agents := agentIDs(s)
+		for _, in := range s.Inputs {
+			for _, id := range in.Records {
+				if in.SaaS != "" && agents[id] {
+					out[id] = model.T(in.SaaS)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // reportRegistry names the registry entries the census found stale.
 func reportRegistry(s *census.Snapshot) *report.Registry {
 	if s.Registry == nil {
@@ -375,7 +406,7 @@ func reportRegistry(s *census.Snapshot) *report.Registry {
 func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt,
 		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage),
-		Repos: repoAgents(old, new)}
+		Repos: repoAgents(old, new), SaaS: saasAgents(old, new)}
 	records := func(s *census.Snapshot, refs []census.Ref) []model.Record {
 		byID := map[model.ID]model.Record{}
 		for _, r := range s.Records {

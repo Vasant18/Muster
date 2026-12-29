@@ -1,0 +1,72 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "muster-v0.1.0-linux-arm64.cdx.json",
+      "digest": {
+        "sha256": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+      }
+    },
+    {
+      "name": "muster-v0.1.0-linux-arm64.tar.gz",
+      "digest": {
+        "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://github.com/Vasant18/Muster/blob/main/docs/release.md#build-type",
+      "externalParameters": {
+        "repository": "https://github.com/Vasant18/Muster",
+        "ref": "refs/tags/v0.1.0",
+        "version": "v0.1.0",
+        "sourceDateEpoch": "1700000000"
+      },
+      "internalParameters": {
+        "command": "make dist",
+        "goVersion": "go1.27.4",
+        "build": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0"
+        },
+        "platforms": [
+          "darwin-amd64",
+          "linux-arm64"
+        ]
+      },
+      "resolvedDependencies": [
+        {
+          "uri": "git+https://github.com/Vasant18/Muster@refs/tags/v0.1.0",
+          "digest": {
+            "gitCommit": "0123456789abcdef0123456789abcdef01234567"
+          }
+        },
+        {
+          "name": "go.mod",
+          "digest": {
+            "sha256": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
+          }
+        },
+        {
+          "name": "go.sum",
+          "digest": {
+            "sha256": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+          }
+        },
+        {
+          "name": "go toolchain",
+          "uri": "pkg:golang/stdlib@1.27.4"
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": "https://github.com/Vasant18/Muster/blob/main/docs/release.md#builder"
+      }
+    }
+  }
+}

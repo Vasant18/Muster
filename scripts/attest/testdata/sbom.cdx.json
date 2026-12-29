@@ -1,0 +1,154 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:9b3a34c6-5b2a-8d1b-a493-a86a68f504a6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2023-11-14T22:13:20Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "muster scripts/attest"
+        }
+      ]
+    },
+    "component": {
+      "type": "file",
+      "bom-ref": "archive",
+      "name": "muster-v0.1.0-linux-arm64.tar.gz",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "main",
+      "name": "github.com/Vasant18/muster/cmd/muster",
+      "version": "v0.1.0",
+      "purl": "pkg:golang/github.com/Vasant18/muster@v0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "muster:file",
+          "value": "muster"
+        },
+        {
+          "name": "go:build:-buildmode",
+          "value": "exe"
+        },
+        {
+          "name": "go:build:-compiler",
+          "value": "gc"
+        },
+        {
+          "name": "go:build:-ldflags",
+          "value": "-s -w -buildid= -X main.version=v0.1.0"
+        },
+        {
+          "name": "go:build:-trimpath",
+          "value": "true"
+        },
+        {
+          "name": "go:build:CGO_ENABLED",
+          "value": "0"
+        },
+        {
+          "name": "go:build:GOARCH",
+          "value": "arm64"
+        },
+        {
+          "name": "go:build:GOOS",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "stdlib",
+      "name": "stdlib",
+      "version": "1.27.4",
+      "purl": "pkg:golang/stdlib@1.27.4"
+    },
+    {
+      "type": "library",
+      "bom-ref": "module:github.com/pelletier/go-toml/v2@v2.4.3",
+      "name": "github.com/pelletier/go-toml/v2",
+      "version": "v2.4.3",
+      "purl": "pkg:golang/github.com/pelletier/go-toml/v2@v2.4.3",
+      "properties": [
+        {
+          "name": "go:h1",
+          "value": "h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "module:go.yaml.in/yaml/v3@v3.0.4",
+      "name": "go.yaml.in/yaml/v3",
+      "version": "v3.0.4",
+      "purl": "pkg:golang/go.yaml.in/yaml/v3@v3.0.4",
+      "properties": [
+        {
+          "name": "go:h1",
+          "value": "h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "file:cmd/muster/kit/collect-unix.sh",
+      "name": "cmd/muster/kit/collect-unix.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "muster:embedded",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "file:internal/catalog/data/catalog.json",
+      "name": "internal/catalog/data/catalog.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "muster:embedded",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "main",
+      "dependsOn": [
+        "stdlib",
+        "module:github.com/pelletier/go-toml/v2@v2.4.3",
+        "module:go.yaml.in/yaml/v3@v3.0.4"
+      ]
+    }
+  ]
+}

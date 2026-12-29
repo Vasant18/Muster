@@ -272,6 +272,7 @@ type Settings struct {
 	AcceptMaxDays       int      `json:"accept_max_days,omitempty" toml:"accept_max_days,omitempty"`
 	ExpectedHosts       int      `json:"expected_hosts,omitempty" toml:"expected_hosts,omitempty"`
 	ShowHostnamesInMSP  bool     `json:"show_hostnames_in_msp_view,omitempty" toml:"show_hostnames_in_msp_view,omitempty"`
+	MSPShareNames       bool     `json:"msp_share_names,omitempty" toml:"msp_share_names,omitempty"`
 	SkillSourcesAllowed []string `json:"skill_sources_allowed,omitempty" toml:"skill_sources_allowed,omitempty"`
 	// SaaSAccounts are the vendor accounts this tenant owns, as "vendor:ID".
 	SaaSAccounts []string `json:"saas_accounts,omitempty" toml:"saas_accounts,omitempty"`

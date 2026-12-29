@@ -53,6 +53,10 @@
       "type": "boolean",
       "default": false
     },
+    "msp_share_names": {
+      "type": "boolean",
+      "default": false
+    },
     "skill_sources_allowed": {
       "type": "array",
       "items": {

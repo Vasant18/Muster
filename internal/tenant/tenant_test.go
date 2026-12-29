@@ -357,6 +357,43 @@ func TestSettingsLowCodeAccounts(t *testing.T) {
 	}
 }
 
+func TestSettingsMSPBranding(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	with := func(name, logo string) func([]byte, any) error {
+		return func(_ []byte, v any) error {
+			*v.(*Settings) = Settings{Schema: "muster.tenant/1.2", Slug: "acme", MSPName: name, MSPLogo: logo}
+			return nil
+		}
+	}
+	s, err := a.Settings(with("Northwind IT", "branding/logo.png"))
+	if err != nil || s.MSPName != "Northwind IT" || s.MSPLogo != "branding/logo.png" {
+		t.Fatalf("settings %+v, %v", s, err)
+	}
+	if s, err := a.Settings(with("", "")); err != nil || s.MSPName != "" || s.MSPLogo != "" {
+		t.Errorf("no branding: %+v, %v", s, err)
+	}
+	// A path that leaves the tenant is not a settings error: the report says
+	// it did not use the logo. What may be read is decided when it is read.
+	if _, err := a.Settings(with("Northwind IT", "../other/logo.png")); err != nil {
+		t.Errorf("a logo path outside the tenant must not stop every command: %v", err)
+	}
+	for name, c := range map[string][2]string{
+		"name too long":      {strings.Repeat("a", 101), ""},
+		"name control":       {"North\x1b[2Jwind", ""},
+		"name line break":    {"North\nwind", ""},
+		"name only spaces":   {"   ", ""},
+		"name bidi override": {"North\u202ewind", ""},
+		"logo too long":      {"", strings.Repeat("a", 201)},
+		"logo control":       {"", "logo\x00.png"},
+		"logo only spaces":   {"", "  "},
+	} {
+		if _, err := a.Settings(with(c[0], c[1])); reasonOf(err) != ReasonBadName {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestStoreLowCodeNeverReplaces(t *testing.T) {
 	h, _ := home(t)
 	a := create(t, h, "acme")

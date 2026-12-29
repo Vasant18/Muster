@@ -63,6 +63,8 @@ lowcode_accounts = ["n8n:automation.acme.example", "zapier:acme", "agentforce:00
 network_sources = ["zeek:hq-sensor", "proxy:zscaler", "veil:ci-runners"]
 network_scope = ["10.20.0.0/16", "2001:db8:20::/48", ".corp.acme.example"]
 network_shared = ["10.20.0.53"]
+msp_name = "Northwind IT"
+msp_logo = "branding/logo.png"
 ```
 
 | Key | Default | Range | Meaning |
@@ -75,6 +77,8 @@ network_shared = ["10.20.0.53"]
 | `expected_hosts` | not set | | How many machines you expect; reports show how many are missing |
 | `show_hostnames_in_msp_view` | `false` | | `muster msp` may name this tenant's stale hosts. Off: counts only |
 | `msp_share_names` | `false` | | `muster msp` may name this tenant's top agents and its stale repositories and accounts. Off: counts only |
+| `msp_name` | not set | up to 100 characters, one visible line | Your name, as the MSP, on the client report. A value with a control or invisible character stops every command with `refused: bad-name` |
+| `msp_logo` | not set | a path under the tenant folder | A PNG or JPEG for the client report's header, up to 256 KiB and 1024 by 1024 pixels. Put it in a folder of the tenant (`branding/logo.png`) with mode 600. SVG is not accepted. A logo that cannot be used does not stop the report: the report says so and `muster report` names the reason on stderr |
 | `skill_sources_allowed` | none | | Skill sources you trust, added to the built-in `github.com/anthropics/skills`. An entry covers the paths under it |
 | `network_sources` | none | up to 100 | The sensors, proxies and VEIL planes `import-network` may read: `zeek:NAME`, `proxy:NAME`, `veil:PLANE` |
 | `network_scope` | none | up to 1,000 | The addresses (CIDR) and name suffixes (with a leading dot) that are yours. An import with none is refused |

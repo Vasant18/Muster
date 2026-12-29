@@ -63,6 +63,18 @@
         "type": "string"
       }
     },
+    "msp_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "msp_logo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
     "saas_accounts": {
       "type": "array",
       "maxItems": 100,

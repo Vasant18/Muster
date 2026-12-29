@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/bundle"
@@ -287,6 +288,9 @@ type Settings struct {
 	NetworkShared      []string `json:"network_shared,omitempty" toml:"network_shared,omitempty"`
 	NetworkWindowDays  int      `json:"network_window_days,omitempty" toml:"network_window_days,omitempty"`
 	NetworkAddressDays int      `json:"network_address_days,omitempty" toml:"network_address_days,omitempty"`
+	// MSPName and MSPLogo brand the client report; MSPLogo is a path under the tenant.
+	MSPName string `json:"msp_name,omitempty" toml:"msp_name,omitempty"`
+	MSPLogo string `json:"msp_logo,omitempty" toml:"msp_logo,omitempty"`
 }
 
 // LowCodePlatforms are the platforms a low-code export can come from.
@@ -336,6 +340,27 @@ func checkNetwork(s Settings) error {
 	}
 	if _, err := network.NewScope(s.NetworkScope, s.NetworkShared); err != nil {
 		return refused(ReasonBadName)
+	}
+	return nil
+}
+
+const (
+	maxMSPName = 100
+	maxMSPLogo = 200
+)
+
+// checkBrandText refuses a value that is not one short visible line.
+func checkBrandText(s string, max int) error {
+	if s == "" {
+		return nil
+	}
+	if utf8.RuneCountInString(s) > max || strings.TrimSpace(s) == "" || !utf8.ValidString(s) {
+		return refused(ReasonBadName)
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 || unicode.Is(unicode.Cf, r) {
+			return refused(ReasonBadName)
+		}
 	}
 	return nil
 }
@@ -406,6 +431,8 @@ func (t *Tenant) Settings(decode func([]byte, any) error) (Settings, error) {
 		checkSaaSAccounts(s.SaaSAccounts),
 		checkLowCodeAccounts(s.LowCodeAccounts),
 		checkNetwork(s),
+		checkBrandText(s.MSPName, maxMSPName),
+		checkBrandText(s.MSPLogo, maxMSPLogo),
 	); err != nil {
 		return s, err
 	}

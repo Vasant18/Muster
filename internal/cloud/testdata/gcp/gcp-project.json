@@ -1,0 +1,8 @@
+{
+  "createTime": "2025-01-02T03:04:05.000Z",
+  "lifecycleState": "ACTIVE",
+  "name": "acme agents",
+  "parent": {"id": "111111111111", "type": "organization"},
+  "projectId": "acme-agents",
+  "projectNumber": "424242424242"
+}

@@ -1,0 +1,22 @@
+{
+  "version": 3,
+  "etag": "BwZ0000000=",
+  "bindings": [
+    {"role": "roles/owner", "members": ["serviceAccount:ops-admin@acme-agents.iam.gserviceaccount.com", "user:alice@acme.example"]},
+    {"role": "roles/editor", "members": ["serviceAccount:editor@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "roles/viewer", "members": ["serviceAccount:support@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "roles/aiplatform.user", "members": ["serviceAccount:support@acme-agents.iam.gserviceaccount.com", "allUsers"]},
+    {"role": "roles/aiplatform.viewer", "members": ["allAuthenticatedUsers"]},
+    {"role": "roles/secretmanager.secretAccessor", "members": ["serviceAccount:vault@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "roles/aiplatform.reasoningEngineServiceAgent", "members": ["serviceAccount:service-424242424242@gcp-sa-aiplatform-re.iam.gserviceaccount.com"]},
+    {"role": "roles/storage.objectViewer", "members": ["serviceAccount:service-424242424242@gcp-sa-aiplatform-re.iam.gserviceaccount.com"]},
+    {"role": "roles/storage.objectAdmin", "members": ["serviceAccount:vault@acme-agents.iam.gserviceaccount.com"],
+     "condition": {"title": "business hours", "expression": "request.time.getHours(\"UTC\") < 18"}},
+    {"role": "projects/acme-agents/roles/ticketWriter", "members": ["serviceAccount:support@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "projects/acme-agents/roles/unlisted", "members": ["serviceAccount:support@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "roles/storage.objectViewer", "members": ["principal://agents.global.org-111111111111.system.id.goog/resources/aiplatform/projects/424242424242/locations/us-central1/reasoningEngines/7001"]},
+    {"role": "roles/bigquery.dataViewer", "members": ["principalSet://agents.global.proj-424242424242.system.id.goog/attribute.platform/aiplatform"]},
+    {"role": "projects/acme-agents/roles/retired", "members": ["serviceAccount:editor@acme-agents.iam.gserviceaccount.com"]},
+    {"role": "roles/owner", "members": ["group:agents@acme.example"]}
+  ]
+}

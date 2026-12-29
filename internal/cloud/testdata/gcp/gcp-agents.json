@@ -1,0 +1,20 @@
+{"of":"us-central1","response":{"reasoningEngines":[
+ {"name":"projects/acme-agents/locations/us-central1/reasoningEngines/5001","displayName":"ops-admin","createTime":"2026-03-01T10:00:00Z",
+  "labels":{"team":"ops","owner":"ops-lead@acme.example"},
+  "spec":{"agentFramework":"google-adk","serviceAccount":"ops-admin@acme-agents.iam.gserviceaccount.com","deploymentSpec":{"env":[{"name":"LOG_LEVEL","value":"info"}]}}},
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/5002","displayName":"support-bot","createTime":"2026-03-02T10:00:00Z",
+  "labels":{"owner":"ana@acme.example","muster-repo":"support-bot","team":"support"},
+  "spec":{"agentFramework":"langchain","serviceAccount":"support@acme-agents.iam.gserviceaccount.com",
+   "deploymentSpec":{"env":[{"name":"MODEL","value":"gemini-2.5-flash"},{"name":"API_TOKEN","value":"@SECRET@"}],
+    "secretEnv":[{"name":"DB_PASSWORD","secretRef":{"secret":"db-password","version":"latest"}}]}}},
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/5003","displayName":"editor-bot",
+  "spec":{"serviceAccount":"editor@acme-agents.iam.gserviceaccount.com"}},
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/5004","displayName":"default-bot","spec":{"agentFramework":"langgraph"}},
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/5005","displayName":"vault-bot",
+  "spec":{"serviceAccount":"vault@acme-agents.iam.gserviceaccount.com"}}
+],"nextPageToken":"page-two"}}
+{"of":"us-central1","response":{"reasoningEngines":[
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/7001","displayName":"identity-bot","spec":{"identityType":"AGENT_IDENTITY"}},
+ {"name":"projects/424242424242/locations/us-central1/reasoningEngines/70011","displayName":"identity-twin","spec":{"identityType":"AGENT_IDENTITY"}}
+]}}
+{"of":"europe-west4","response":{}}

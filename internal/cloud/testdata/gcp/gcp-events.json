@@ -1,0 +1,15 @@
+[
+ {"logName":"projects/acme-agents/logs/cloudaudit.googleapis.com%2Factivity","timestamp":"2026-03-02T09:59:58Z",
+  "protoPayload":{"serviceName":"aiplatform.googleapis.com","methodName":"google.cloud.aiplatform.v1.ReasoningEngineService.CreateReasoningEngine",
+   "resourceName":"projects/424242424242/locations/us-central1",
+   "authenticationInfo":{"principalEmail":"ana@acme.example"},
+   "response":{"name":"projects/424242424242/locations/us-central1/reasoningEngines/5002/operations/77"}}},
+ {"timestamp":"2026-03-01T09:59:58Z",
+  "protoPayload":{"serviceName":"aiplatform.googleapis.com","methodName":"google.cloud.aiplatform.v1.ReasoningEngineService.CreateReasoningEngine",
+   "resourceName":"projects/acme-agents/locations/us-central1/reasoningEngines/5001",
+   "authenticationInfo":{"principalEmail":"ci-deployer@acme-agents.iam.gserviceaccount.com"}}},
+ {"timestamp":"2026-03-04T08:00:00Z",
+  "protoPayload":{"serviceName":"aiplatform.googleapis.com","methodName":"google.cloud.aiplatform.v1.ReasoningEngineService.UpdateReasoningEngine",
+   "resourceName":"projects/424242424242/locations/us-central1/reasoningEngines/5003",
+   "authenticationInfo":{"principalEmail":"bob@acme.example"}}}
+]

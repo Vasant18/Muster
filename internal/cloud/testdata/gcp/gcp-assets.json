@@ -1,0 +1,7 @@
+[
+ {"name":"//aiplatform.googleapis.com/projects/424242424242/locations/us-central1/reasoningEngines/5001","assetType":"aiplatform.googleapis.com/ReasoningEngine",
+  "project":"projects/424242424242","displayName":"ops-admin","location":"us-central1","labels":{"team":"ops"},"state":"ACTIVE"},
+ {"name":"//aiplatform.googleapis.com/projects/424242424242/locations/us-east1/reasoningEngines/9001","assetType":"aiplatform.googleapis.com/ReasoningEngine",
+  "project":"projects/424242424242","displayName":"ghost-bot","location":"us-east1","labels":{"owner":"ghost-owner@acme.example"},"state":"ACTIVE"},
+ {"name":"//storage.googleapis.com/projects/_/buckets/acme-agent-files","assetType":"storage.googleapis.com/Bucket","project":"projects/424242424242","location":"US"}
+]

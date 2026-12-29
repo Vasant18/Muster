@@ -1,0 +1,2 @@
+{"name":"projects/acme-agents/roles/ticketWriter","title":"Ticket writer","stage":"GA","includedPermissions":["storage.objects.create","logging.logEntries.create"],"etag":"BwZ1"}
+{"name":"projects/acme-agents/roles/retired","title":"Retired","stage":"GA","deleted":true,"includedPermissions":["storage.objects.delete"]}

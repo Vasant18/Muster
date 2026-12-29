@@ -477,3 +477,20 @@ func TestParseCodeLinks(t *testing.T) {
 		}
 	}
 }
+
+func FuzzParseCodeLinks(f *testing.F) {
+	f.Add([]byte("agent,repo\ncloud:aws:1:x,r\n"))
+	f.Add([]byte("\xef\xbb\xbfrepo,agent\n\"a\"\"b\",c\n"))
+	f.Add([]byte("agent,repo\n=1+1,@x\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		links, _, err := ParseCodeLinks(data)
+		if err != nil && len(links) != 0 {
+			t.Fatal("rows with an error")
+		}
+		for _, l := range links {
+			if !strings.HasPrefix(l.Agent, "cloud:") || l.Repo == "" {
+				t.Fatalf("a bad row was kept: %+v", l)
+			}
+		}
+	})
+}

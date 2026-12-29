@@ -22,11 +22,11 @@ This is the first check for your company, so there is nothing to compare with ye
 
 ## Fix these first
 
-1. **Urgent**: One AI assistant can read private data, take in text from outside, and send data out. Together these let a trick hidden in an outside message make it leak your data. Affects: ` Claude Code `, used by ` alice@example.com `. What to do: Remove one of the three abilities: stop it reading outside content, stop it sending data out, or limit the private data it can reach.
-2. **Urgent**: An automated workflow starts an AI assistant when a stranger posts, while it holds secrets or can change code. Affects: ` .github/workflows/triage.yml `, used by ` carol@example.com `. What to do: Limit who can start it, and take the secrets and write access away from that workflow.
-3. **Urgent**: A personal assistant app accepts connections from other computers or does not ask for a password. Affects: ` openclaw `, used by ` carol@example.com `. What to do: Make it listen on this computer only, and turn on a password.
-4. **Important**: A tool connected to an assistant is installed without a fixed version, so the next start can run different code. Affects: ` codex `, used by ` bob@example.com `. What to do: Fix the tool to one version that you have checked.
-5. **Worth fixing**: A setting lets an assistant run any command or tool without asking. Affects: ` cursor `, used by ` alice@example.com `. What to do: Replace the blanket permission with the few specific commands it needs.
+1. **Urgent**: One AI assistant can read private data, take in text from outside, and send data out. Together these let a trick hidden in an outside message make it leak your data. Affects: ` Claude Code `, used by ` alice@example.com `. What to do: Take away one leg of the trifecta: the access to private data, the untrusted input or the way out. Or make the agent ask before it acts.
+2. **Urgent**: An automated workflow starts an AI assistant when a stranger posts, while it holds secrets or can change code. Affects: ` .github/workflows/triage.yml `, used by ` carol@example.com `. What to do: Do not start the agent from an untrusted trigger: require an approval, or remove the secrets and the write permission from that job.
+3. **Urgent**: A personal assistant app accepts connections from other computers or does not ask for a password. Affects: ` openclaw `, used by ` carol@example.com `. What to do: Make the gateway listen on the local address only and turn on authentication.
+4. **Important**: A tool connected to an assistant is installed without a fixed version, so the next start can run different code. Affects: ` codex `, used by ` bob@example.com `. What to do: Pin the server's package to an exact version or digest and update it on purpose.
+5. **Worth fixing**: A setting lets an assistant run any command or tool without asking. Affects: ` cursor `, used by ` alice@example.com `. What to do: Replace the allow-all rule with rules for the exact commands and tools that are needed.
 
 ## How complete this check is
 

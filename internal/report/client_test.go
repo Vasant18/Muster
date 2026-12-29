@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/Vasant18/muster/internal/brand"
+	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/report"
 	"github.com/Vasant18/muster/internal/safeout"
@@ -252,9 +253,12 @@ func TestClientHostileEvidenceNeutralised(t *testing.T) {
 	}
 }
 
+var fixSentence = regexp.MustCompile(`(?s)What to do: .*?(</li>|\n)`)
+
 func TestClientReportSpeaksPlainly(t *testing.T) {
 	for name, out := range clientOutputs(t, reportworld.Plain, branded(t), true) {
-		s := string(out)
+		// the fix sentences come from the technical catalogue and may use its words
+		s := string(fixSentence.ReplaceAll(out, nil))
 		for _, jargon := range []string{"MS-0", "MS-1", "MS-9", "agt_", "hst_", "fnd_", "trifecta", "MCP", "CEL", "registry", "JSON", "sha256 of", "bypassPermissions"} {
 			if name == "client-report.html" && strings.Contains(s, "sha256-") && jargon == "sha256 of" {
 				continue
@@ -293,11 +297,11 @@ func TestClientFixFirst(t *testing.T) {
 			t.Errorf("item %d: %q, want it to start with %s", i+1, items[i], want)
 		}
 	}
-	// the text comes from the catalogue, and each item says what to do
-	for _, want := range []string{"Remove one of the three abilities", "Make it listen on this computer only", "Limit who can start it",
-		"Fix the tool to one version", "Replace the blanket permission"} {
-		if !strings.Contains(fix, want) {
-			t.Errorf("the fix text %q is missing", want)
+	// the fix is the catalogue's own sentence, one source for every export
+	for _, rule := range []string{"MS-001", "MS-070", "MS-090", "MS-020", "MS-031"} {
+		want, ok := catalog.FixText(rule)
+		if !ok || !strings.Contains(fix, "What to do: "+want) {
+			t.Errorf("the fix text of %s is missing: %q", rule, want)
 		}
 	}
 	for _, l := range items {
@@ -561,5 +565,48 @@ func TestClientForeignDiffRecordsAreCounted(t *testing.T) {
 		if !bytes.Contains(out, []byte("5 records of another tenant were left out")) {
 			t.Errorf("%s: the foreign records of the diff are not counted:\n%s", name, out[max(0, len(out)-900):])
 		}
+	}
+}
+
+func TestClientCountsLowCodeAndNetworkEvidence(t *testing.T) {
+	s, _ := reportworld.SmallOffice(reportworld.Plain)
+	for _, rule := range []string{"MS-086", "MS-040"} {
+		f := s.Findings[0]
+		f.Rule, f.Severity = rule, model.Critical
+		s.Findings = append(s.Findings, f)
+	}
+	s.Coverage.LowCodeAccounts, s.Coverage.StaleLowCode = 2, []model.Text{model.T("n8n:automation.acme.example")}
+	s.Coverage.NetworkSources, s.Coverage.StaleNetwork = 3, []model.Text{model.T("zeek:hq-sensor")}
+	s.Inputs = append(s.Inputs,
+		report.Bundle{Tenant: s.Tenant, Name: model.T("lowcode-import"), LowCode: s.Coverage.StaleLowCode[0]},
+		report.Bundle{Tenant: s.Tenant, Name: model.T("network-import"), Network: s.Coverage.StaleNetwork[0]})
+	md := string(report.ClientMarkdown(s, nil, nil, report.Branding{}))
+	fix := section(md, "Fix these first")
+	for _, rule := range []string{"MS-086", "MS-040"} {
+		meaning, _ := catalog.PlainMeaning(rule)
+		text, _ := catalog.FixText(rule)
+		if !strings.Contains(fix, meaning) || !strings.Contains(fix, "What to do: "+text) {
+			t.Errorf("%s is not in the fix list:\n%s", rule, fix)
+		}
+	}
+	done := section(md, "How complete this check is")
+	for _, want := range []string{
+		"2 automation-tool accounts were checked.", "1 automation-tool account was not checked recently and left out.",
+		"3 network log sources were read.", "1 network log source was not seen recently, so its traffic is left out."} {
+		if !strings.Contains(done, want) {
+			t.Errorf("completeness lacks %q:\n%s", want, done)
+		}
+	}
+	if strings.Contains(md, "automation.acme.example") || strings.Contains(md, "hq-sensor") {
+		t.Error("an account or sensor name is in the client report")
+	}
+	s.Coverage.StaleHosts, s.Coverage.HostsCollected = nil, s.Coverage.HostsExpected
+	s.Coverage.FilesUnparsed, s.Coverage.StaleLowCode, s.Coverage.StaleNetwork = 0, nil, nil
+	if strings.Contains(string(report.ClientMarkdown(s, nil, nil, report.Branding{})), "was not complete") {
+		t.Error("a complete check says it was not")
+	}
+	s.Coverage.StaleLowCode = []model.Text{model.T("n8n:automation.acme.example")}
+	if !strings.Contains(string(report.ClientMarkdown(s, nil, nil, report.Branding{})), "was not complete") {
+		t.Error("a stale low-code account does not make the check incomplete")
 	}
 }

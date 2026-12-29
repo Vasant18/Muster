@@ -94,3 +94,31 @@ func TestAllowlistNamesCollectedFiles(t *testing.T) {
 		}
 	}
 }
+
+// A tool's conversation history, transcripts and session state are not
+// configuration, and no entry may name them.
+func TestAllowlistNeverNamesConversationFiles(t *testing.T) {
+	a, err := AllowlistRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{
+		".claude/history.jsonl", ".claude/projects/-home-a-b/0123.jsonl", ".claude/sessions/0123.json",
+		".claude/todos/0123.json", ".claude/shell-snapshots/0123.sh", ".claude/file-history/0123/a",
+		".codex/history.jsonl", ".codex/sessions/2027/01/02/rollout-0123.jsonl", ".codex/log/codex.log",
+		".gemini/tmp/0123/chats/session.json", ".gemini/history/0123/a",
+		".cursor/chats/0123.json", ".copilot/history-session-state/0123.json", ".copilot/session-state/0123/events.jsonl",
+		"Library/Application Support/Claude/Local Storage/leveldb/000003.log",
+		"Library/Application Support/Code/User/History/0123/entries.json",
+		"Library/Application Support/Code/User/workspaceStorage/0123/state.vscdb",
+		"Library/Application Support/Code/User/globalStorage/state.vscdb",
+		".config/Code/User/workspaceStorage/0123/state.vscdb",
+		"AppData/Roaming/Code/User/globalStorage/state.vscdb",
+	} {
+		for _, e := range a.Entries {
+			if e.Match(p) {
+				t.Errorf("%s is named by %s %s", p, e.Kind, e.Path)
+			}
+		}
+	}
+}

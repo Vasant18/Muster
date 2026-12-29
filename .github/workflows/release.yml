@@ -1,0 +1,108 @@
+# Builds a release from a pushed tag, checks it by rebuilding it, and signs the
+# provenance and the SBOMs with GitHub artifact attestations. It leaves a draft
+# release for the owner to read and publish.
+#
+# This file has never run. It cannot run until the repository's Actions work
+# again (the account's billing is locked), and the owner decides who may publish.
+# Test it on a tag in a fork first. The signing identity is this workflow's own
+# (GitHub's OIDC token); no key or secret is stored in the repository.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: The tag must be a version
+        run: |
+          printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+      - run: make dist VERSION="$TAG" TAG="$TAG"
+      # Rebuilds the tag in a clean checkout and compares every file.
+      - run: make verify-release REF="$TAG" RELEASE=dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/muster-*.tar.gz
+            dist/muster-*.cdx.json
+            dist/muster-*.intoto.json
+            dist/SHA256SUMS
+            dist/SCRIPT-DIGESTS
+          if-no-files-found: error
+
+  provenance:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      # The attestation action wraps a predicate in its own statement, so the
+      # predicate of muster-<version>.intoto.json is handed to it.
+      - run: jq .predicate "dist/muster-$TAG.intoto.json" > predicate.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/muster-*.tar.gz
+          predicate-type: https://slsa.dev/provenance/v1
+          predicate-path: predicate.json
+
+  sbom:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        platform: [darwin-amd64, darwin-arm64, linux-amd64, linux-arm64, windows-amd64, windows-arm64]
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/muster-${{ github.ref_name }}-${{ matrix.platform }}.tar.gz
+          sbom-path: dist/muster-${{ github.ref_name }}-${{ matrix.platform }}.cdx.json
+
+  draft:
+    needs: [provenance, sbom]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - run: gh release create "$TAG" --draft --verify-tag --title "$TAG" dist/*

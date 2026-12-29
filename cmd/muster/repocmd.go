@@ -39,6 +39,8 @@ type checkout struct {
 	links    []bundle.Link
 	skipped  []bundle.Skipped
 	listed   map[string]bool
+	regular  map[string]bool // regular files the walk met; anything else skipped is a folder or odder
+	capped   map[string]bool // code files past the count limit, which the scanner reports
 	codeRead int
 }
 
@@ -82,7 +84,7 @@ func (a *app) readCheckout(dir string, eng *redact.Engine, key redact.Key) (*che
 		return nil, err
 	}
 	defer w.Close()
-	c := &checkout{listed: map[string]bool{}}
+	c := &checkout{listed: map[string]bool{}, regular: map[string]bool{}, capped: map[string]bool{}}
 	err = w.Walk(".", func(e walk.Entry) error {
 		switch e.Type {
 		case walk.TypeDir:
@@ -92,6 +94,7 @@ func (a *app) readCheckout(dir string, eng *redact.Engine, key redact.Key) (*che
 		case walk.TypeLink:
 			c.links = append(c.links, bundle.Link{Path: model.T(e.Path), Target: model.T(e.Target)})
 		case walk.TypeRegular:
+			c.regular[e.Path] = true
 			a.readRepoFile(w, c, e, eng, key)
 		}
 		return nil
@@ -114,6 +117,7 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 	if class == repo.Code {
 		// One more than the scanner reads, so that it notes the limit.
 		if c.codeRead > repo.MaxCodeFiles {
+			c.capped[e.Path] = true
 			c.skip(e.Path, "too-many")
 			return
 		}
@@ -388,13 +392,17 @@ func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan,
 		}}, exitOK
 }
 
+// The reasons that are said for any file, not only one that steers an agent.
+var walkLimits = map[string]bool{walk.ReasonTooMany: true, walk.ReasonTooDeep: true, walk.ReasonPathTooLong: true,
+	walk.ReasonUnreadable: true, walk.ReasonChanged: true, walk.ReasonBadPath: true}
+
 // unread adds what a scan did not read; an import reports the same from the
 // bundle's manifest, under the same subjects.
 func unread(tenantSlug, name string, c *checkout, scan *repo.Result) {
 	scope := census.RepoScope(tenantSlug, name)
 	for _, s := range c.skipped {
-		p := s.Path.Raw()
-		if !repo.Steers(p) {
+		p, why := s.Path.Raw(), s.Reason.Raw()
+		if c.capped[p] || c.regular[p] && !walkLimits[why] && !repo.Steers(p) {
 			continue
 		}
 		src := ingest.SkippedSource(tenantSlug, scope, p)

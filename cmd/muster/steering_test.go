@@ -158,3 +158,37 @@ func TestUnreadFilesOfTwoRepositoriesAreTwoFindings(t *testing.T) {
 		}
 	}
 }
+
+func TestAFolderThatWasNotReadIsSaidWhateverItsName(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	dir := filepath.Join(ta.dir, "widgets")
+	write(t, filepath.Join(dir, "docs", "CLAUDE.md"), "hidden\u200b\n")
+	write(t, filepath.Join(dir, "notes.py"), "x = 1\n")
+	deep := dir
+	for range repoMaxDepth + 2 {
+		deep = filepath.Join(deep, "d")
+	}
+	write(t, filepath.Join(deep, "CLAUDE.md"), "x\n")
+	for _, p := range []string{filepath.Join(dir, "docs"), filepath.Join(dir, "notes.py")} {
+		if err := os.Chmod(p, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(p, 0o700) })
+	}
+	if c := ta.do("repo", dir); c != exitOK {
+		t.Fatalf("repo: exit %d: %s", c, ta.err.String())
+	}
+	out := ta.out.String()
+	for _, p := range []string{"docs", "notes.py"} {
+		if !hasFinding(out, "MS-902", p) {
+			t.Errorf("%s is not reported as unread:\n%s", p, out)
+		}
+	}
+	if !strings.Contains(out, "too-deep") {
+		t.Errorf("the folders past the depth limit are not reported:\n%s", out)
+	}
+}

@@ -175,17 +175,52 @@ func (w *world) driftSkills(prev *world) {
 				append(p.Evidence, s.Evidence...), p.Digest, s.Digest)
 		}
 	}
+	type file struct{ collector, path string }
+	now, then := map[file][]string{}, map[file][]*model.Source{}
+	for _, s := range w.sources {
+		if instructionSource(s) {
+			f := file{s.Collector, s.Path.Raw()}
+			now[f] = append(now[f], s.SHA256)
+		}
+	}
+	for _, p := range prev.sources {
+		if instructionSource(p) {
+			f := file{p.Collector, p.Path.Raw()}
+			then[f] = append(then[f], p)
+		}
+	}
 	for _, s := range w.sources {
 		if !instructionSource(s) {
 			continue
 		}
-		for _, p := range prev.sources {
-			if instructionSource(p) && p.Collector == s.Collector && p.Path.Equal(s.Path) && p.SHA256 != s.SHA256 {
+		// Repositories and hosts share paths: a file is compared with its own host's earlier one.
+		was := slices.DeleteFunc(slices.Clone(then[file{s.Collector, s.Path.Raw()}]), func(p *model.Source) bool {
+			return !w.sameHost(p.ID, s.ID)
+		})
+		if slices.ContainsFunc(was, func(p *model.Source) bool { return p.SHA256 == s.SHA256 }) {
+			continue
+		}
+		for _, p := range was {
+			// With no host known, only a digest that is gone was replaced.
+			if w.in.HostSources != nil || !slices.Contains(now[file{s.Collector, s.Path.Raw()}], p.SHA256) {
 				w.emit("MS-061", s.ID, model.Medium, "", fmt.Sprintf("instruction file %s changed: digest %s became %s", s.Path.Raw(), short(p.SHA256), short(s.SHA256)),
 					append(p.Evidence, s.Evidence...), p.SHA256, s.SHA256)
 			}
 		}
 	}
+}
+
+// sameHost reports that one host or repository gave both files.
+func (w *world) sameHost(a, b model.ID) bool {
+	if w.in.HostSources == nil {
+		return true
+	}
+	for _, set := range w.in.HostSources {
+		if set[a] && set[b] {
+			return true
+		}
+	}
+	return false
 }
 
 // sameFile reports that two records were read from a file of the same path.

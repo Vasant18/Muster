@@ -22,7 +22,7 @@ func TestClassify(t *testing.T) {
 		".mcp.json":                         Config,
 		".claude/settings.json":             Config,
 		".cursor/mcp.json":                  Config,
-		"AGENTS.md":                         Config,
+		"AGENTS.md":                         Instructions,
 		"src/app.py":                        Code,
 		"web/src/index.ts":                  Code,
 		".git/config":                       Skip,
@@ -109,7 +109,7 @@ func TestLockPackages(t *testing.T) {
 }
 
 func TestConfigsAreSources(t *testing.T) {
-	r := scan(map[string]string{".mcp.json": "{}", ".claude/settings.json": "{}", "AGENTS.md": "# a"})
+	r := scan(map[string]string{".mcp.json": "{}", ".claude/settings.json": "{}", ".cursor/mcp.json": "{}"})
 	n := 0
 	for _, rec := range r.Records {
 		if s, ok := rec.(*model.Source); ok && s.Parse == model.ParseNotParsed {

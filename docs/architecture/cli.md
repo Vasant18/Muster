@@ -109,7 +109,8 @@ The findings are printed with the most severe first, each with the subject that
 `accept` takes. `weights.toml`, `owners.csv` and `accepted.toml` apply as in a
 census. The next `census` takes the stored bundle, so the repository's agents
 and findings are in the snapshot, the diff and the report. Repo-local agent
-configs are only recorded as present.
+configs are only recorded as present. Instruction, rule and skill files are
+scanned for hidden text ([collectors.md](collectors.md#repository-scan)).
 
 ## Sim and eval, in detail
 

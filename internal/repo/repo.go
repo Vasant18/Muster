@@ -14,6 +14,8 @@ import (
 
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/clock"
+	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 )
@@ -30,12 +32,18 @@ type File struct {
 	Data []byte
 }
 
+// Link is a symbolic link of the checkout; its target is never opened.
+type Link struct {
+	Path, Target string
+}
+
 // Input is one repository to scan.
 type Input struct {
 	Tenant  string
 	Host    model.ID // the machine the checkout was read on; may be empty
 	Repo    string   // the repository's name: the scope root of its agents
 	Files   []File
+	Links   []Link
 	Catalog *catalog.Catalog
 	Clock   clock.Clock
 	// Config reads a repo-local agent config with the collectors' readers.
@@ -61,6 +69,7 @@ const (
 	Dockerfile
 	Config
 	Code
+	Instructions // text that steers an agent, scanned for hidden text
 )
 
 // Read limits per class, in bytes. A code file is cut at its limit; any other
@@ -86,7 +95,7 @@ func (c Class) Limit() int {
 		return LockBytes
 	case Dockerfile:
 		return DockerBytes
-	case Code:
+	case Code, Instructions:
 		return CodeBytes
 	}
 	return 0
@@ -100,7 +109,41 @@ var lockNames = map[string]bool{"package-lock.json": true, "npm-shrinkwrap.json"
 
 var configDirs = map[string]bool{".claude": true, ".cursor": true, ".gemini": true, ".codex": true}
 
-var configFiles = map[string]bool{".mcp.json": true, "AGENTS.md": true, "CLAUDE.md": true, "GEMINI.md": true}
+var configFiles = map[string]bool{".mcp.json": true}
+
+// The names are matched in lower case: some file systems ignore case.
+var steeringNames = map[string]bool{"claude.md": true, "claude.local.md": true, "agents.md": true,
+	"agents.override.md": true, "gemini.md": true, "skill.md": true, ".cursorrules": true}
+
+var steeringDirs = map[string]bool{".claude": true, ".cursor": true, ".gemini": true, ".codex": true, ".agents": true}
+
+// steering reports whether a file's text is read by an agent as instructions.
+func steering(p string) bool {
+	low := strings.ToLower(p)
+	segs := strings.Split(low, "/")
+	dirs, base := segs[:len(segs)-1], segs[len(segs)-1]
+	ext := path.Ext(base)
+	if steeringNames[base] || low == ".github/copilot-instructions.md" ||
+		strings.HasPrefix(low, ".github/instructions/") && strings.HasSuffix(base, ".instructions.md") ||
+		strings.HasPrefix(low, ".github/agents/") && ext == ".md" {
+		return true
+	}
+	for i, s := range dirs {
+		if s == ".cursor" && i+1 < len(dirs) && dirs[i+1] == "rules" {
+			return true
+		}
+		if steeringDirs[s] && (ext == ".md" || ext == ".mdc") {
+			return true
+		}
+	}
+	return false
+}
+
+// Steers reports whether p is an instruction file, or a folder that may hold
+// some.
+func Steers(p string) bool {
+	return Classify(p) == Instructions || Classify(p+"/x.instructions.md") == Instructions || strings.EqualFold(p, ".github")
+}
 
 var codeExts = map[string]bool{".py": true, ".ts": true, ".tsx": true, ".mts": true, ".cts": true, ".js": true,
 	".jsx": true, ".mjs": true, ".cjs": true, ".go": true}
@@ -127,6 +170,8 @@ func Classify(p string) Class {
 	}
 	ext := strings.ToLower(path.Ext(base))
 	switch {
+	case steering(p):
+		return Instructions
 	case dir == ".github/workflows" && (ext == ".yml" || ext == ".yaml"):
 		return Workflow
 	case base == "action.yml" || base == "action.yaml":
@@ -213,6 +258,8 @@ func Scan(in Input) Result {
 	imps := s.imports(byClass[Code])
 	s.frameworks(deps, imps)
 	s.configs(byClass[Config])
+	s.instructions(byClass[Instructions])
+	s.linked(in.Links)
 	return Result{Records: s.recs, Notes: s.notes}
 }
 
@@ -278,6 +325,38 @@ func (s *scanner) configs(fs []*File) {
 		recs, notes := s.in.Config(f.Path, f.Data)
 		s.recs = append(s.recs, recs...)
 		s.notes = append(s.notes, notes...)
+	}
+}
+
+// instructions looks for hidden text the way the collected instruction files
+// are looked at.
+func (s *scanner) instructions(fs []*File) {
+	for _, f := range fs {
+		id := s.source(f, "instructions", model.ParseOK)
+		sum := sha256.Sum256(f.Data)
+		in := collect.Input{Tenant: s.in.Tenant, File: collect.File{Path: model.T(f.Path), SHA256: hex.EncodeToString(sum[:])}}
+		for _, n := range instructions.Scan(in, f.Data) {
+			n.Source = id
+			s.notes = append(s.notes, n)
+		}
+	}
+}
+
+// linked says which links may stand for instructions that were not read: a
+// link to a file that is read here is covered by it.
+func (s *scanner) linked(links []Link) {
+	for _, l := range links {
+		p, ok := clean(l.Path)
+		if !ok || !Steers(p) {
+			continue
+		}
+		if !strings.HasPrefix(l.Target, "/") {
+			if t, ok := clean(path.Join(path.Dir(p), l.Target)); ok && s.files[t] != nil && Classify(t) == Instructions {
+				continue
+			}
+		}
+		s.notes = append(s.notes, model.Note{Rule: "MS-902", Reason: "link", Path: model.T(p),
+			Message: model.T("a link to instructions is not followed")})
 	}
 }
 

@@ -36,7 +36,11 @@ func Repo(opt Options, name string, b *bundle.Bundle) (census.Bundle, error) {
 	for i, f := range m.Files {
 		files[i] = repo.File{Path: f.Path.Raw(), Data: b.Files[i]}
 	}
-	scan := repo.Scan(repo.Input{Tenant: opt.Tenant, Repo: repoName, Files: files, Catalog: opt.Catalog, Clock: opt.Clock})
+	links := make([]repo.Link, len(m.Links))
+	for i, l := range m.Links {
+		links[i] = repo.Link{Path: l.Path.Raw(), Target: l.Target.Raw()}
+	}
+	scan := repo.Scan(repo.Input{Tenant: opt.Tenant, Repo: repoName, Files: files, Links: links, Catalog: opt.Catalog, Clock: opt.Clock})
 	r.out.Records = append(r.out.Records, scan.Records...)
 	r.out.Notes = scan.Notes
 	r.out.FilesRead = len(files)

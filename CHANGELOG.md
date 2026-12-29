@@ -4,6 +4,8 @@
 
 ### Added
 
+- `muster repo` looks for hidden text in `CLAUDE.md`, `AGENTS.md`, rules,
+  skills and other instruction files, and says when one of them was not read.
 - Claude Code read rules that keep reading inside a project (a relative
   `Read(...)` allow, with everything else refused) narrow the private data
   leg. A filesystem server in a home folder no longer counts as narrowed.
@@ -47,6 +49,8 @@
 
 ### Fixed
 
+- An instruction file is compared with the earlier one of its own host, so two
+  files of the same path no longer read as one that changed (MS-061).
 - On Windows, `muster collect` run as Administrator collects every home, as the
   documentation says; before, it read only the Administrator's own.
 - On Windows, `collect-windows.ps1` no longer stops on a project whose name

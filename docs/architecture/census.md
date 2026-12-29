@@ -183,6 +183,9 @@ a change can also change its version, so this rule finds silent edits, not
 hostile releases. Instruction files declare no version
 (`TestSkillDriftAndDeclaredVersion`).
 
+Repositories and hosts can hold instruction files of the same path. MS-061
+compares a file with the earlier one of the same host or repository.
+
 ## Accepted risks
 
 ```

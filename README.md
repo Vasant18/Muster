@@ -140,7 +140,7 @@ pin becomes a finding of its own.
 | GitHub Copilot | `mcp-config.json`, `config.json`, instruction and agent files | early |
 | Codex CLI | `config.toml`, `AGENTS.md`, skills | early |
 | Background services | systemd units, launchd property lists, Compose files that run an agent | early |
-| Repositories | workflows, composite actions, package manifests, Dockerfiles, agent framework imports | ready |
+| Repositories | workflows, composite actions, package manifests, Dockerfiles, agent framework imports; hidden text in instruction, rule and skill files | ready |
 
 "Early" means the file shapes come mostly from documentation and have not been
 confirmed against many real installs. [docs/collect.md](docs/collect.md) lists

@@ -165,3 +165,33 @@ func TestSkillDriftAndDeclaredVersion(t *testing.T) {
 		}
 	}
 }
+
+// Two repositories, or two hosts, can each hold a CLAUDE.md of their own.
+func TestInstructionFilesOfTheSameNameAreNotOneFile(t *testing.T) {
+	files := func(digests ...string) *bld {
+		b := &bld{}
+		plain(b, nil)
+		for _, d := range digests {
+			id := model.SourceID(tenant, sha(d))
+			b.add(&model.Source{Common: common(id, model.KindSource, ev("CLAUDE.md", 0, "")), Path: model.T("CLAUDE.md"),
+				SHA256: sha(d), Collector: "repo", Format: "instructions", Parse: model.ParseOK})
+		}
+		return b
+	}
+	for _, x := range []struct {
+		name     string
+		was, now []string
+		fires    int
+	}{
+		{"both unchanged", []string{"1", "2"}, []string{"1", "2"}, 0},
+		{"one changed", []string{"1", "2"}, []string{"1", "3"}, 1},
+		{"a second one appears", []string{"1"}, []string{"1", "2"}, 0},
+		{"changed", []string{"1"}, []string{"2"}, 1},
+	} {
+		cur := files(x.now...)
+		cur.prev = files(x.was...)
+		if got := len(drifted(cur.run())); got != x.fires {
+			t.Errorf("%s: %d findings, want %d", x.name, got, x.fires)
+		}
+	}
+}

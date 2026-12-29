@@ -425,6 +425,19 @@ string or map), `jobs.<id>.steps[].uses`, `.with`, `.run` (text), `.env`,
 `jobs.<id>.if`, `secrets.*` references anywhere in the job. No expression is
 evaluated; `${{ ... }}` is text.
 
+**Instruction files.** The scan looks for hidden text in them as it does in a
+collected instruction file (`MS-062`, `MS-902` when cut at 64 KiB), and keeps
+nothing else from them. They are, with names and folders matched without
+case: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`,
+`GEMINI.md`, `SKILL.md` and `.cursorrules` anywhere;
+`.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md`
+and `.github/agents/**/*.md`; every file under `.cursor/rules/`; and every
+`.md` or `.mdc` file under `.claude/`, `.cursor/`, `.codex/`, `.gemini/` or
+`.agents/`. A file that could not be read, and a link that stands where
+instructions would and does not lead to a file that was read, are `MS-902`.
+Folders the scan never enters (`node_modules`, `vendor`, virtual
+environments, `.git`) are not looked at.
+
 Records: `Agent(kind=ci-agent)` per job that `uses:` a catalogued agent action
 or `run:`s a catalogued agent CLI (`claude -p`, `codex exec`, `gemini -p`,
 `npx @anthropic-ai/claude-code`, …); `Agent(kind=framework-app)` per

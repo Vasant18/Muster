@@ -119,6 +119,9 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 		c.codeRead++
 		max = repo.LockBytes
 	}
+	if class == repo.Instructions {
+		max = repo.LockBytes // a long file is cut, so that its start is still scanned
+	}
 	data, st, err := w.ReadFile(e.Path, max)
 	if err != nil {
 		c.skip(e.Path, reasonOf(err))
@@ -133,6 +136,9 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 	if class == repo.Code && len(text) > repo.CodeBytes {
 		text, cut = cutAtLine(text, repo.CodeBytes), true
 	}
+	if class == repo.Instructions && len(text) > repo.CodeBytes {
+		text, cut = text[:repo.CodeBytes], true // not at a line: one long line must not empty the file
+	}
 	size := st.Size
 	c.files = append(c.files, repo.File{Path: e.Path, Data: bytes.Clone(text)})
 	c.entries = append(c.entries, bundle.File{
@@ -143,7 +149,8 @@ func (a *app) readRepoFile(w *walk.Walker, c *checkout, e walk.Entry, eng *redac
 }
 
 var repoKind = map[repo.Class]string{repo.Workflow: "workflow", repo.Action: "action", repo.Manifest: "manifest",
-	repo.Lock: "lock", repo.Dockerfile: "dockerfile", repo.Config: "config", repo.Code: "code"}
+	repo.Lock: "lock", repo.Dockerfile: "dockerfile", repo.Config: "config", repo.Code: "code",
+	repo.Instructions: "instructions"}
 
 // manifestAuthors lists who committed to the files that are in the bundle.
 func manifestAuthors(commits []analysis.Commit, files []bundle.File) []bundle.Author {
@@ -353,7 +360,17 @@ func (a *app) analyseRepo(t *tenant.Tenant, dir, authorsPath string) (*repoScan,
 
 	name := filepath.Base(abs)
 	now := a.clock.Now().UTC().Truncate(time.Second)
-	scan := repo.Scan(repo.Input{Tenant: t.Slug, Repo: name, Files: c.files, Catalog: cat, Clock: a.clock})
+	var links []repo.Link
+	for _, l := range c.links {
+		links = append(links, repo.Link{Path: l.Path.Raw(), Target: l.Target.Raw()})
+	}
+	scan := repo.Scan(repo.Input{Tenant: t.Slug, Repo: name, Files: c.files, Links: links, Catalog: cat, Clock: a.clock})
+	// An import reports these from the manifest.
+	for _, s := range c.skipped {
+		if p := s.Path.Raw(); repo.Steers(p) {
+			scan.Notes = append(scan.Notes, model.Note{Rule: "MS-902", Reason: "file-not-collected", Path: s.Path, Message: s.Reason})
+		}
+	}
 	res, notices := census.Analyse(analysis.Input{Records: scan.Records, Notes: scan.Notes, Catalog: cat,
 		Weights: inputs.weights, Owners: inputs.owners, Authors: commits,
 		SkillSourcesAllowed: set.SkillSourcesAllowed, Now: now}, accepted, set.AcceptMaxDays)

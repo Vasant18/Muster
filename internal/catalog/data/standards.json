@@ -205,6 +205,22 @@
         "ASI10"
       ]
     },
+    "MS-080": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
+    "MS-081": {
+      "owasp_agentic": [
+        "ASI03",
+        "ASI10"
+      ]
+    },
+    "MS-082": {
+      "owasp_agentic": [
+        "ASI03"
+      ]
+    },
     "MS-100": {
       "owasp_agentic": [
         "ASI10"

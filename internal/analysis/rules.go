@@ -72,6 +72,7 @@ func (w *world) rules() {
 	w.skillRules()
 	w.ciRules()
 	w.assistantRules()
+	w.saasRules()
 	w.noteRules()
 }
 

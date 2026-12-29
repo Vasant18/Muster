@@ -262,7 +262,9 @@ func defaultReach(c model.Class) model.Reach {
 func (w *world) capabilities(ca *ctxAnalysis) {
 	var cs []cand
 	a := ca.a
-	if a != nil && a.AgentKind == model.CIAgent {
+	if isSaaS(a) {
+		cs = append(cs, w.saasCaps(ca)...)
+	} else if a != nil && a.AgentKind == model.CIAgent {
 		cs = append(cs, w.ciCaps(ca)...)
 	} else if a != nil {
 		web, _ := mode(a, ca.c, model.ModeWebSearch)

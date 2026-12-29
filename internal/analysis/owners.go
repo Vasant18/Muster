@@ -38,6 +38,10 @@ func personLike(acct string) bool {
 // commit author of a repository agent's file. An agent with none raises MS-100.
 func (w *world) attributeOwners() {
 	for _, a := range w.agents {
+		if isSaaS(a) {
+			w.saasOwner(a)
+			continue
+		}
 		if a.OwnerSource == model.OwnerSaaSDeclared && a.Owner != "" {
 			continue
 		}

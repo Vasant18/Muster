@@ -409,6 +409,9 @@ var ruleCases = map[string][2]func() *bld{
 			return b
 		},
 	},
+	"MS-080": {saasBroad, saasNarrow},
+	"MS-081": {saasOwnerless, saasOwned},
+	"MS-082": {saasTenantWide, saasUserConsent},
 	"MS-901": {note("MS-901"), nothing},
 	"MS-902": {note("MS-902"), nothing},
 	"MS-903": {note("MS-903"), nothing},

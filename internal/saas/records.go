@@ -439,6 +439,7 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 		}
 	}
 	detail := ""
+	viaConsent := false
 	if len(cands) == 0 {
 		var ids []string
 		for g := range j.granters {
@@ -452,7 +453,7 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 			}
 		}
 		if len(live) == 1 {
-			cands = live
+			cands, viaConsent = live, true
 		}
 		if len(ids) > 1 || (len(ids) == 1 && len(live) == 0) {
 			detail = fmt.Sprintf("%d users granted access", len(ids))
@@ -496,6 +497,9 @@ func (m *mapper) owner(a *model.Agent, j *judged) {
 		m.owners[o.ID] = o
 	}
 	a.Owner, a.OwnerSource = o.ID, model.OwnerSaaSDeclared
+	if viaConsent {
+		a.OwnerSource = model.OwnerConsent
+	}
 }
 
 func (m *mapper) isUser(id string) bool {

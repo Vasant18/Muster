@@ -1,0 +1,126 @@
+{
+  "records": [
+    {
+      "id": "agt_fe233072b036",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "inferred",
+      "evidence": [
+        {
+          "source": "src_4f79aa262932",
+          "path": "microsoft:dir/entra-service-principals",
+          "line": 2
+        }
+      ],
+      "name": "Contoso Copilot",
+      "agent_kind": "saas-agent",
+      "tool": "entra",
+      "owner": "own_9177dbef554a",
+      "owner_source": "saas-declared",
+      "modes": {
+        "saas_app_id": "app-1",
+        "saas_owner_state": "active",
+        "saas_reach": "users",
+        "saas_state": "enabled"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_498b304d1ebb"
+      ]
+    },
+    {
+      "id": "ctx_498b304d1ebb",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_4f79aa262932",
+          "path": "microsoft:dir/entra-service-principals",
+          "line": 2
+        }
+      ],
+      "agent": "agt_fe233072b036",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    },
+    {
+      "id": "prm_6ece5ddc030b",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_498b304d1ebb",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated:00000003-0000-0000-c000-000000000000:Mail.Read"
+    },
+    {
+      "id": "prm_a30a13a9aecc",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_498b304d1ebb",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:delegated:00000003-0000-0000-c000-000000000000:Files.Read"
+    },
+    {
+      "id": "prm_cf19a4ba7c49",
+      "kind": "permission",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_64b2a51bfa90",
+          "path": "/home/alice/.claude/settings.json",
+          "line": 5,
+          "pointer": "/permissions/allow"
+        }
+      ],
+      "context": "ctx_498b304d1ebb",
+      "scope": "managed",
+      "decision": "allow",
+      "rule": "saas:application:66666666-6666-4666-8666-666666666666:Mail.Send"
+    },
+    {
+      "id": "own_9177dbef554a",
+      "kind": "owner",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_5a20467763a7",
+          "path": "microsoft:dir/entra-owners",
+          "line": 2
+        }
+      ],
+      "principal": "alice@example.com"
+    }
+  ]
+}

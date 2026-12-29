@@ -385,7 +385,7 @@ func checkBundles(tenant string, bundles []Bundle, previous *Snapshot, now time.
 			bs[i] = b
 		}
 		if b.Network != "" {
-			if b.Host != "" || b.Repo != "" || b.SaaS != "" || b.LowCode != "" || !networkSource(b.Network) {
+			if b.Host != "" || b.Repo != "" || b.SaaS != "" || !networkSource(b.Network) {
 				return nil, fmt.Errorf("%w: bundle %d names a network source with a host, a repository or an account, or a source that is not one", ErrInput, i)
 			}
 			b.Host = NetworkScope(tenant, b.Network)

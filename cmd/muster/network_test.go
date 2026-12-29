@@ -109,7 +109,7 @@ func TestNetworkImportGoesIntoTheCensus(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"Network evidence", "10.20.7.7", "not matched to a collected host", "not seen"} {
+	for _, want := range []string{"Network evidence", "1 network source read", "10.20.7.7", "not matched to a collected host", "not seen"} {
 		if !strings.Contains(files["report.md"], want) {
 			t.Errorf("report.md lacks %q", want)
 		}

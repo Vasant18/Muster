@@ -815,3 +815,45 @@ func TestIDsInTheReportDoNotSplit(t *testing.T) {
 		t.Fatal("no ID in the report to check")
 	}
 }
+
+func TestNetworkSourcesInTheReport(t *testing.T) {
+	a, _ := reportworld.SmallOfficeIn("acme", reportworld.Plain)
+	var agent model.ID
+	for _, r := range a.Records {
+		if x, ok := r.(*model.Agent); ok {
+			c := *x
+			c.Host, c.OSUser, c.Contexts = "", model.Text{}, nil
+			c.ID, c.AgentKind, c.Tool, c.Name = model.AgentID("acme", "", "network", "", "addr:10.20.9.9"), model.ObservedClient, "network", model.T("10.20.9.9")
+			a.Records = append(slices.Clone(a.Records), &c)
+			agent = c.ID
+			break
+		}
+	}
+	in := a.Inputs[0]
+	in.SHA256, in.Host, in.Network, in.Agents = strings.Repeat("4", 64), model.HostID("acme", "network:proxy:p"), model.T("proxy:p"), []model.ID{agent}
+	old := in
+	old.SHA256, old.Host, old.Network, old.Agents = strings.Repeat("5", 64), model.HostID("acme", "network:zeek:old"), model.T("zeek:old"), nil
+	a.Inputs = append(slices.Clone(a.Inputs), in, old)
+	a.Coverage.NetworkSources = 1
+	a.Coverage.StaleNetwork = []model.Text{model.T("zeek:old")}
+	if n := a.Foreign(); n != 0 {
+		t.Fatalf("%d fields counted as another tenant's", n)
+	}
+	md := string(report.Markdown(a, nil, nil))
+	for _, want := range []string{"1 network source read", "network source", "zeek:old"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("the report lacks %q", want)
+		}
+	}
+	if !strings.Contains(string(report.AuditCSV(a, nil)), "network:proxy:p") {
+		t.Error("audit.csv does not say which source saw the client")
+	}
+	js, err := report.CensusJSON(a, nil)
+	if err != nil || !strings.Contains(string(js), `"network_sources": 1`) && !strings.Contains(string(js), `"network_sources":1`) || !strings.Contains(string(js), `"network": "proxy:p"`) && !strings.Contains(string(js), `"network":"proxy:p"`) {
+		t.Errorf("census.json: %v\n%s", err, js)
+	}
+	a.Coverage.StaleNetwork = append(slices.Clone(a.Coverage.StaleNetwork), model.T("zeek:foreign"))
+	if n := a.Foreign(); n != 1 {
+		t.Errorf("a stale source no bundle names was kept: %d left out", n)
+	}
+}

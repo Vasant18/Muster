@@ -19,6 +19,7 @@ the program reads flags, the environment or the clock.
 | `muster report [--format html,md,json,csv]` | render the latest snapshot | snapshot, previous snapshot | `reports/<time>/` |
 | `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
 | `muster export veil-policy` | write a starting VEIL policy: data plane rules and AgentShield roles | snapshot | `reports/<time>/veil-seed-policy.draft.toml`, `veil-seed-authz.draft.toml` |
+| `muster export siem-jsonl\|siem-cef\|tickets-csv [--include accepted,closed] [--limit N]` | write the findings for a SIEM or a ticket system ([outputs.md](outputs.md#findings-exports)) | the latest snapshot, and the one before it with `--include closed` | `reports/<time>/siem-findings.jsonl`, `siem-findings.cef` or `tickets.csv` |
 | `muster registry FILE` | load an AgentShield agent list | the file | `registry.json` |
 | `muster accept RULE SUBJECT --reason TEXT --by EMAIL --days N` | add an acceptance | `accepted.toml` | `accepted.toml` (rewritten through a temp file and rename) |
 | `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |
@@ -90,6 +91,12 @@ the formats asked for into `reports/<census time>/`, with `diff.md` beside
 `report.md` once there is an earlier snapshot, and prints each path. `export
 agentshield-plan` writes to the same directory. In `--json` output invisible
 characters are written as `\uNNNN`.
+
+`export siem-jsonl`, `siem-cef` and `tickets-csv` write the open findings of
+the latest census; `--include accepted,closed` adds the accepted findings and
+the ones the census closed since the one before. `--limit N` writes at most N
+findings (1 to 100 000). Whatever a limit or a check left out is
+named on stderr with its count. The exit code is 0 when the file was written.
 
 ## Accept
 

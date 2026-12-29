@@ -22,6 +22,9 @@ applies to the decoded data.
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` | a person |
 | `veil-seed-authz.draft.toml` | AgentShield policy TOML | VEIL's | `export` | a person |
+| `siem-findings.jsonl` | `muster.siem-finding/1.0`, one line each | [siem-finding](formats/siem-finding.schema.json) | `export` | a SIEM |
+| `siem-findings.cef` | CEF:0 | [outputs.md](outputs.md#cef-siem-findingscef) | `export` | a SIEM |
+| `tickets.csv` | CSV, header row | [outputs.md](outputs.md#tickets-ticketscsv) | `export` | a ticket system's import |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
 | `lowcode/<ts>-<platform>-<d>.json.gz` | `muster.lowcode-import/1.0` | [lowcode-import](formats/lowcode-import.schema.json) | `muster import-lowcode` | `census` |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
@@ -259,6 +262,7 @@ fields refused, schema major 1 only):
 |---|---|---|
 | `catalog.json` | `muster.catalog/1.x` | [formats/catalog.schema.json](formats/catalog.schema.json); a match value may name one server only, and a server's `per_tool` classes must be among its `classes` |
 | `standards.json` | `muster.standards/1.x` | `rules`: rule ID → `owasp_agentic`, `owasp_mcp`, `mitre_atlas` label lists |
+| `fixes.json` | `muster.fixes/1.x` | [formats/fixes.schema.json](formats/fixes.schema.json); `rules`: rule ID → what to do about it, printable ASCII, 1 to 400 characters; read by the findings exports ([outputs.md](outputs.md#findings-exports)); a rule with no entry gets a stand-in sentence |
 | `roles.json` | `muster.roles/1.x` | `roles`: ordered list of `name`, `all` (classes that must be present), `none` (classes that must be absent); the first match wins and the last role matches everything; names are shell-safe words |
 
 A later release adds `scopes.json`, `muster.scopes/1.x`

@@ -10,6 +10,21 @@
   census. The original files are not kept: only the fields Muster reads are
   stored, redacted. The tenant lists the accounts it owns in `saas_accounts`
   (`muster.tenant/1.1`).
+- `muster export siem-jsonl`, `siem-cef` and `tickets-csv` write the findings of
+  the latest census as JSON lines (`muster.siem-finding/1.0`), as CEF events,
+  and as a CSV for a ticket system's import with one ticket per finding and the
+  fix for it. A finding has the same ID in every export and in every census, and
+  another ID in another tenant. Open findings are written by default;
+  `--include accepted,closed` adds the accepted ones and the ones the census
+  closed, written as closed. A file holds at most 100 000 findings, and what is
+  left out is counted. Text from files is escaped for each format, and a CSV
+  cell never starts as a formula, even after spaces or quotes.
+- The catalogue holds a fix for every rule (`fixes.json`).
+- `muster import-saas` reads Microsoft Entra and Google Workspace exports
+  (CSV and JSON) into a stored import. An app that is an AI agent, or holds a
+  broad permission, becomes an agent in the census. The original files are not
+  kept: only the fields Muster reads are stored, redacted. The tenant lists the
+  accounts it owns in `saas_accounts` (`muster.tenant/1.1`).
 - Three rules: `MS-080` for broad SaaS permissions, `MS-081` for a SaaS agent
   with no accountable owner, `MS-082` for access granted to the whole account.
 - A census files each SaaS account as a scope of its own and reports it as

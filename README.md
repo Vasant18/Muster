@@ -182,6 +182,7 @@ and caches are never read.
 | Comparison with a registry file (unknown and stale agents) | ready |
 | Collection kit holding the binary and one customer's key | ready |
 | Plan file that registers agents in AgentShield, for a person to review and run | early |
+| Findings for a SIEM (JSON lines, CEF) and a CSV that ticket systems import, one ticket per finding with its fix | ready |
 | `sh` and PowerShell scripts that write a bundle | early |
 | Windsurf | planned |
 | Importing SaaS grant exports and network logs | planned |
@@ -262,6 +263,13 @@ policy for VEIL from the servers the agents use (an allow list, denied
 tools, and what to ask a person about). Muster never runs or applies them.
 Anything else can read
 `census.json` or `audit.csv`.
+
+**A SIEM and a ticket system**: `muster export siem-jsonl`, `siem-cef` and
+`tickets-csv` write the open findings of the latest census, each with a stable
+ID, so the same finding is never opened as a ticket twice. `--include
+accepted,closed` adds the accepted findings and the ones the census closed
+since the one before, so a ticket can be closed. Text from files is made safe
+for each format.
 
 ## Inside
 

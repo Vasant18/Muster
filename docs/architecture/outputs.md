@@ -50,6 +50,9 @@ the record's own tenant, so a missing one counts as foreign and shows at once.
 | `agentshield-plan.sh` | an admin | unknown agents |
 | `veil-seed-policy.draft.toml` | an admin | the MCP servers the agents use, and their dangerous tools |
 | `veil-seed-authz.draft.toml` | an admin | the same servers as AgentShield roles and ask rules |
+| `siem-findings.jsonl` | a SIEM | findings: one JSON object per line |
+| `siem-findings.cef` | a SIEM | the same findings: one CEF event per line |
+| `tickets.csv` | a ticket system's CSV import | the same findings: one ticket per finding |
 
 All go to `tenants/<slug>/reports/<taken_at>/`, mode 0600, directory 0700.
 
@@ -93,7 +96,11 @@ compares the whole file.
 | Markdown | `safeout.MD` | one line (line breaks become spaces), invisible runes escaped as in `Term`, then every ASCII punctuation character backslash-escaped: emphasis, links, HTML, entities (`&`), autolinks (`: . @`), tables, math (`$`) and every block start are inert; a leading space is written `&#32;` so no indented code block. Renders exactly as the `Term` form |
 | Markdown code | `safeout.MDCode`, `MDCodeCell`, `MDFence` | inline code with a backtick fence longer than any run in the text, padded by one space; `MDCodeCell` also writes `\|` (GFM splits cells on `\|` even inside code); `MDFence` is a fenced block for multi-line evidence |
 | HTML | `safeout.HTML`, `HTMLLines`, `Attr` | the `Term` rules, then `html.EscapeString` (`< > & ' "`); for text and quoted attribute values only; attributes are never built from evidence except `title` |
-| CSV | `safeout.CSV`, `CSVLine` | one line with invisible runes escaped; a cell whose first non-blank character is `= + - @`, tab or CR gets a leading `'`; `encoding/csv` quotes |
+| CSV | `safeout.CSV`, `CSVLine` | one line with invisible runes escaped; a cell whose first character after spaces and quotes is `= + - @`, tab or CR gets a leading `'`; `encoding/csv` quotes |
+| JSON lines | `safeout.Term`, then `encoding/json` | a value is clipped, written in the terminal form, then JSON-encoded: a reader that decodes it gets no control, bidi or invisible character and no line break |
+| CEF header | `safeout.CEFHeader` | the terminal form, then each backslash and each pipe gets a backslash in front |
+| CEF extension value | `safeout.CEFValue` | the terminal form, then each backslash and each equals sign gets a backslash in front, so a value never starts another key |
+| clipping | `safeout.Clip`, `safeout.Join` | a value is cut to a number of characters and says by how many (` [truncated, N more characters]`); `Join` builds one value from several before it is escaped once |
 | shell (plan) | `safeout.ShellWord` | 1 to 256 of `[A-Za-z0-9._@:/=-]`, not starting with `-` (a flag); else the item is left out with a comment `# skipped: name has characters outside the safe set` |
 | shell comment | `safeout.ShellComment` | the terminal rules plus line breaks → space; never starts a line, always after `# ` |
 | TOML (seed) | `safeout.TOMLString` | quoted basic string; `"` and `\` escaped; every invisible rune `\uNNNN` or `\UNNNNNNNN`; invalid UTF-8 `\uFFFD` |
@@ -133,6 +140,169 @@ headings contain IDs and rule numbers, never evidence. A line at the top says:
 Header: `id,name,kind,tool,owner,owner_source,host,confidence,capabilities,
 trifecta,findings,score,first_seen,last_seen,owasp_agentic,owasp_mcp,atlas,registry`.
 Lists inside a cell are `;`-separated and sorted.
+
+## Findings exports
+
+`muster export siem-jsonl`, `siem-cef` and `tickets-csv` list findings for a
+SIEM and for a ticket system. They are `export.SIEMJSONL`, `export.SIEMCEF`
+and `export.TicketsCSV`: each takes one tenant's `report.Snapshot`, the
+`report.Diff` since the census before (nil when there is none), the catalogue
+and `export.Options`, and returns bytes and an `export.Result`. They touch no
+file and no network.
+
+### Which findings
+
+| State | Written |
+|---|---|
+| open | always |
+| accepted | with `--include accepted` (status `accepted`) |
+| closed | with `--include closed`: findings that were open in the census before and are not open now, as `census.Diff` lists them (status `closed`, reason `fixed`, `accepted` or `subject removed`; any other reason is written `unknown`), and findings the snapshot itself holds as `fixed` |
+
+Order: open, accepted, closed; inside each by severity (highest first), rule
+and ID. A finding is written once, as the latest census has it: when the
+snapshot holds it as open or accepted, the diff's closed entry for the same ID
+is dropped. A closed row is how a ticket system learns to close a ticket, so
+run the export after every census: a finding is reported closed by the census
+that closes it, once. The first census has no earlier one, and the command says
+that no finding can be closed.
+
+### Stable ID
+
+Every row carries the finding ID, `fnd_` and 12 hex digits, from
+`model.FindingID` ([formats.md](formats.md#ids)): the hash of tenant, rule,
+subject ID and the keys the rule chose. It does not depend on the time, the
+evidence's line, the wording, the severity or the score, so the same finding
+in two censuses has the same ID, and a ticket import that matches on the ID
+opens it once. The tenant is part of the hash, so the same finding in another
+tenant has another ID, and an MSP can load every tenant into one project. The
+ID is `id` in JSON lines, `externalId` in CEF and `external_key` in the CSV.
+`TestFindingKeepsOneIDAcrossExports`, `TestSameFindingInAnotherTenantHasAnotherID`
+and, with real censuses, `TestExportedFindingsKeepTheirIDAcrossCensuses`
+check it.
+
+### JSON lines (`siem-findings.jsonl`)
+
+One JSON object per line, schema `muster.siem-finding/1.0`
+([formats/siem-finding.schema.json](formats/siem-finding.schema.json)); the
+`schema` and `type` fields are on every line. `type` is `finding`, or `limits`
+for a last line that says something was left out. Fields of a finding:
+
+| Field | Value |
+|---|---|
+| `timestamp` | when the census was taken |
+| `tenant`, `id` | the tenant slug, the finding ID |
+| `rule`, `rule_title` | the rule ID and its title |
+| `severity`, `severity_score` | `info` to `critical`, and the number below |
+| `status`, `close_reason` | `open`, `accepted` or `closed`; the reason only when closed |
+| `subject`, `subject_kind`, `subject_name` | the record the finding is about: its ID, a kind word (`agent`, `server`, `skill`, `file`, ...) and its name |
+| `agent`, `tool`, `host`, `owner` | the agent the subject belongs to, its tool, its host ID and its owner, when known |
+| `explanation` | the finding's text, as the report quotes it |
+| `fix` | the fix from the catalogue |
+| `labels` | the standards labels of the rule, from the catalogue |
+| `evidence`, `evidence_total` | up to five places (`path`, `line`, `pointer`) and how many the finding has |
+| `opened`, `closed`, `last_seen` | times; `closed` is the census that found it closed |
+| `accepted` | `by`, `reason` and `expires` of the acceptance |
+| `muster`, `catalog` | versions |
+
+### CEF (`siem-findings.cef`)
+
+One line per finding: `CEF:0|Vendor|Product|Version|SignatureID|Name|Severity|Extension`.
+
+| Header field | Value |
+|---|---|
+| Vendor, Product | `Muster`, `Muster` |
+| Version | the Muster version of the census |
+| SignatureID | the rule ID (`muster-limits` for the note about what was left out) |
+| Name | the rule title |
+| Severity | 0 to 10, below |
+
+Extension keys, in this order, left out when empty:
+
+| Key | Value |
+|---|---|
+| `rt`, `start`, `end` | the census time, when the finding opened, and (closed only) the census that closed it, in milliseconds since 1970 |
+| `externalId` | the finding ID |
+| `deviceExternalId` | the host ID |
+| `suser` | the owner |
+| `msg` | the explanation |
+| `cs1`/`cs1Label=subject` | the subject, as `kind name (ID)` |
+| `cs2`/`cs2Label=fix` | the fix from the catalogue |
+| `cs3`/`cs3Label=standards` | the standards labels, `;`-separated |
+| `cs4`/`cs4Label=status` | `open`, `accepted`, `closed: fixed` and so on |
+| `cs5`/`cs5Label=evidence` | up to five `path:line at pointer`, `; `-separated, then `and N more` |
+| `cs6`/`cs6Label=tenant` | the tenant slug |
+
+Escaping: in the header `\` and `|` have a backslash in front; in an extension
+value `\` and `=` do. Before that every value is in the terminal form, so no
+raw line break (`\x0a`, `\x0d` are written instead of `\n` and `\r`), no
+control, bidi, zero-width, U+2800 or U+1D159 character reaches the file, and a
+reader that undoes the CEF escapes gets the terminal form. Key names and labels
+are Muster's own. The limits event has `cn1=left_out`, `cn2=foreign` and
+`cn3=malformed` counts.
+
+### Severity
+
+| Finding | CEF and `severity_score` | Ticket priority |
+|---|---|---|
+| info | 0 | Lowest |
+| low | 3 | Low |
+| medium | 5 | Medium |
+| high | 8 | High |
+| critical | 10 | Highest |
+
+CEF reads 0 to 3 as low, 4 to 6 as medium, 7 to 8 as high and 9 to 10 as very
+high. A severity out of range is written as critical.
+
+### Tickets (`tickets.csv`)
+
+One header row, then one row per finding. Columns: `external_key` (the finding
+ID), `tenant`, `status`, `title`, `description`, `severity`, `priority`,
+`labels`, `rule`, `subject`, `subject_id`, `owner`, `first_seen`, `closed`,
+`close_reason`.
+
+- `title` is `[MS-001] rule title: kind name`.
+- `description` is `Finding: <explanation> Fix: <fix from the catalogue>
+  Evidence: <places>`, then `Accepted by ... until ...: ...` for an accepted
+  finding and `Closed: <reason>.` for a closed one. It is one line.
+- `labels` are `;`-separated: `muster`, the rule ID, `severity-<level>`,
+  `tenant-<slug>`, then the standards labels. Each is made of letters, digits
+  and `._:-`.
+- `first_seen` is when the finding was first opened.
+- Every cell goes through `safeout.CSV`: one line, invisible runes escaped, and
+  a `'` in front of a cell that starts with `= + - @`, a tab or a CR after any
+  spaces and quotes.
+- The file has no row for what was left out; `muster` prints it on stderr.
+
+### What a finding export never holds
+
+Strings from the census reach these files only through `safeout`. The fix,
+rule title, labels, status and column names are Muster's own. Evidence is
+what the report allows: a place (`path`, `line`, `pointer`), the finding's
+explanation, the subject's and owner's names; never a record's other fields,
+the modes of an agent, a credential's value or a file's content.
+
+### Tenant isolation
+
+The export reads one tenant. A record, a finding, or a closed entry of another
+tenant is left out and counted in `Result.Foreign`; a diff that names another
+tenant is left out whole; a snapshot with no valid tenant slug writes nothing.
+The count is on stderr and, for JSON lines and CEF, in the last line.
+`TestExportsHaveOneTenant` checks it in a two-tenant world.
+
+### Bounds
+
+A file holds at most 100 000 findings (`--limit N` lowers it) and 128 MiB. The
+most severe findings are kept. A cut is counted: `left_out` in the last line of
+the JSON lines and the CEF, and on stderr for all three. A value longer than
+its limit (names 200 characters, the explanation 1000, a path 300, a pointer
+200) is cut and says by how many characters; evidence beyond five places is
+counted. Memory is the size of the output, not of the census: findings are not
+copied, and each row is built and written before the next. A finding with no
+valid ID or rule, or an ID seen twice, is not written and is counted as
+`malformed`. A finding in a state Muster does not know is written as open.
+
+A SIEM may load these files, and an analyst may open them in a spreadsheet:
+only `tickets.csv` guards against formulas.
 
 ## agentshield-plan.sh
 

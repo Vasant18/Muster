@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/lowcode-catalog.schema.json",
+  "title": "Muster low-code catalogue (internal/catalog/data/lowcode.json)",
+  "type": "object",
+  "required": ["schema", "entries", "ai_hosts", "ai_steps", "system_permissions"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.lowcode-catalog/1\\.[0-9]+$"},
+    "entries": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/entry"}},
+    "ai_hosts": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "Host names of model APIs. An HTTP request node whose URL host is one of these makes its workflow an agent (inferred). Hosts are compared, never contacted.",
+      "items": {"type": "string", "minLength": 3, "maxLength": 253}
+    },
+    "ai_steps": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "Zapier app identifiers or titles whose steps are AI steps",
+      "items": {"$ref": "#/$defs/ai_step"}
+    },
+    "system_permissions": {
+      "type": "array",
+      "maxItems": 500,
+      "description": "Salesforce system permissions that make a user highly privileged",
+      "items": {"$ref": "#/$defs/system_permission"}
+    }
+  },
+  "$defs": {
+    "classes": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Empty for an entry that gives no ability that is reported",
+      "items": {"enum": ["read-private-data", "ingest-untrusted", "communicate-out", "execute-code", "write-data", "manage-identity", "persist"]}
+    },
+    "source": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500},
+    "entry": {
+      "type": "object",
+      "required": ["platform", "match", "role", "classes", "admin", "secrets", "confirmed", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {"enum": ["n8n", "zapier", "agentforce"]},
+        "match": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "n8n node type; Zapier app identifier, then / and the action when the action matters; Agentforce invocation target type. A trailing * matches by prefix; an exact entry wins"
+        },
+        "role": {"enum": ["agent", "tool", "trigger", "code", "mcp-client", "mcp-server", "sub-workflow", "model", "memory", "other"]},
+        "trigger_kind": {"enum": ["webhook", "chat", "form", "mcp-server", "schedule", "manual", "email", "app-event", "sub-workflow", "poll", "other"]},
+        "classes": {"$ref": "#/$defs/classes"},
+        "operations": {
+          "type": "array",
+          "maxItems": 200,
+          "description": "Per-operation classes for an integration node. An operation not listed here is unknown-tools",
+          "items": {
+            "type": "object",
+            "required": ["operation", "classes"],
+            "additionalProperties": false,
+            "properties": {
+              "operation": {"type": "string", "minLength": 1, "maxLength": 100},
+              "resource": {"type": "string", "maxLength": 100},
+              "classes": {"$ref": "#/$defs/classes"},
+              "admin": {"type": "boolean"}
+            }
+          }
+        },
+        "admin": {"type": "boolean", "description": "The entry administers the platform or an identity system; MS-088 reads it"},
+        "secrets": {"type": "boolean", "description": "The entry reads secrets or credential stores"},
+        "unknown_tools": {"type": "boolean", "description": "True when the entry says only that the node does something Muster cannot name, such as developer-written Apex"},
+        "confirmed": {"type": "boolean", "description": "False when the identifier is not named on a vendor page and must be checked on a real export"},
+        "source": {"$ref": "#/$defs/source"}
+      }
+    },
+    "ai_step": {
+      "type": "object",
+      "required": ["app", "confirmed", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {"type": "string", "minLength": 3, "maxLength": 100},
+        "confirmed": {"type": "boolean"},
+        "source": {"$ref": "#/$defs/source"}
+      }
+    },
+    "system_permission": {
+      "type": "object",
+      "required": ["name", "classes", "admin", "confirmed", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 100, "description": "As written in the PermissionSet metadata, without the Permissions prefix of the SOQL field"},
+        "classes": {"$ref": "#/$defs/classes"},
+        "admin": {"type": "boolean"},
+        "confirmed": {"type": "boolean"},
+        "source": {"$ref": "#/$defs/source"}
+      }
+    }
+  }
+}

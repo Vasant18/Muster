@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/lowcode-import.schema.json",
+  "title": "Muster low-code import (tenants/<slug>/lowcode/*.json.gz, uncompressed)",
+  "type": "object",
+  "required": ["schema", "tenant", "platform", "account", "exported_at", "imported_at", "partial", "files", "rules_not_evaluated", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.lowcode-import/1\\.[0-9]+$"},
+    "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+    "platform": {"enum": ["n8n", "zapier", "agentforce"]},
+    "account": {"type": "string", "minLength": 1, "maxLength": 253},
+    "exported_at": {"type": "string", "format": "date-time"},
+    "imported_at": {"type": "string", "format": "date-time"},
+    "partial": {"type": "boolean", "description": "True when a file says more results exist, or for Zapier when --complete was not given"},
+    "complete": {"type": "boolean", "description": "Zapier only: the operator states that the Zap export holds every user's Zaps"},
+    "files": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/input_file"}},
+    "rules_not_evaluated": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["rule", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"enum": ["MS-010", "MS-022", "MS-023", "MS-086", "MS-087", "MS-088", "MS-089"]},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    },
+    "limits_reached": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "Each limit that cut a reading short, with its count",
+      "items": {
+        "type": "object",
+        "required": ["limit", "count"],
+        "additionalProperties": false,
+        "properties": {
+          "limit": {"enum": ["nodes-per-workflow", "workflows", "call-depth", "nesting", "string-length", "metadata-files", "metadata-bytes", "literals-per-agent"]},
+          "count": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agents": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/agent"}},
+        "nodes": {"type": "array", "maxItems": 2000000, "items": {"$ref": "#/$defs/node"}},
+        "triggers": {"type": "array", "maxItems": 200000, "items": {"$ref": "#/$defs/trigger"}},
+        "credential_refs": {"type": "array", "maxItems": 1000000, "items": {"$ref": "#/$defs/credential_ref"}},
+        "literals": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/literal"}},
+        "owner_links": {"type": "array", "maxItems": 200000, "items": {"$ref": "#/$defs/owner_link"}},
+        "users": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/user"}},
+        "connections": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/connection"}},
+        "grants": {"type": "array", "maxItems": 1000000, "items": {"$ref": "#/$defs/grant"}}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "maxLength": 65536},
+    "texts": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/text"}},
+    "file": {"type": "integer", "minimum": 0, "maximum": 31},
+    "line": {"type": "integer", "minimum": 1},
+    "unreadable": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 100}},
+    "tristate": {"enum": ["yes", "no", "unknown"]},
+    "input_file": {
+      "type": "object",
+      "required": ["kind", "sha256", "size", "rows", "partial"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["n8n-workflows", "n8n-users", "zapier-zaps", "zapier-connections", "zapier-agents", "zapier-mcp", "zapier-members", "sf-org", "agentforce-metadata", "agentforce-agents", "salesforce-users", "salesforce-permissions"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "For agentforce-metadata, the digest of the sorted list of member file digests"},
+        "size": {"type": "integer", "minimum": 0, "maximum": 268435456},
+        "rows": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "pages": {"type": "integer", "minimum": 1},
+        "members": {"type": "integer", "minimum": 1, "maximum": 20000, "description": "agentforce-metadata only: how many files of the folder were read"},
+        "members_ignored": {"type": "integer", "minimum": 0, "description": "agentforce-metadata only: files of a kind that is not read, counted and never opened"},
+        "unknown_fields": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 200}},
+        "partial": {"type": "boolean"}
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["type", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "id": {"$ref": "#/$defs/text"}
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["file", "id", "kind", "name", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text", "description": "The platform's stable ID, never the name"},
+        "kind": {"enum": ["n8n-workflow", "zap", "zapier-agent", "zapier-mcp-server", "agentforce-agent"]},
+        "name": {"$ref": "#/$defs/text"},
+        "state": {"enum": ["enabled", "disabled", "unknown"]},
+        "agent_type": {"$ref": "#/$defs/text", "description": "Agentforce: the agent type as written, for example AgentforceServiceAgent"},
+        "audience": {"enum": ["external", "internal", "unknown"]},
+        "run_as": {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["agent-user", "invoking-user", "owner", "connection-owner", "unknown"]},
+            "user": {"$ref": "#/$defs/text", "description": "User name of the agent user, when the files name one"}
+          }
+        },
+        "container": {"$ref": "#/$defs/text", "description": "n8n project or folder, Zapier folder"},
+        "signals": {"type": "array", "maxItems": 100, "description": "Why the item is an agent: the matched node types, steps or hosts, never parameter values", "items": {"type": "string", "maxLength": 200}},
+        "topics": {"type": "integer", "minimum": 0},
+        "call_policy": {"$ref": "#/$defs/text", "description": "n8n: who may call this workflow as a sub-workflow, as written"},
+        "created": {"$ref": "#/$defs/text"},
+        "updated": {"$ref": "#/$defs/text"}
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["file", "agent", "id", "type", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "agent": {"$ref": "#/$defs/text", "description": "ID of the agent record this node belongs to; a node of a called workflow is copied to each caller with the same ID prefix"},
+        "id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "type": {"$ref": "#/$defs/text", "description": "n8n node type; Zapier app identifier; Agentforce invocation target type"},
+        "role": {"enum": ["agent", "tool", "trigger", "code", "mcp-client", "mcp-server", "sub-workflow", "model", "memory", "step", "other"]},
+        "disabled": {"$ref": "#/$defs/tristate"},
+        "as_tool": {"$ref": "#/$defs/tristate", "description": "The model chooses when to run it: an n8n node on an ai_tool connection, a Zapier tool of an AI step, an Agentforce action"},
+        "resource": {"$ref": "#/$defs/text"},
+        "operation": {"$ref": "#/$defs/text"},
+        "endpoint": {"$ref": "#/$defs/text", "description": "A URL after redaction; never fetched"},
+        "endpoint_auth": {"enum": ["none", "credential", "header-literal", "unknown"]},
+        "approval": {"enum": ["ask", "none", "unknown"]},
+        "target": {"$ref": "#/$defs/text", "description": "Agentforce: the invocation target as written; Zapier and n8n: the ID of a called workflow"},
+        "run_mode": {"enum": ["user", "system-with-sharing", "system-without-sharing", "unknown"], "description": "Agentforce: the run mode of a called flow when its file is in the metadata folder"},
+        "dynamic": {"type": "array", "maxItems": 40, "description": "Names of read fields whose value was an expression, a template or another computed form; such a value is never evaluated", "items": {"type": "string", "maxLength": 100}}
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "required": ["file", "agent", "node", "kind", "authentication"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "agent": {"$ref": "#/$defs/text"},
+        "node": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["webhook", "chat", "form", "mcp-server", "schedule", "manual", "email", "app-event", "sub-workflow", "poll", "other"]},
+        "authentication": {"enum": ["none", "basic", "header", "bearer", "jwt", "user", "url-secret", "not-applicable", "unknown"]},
+        "ip_allowlist": {"$ref": "#/$defs/tristate"},
+        "methods": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 10}},
+        "path_shape": {"enum": ["generated", "custom", "empty", "dynamic", "unknown"]},
+        "enabled": {"$ref": "#/$defs/tristate"}
+      }
+    },
+    "credential_ref": {
+      "type": "object",
+      "required": ["file", "agent", "node", "ref"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "agent": {"$ref": "#/$defs/text"},
+        "node": {"$ref": "#/$defs/text"},
+        "ref": {"$ref": "#/$defs/reference"}
+      }
+    },
+    "literal": {
+      "type": "object",
+      "required": ["file", "agent", "node", "location", "kind_guess", "length_class", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "agent": {"$ref": "#/$defs/text"},
+        "node": {"$ref": "#/$defs/text"},
+        "location": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Path segments of the value inside the node; each segment is redacted like any other string because a secret can sit in a map key",
+          "items": {"type": "string", "maxLength": 200}
+        },
+        "kind_guess": {"type": "string", "maxLength": 100},
+        "length_class": {"type": "string", "maxLength": 40},
+        "fingerprint": {"type": "string", "maxLength": 200, "description": "Keyed with the tenant's collection key; never the value"},
+        "in_url": {"type": "boolean", "description": "The value sat in a URL, such as a webhook address"}
+      }
+    },
+    "owner_link": {
+      "type": "object",
+      "required": ["file", "agent", "principal", "role", "via"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "agent": {"$ref": "#/$defs/text"},
+        "principal": {"$ref": "#/$defs/text"},
+        "role": {"enum": ["owner", "creator", "maker", "project"]},
+        "via": {"enum": ["id", "email", "username", "name"]}
+      }
+    },
+    "user": {
+      "type": "object",
+      "required": ["file", "id", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "login": {"$ref": "#/$defs/text"},
+        "mail": {"$ref": "#/$defs/text"},
+        "profile": {"$ref": "#/$defs/text"},
+        "state": {"enum": ["active", "disabled", "pending", "unknown"]}
+      }
+    },
+    "connection": {
+      "type": "object",
+      "required": ["file", "id", "app"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "id": {"$ref": "#/$defs/text"},
+        "app": {"$ref": "#/$defs/text"},
+        "title": {"$ref": "#/$defs/text"},
+        "owner_email": {"$ref": "#/$defs/text"},
+        "owner_name": {"$ref": "#/$defs/text"},
+        "managed": {"$ref": "#/$defs/tristate"},
+        "shared": {"$ref": "#/$defs/tristate"},
+        "shared_with": {"$ref": "#/$defs/texts"},
+        "status": {"enum": ["active", "expired", "unknown"]},
+        "created": {"$ref": "#/$defs/text"},
+        "updated": {"$ref": "#/$defs/text"}
+      }
+    },
+    "grant": {
+      "type": "object",
+      "required": ["file", "identity", "permission_set", "via"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref": "#/$defs/file"},
+        "line": {"$ref": "#/$defs/line"},
+        "unreadable": {"$ref": "#/$defs/unreadable"},
+        "identity": {"$ref": "#/$defs/text", "description": "User name of the assignee"},
+        "permission_set": {"$ref": "#/$defs/text"},
+        "via": {"enum": ["permission-set", "permission-set-group", "profile"]},
+        "system_permissions": {"type": "array", "maxItems": 1000, "description": "Names of the enabled system permissions of the set, as written in PermissionSet metadata", "items": {"type": "string", "maxLength": 100}},
+        "resolved": {"$ref": "#/$defs/tristate", "description": "no when a group's own permissions are not in the export"}
+      }
+    }
+  }
+}

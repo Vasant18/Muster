@@ -74,6 +74,7 @@ func (w *world) rules() {
 	w.assistantRules()
 	w.saasRules()
 	w.lowcodeRules()
+	w.networkRules()
 	w.noteRules()
 }
 
@@ -504,7 +505,7 @@ func (w *world) registryRules() {
 		return
 	}
 	for _, a := range w.agents {
-		if a.Registry == model.RegistryUnknown && (a.Confidence == model.Declared || a.Confidence == model.Observed) {
+		if a.Registry == model.RegistryUnknown && !isObserved(a) && (a.Confidence == model.Declared || a.Confidence == model.Observed) {
 			ev := a.Evidence
 			if len(ev) > 1 {
 				ev = ev[:1]

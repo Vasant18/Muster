@@ -46,6 +46,9 @@ func (w *world) attributeOwners() {
 			w.lowcodeOwner(a)
 			continue
 		}
+		if isObserved(a) {
+			continue
+		}
 		if a.OwnerSource == model.OwnerSaaSDeclared && a.Owner != "" {
 			continue
 		}
@@ -61,6 +64,12 @@ func (w *world) attributeOwners() {
 			}
 		}
 		w.emit("MS-100", a.ID, model.Medium, "", "no owner found for agent "+a.Name.Raw(), a.Evidence)
+	}
+	// Observations come last: they take the owners their host's agents have.
+	for _, a := range w.agents {
+		if isObserved(a) {
+			w.networkOwner(a)
+		}
 	}
 }
 

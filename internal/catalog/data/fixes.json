@@ -16,6 +16,7 @@
     "MS-031": "Replace the allow-all rule with rules for the exact commands and tools that are needed.",
     "MS-032": "In the managed settings, keep hooks on and set disableBypassPermissionsMode, so that users cannot undo them.",
     "MS-033": "Remove the permission settings from the project file and set them in the user or managed settings. Review who changed the file.",
+    "MS-040": "Find the program on the machine that sends this traffic. If it is an agent, collect that machine and register the agent; if it is not wanted, remove it or block the destination.",
     "MS-041": "Register the agent in AgentShield with an owner and a role, or remove it if nobody uses it.",
     "MS-042": "Remove the registry entry, or find out why its agent is not seen: it may be gone, renamed or not collected.",
     "MS-050": "Review the command. Remove the hook if nobody needs it, or keep it only in the managed settings.",

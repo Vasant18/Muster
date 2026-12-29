@@ -96,6 +96,28 @@ const (
 	ModeLowcodeCarried     = "lowcode_carried"      // true when a partial import lacks the agent and an earlier one had it
 )
 
+// Agent.Modes keys of an observed client (agent_kind observed-client), set from network imports.
+const (
+	ModeNetProviders   = "user.net_providers"
+	ModeNetEntries     = "user.net_entries" // one "<key> <category> <shared|-> <events> <nxdomain>" line per AI domain entry
+	ModeNetFirstSeen   = "user.net_first_seen"
+	ModeNetLastSeen    = "user.net_last_seen"
+	ModeNetEvents      = "user.net_events"
+	ModeNetBytesOut    = "user.net_bytes_out"
+	ModeNetBytesIn     = "user.net_bytes_in"
+	ModeNetVia         = "user.net_via"
+	ModeNetSources     = "user.net_sources"
+	ModeNetClient      = "user.net_client"       // address, name, shared or invalid
+	ModeNetMatch       = "user.net_match"        // name, address, map, unattributed or conflict
+	ModeNetMatchDetail = "user.net_match_detail" // why a client is unattributed, in words with counts
+	ModeNetUsers       = "user.net_users"        // none, one or many
+	ModeNetUser        = "user.net_user"         // the one user, when users is one
+	ModeNetUA          = "user.net_ua"
+	ModeNetGoverned    = "user.net_governed"
+	ModeNetWindow      = "user.net_window"
+	ModeNetCut         = "user.net_evidence_omitted" // usage rows not cited as evidence
+)
+
 // AllSkills in claude_skills_on stands for an override map that could not be read.
 const AllSkills = "*"
 

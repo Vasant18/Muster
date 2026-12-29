@@ -32,6 +32,7 @@ var Rules = []RuleInfo{
 	{"MS-031", "medium", "An allow rule matches every command or tool"},
 	{"MS-032", "medium", "Managed settings can be undone: hooks turned off, or bypass mode not disabled"},
 	{"MS-033", "high / info", "A project file tries to loosen permissions"},
+	{"MS-040", "medium / low", "AI traffic that no known agent explains"},
 	{"MS-041", "medium", "The agent is not in the registry"},
 	{"MS-042", "low", "A registry entry matched no agent for too long"},
 	{"MS-050", "high / medium", "A hook runs a command"},

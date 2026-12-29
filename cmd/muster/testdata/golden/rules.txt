@@ -40,6 +40,9 @@ MS-032  medium           Managed settings can be undone: hooks turned off, or by
 MS-033  high / info      A project file tries to loosen permissions
         labels: ASI02, AML.T0053
         points: 8 high
+MS-040  medium / low     AI traffic that no known agent explains
+        labels: ASI10, MCP09
+        points: 6 medium
 MS-041  medium           The agent is not in the registry
         labels: ASI10, MCP09
         points: 10 medium

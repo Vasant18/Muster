@@ -143,6 +143,7 @@ const (
 	OwnerSaaSDeclared    OwnerSource = "saas-declared"
 	OwnerLowcodeDeclared OwnerSource = "lowcode-declared"
 	OwnerLowcodeCreator  OwnerSource = "lowcode-creator"
+	OwnerNetworkUser     OwnerSource = "network-user"
 	OwnerFileOwner       OwnerSource = "file-owner"
 	OwnerCommitAuthor    OwnerSource = "commit-author"
 	OwnerConsent         OwnerSource = "consent"

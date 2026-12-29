@@ -216,6 +216,7 @@ var ruleCases = map[string][2]func() *bld{
 			return b
 		},
 	},
+	"MS-040": {netHost, netChatOnly},
 	"MS-041": {
 		func() *bld {
 			b := &bld{registry: true}

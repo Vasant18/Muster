@@ -246,6 +246,12 @@ func TestSaasLimitsRefused(t *testing.T) {
 	refusedWith(t, err, "JSON has more than 2000000 values")
 }
 
+func TestSaasSameFileTwiceRefused(t *testing.T) {
+	f := file(EntraUsers, "Id,UserPrincipalName,AccountEnabled\nu1,a@acme.example,True\n")
+	_, _, err := ms(t, f, f)
+	refusedWith(t, err, "twice")
+}
+
 func TestSaasPartialRefused(t *testing.T) {
 	page := func(next bool, id string) File {
 		link := ""

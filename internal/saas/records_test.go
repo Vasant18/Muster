@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/model"
@@ -221,6 +222,9 @@ func TestEntraOwnerStates(t *testing.T) {
 			file(EntraOwners, "ServicePrincipalId,OwnerId\n"+spCopi+",u2\n"),
 			file(EntraSponsors, "AgentIdentityId,SponsorId\n"+spCopi+",u1\n"),
 			file(EntraUsers, "Id,UserPrincipalName,AccountEnabled\nu1,sponsor@acme.example,True\nu2,owner@acme.example,True\n")}, "active", "sponsor@acme.example"},
+		"consenting user whose state is not given": {[]File{
+			file(EntraGrants, "ClientId,ResourceId,Scope,ConsentType,PrincipalId\n"+spCopi+",r,Mail.Read,Principal,u1\n"),
+			file(EntraUsers, "Id,UserPrincipalName,AccountEnabled\nu1,Alice@acme.example,\n")}, "active", "alice@acme.example"},
 		"another application as owner": {[]File{
 			file(EntraOwners, "ServicePrincipalId,OwnerId\n"+spCopi+","+spCopi+"\n"),
 			file(EntraUsers, "Id,UserPrincipalName,AccountEnabled\nu2,bob@acme.example,True\n")}, "disabled", ""},
@@ -359,5 +363,55 @@ func TestSaasHostileStringsStayText(t *testing.T) {
 	a := agentNamed(recordsOf(t, imp), name+" Copilot")
 	if a == nil {
 		t.Fatal("a hostile name changed or lost the agent")
+	}
+}
+
+func TestSaasPartialNeverProvesAbsence(t *testing.T) {
+	full := entraSet(t)
+	// A later, partial export holds one agent with fewer permissions and no owner links.
+	sp := `[{"id":"` + spCopi + `","appId":"aaaaaaaa-0000-4000-8000-0000000000c1","displayName":"Contoso Copilot","accountEnabled":true},` +
+		`{"id":"` + spGraph + `","appId":"` + graph + `","displayName":"Microsoft Graph","accountEnabled":true}]`
+	grants := "ClientId,ResourceId,Scope,ConsentType\n" + spCopi + "," + spGraph + ",Files.Read,AllPrincipals\n"
+	users := `{"@odata.nextLink":"https://example.test/next","value":[{"id":"u1","userPrincipalName":"alice@acme.example","accountEnabled":true}]}`
+	part, _, err := Read([]File{{Name: "sp.json", Kind: EntraServicePrincipals, Data: []byte(sp), ModTime: now.Add(-time.Hour)},
+		file(EntraGrants, grants), {Name: "u.json", Kind: EntraUsers, Data: []byte(users), ModTime: now.Add(-time.Hour)}},
+		Options{Tenant: "acme", Vendor: Microsoft, Account: full.Account, Now: now, Partial: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !part.Partial {
+		t.Fatal("the second import is partial")
+	}
+	before, now2 := recordsOf(t, full), recordsOf(t, part)
+	joined, msg := Carry(now2, before)
+	copi := agentNamed(joined, "Contoso Copilot")
+	if copi == nil {
+		t.Fatal("the agent is gone")
+	}
+	got := permsOf(joined, copi)
+	for _, want := range []string{"managed saas:application:" + graph + ":Mail.Send", "managed saas:delegated:" + graph + ":Mail.Read",
+		"managed saas:delegated:" + graph + ":Files.Read"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("permission %q was dropped by a partial import: %v", want, got)
+		}
+	}
+	if mode(copi, model.ModeSaaSCarried) != "true" {
+		t.Error("an agent with carried permissions must say so")
+	}
+	if evil := agentNamed(joined, "Helpful Widget"); evil == nil || mode(evil, model.ModeSaaSCarried) != "true" {
+		t.Errorf("an agent the partial import lacks must stay, marked carried: %+v", evil)
+	}
+	if mode(copi, model.ModeSaaSOwnerState) == "departed" {
+		t.Error("a partial users export called an owner departed")
+	}
+	if !strings.Contains(msg, "carried from the last complete import") {
+		t.Errorf("message %q", msg)
+	}
+	ids := map[model.ID]int{}
+	for _, r := range joined.Records {
+		ids[r.RecordID()]++
+		if ids[r.RecordID()] > 1 {
+			t.Errorf("record %s twice", r.RecordID())
+		}
 	}
 }

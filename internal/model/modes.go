@@ -56,6 +56,21 @@ const (
 	ModeUnattendedServers   = "unattended_servers"                  // IDs of servers a Copilot agent file declares, one per line
 )
 
+// Agent.Modes keys of a SaaS agent (agent_kind saas-agent), set by the importers.
+const (
+	ModeSaaSAppID       = "saas_app_id"       // the vendor's stable ID of the app; the agent's ID is built from it
+	ModeSaaSState       = "saas_state"        // enabled, disabled or unknown (unknown counts as enabled)
+	ModeSaaSReach       = "saas_reach"        // tenant when the whole account granted access, else users
+	ModeSaaSBroad       = "saas_broad"        // the broad permissions the agent holds, one per line
+	ModeSaaSWhy         = "saas_why"          // why the app is an agent: vendor, name:<word> or broad
+	ModeSaaSOwnerState  = "saas_owner_state"  // active, unchecked, disabled, departed or none
+	ModeSaaSGranting    = "saas_granting"     // how many users granted the app access, when users did
+	ModeSaaSCarried     = "saas_carried"      // true when a partial import lacks the agent and an earlier one had it
+	ModeSaaSPublisher   = "saas_publisher"    // microsoft when the publisher directory is Microsoft's
+	ModeSaaSInherited   = "saas_inherited"    // true when permissions came from the agent's blueprint
+	ModeSaaSOwnerDetail = "saas_owner_detail" // how the owner state was reached, in words with counts
+)
+
 // AllSkills in claude_skills_on stands for an override map that could not be read.
 const AllSkills = "*"
 

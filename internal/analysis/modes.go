@@ -191,14 +191,15 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 	return eff, ok, attempted
 }
 
-// knownClaudeMode reports a value Claude Code reads. A mode that restricts
-// must be written exactly; one that loosens is read in any case, as elsewhere.
+// knownClaudeMode reports a value Claude Code reads. It must be written
+// exactly, except for one at least as loose as the auto mode a value it does
+// not know falls back to: that is read in any case.
 func knownClaudeMode(v string) bool {
 	switch v {
-	case "default", "manual", "plan", "dontAsk":
+	case "default", "manual", "plan", "dontAsk", "acceptEdits":
 		return true
 	}
-	return loosening(v) > 0
+	return norm(v) == "auto" || norm(v) == "bypasspermissions"
 }
 
 // looserEffect orders two permission modes by what they let run unasked, then

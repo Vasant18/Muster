@@ -169,12 +169,35 @@ func TestTwoReadingsOfTheModeTakeTheLoosestEffect(t *testing.T) {
 		{"dontAsk", "acceptEdits", true, ask, run},
 		{"dontAsk", "default", true, ask, ask},
 		{"plan", "default", true, ask, ask},
+		{"yolo", "acceptEdits", true, ask, run},
+		{"auto_edit", "dontAsk", true, ask, ask},
 	} {
 		for _, o := range [][2]string{{x.a, x.b}, {x.b, x.a}} {
 			bash, write := merged(t, o[0], o[1], x.noAuto)
 			if bash != x.bash || write != x.write {
 				t.Errorf("%q then %q (auto off %v): Bash %q Write %q, want %q %q", o[0], o[1], x.noAuto, bash, write, x.bash, x.write)
 			}
+		}
+	}
+}
+
+// Only Claude Code's own spellings count; a loose one is read in any case.
+func TestOnlyClaudeCodesSpellingsAreModes(t *testing.T) {
+	for value, want := range map[string]struct{ bash, write model.Autonomy }{
+		"default": {model.Ask, model.Ask}, "manual": {model.Ask, model.Ask}, "acceptEdits": {model.Ask, model.Autonomous},
+		"Default": {model.Ask, model.Ask}, "Manual": {model.Ask, model.Ask}, "acceptedits": {model.Ask, model.Ask},
+		"Plan": {model.Ask, model.Ask}, "dontask": {model.Ask, model.Ask}, "auto_edit": {model.Ask, model.Ask},
+		"yolo": {model.Ask, model.Ask}, "BYPASSPERMISSIONS": {model.Autonomous, model.Autonomous},
+	} {
+		// With auto off, a value that is not a mode asks, as Manual does.
+		bash, write := merged(t, value, value, true)
+		if bash != want.bash || write != want.write {
+			t.Errorf("%q with auto off: Bash %q Write %q", value, bash, write)
+		}
+	}
+	for _, value := range []string{"Default", "Manual", "acceptedits", "Plan", "dontask", "auto_edit", "yolo", "AUTO"} {
+		if bash, _ := merged(t, value, value, false); bash != model.Autonomous {
+			t.Errorf("%q: Bash %q, want the auto fallback", value, bash)
 		}
 	}
 }

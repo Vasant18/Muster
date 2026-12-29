@@ -50,19 +50,22 @@ type inputDoc struct {
 	CollectedAt time.Time  `json:"collected_at"`
 	Repo        model.Text `json:"repo,omitzero"`
 	SaaS        model.Text `json:"saas,omitzero"`
+	LowCode     model.Text `json:"lowcode,omitzero"`
 }
 
 type coverageDoc struct {
-	HostsExpected  int          `json:"hosts_expected"`
-	HostsCollected int          `json:"hosts_collected"`
-	FilesRead      int          `json:"files_read"`
-	FilesSkipped   int          `json:"files_skipped"`
-	FilesUnparsed  int          `json:"files_unparsed"`
-	StaleHosts     []model.ID   `json:"stale_hosts"`
-	ReposScanned   int          `json:"repos_scanned,omitzero"`
-	StaleRepos     []model.Text `json:"stale_repos,omitempty"`
-	SaaSAccounts   int          `json:"saas_accounts,omitzero"`
-	StaleSaaS      []model.Text `json:"stale_saas,omitempty"`
+	HostsExpected   int          `json:"hosts_expected"`
+	HostsCollected  int          `json:"hosts_collected"`
+	FilesRead       int          `json:"files_read"`
+	FilesSkipped    int          `json:"files_skipped"`
+	FilesUnparsed   int          `json:"files_unparsed"`
+	StaleHosts      []model.ID   `json:"stale_hosts"`
+	ReposScanned    int          `json:"repos_scanned,omitzero"`
+	StaleRepos      []model.Text `json:"stale_repos,omitempty"`
+	SaaSAccounts    int          `json:"saas_accounts,omitzero"`
+	StaleSaaS       []model.Text `json:"stale_saas,omitempty"`
+	LowCodeAccounts int          `json:"lowcode_accounts,omitzero"`
+	StaleLowCode    []model.Text `json:"stale_lowcode,omitempty"`
 }
 
 type scoreDoc struct {
@@ -107,7 +110,8 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 			FilesRead: s.Coverage.FilesRead, FilesSkipped: s.Coverage.FilesSkipped,
 			FilesUnparsed: s.Coverage.FilesUnparsed, StaleHosts: slices.Sorted(slices.Values(s.Coverage.StaleHosts)),
 			ReposScanned: s.Coverage.ReposScanned, StaleRepos: s.Coverage.StaleRepos,
-			SaaSAccounts: s.Coverage.SaaSAccounts, StaleSaaS: s.Coverage.StaleSaaS},
+			SaaSAccounts: s.Coverage.SaaSAccounts, StaleSaaS: s.Coverage.StaleSaaS,
+			LowCodeAccounts: s.Coverage.LowCodeAccounts, StaleLowCode: s.Coverage.StaleLowCode},
 		Records: sortedRecords(s.Records),
 		Scores:  []scoreDoc{},
 		Stds:    map[string][]model.ID{},
@@ -118,7 +122,7 @@ func CensusJSON(s Snapshot, cat *catalog.Catalog) ([]byte, error) {
 	}
 	for _, in := range s.Inputs {
 		doc.Inputs = append(doc.Inputs, inputDoc{Bundle: in.Name, SHA256: in.SHA256, Host: in.Host, CollectedAt: in.CollectedAt.UTC(),
-			Repo: in.Repo, SaaS: in.SaaS})
+			Repo: in.Repo, SaaS: in.SaaS, LowCode: in.LowCode})
 	}
 	for _, n := range s.Notices {
 		doc.Notices = append(doc.Notices, noticeDoc{Reason: n.Reason, Scope: n.Scope, Message: model.T(n.Message)})

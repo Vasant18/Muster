@@ -69,21 +69,24 @@ type Bundle struct {
 	CollectedAt time.Time
 	Repo        model.Text // set for a repository bundle
 	SaaS        model.Text // set for a SaaS import: "vendor:account"
-	Agents      []model.ID // the agents of a repository bundle or SaaS import
+	LowCode     model.Text // set for a low-code import: "platform:account"
+	Agents      []model.ID // the agents of a repository bundle or SaaS or low-code import
 }
 
 // Coverage says how much of the tenant the census saw.
 type Coverage struct {
-	HostsExpected  int
-	HostsCollected int
-	FilesRead      int
-	FilesSkipped   int
-	FilesUnparsed  int
-	StaleHosts     []model.ID
-	ReposScanned   int
-	StaleRepos     []model.Text
-	SaaSAccounts   int
-	StaleSaaS      []model.Text
+	HostsExpected   int
+	HostsCollected  int
+	FilesRead       int
+	FilesSkipped    int
+	FilesUnparsed   int
+	StaleHosts      []model.ID
+	ReposScanned    int
+	StaleRepos      []model.Text
+	SaaSAccounts    int
+	StaleSaaS       []model.Text
+	LowCodeAccounts int
+	StaleLowCode    []model.Text
 }
 
 // Diff is what changed between two censuses of one tenant, as census.Diff
@@ -100,6 +103,7 @@ type Diff struct {
 	CoverageTo     Coverage
 	Repos          map[model.ID]model.Text // agent to repository, in either census
 	SaaS           map[model.ID]model.Text // agent to SaaS account, in either census
+	LowCode        map[model.ID]model.Text // agent to low-code account, in either census
 }
 
 // Change is one record whose fields changed.
@@ -124,16 +128,17 @@ type Closed struct {
 
 // view indexes a snapshot for the renderers. It copies nothing it changes.
 type view struct {
-	s        Snapshot
-	cat      *catalog.Catalog
-	byID     map[model.ID]model.Record
-	agents   []*model.Agent // by score descending, then ID
-	scores   map[model.ID]analysis.Score
-	findings []model.Finding // by severity descending, rule, ID
-	byAgent  map[model.ID][]model.Finding
-	foreign  int // records of another tenant left out
-	repoOf   map[model.ID]model.Text
-	saasOf   map[model.ID]model.Text
+	s         Snapshot
+	cat       *catalog.Catalog
+	byID      map[model.ID]model.Record
+	agents    []*model.Agent // by score descending, then ID
+	scores    map[model.ID]analysis.Score
+	findings  []model.Finding // by severity descending, rule, ID
+	byAgent   map[model.ID][]model.Finding
+	foreign   int // records of another tenant left out
+	repoOf    map[model.ID]model.Text
+	saasOf    map[model.ID]model.Text
+	lowcodeOf map[model.ID]model.Text
 }
 
 func newView(s Snapshot, cat *catalog.Catalog) *view {
@@ -142,11 +147,13 @@ func newView(s Snapshot, cat *catalog.Catalog) *view {
 	}
 	s, foreign := s.OwnOnly()
 	v := &view{s: s, cat: cat, foreign: foreign, byID: map[model.ID]model.Record{}, scores: map[model.ID]analysis.Score{},
-		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}, saasOf: map[model.ID]model.Text{}}
+		byAgent: map[model.ID][]model.Finding{}, repoOf: map[model.ID]model.Text{}, saasOf: map[model.ID]model.Text{}, lowcodeOf: map[model.ID]model.Text{}}
 	for _, in := range s.Inputs {
 		for _, id := range in.Agents {
 			if !in.SaaS.IsZero() {
 				v.saasOf[id] = in.SaaS
+			} else if !in.LowCode.IsZero() {
+				v.lowcodeOf[id] = in.LowCode
 			} else {
 				v.repoOf[id] = in.Repo
 			}

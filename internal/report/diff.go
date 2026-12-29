@@ -83,6 +83,11 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 			[]seg{wf("SaaS accounts read: %d, was %d", t.SaaSAccounts, f.SaaSAccounts)},
 			[]seg{wf("SaaS accounts not seen recently: %d, was %d", len(t.StaleSaaS), len(f.StaleSaaS))})
 	}
+	if t.LowCodeAccounts+f.LowCodeAccounts+len(t.StaleLowCode)+len(f.StaleLowCode) > 0 {
+		covered = append(covered,
+			[]seg{wf("low-code accounts read: %d, was %d", t.LowCodeAccounts, f.LowCodeAccounts)},
+			[]seg{wf("low-code accounts not seen recently: %d, was %d", len(t.StaleLowCode), len(f.StaleLowCode))})
+	}
 	doc = append(doc, heading{2, []seg{w("Coverage")}}, list{items: covered})
 	return writeMD(doc)
 }
@@ -121,10 +126,21 @@ func saasAccounts(c Coverage) string {
 	return fmt.Sprintf(". %d SaaS accounts read", c.SaaSAccounts)
 }
 
-// places say where an agent that has no host was read.
-type places struct{ repo, saas map[model.ID]model.Text }
+// lowcodeAccounts is the sentence about low-code accounts, empty when none were read.
+func lowcodeAccounts(c Coverage) string {
+	switch c.LowCodeAccounts {
+	case 0:
+		return ""
+	case 1:
+		return ". 1 low-code account read"
+	}
+	return fmt.Sprintf(". %d low-code accounts read", c.LowCodeAccounts)
+}
 
-func (d Diff) places() places { return places{d.Repos, d.SaaS} }
+// places say where an agent that has no host was read.
+type places struct{ repo, saas, lowcode map[model.ID]model.Text }
+
+func (d Diff) places() places { return places{d.Repos, d.SaaS, d.LowCode} }
 
 func section(name string, items [][]seg) []block {
 	if len(items) == 0 {
@@ -166,6 +182,8 @@ func describe(r model.Record, where places) []seg {
 			out = append(out, w(" of repository "), q(repo))
 		} else if acct, ok := where.saas[x.ID]; ok {
 			out = append(out, w(" of SaaS account "), q(acct))
+		} else if acct, ok := where.lowcode[x.ID]; ok {
+			out = append(out, w(" of low-code account "), q(acct))
 		}
 		return append(out, w(", named "), q(x.Name))
 	case *model.McpServer:

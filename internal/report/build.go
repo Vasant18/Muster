@@ -30,7 +30,7 @@ func (v *view) document(d *Diff) []block {
 		title{s.Org},
 		para{w(notice)},
 		para{wf("Taken %s. %s%s. %d files read,\n%d skipped, %d could not be parsed (see \"Evidence quality\").",
-			stamp(s.TakenAt), hosts(c), repos(c)+saasAccounts(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
+			stamp(s.TakenAt), hosts(c), repos(c)+saasAccounts(c)+lowcodeAccounts(c), c.FilesRead, c.FilesSkipped, c.FilesUnparsed)},
 		table{head: []string{"", ""}, rows: [][][]seg{
 			{{w("Agents")}, {agents}},
 			{{w("Agents with all three trifecta legs")}, {num(v.trifecta())}},
@@ -49,6 +49,7 @@ func (v *view) document(d *Diff) []block {
 				len(d.FindingsNew), len(d.FindingsClosed))})
 	}
 	doc = append(doc, v.saasSection()...)
+	doc = append(doc, v.lowcodeSection()...)
 	doc = append(doc, v.quality()...)
 	limits := list{}
 	for _, l := range Limits {
@@ -100,6 +101,8 @@ func (v *view) subject(id model.ID) []seg {
 				out = append(out, w(" of repository "), q(repo))
 			} else if acct, ok := v.saasOf[r.ID]; ok {
 				out = append(out, w(" of SaaS account "), q(acct))
+			} else if acct, ok := v.lowcodeOf[r.ID]; ok {
+				out = append(out, w(" of low-code account "), q(acct))
 			}
 		}
 		if o, ok := v.owner(r); ok && !o.Principal.IsZero() {
@@ -138,6 +141,8 @@ func (v *view) agentTable() block {
 			host = []seg{w("repository "), q(repo)}
 		} else if acct, ok := v.saasOf[a.ID]; ok {
 			host = []seg{w("SaaS account "), q(acct)}
+		} else if acct, ok := v.lowcodeOf[a.ID]; ok {
+			host = []seg{w("low-code account "), q(acct)}
 		}
 		open := 0
 		for _, f := range v.byAgent[a.ID] {
@@ -237,7 +242,7 @@ func (v *view) quality() []block {
 	out = append(out, heading{2, []seg{w("Not seen recently")}})
 	stale := slices.Clone(c.StaleHosts)
 	slices.Sort(stale)
-	if len(stale) == 0 && len(c.StaleRepos) == 0 && len(c.StaleSaaS) == 0 {
+	if len(stale) == 0 && len(c.StaleRepos) == 0 && len(c.StaleSaaS) == 0 && len(c.StaleLowCode) == 0 {
 		return append(out, para{w("Every host was collected recently.")})
 	}
 	items = nil
@@ -249,6 +254,9 @@ func (v *view) quality() []block {
 	}
 	for _, r := range c.StaleSaaS {
 		items = append(items, []seg{w("SaaS account "), q(r), w(": its records are left out of the analysis")})
+	}
+	for _, r := range c.StaleLowCode {
+		items = append(items, []seg{w("low-code account "), q(r), w(": its records are left out of the analysis")})
 	}
 	return append(out, list{items: items})
 }
@@ -267,6 +275,22 @@ func (v *view) saasSection() []block {
 		return nil
 	}
 	return []block{heading{2, []seg{w("SaaS imports")}}, list{items: items}}
+}
+
+// lowcodeSection says what each low-code import could not decide, so that no
+// finding is not read as safe.
+func (v *view) lowcodeSection() []block {
+	var items [][]seg
+	for _, n := range v.s.Notices {
+		if !strings.HasPrefix(n.Reason, "lowcode-") {
+			continue
+		}
+		items = append(items, []seg{q(n.Scope), w(": "), qs(n.Message)})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	return []block{heading{2, []seg{w("Low-code imports")}}, list{items: items}}
 }
 
 func sortedEvidence(es []model.Evidence) []model.Evidence {

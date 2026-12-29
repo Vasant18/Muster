@@ -297,8 +297,8 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 	agents := agentIDs(s)
 	for _, in := range s.Inputs {
 		b := report.Bundle{Tenant: s.Tenant, Name: model.T(in.Bundle), SHA256: in.SHA256,
-			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo), SaaS: model.T(in.SaaS)}
-		if in.Repo != "" || in.SaaS != "" {
+			Host: in.Host, CollectedAt: in.CollectedAt, Repo: model.T(in.Repo), SaaS: model.T(in.SaaS), LowCode: model.T(in.LowCode)}
+		if in.Repo != "" || in.SaaS != "" || in.LowCode != "" {
 			for _, id := range in.Records {
 				if agents[id] {
 					b.Agents = append(b.Agents, id)
@@ -324,7 +324,7 @@ func reportSnapshot(s *census.Snapshot, org string) report.Snapshot {
 func reportNotices(s *census.Snapshot) []report.Notice {
 	var out []report.Notice
 	for _, n := range s.Notices {
-		if strings.HasPrefix(n.Reason, "saas-") {
+		if strings.HasPrefix(n.Reason, "saas-") || strings.HasPrefix(n.Reason, "lowcode-") {
 			out = append(out, report.Notice{Reason: n.Reason, Scope: n.Name, Message: n.Message})
 		}
 	}
@@ -337,7 +337,8 @@ func reportNotices(s *census.Snapshot) []report.Notice {
 func reportCoverage(c census.Coverage) report.Coverage {
 	out := report.Coverage{HostsCollected: c.HostsCollected, FilesRead: c.FilesRead, FilesSkipped: c.FilesSkipped,
 		FilesUnparsed: c.FilesUnparsed, StaleHosts: c.StaleHosts, ReposScanned: c.ReposScanned,
-		StaleRepos: model.Texts(c.StaleRepos...), SaaSAccounts: c.SaaSAccounts, StaleSaaS: model.Texts(c.StaleSaaS...)}
+		StaleRepos: model.Texts(c.StaleRepos...), SaaSAccounts: c.SaaSAccounts, StaleSaaS: model.Texts(c.StaleSaaS...),
+		LowCodeAccounts: c.LowCodeAccounts, StaleLowCode: model.Texts(c.StaleLowCode...)}
 	if c.HostsExpected != nil {
 		out.HostsExpected = *c.HostsExpected
 	}
@@ -389,6 +390,22 @@ func saasAgents(snapshots ...*census.Snapshot) map[model.ID]model.Text {
 	return out
 }
 
+// lowcodeAgents names the low-code account of each agent read from one.
+func lowcodeAgents(snapshots ...*census.Snapshot) map[model.ID]model.Text {
+	out := map[model.ID]model.Text{}
+	for _, s := range snapshots {
+		agents := agentIDs(s)
+		for _, in := range s.Inputs {
+			for _, id := range in.Records {
+				if in.LowCode != "" && agents[id] {
+					out[id] = model.T(in.LowCode)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // reportRegistry names the registry entries the census found stale.
 func reportRegistry(s *census.Snapshot) *report.Registry {
 	if s.Registry == nil {
@@ -411,7 +428,7 @@ func reportRegistry(s *census.Snapshot) *report.Registry {
 func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 	out := report.Diff{Tenant: new.Tenant, From: old.TakenAt, To: new.TakenAt,
 		CoverageFrom: reportCoverage(old.Coverage), CoverageTo: reportCoverage(new.Coverage),
-		Repos: repoAgents(old, new), SaaS: saasAgents(old, new)}
+		Repos: repoAgents(old, new), SaaS: saasAgents(old, new), LowCode: lowcodeAgents(old, new)}
 	records := func(s *census.Snapshot, refs []census.Ref) []model.Record {
 		byID := map[model.ID]model.Record{}
 		for _, r := range s.Records {

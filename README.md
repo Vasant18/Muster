@@ -298,6 +298,8 @@ What comes next, with what each part must prove before it ships, is in the
 [roadmap](docs/architecture/build-plan.md#after-v010).
 
 Report security problems as described in [SECURITY.md](SECURITY.md).
+Which versions get fixes, how files change between releases and how a fix
+reaches you are in [docs/support.md](docs/support.md).
 Changes are in [CHANGELOG.md](CHANGELOG.md), and
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to help.
 

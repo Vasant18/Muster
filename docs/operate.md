@@ -185,7 +185,8 @@ snapshots you want to compare against.
 4. Make a new kit, so that collected machines use the same version.
 
 A file written by a later major format is refused, not guessed at. To go back,
-restore the backup and the old binary.
+restore the backup and the old binary. [support.md](support.md) lists what each
+file does when it is older or newer than the program.
 
 ## Back up and restore
 

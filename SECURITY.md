@@ -33,7 +33,8 @@ be.
 |---|---|
 | 0.1.x | yes |
 
-This is an early release. No independent audit has been done.
+This is an early release. No independent audit has been done. How a fix
+reaches you is in [docs/support.md](docs/support.md).
 
 ## What is in scope
 

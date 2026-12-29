@@ -90,6 +90,9 @@
   a collected host only by evidence: its name, an address the host recorded, or
   a row of `network-clients.csv`. The report has a "Network evidence" section
   (snapshots are written as `muster.snapshot/1.3`).
+- `docs/support.md` says which versions get fixes, which older and newer file
+  versions each command reads or refuses, how a security fix reaches you and
+  how to report one. A test keeps its schema table in step with the code.
 
 - `muster import-cloud` reads exports of AWS (Bedrock agents and AgentCore),
   Azure (AI Foundry agents), Google Cloud (Vertex AI agents) and Kubernetes

@@ -71,6 +71,15 @@
         "type": "string",
         "pattern": "^(microsoft|google|slack|github|okta):.{1,253}$"
       }
+    },
+    "lowcode_accounts": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(n8n|zapier|agentforce):.{1,253}$"
+      }
     }
   }
 }

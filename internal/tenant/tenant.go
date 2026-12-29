@@ -208,7 +208,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"keys", "bundles", "repos", "saas", "snapshots", "reports"} {
+	for _, d := range []string{"keys", "bundles", "repos", "saas", "lowcode", "snapshots", "reports"} {
 		if err := mkdirPrivate(t.root, d); err != nil {
 			t.Close()
 			return nil, err
@@ -229,7 +229,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 }
 
 // TenantSchema is the tenant.toml schema this build writes.
-var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 1}.String()
+var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 2}.String()
 
 func tenantTOML(name, slug, created string) []byte {
 	var b strings.Builder
@@ -276,6 +276,37 @@ type Settings struct {
 	SkillSourcesAllowed []string `json:"skill_sources_allowed,omitempty" toml:"skill_sources_allowed,omitempty"`
 	// SaaSAccounts are the vendor accounts this tenant owns, as "vendor:ID".
 	SaaSAccounts []string `json:"saas_accounts,omitempty" toml:"saas_accounts,omitempty"`
+	// LowCodeAccounts are the low-code accounts this tenant owns, as "platform:ID".
+	LowCodeAccounts []string `json:"lowcode_accounts,omitempty" toml:"lowcode_accounts,omitempty"`
+}
+
+// LowCodePlatforms are the platforms a low-code export can come from.
+var LowCodePlatforms = []string{"n8n", "zapier", "agentforce"}
+
+// OwnsLowCodeAccount reports whether the tenant lists the account for the platform.
+func (s Settings) OwnsLowCodeAccount(platform, account string) bool {
+	return slices.Contains(s.LowCodeAccounts, platform+":"+account)
+}
+
+func checkLowCodeAccounts(list []string) error {
+	if len(list) > maxSaaSAccounts {
+		return refused(ReasonBadName)
+	}
+	seen := map[string]bool{}
+	for _, e := range list {
+		platform, account, ok := strings.Cut(e, ":")
+		if !ok || !slices.Contains(LowCodePlatforms, platform) || len(account) == 0 || len(account) > 253 ||
+			strings.TrimSpace(account) == "" || seen[e] {
+			return refused(ReasonBadName)
+		}
+		for _, r := range account {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 {
+				return refused(ReasonBadName)
+			}
+		}
+		seen[e] = true
+	}
+	return nil
 }
 
 // SaaSVendors are the vendors a SaaS export can come from.
@@ -340,6 +371,7 @@ func (t *Tenant) Settings(decode func([]byte, any) error) (Settings, error) {
 		setDefault(&s.RegistryStaleDays, 30, 1, 365),
 		setDefault(&s.AcceptMaxDays, 365, 1, 730),
 		checkSaaSAccounts(s.SaaSAccounts),
+		checkLowCodeAccounts(s.LowCodeAccounts),
 	); err != nil {
 		return s, err
 	}
@@ -568,6 +600,27 @@ func (t *Tenant) StoreSaaS(name string, gz []byte) error {
 		return err
 	}
 	return createOnce(t.root, "saas/"+name, gz, 0o400)
+}
+
+// lowcodeFile is the name of a stored low-code import: UTC time, platform, 12 hex of its digest.
+var lowcodeFile = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-([a-z0-9]+)-[0-9a-f]{12}\.json\.gz$`)
+
+// ValidLowCodeName reports whether name has the form of a stored low-code import.
+func ValidLowCodeName(name string) bool {
+	m := lowcodeFile.FindStringSubmatch(name)
+	return m != nil && slices.Contains(LowCodePlatforms, m[1])
+}
+
+// StoreLowCode keeps one low-code import in lowcode/ with mode 0400. It never
+// replaces a stored import.
+func (t *Tenant) StoreLowCode(name string, gz []byte) error {
+	if !ValidLowCodeName(name) {
+		return refused(ReasonBadName)
+	}
+	if err := mkdirPrivate(t.root, "lowcode"); err != nil {
+		return err
+	}
+	return createOnce(t.root, "lowcode/"+name, gz, 0o400)
 }
 
 // Mode reports the permission bits of a file or directory under the tenant,

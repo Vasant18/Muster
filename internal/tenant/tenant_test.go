@@ -79,7 +79,7 @@ func TestTenantInitLayoutAndModes(t *testing.T) {
 		t.Errorf("key id %q", id)
 	}
 	toml, _ := tn.ReadFile("tenant.toml", 1<<20)
-	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.1"`) {
+	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.2"`) {
 		t.Errorf("tenant.toml:\n%s", toml)
 	}
 	if _, err := h.Create("acme", "again", clk); !errors.Is(err, ErrExists) {
@@ -317,6 +317,62 @@ func TestSettingsSaaSAccounts(t *testing.T) {
 	} {
 		if _, err := a.Settings(with(list...)); reasonOf(err) != ReasonBadName {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestSettingsLowCodeAccounts(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	with := func(accounts ...string) func([]byte, any) error {
+		return func(_ []byte, v any) error {
+			*v.(*Settings) = Settings{Schema: "muster.tenant/1.1", Slug: "acme", LowCodeAccounts: accounts}
+			return nil
+		}
+	}
+	var tooMany []string
+	for i := range 101 {
+		tooMany = append(tooMany, "n8n:host"+strconv.Itoa(i))
+	}
+	s, err := a.Settings(with("n8n:n8n.acme.example", "zapier:acme", "agentforce:00D000000000000EAA"))
+	if err != nil || !s.OwnsLowCodeAccount("n8n", "n8n.acme.example") || !s.OwnsLowCodeAccount("agentforce", "00D000000000000EAA") {
+		t.Fatalf("listed accounts: %+v, %v", s.LowCodeAccounts, err)
+	}
+	if s.OwnsLowCodeAccount("n8n", "other.example") || s.OwnsLowCodeAccount("zapier", "n8n.acme.example") || s.OwnsLowCodeAccount("agentforce", "00d000000000000eaa") {
+		t.Error("an account that is not listed, listed for another platform or written in another case is owned")
+	}
+	for name, list := range map[string][]string{
+		"unknown platform": {"make:acme"},
+		"no separator":     {"acme"},
+		"empty account":    {"zapier:"},
+		"control byte":     {"n8n:acme\n.example"},
+		"duplicate":        {"zapier:acme", "zapier:acme"},
+		"too long":         {"n8n:" + strings.Repeat("a", 254)},
+		"too many":         tooMany,
+		"whitespace only":  {"zapier:   "},
+	} {
+		if _, err := a.Settings(with(list...)); reasonOf(err) != ReasonBadName {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestStoreLowCodeNeverReplaces(t *testing.T) {
+	h, _ := home(t)
+	a := create(t, h, "acme")
+	name := "20270108T091244Z-n8n-0123456789ab.json.gz"
+	if err := a.StoreLowCode(name, []byte("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StoreLowCode(name, []byte("two")); err == nil {
+		t.Error("a stored import was replaced")
+	}
+	if m, err := a.Mode("lowcode/" + name); err != nil || m.Perm() != 0o400 {
+		t.Errorf("mode %v, %v", m, err)
+	}
+	for _, bad := range []string{"../x.json.gz", "20270108T091244Z-make-0123456789ab.json.gz", "x.json.gz", "20270108T091244Z-n8n-0123456789ab.json"} {
+		if a.StoreLowCode(bad, nil) == nil || ValidLowCodeName(bad) {
+			t.Errorf("%q was accepted as a stored import name", bad)
 		}
 	}
 }

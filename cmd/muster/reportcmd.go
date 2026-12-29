@@ -260,6 +260,9 @@ func (a *app) writeReports(t *tenant.Tenant, takenAt time.Time, files map[string
 }
 
 func (a *app) exportCmd(args []string) int {
+	if _, ok := findingsExports[exportKind(args)]; ok {
+		return a.exportFindings(args)
+	}
 	flags := flag.NewFlagSet("export", flag.ContinueOnError)
 	slug := flags.String("tenant", "", "")
 	rest, err := parseArgs(flags, args)

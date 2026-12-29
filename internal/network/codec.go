@@ -272,6 +272,19 @@ const (
 	AlreadyImported
 )
 
+// spans are the periods an import says something about: the rows' own window
+// and the one the operator stated.
+func (imp *Import) spans() []Window {
+	var out []Window
+	if imp.Window != nil {
+		out = append(out, *imp.Window)
+	}
+	if imp.Covers != nil {
+		out = append(out, *imp.Covers)
+	}
+	return out
+}
+
 // CheckAgainst compares a new import with those already stored for the same
 // source. The same files again are a no-op; a window that overlaps one already
 // imported is refused, because every count in the overlap would be doubled.
@@ -284,16 +297,18 @@ func (imp *Import) CheckAgainst(stored []*Import) (Relation, error) {
 			return AlreadyImported, nil
 		}
 	}
-	if imp.Window == nil {
-		return Fresh, nil
-	}
+	mine := imp.spans()
 	for _, o := range stored {
-		if o.Tenant != imp.Tenant || o.Source != imp.Source || o.Window == nil {
+		if o.Tenant != imp.Tenant || o.Source != imp.Source {
 			continue
 		}
-		if imp.Window.Overlaps(*o.Window) {
-			return Fresh, refuse(CodeOverlap, "", "the window %s to %s overlaps an import of this source already stored (%s to %s); give a period that starts after it",
-				imp.Window.Start.Format(time.RFC3339), imp.Window.End.Format(time.RFC3339), o.Window.Start.Format(time.RFC3339), o.Window.End.Format(time.RFC3339))
+		for _, w := range mine {
+			for _, ow := range o.spans() {
+				if w.Overlaps(ow) {
+					return Fresh, refuse(CodeOverlap, "", "the window %s to %s overlaps an import of this source already stored (%s to %s); give a period that starts after it",
+						w.Start.Format(time.RFC3339), w.End.Format(time.RFC3339), ow.Start.Format(time.RFC3339), ow.End.Format(time.RFC3339))
+				}
+			}
 		}
 	}
 	return Fresh, nil

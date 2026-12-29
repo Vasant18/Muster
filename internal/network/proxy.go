@@ -245,6 +245,9 @@ func (r *run) proxyRow(f *fileRun, line int, b *csvBinding, cells []string) erro
 			return ""
 		}
 		c := strings.TrimSpace(cells[i])
+		if c == "-" {
+			return ""
+		}
 		if c != "" && strings.ContainsRune("=+-@\t\r", rune(c[0])) {
 			r.formulas++
 		}

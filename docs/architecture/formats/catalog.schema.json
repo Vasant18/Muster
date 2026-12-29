@@ -275,7 +275,8 @@
           "kind": {
             "enum": [
               "local-assistant",
-              "framework-app"
+              "framework-app",
+              "workflow-agent"
             ]
           }
         }

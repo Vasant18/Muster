@@ -17,7 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/model"
 )
 
-//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json data/lowcode.json data/ai-domains.json
+//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json data/lowcode.json data/ai-domains.json data/cloud-permissions.json
 var data embed.FS
 
 // Server is a known MCP server.
@@ -162,11 +162,13 @@ type Catalog struct {
 	SaaSScopes     []SaaSScope     `json:"-"`
 	SaaSAgentNames []SaaSAgentName `json:"-"`
 
-	LowCode         []LowCodeEntry   `json:"-"`
-	LowCodeAIHosts  []string         `json:"-"`
-	LowCodeAISteps  []LowCodeAIStep  `json:"-"`
-	LowCodeSysPerms []LowCodeSysPerm `json:"-"`
-	AIList          *AIList          `json:"-"`
+	LowCode          []LowCodeEntry    `json:"-"`
+	LowCodeAIHosts   []string          `json:"-"`
+	LowCodeAISteps   []LowCodeAIStep   `json:"-"`
+	LowCodeSysPerms  []LowCodeSysPerm  `json:"-"`
+	AIList           *AIList           `json:"-"`
+	CloudPermissions []CloudPermission `json:"-"`
+	CloudSignals     []CloudSignal     `json:"-"`
 
 	StandardsVersion string            `json:"-"`
 	Standards        map[string]Labels `json:"-"`
@@ -248,6 +250,14 @@ func loadBuiltin() (*Catalog, error) {
 	if c.AIList, err = ParseAIDomains(b); err != nil {
 		return nil, err
 	}
+	if b, err = data.ReadFile("data/cloud-permissions.json"); err != nil {
+		return nil, err
+	}
+	cl, err := ParseCloud(b)
+	if err != nil {
+		return nil, err
+	}
+	c.CloudPermissions, c.CloudSignals = cl.CloudPermissions, cl.CloudSignals
 	return c, nil
 }
 
@@ -374,7 +384,7 @@ func (c *Catalog) check() error {
 			return invalid("agent image %q has a tag, a default registry or capitals, or is repeated", i.Image)
 		}
 		images[i.Image] = true
-		if i.Tool == "" || (i.Kind != model.LocalAssistant && i.Kind != model.FrameworkApp) {
+		if i.Tool == "" || (i.Kind != model.LocalAssistant && i.Kind != model.FrameworkApp && i.Kind != model.WorkflowAgent) {
 			return invalid("agent image %s: tool or kind", i.Image)
 		}
 	}

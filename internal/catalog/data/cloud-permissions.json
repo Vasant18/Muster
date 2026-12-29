@@ -1,0 +1,1290 @@
+{
+  "schema": "muster.cloud-catalog/1.0",
+  "permissions": [
+    {
+      "provider": "aws",
+      "action": "ses:SendEmail",
+      "classes": [
+        "communicate-out"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsimpleemailservice.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ses:SendRawEmail",
+      "classes": [
+        "communicate-out"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsimpleemailservice.html"
+    },
+    {
+      "provider": "aws",
+      "action": "s3:GetObject",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    },
+    {
+      "provider": "aws",
+      "action": "codecommit:GitPull",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awscodecommit.html"
+    },
+    {
+      "provider": "aws",
+      "action": "dynamodb:GetItem",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html"
+    },
+    {
+      "provider": "aws",
+      "action": "dynamodb:Scan",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html"
+    },
+    {
+      "provider": "aws",
+      "action": "s3:PutObject",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    },
+    {
+      "provider": "aws",
+      "action": "s3:DeleteObject",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    },
+    {
+      "provider": "aws",
+      "action": "codecommit:GitPush",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awscodecommit.html"
+    },
+    {
+      "provider": "aws",
+      "action": "dynamodb:PutItem",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html"
+    },
+    {
+      "provider": "aws",
+      "action": "lambda:InvokeFunction",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awslambda.html"
+    },
+    {
+      "provider": "aws",
+      "action": "bedrock-agentcore:InvokeCodeInterpreter",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html"
+    },
+    {
+      "provider": "aws",
+      "action": "bedrock-agentcore:StartCodeInterpreterSession",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html"
+    },
+    {
+      "provider": "aws",
+      "action": "iam:PassRole",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+    },
+    {
+      "provider": "aws",
+      "action": "iam:PutRolePolicy",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+    },
+    {
+      "provider": "aws",
+      "action": "iam:AttachRolePolicy",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+    },
+    {
+      "provider": "aws",
+      "action": "iam:CreateAccessKey",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+    },
+    {
+      "provider": "aws",
+      "action": "sts:AssumeRole",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecuritytokenservice.html"
+    },
+    {
+      "provider": "aws",
+      "action": "secretsmanager:GetSecretValue",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ssm:GetParameter",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssystemsmanager.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ssm:GetParameters",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssystemsmanager.html"
+    },
+    {
+      "provider": "aws",
+      "action": "ssm:GetParametersByPath",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssystemsmanager.html"
+    },
+    {
+      "provider": "aws",
+      "action": "bedrock:InvokeModel",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html"
+    },
+    {
+      "provider": "aws",
+      "action": "logs:CreateLogGroup",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html"
+    },
+    {
+      "provider": "aws",
+      "action": "logs:CreateLogStream",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html"
+    },
+    {
+      "provider": "aws",
+      "action": "logs:PutLogEvents",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html"
+    },
+    {
+      "provider": "aws",
+      "action": "*",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html"
+    },
+    {
+      "provider": "aws",
+      "action": "iam:*",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html"
+    },
+    {
+      "provider": "azure",
+      "action": "Owner",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#privileged"
+    },
+    {
+      "provider": "azure",
+      "action": "User Access Administrator",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#privileged"
+    },
+    {
+      "provider": "azure",
+      "action": "Role Based Access Control Administrator",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#privileged"
+    },
+    {
+      "provider": "azure",
+      "action": "Contributor",
+      "classes": [
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#privileged"
+    },
+    {
+      "provider": "azure",
+      "action": "*",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions"
+    },
+    {
+      "provider": "azure",
+      "action": "Microsoft.Authorization/roleAssignments/write",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/resource-provider-operations#microsoftauthorization"
+    },
+    {
+      "provider": "azure",
+      "action": "Key Vault Secrets User",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#security"
+    },
+    {
+      "provider": "azure",
+      "action": "Key Vault Secrets Officer",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#security"
+    },
+    {
+      "provider": "azure",
+      "action": "Key Vault Administrator",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#security"
+    },
+    {
+      "provider": "azure",
+      "action": "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/resource-provider-operations#microsoftkeyvault"
+    },
+    {
+      "provider": "azure",
+      "action": "Key Vault Reader",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#general"
+    },
+    {
+      "provider": "azure",
+      "action": "Reader",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#general"
+    },
+    {
+      "provider": "azure",
+      "action": "Azure AI User",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#general"
+    },
+    {
+      "provider": "azure",
+      "action": "Cognitive Services User",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#general"
+    },
+    {
+      "provider": "azure",
+      "action": "Storage Blob Data Reader",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Storage Blob Data Contributor",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Storage Blob Data Owner",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage"
+    },
+    {
+      "provider": "azure",
+      "action": "Communication and Email Service Owner",
+      "classes": [
+        "communicate-out"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#web-and-mobile"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/owner",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/resourcemanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/editor",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/resourcemanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/resourcemanager.projectIamAdmin",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/resourcemanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/iam.serviceAccountTokenCreator",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/iam"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/iam.serviceAccountUser",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/iam"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/secretmanager.secretAccessor",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/secretmanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/secretmanager.admin",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/secretmanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "secretmanager.versions.access",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://docs.cloud.google.com/secret-manager/docs/access-control"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/storage.objectViewer",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/storage"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/bigquery.dataViewer",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/bigquery"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/storage.objectCreator",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/storage"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/storage.objectUser",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/storage"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/storage.objectAdmin",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/storage"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/storage.admin",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/storage"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/bigquery.dataEditor",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/bigquery"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/bigquery.dataOwner",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/bigquery"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/bigquery.admin",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/bigquery"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/source.writer",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/source"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/source.admin",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/source"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/viewer",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/aiplatform"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/aiplatform.user",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/aiplatform"
+    },
+    {
+      "provider": "gcp",
+      "action": "roles/aiplatform.viewer",
+      "classes": [],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/aiplatform"
+    },
+    {
+      "provider": "gcp",
+      "action": "resourcemanager.projects.setIamPolicy",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/resourcemanager"
+    },
+    {
+      "provider": "gcp",
+      "action": "iam.serviceAccounts.getAccessToken",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/iam"
+    },
+    {
+      "provider": "gcp",
+      "action": "iam.serviceAccounts.actAs",
+      "classes": [
+        "manage-identity"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://docs.cloud.google.com/iam/docs/roles-permissions/iam"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "* *",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "escalate *",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "bind *",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "impersonate *",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "pod.privileged",
+      "classes": [
+        "execute-code",
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create roles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "update roles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "patch roles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create clusterroles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "update clusterroles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "patch clusterroles",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create rolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "update rolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "patch rolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create clusterrolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "update clusterrolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "patch clusterrolebindings",
+      "classes": [
+        "manage-identity",
+        "write-data"
+      ],
+      "admin": true,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#privilege-escalation-risks"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "get secrets",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#listing-secrets"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "list secrets",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#listing-secrets"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "watch secrets",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": true,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#listing-secrets"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create pods",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create pods/exec",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create deployments",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create daemonsets",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create statefulsets",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create jobs",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create cronjobs",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create replicasets",
+      "classes": [
+        "execute-code"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#workload-creation"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "create *",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "update *",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "patch *",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "delete *",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "deletecollection *",
+      "classes": [
+        "write-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "get pods/log",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "list pods/log",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "watch pods/log",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "get configmaps",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "list configmaps",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    },
+    {
+      "provider": "kubernetes",
+      "action": "watch configmaps",
+      "classes": [
+        "read-private-data"
+      ],
+      "admin": false,
+      "secrets": false,
+      "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole"
+    }
+  ],
+  "signals": [
+    {
+      "framework": "langchain",
+      "env_prefixes": [
+        "LANGCHAIN_",
+        "LANGSMITH_"
+      ],
+      "command_words": [
+        "langchain",
+        "langgraph"
+      ]
+    },
+    {
+      "framework": "crewai",
+      "env_prefixes": [
+        "CREWAI_"
+      ],
+      "command_words": [
+        "crewai"
+      ]
+    },
+    {
+      "framework": "autogen",
+      "env_prefixes": [
+        "AUTOGEN_"
+      ],
+      "command_words": [
+        "autogen"
+      ]
+    },
+    {
+      "framework": "openai-agents",
+      "env_prefixes": [
+        "OPENAI_AGENTS_"
+      ],
+      "command_words": [
+        "openai-agents"
+      ]
+    },
+    {
+      "framework": "claude-agent-sdk",
+      "env_prefixes": [
+        "CLAUDE_AGENT_SDK_"
+      ],
+      "command_words": [
+        "claude-agent-sdk"
+      ]
+    },
+    {
+      "framework": "llamaindex",
+      "env_prefixes": [
+        "LLAMA_INDEX_",
+        "LLAMAINDEX_"
+      ],
+      "command_words": [
+        "llama-index",
+        "llamaindex"
+      ]
+    },
+    {
+      "framework": "pydantic-ai",
+      "env_prefixes": [
+        "PYDANTIC_AI_"
+      ],
+      "command_words": [
+        "pydantic-ai"
+      ]
+    },
+    {
+      "framework": "smolagents",
+      "env_prefixes": [
+        "SMOLAGENTS_"
+      ],
+      "command_words": [
+        "smolagents"
+      ]
+    },
+    {
+      "framework": "semantic-kernel",
+      "env_prefixes": [
+        "SEMANTIC_KERNEL_"
+      ],
+      "command_words": [
+        "semantic-kernel"
+      ]
+    },
+    {
+      "framework": "mastra",
+      "env_prefixes": [
+        "MASTRA_"
+      ],
+      "command_words": [
+        "mastra"
+      ]
+    },
+    {
+      "framework": "letta",
+      "env_prefixes": [
+        "LETTA_"
+      ],
+      "command_words": [
+        "letta"
+      ]
+    },
+    {
+      "framework": "n8n",
+      "env_prefixes": [
+        "N8N_"
+      ],
+      "command_words": [
+        "n8n"
+      ]
+    },
+    {
+      "framework": "langflow",
+      "env_prefixes": [
+        "LANGFLOW_"
+      ],
+      "command_words": [
+        "langflow"
+      ]
+    },
+    {
+      "framework": "flowise",
+      "env_prefixes": [
+        "FLOWISE_"
+      ],
+      "command_words": [
+        "flowise"
+      ]
+    },
+    {
+      "framework": "openhands",
+      "env_prefixes": [
+        "OPENHANDS_"
+      ],
+      "command_words": [
+        "openhands"
+      ]
+    },
+    {
+      "framework": "autogpt",
+      "env_prefixes": [
+        "AUTOGPT_"
+      ],
+      "command_words": [
+        "autogpt"
+      ]
+    }
+  ]
+}

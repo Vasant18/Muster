@@ -126,7 +126,12 @@
     {"image": "ghcr.io/anomalyco/opencode", "tool": "opencode", "kind": "local-assistant"},
     {"image": "ghcr.io/sst/opencode", "tool": "opencode", "kind": "local-assistant"},
     {"image": "flowiseai/flowise", "tool": "flowise", "kind": "framework-app"},
-    {"image": "langgenius/dify-api", "tool": "dify", "kind": "framework-app"}
+    {"image": "langgenius/dify-api", "tool": "dify", "kind": "framework-app"},
+    {"image": "n8nio/n8n", "tool": "n8n", "kind": "workflow-agent"},
+    {"image": "langflowai/langflow", "tool": "langflow", "kind": "framework-app"},
+    {"image": "ghcr.io/openhands/agent-canvas", "tool": "openhands", "kind": "local-assistant"},
+    {"image": "significantgravitas/autogpt", "tool": "autogpt", "kind": "framework-app"},
+    {"image": "letta/letta", "tool": "letta", "kind": "framework-app"}
   ],
   "frameworks": [
     {"name": "langchain", "pypi": ["langchain", "langchain-core", "langchain-community", "langgraph"], "npm": ["langchain", "@langchain/core", "@langchain/langgraph"], "imports": ["langchain", "langchain_core", "langchain_community", "langgraph", "github.com/tmc/langchaingo"]},

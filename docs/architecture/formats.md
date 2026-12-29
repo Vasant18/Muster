@@ -268,6 +268,7 @@ fields refused, schema major 1 only):
 | `catalog.json` | `muster.catalog/1.x` | [formats/catalog.schema.json](formats/catalog.schema.json); a match value may name one server only, and a server's `per_tool` classes must be among its `classes` |
 | `standards.json` | `muster.standards/1.x` | `rules`: rule ID → `owasp_agentic`, `owasp_mcp`, `mitre_atlas` label lists |
 | `fixes.json` | `muster.fixes/1.x` | [formats/fixes.schema.json](formats/fixes.schema.json); `rules`: rule ID → what to do about it, printable ASCII, 1 to 400 characters; read by the findings exports ([outputs.md](outputs.md#findings-exports)); a rule with no entry gets a stand-in sentence |
+| `plain.json` | `muster.plain/1.x` | `rules`: rule ID → what a finding means in plain words for a client, printable ASCII, 1 to 400 characters, no jargon; read by the client report ([outputs.md](outputs.md#client-report)); every rule has an entry |
 | `roles.json` | `muster.roles/1.x` | `roles`: ordered list of `name`, `all` (classes that must be present), `none` (classes that must be absent); the first match wins and the last role matches everything; names are shell-safe words |
 
 A later release adds `scopes.json`, `muster.scopes/1.x`

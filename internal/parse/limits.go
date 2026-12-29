@@ -183,6 +183,32 @@ func position(data []byte, off int) (int, int) {
 	return line, col
 }
 
+// lineCursor gives line and column for offsets that mostly grow, counting
+// only the bytes since the last call. A step back starts again from the top.
+type lineCursor struct {
+	off, line, start int // line is 0 until first used
+}
+
+func (c *lineCursor) at(data []byte, off int) (int, int) {
+	if off < 0 {
+		return 0, 0
+	}
+	if off > len(data) {
+		off = len(data)
+	}
+	if c.line == 0 || off < c.off {
+		*c = lineCursor{line: 1}
+	}
+	for i := c.off; i < off; i++ {
+		if data[i] == '\n' {
+			c.line++
+			c.start = i + 1
+		}
+	}
+	c.off = off
+	return c.line, off - c.start + 1
+}
+
 // budget counts nodes, depth, aliases and time for one file. The first limit
 // hit stops the reader; fail holds the refusal.
 type budget struct {

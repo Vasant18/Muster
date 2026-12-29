@@ -32,6 +32,7 @@ type jsonReader struct {
 	d    *jsontext.Decoder
 	data []byte
 	b    *budget
+	pos  lineCursor
 }
 
 // start is the offset of the next token: the decoder's offset is just after
@@ -63,7 +64,7 @@ func (r *jsonReader) syntax(err error, fallback string) {
 	if err == io.EOF || errors.Is(err, io.ErrUnexpectedEOF) {
 		msg = "the file ends inside a value"
 	}
-	line, _ := position(r.data, off)
+	line, _ := r.pos.at(r.data, off)
 	r.b.stop(RefuseSyntax, line, msg)
 }
 
@@ -74,7 +75,7 @@ func (r *jsonReader) value() *Node {
 		r.syntax(err, "not JSON")
 		return nil
 	}
-	line, col := position(r.data, off)
+	line, col := r.pos.at(r.data, off)
 	switch tok.Kind() {
 	case '{':
 		return r.object(line, col)
@@ -120,7 +121,7 @@ func (r *jsonReader) object(line, col int) *Node {
 			r.syntax(err, "bad object key")
 			return nil
 		}
-		kl, kc := position(r.data, koff)
+		kl, kc := r.pos.at(r.data, koff)
 		key, _ := r.b.str(kt.String(), kl, kc)
 		v := r.value()
 		if v == nil {

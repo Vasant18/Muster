@@ -581,3 +581,14 @@ func TestLibraryMemoryBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestLineCursorMatchesPosition(t *testing.T) {
+	data := []byte("a\nbb\n\nccc\nd")
+	var c lineCursor
+	for _, off := range []int{0, 1, 2, 3, 5, 6, 9, 10, 11, 4, 0, 11, 99, -1} {
+		wl, wc := position(data, off)
+		if gl, gc := c.at(data, off); gl != wl || gc != wc {
+			t.Errorf("offset %d: %d:%d, want %d:%d", off, gl, gc, wl, wc)
+		}
+	}
+}

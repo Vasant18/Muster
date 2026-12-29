@@ -159,6 +159,9 @@ here differs from the code.
    `SHA256SUMS` for the archives and `SCRIPT-DIGESTS` for the two collection
    scripts. The same commit and the same `SOURCE_DATE_EPOCH` give the same
    bytes, and `make reproducible` builds twice from a fresh clone and compares.
+   From a clean checkout it also writes a CycloneDX SBOM for each archive and
+   `muster-<version>.intoto.json`, a SLSA v1 provenance statement that names the
+   archives, the SBOMs, the commit and the tag (see [release.md](release.md)).
 4. The maintainer tags the release. `v0.1.0` and `v0.1.1` are annotated tags
    with an SSH signature, and `CHANGELOG.md` has a section for each version.
 5. The release page carries the archives and `SHA256SUMS`. `CHANGELOG.md`
@@ -175,8 +178,10 @@ here differs from the code.
 To check an archive: `shasum -a 256 -c SHA256SUMS --ignore-missing`, then the
 `tar` and install commands in [deploy.md](deploy.md#install). You can make the
 same archives from a checkout of the tag with `make dist`. `make reproducible`
-checks that two builds of one commit are equal; the repository does not yet
-check a published archive against a rebuild.
+checks that two builds of one commit are equal. `make verify-release REF=<tag>
+RELEASE=<folder>` rebuilds a release from its tag in a clean checkout and
+compares the archives, the SBOMs and the provenance with the files in the
+folder, byte for byte.
 
 What this does not give you yet:
 
@@ -184,13 +189,14 @@ What this does not give you yet:
   It shows that a download is whole. It does not show who made it.
 - No archive is code-signed or notarised. macOS Gatekeeper and Windows
   SmartScreen may warn about or block a downloaded binary.
-- There is no SBOM and no build provenance.
+- The SBOMs and the provenance are not signed. The workflow that would sign
+  them as GitHub artifact attestations (`.github/workflows/release.yml`) has not
+  run. Unsigned, they show what a rebuild must give, not who built the release.
 - No hosted CI runs the tests on Linux, macOS and Windows. The release checks
   are run by the maintainer on a local machine.
 - The repository does not publish the public key for the tag signatures.
 
-Signed releases, the SBOM with provenance and the all-platform run are
-separate parts of the [build plan](architecture/build-plan.md#v10-ready-to-sell).
+Signed releases and the all-platform run are separate parts of the [build plan](architecture/build-plan.md#v10-ready-to-sell).
 Signing needs the owner's certificates.
 
 A release can change what a census reports, because a fix can change a rule or
@@ -248,7 +254,7 @@ Not decided, with nothing proposed:
 - Whether and how long an older major version of a file format is read through a
   migration once one exists.
 - Signing certificates, and signing `SHA256SUMS`.
-- The SBOM and provenance, and CI on every platform.
+- Who may sign the SBOMs and the provenance, and CI on every platform.
 - Publishing the public key for the tag signatures.
 - Whether private vulnerability reporting is switched on for the repository, so
   that the Security tab works as SECURITY.md describes.

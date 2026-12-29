@@ -31,6 +31,8 @@ sudo install -m 755 muster-v0.1.1-linux-arm64/muster /usr/local/bin/muster
 
 The same archives can be built from a checkout of the `v0.1.1` tag with
 `make dist`; `make reproducible` checks that two builds are byte for byte equal.
+Later releases also carry an SBOM and a build provenance statement, and
+`make verify-release` rebuilds a release and checks them: see [release.md](release.md).
 
 To try the examples in the archive, unpack it as yourself: Muster skips files in
 a home folder that belong to another account.

@@ -135,7 +135,7 @@ machines. Several parts need the owner, an outside reviewer or a customer.
 | Part | Builds | Done when | Needs | Sessions | Status |
 |---|---|---|---|---|---|
 | Signed releases | macOS archives signed and notarised, Windows binaries Authenticode-signed, every archive and checksum file signed | a fresh macOS opens the binary without a warning; `signtool verify` passes; the release notes say how to check each signature | owner (developer certificates) | 1 | not started |
-| SBOM and provenance | an SPDX or CycloneDX SBOM per archive and a signed build provenance attestation from CI | the release carries both; a check rebuilds from the tag and matches the provenance | — | 1 | not started |
+| SBOM and provenance | an SPDX or CycloneDX SBOM per archive and a signed build provenance attestation from CI | the release carries both; a check rebuilds from the tag and matches the provenance | — | 1 | built |
 | Every platform run | CI runs the tests and a first census on Linux, macOS and Windows, amd64 and arm64 | the README's "built but not run" note is gone | PowerShell checked | 1 | not started |
 | Independent security review | an outside review of the collectors, redaction and bundle handling | the report is published with each finding's fix or reason | owner | owner | not started |
 | Design partners | three to five companies or MSPs run Muster for a month | their findings, with consent, feed the field-trial numbers; what they asked for is in this plan | owner | owner | not started |

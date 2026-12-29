@@ -161,6 +161,21 @@ func newRun(opt Options) *run {
 		kinds: map[Kind]bool{}}
 }
 
+// secretLike reports whether any spelling of a string looks like a token; a
+// name is folded to lower case before it is kept, which hides a shape that
+// needs capitals.
+func (r *run) secretLike(spellings ...string) bool {
+	if r.opt.IsSecretLike == nil {
+		return false
+	}
+	for _, s := range spellings {
+		if r.opt.IsSecretLike(s) {
+			return true
+		}
+	}
+	return false
+}
+
 // unreadField lists the name of a field that was present and not read, cleaned
 // and cut, at most MaxUnread of them.
 func (r *run) unreadField(f *fileRun, name string) {
@@ -279,7 +294,7 @@ func (r *run) client(kind, label, raw string) (*clientAgg, error) {
 	case ClientAddress:
 		key = "addr:" + label
 	case ClientName:
-		if r.opt.IsSecretLike != nil && r.opt.IsSecretLike(label) {
+		if r.secretLike(label, raw) {
 			kind, label = ClientInvalid, ""
 		} else {
 			key = "name:" + label
@@ -321,24 +336,6 @@ func (r *run) scopeAddr(f *fileRun, line int, a netip.Addr) bool {
 	}
 	r.drop(f, DropOutOfScope, line)
 	return false
-}
-
-// scopeName applies the scope to a client name.
-func (r *run) scopeName(f *fileRun, line int, n string) bool {
-	r.rowsWithClient++
-	switch r.opt.Scope.checkName(n) {
-	case nameOutOfScope:
-		r.outScope++
-		if len(r.firstOut) < 5 {
-			r.firstOut = append(r.firstOut, n)
-		}
-		r.drop(f, DropOutOfScope, line)
-		return false
-	case nameUnscoped:
-		r.counts.UnscopedNames++
-	}
-	r.inScope++
-	return true
 }
 
 func (r *run) entryID(key string) int32 {

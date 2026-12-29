@@ -115,39 +115,24 @@ func (w *world) networkOwner(a *model.Agent) {
 	}
 	if a.Host != "" {
 		var owner model.ID
-		agree, users := true, map[string]bool{}
+		agree := true
 		for _, o := range w.agents {
-			if o.Host != a.Host || isObserved(o) || isSaaS(o) {
+			if o.Host != a.Host || isObserved(o) || isSaaS(o) || o.Owner == "" {
 				continue
 			}
-			if o.Owner != "" {
-				if owner != "" && owner != o.Owner {
-					agree = false
-				}
-				owner = o.Owner
+			if owner != "" && owner != o.Owner {
+				agree = false
 			}
-			if u := o.OSUser.Raw(); personLike(u) {
-				users[strings.ToLower(u)] = true
-			}
+			owner = o.Owner
 		}
 		if owner != "" && agree {
 			a.Owner, a.OwnerSource = owner, model.OwnerFileOwner
 			return
 		}
-		if len(users) == 1 {
-			for u := range users {
-				if o, ok := w.byAccount(u); ok {
-					w.setOwner(a, o, model.OwnerFileOwner)
-					return
-				}
-			}
-		}
 	}
 	if a.Modes[model.ModeNetUsers].Raw() == "one" {
-		if u := a.Modes[model.ModeNetUser].Raw(); personLike(u) {
-			if o, ok := w.byAccount(u); ok {
-				w.setOwner(a, o, model.OwnerNetworkUser)
-			}
+		if o, ok := w.byAccount(a.Modes[model.ModeNetUser].Raw()); ok {
+			w.setOwner(a, o, model.OwnerNetworkUser)
 		}
 	}
 }

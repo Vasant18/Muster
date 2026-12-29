@@ -62,9 +62,7 @@ func Network(opt Options, set NetworkSettings, stored []network.StoredImport, ho
 	for _, s := range res.Sources {
 		cb := census.Bundle{Name: s.Name, SHA256: s.SHA256, Network: s.Source, CollectedAt: s.CollectedAt, FilesRead: s.FilesRead,
 			Collectors: map[string]string{"import-network": network.Schema}}
-		if !s.Stale {
-			cb.Records = s.Records
-		}
+		cb.Records = s.Records
 		for _, n := range s.Notices {
 			cn := census.Notice{Reason: n.Reason, Count: n.Count, Message: n.Message}
 			if n.Source != "" {

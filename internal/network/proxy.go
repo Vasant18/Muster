@@ -362,7 +362,7 @@ func (r *run) proxyRow(f *fileRun, line int, b *csvBinding, cells []string) erro
 	}
 	r.counts.RowsAI++
 	if u := cell(fUser); u != "" {
-		if label, valid := ValidIdent(u); valid && (r.opt.IsSecretLike == nil || !r.opt.IsSecretLike(label)) {
+		if label, valid := ValidIdent(u); valid && !r.secretLike(label, u) {
 			c.addUser(label)
 		} else {
 			c.addUser("invalid:" + sum12(u))

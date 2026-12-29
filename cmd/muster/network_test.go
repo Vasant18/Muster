@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/network"
+	"github.com/Vasant18/muster/internal/redact"
 	"github.com/Vasant18/muster/internal/testkit/tokens"
 )
 
@@ -332,5 +336,108 @@ func TestNetworkTokenShapedNamesAreNotStored(t *testing.T) {
 		if strings.Contains(body, probe) || strings.Contains(ta.out.String()+ta.err.String(), probe) {
 			t.Errorf("a token-shaped name was kept or printed: %q", probe)
 		}
+	}
+}
+
+func TestNetworkTooManyFilesRefused(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	p := ta.export(t, "d.log", "x")
+	args := []string{"import-network", "--source", "zeek:edge"}
+	for i := 0; i < 33; i++ {
+		args = append(args, "zeek-dns="+p)
+	}
+	if c := ta.do(args...); c != exitRefused || !strings.Contains(ta.err.String(), "the limit is") || len(ta.storedNetworkFiles(t)) != 0 {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+}
+
+func TestNetworkOnlyNamedImportsAreReadFromTheFolder(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	if c := ta.importProxy(t, "p.csv", proxyHead+netTime(10, 0)+",10.20.1.5,-,api.deepseek.com,-,-,-,allowed\n"); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	dir := filepath.Dir(ta.storedNetworkFiles(t)[0])
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("not an import"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ta.err.Reset()
+	if c := ta.do("census"); c != exitOK || strings.Contains(ta.err.String(), "notes.txt") {
+		t.Fatalf("a stray file in the folder: exit %d: %s", c, ta.err.String())
+	}
+}
+
+func TestNetworkImportOfAnotherTenantInTheFolderIsRefused(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	body := proxyHead + netTime(10, 0) + ",10.20.1.5,-,api.deepseek.com,-,-,-,allowed\n"
+	if c := ta.importProxy(t, "p.csv", body); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	dir := filepath.Dir(ta.storedNetworkFiles(t)[0])
+	scope, err := network.NewScope([]string{"10.20.0.0/16"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := network.File{Name: "p.csv", Kind: network.ProxyCSV, Open: func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(body + "\n")), nil }}
+	imp, _, err := network.Read([]network.File{f}, network.Options{Tenant: "other", Source: "proxy:zscaler", Now: t0, TZ: time.UTC, Scope: scope, List: cat.AIList})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, err := network.Encode(imp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, imp.FileName()), enc, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ta.err.Reset()
+	ta.do("census")
+	if !strings.Contains(ta.err.String(), imp.FileName()+": refused: imported for another tenant") {
+		t.Errorf("another tenant's import was not refused where it was read: %s", ta.err.String())
+	}
+}
+
+func TestNetworkSecretLikeCoversEveryShape(t *testing.T) {
+	eng, err := redact.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	like := secretLike(eng)
+	for name, r := range tokens.Shapes {
+		if !like(r.Good(21)) {
+			t.Errorf("%s: a token of this shape is not secret-like", name)
+		}
+	}
+	if like("alice-mbp") || like("api.deepseek.com") {
+		t.Error("a plain name is secret-like")
+	}
+}
+
+func TestNetworkCapitalsInATokenDoNotHideIt(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	key := tokens.Shapes["aws-key-id"].Good(5)
+	rows := proxyHead + netTime(10, 0) + ",10.20.1.5," + key + ",api.deepseek.com,-," + key + ",-,allowed\n"
+	if c := ta.importProxy(t, "p.csv", rows); c != exitOK {
+		t.Fatalf("exit %d: %s", c, ta.err.String())
+	}
+	body := strings.ToLower(gunzipFile(t, ta.storedNetworkFiles(t)[0]))
+	if strings.Contains(body, strings.ToLower(key)) {
+		t.Error("a key with capitals was stored in lower case")
+	}
+}
+
+func TestNetworkSymlinkedExportRefused(t *testing.T) {
+	ta := networkTenant(t, netSettings)
+	real := ta.export(t, "p.csv", proxyHead+netTime(10, 0)+",10.20.1.5,-,api.deepseek.com,-,-,-,allowed\n")
+	link := filepath.Join(filepath.Dir(real), "link.csv")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no symlinks here")
+	}
+	c := ta.do("import-network", "--source", "proxy:zscaler", "--tz", "UTC", "proxy-csv="+link)
+	if c == exitOK || len(ta.storedNetworkFiles(t)) != 0 {
+		t.Fatalf("a symlink was read: exit %d: %s", c, ta.err.String())
 	}
 }

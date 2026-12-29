@@ -108,8 +108,6 @@ func checkSet(files []File, opt Options) error {
 		return refuse(CodeTooLarge, "", "%d files; the limit is %d", len(files), lim.files)
 	case has[ZeekConn] && !has[ZeekDNS]:
 		return refuse(CodeUsage, "", "zeek-conn needs zeek-dns in the same command: a connection log names no domain")
-	case (has[ProxyCSV] || has[VeilAudit]) && (has[ZeekDNS] || has[ZeekConn] || has[ProxyCSV] && has[VeilAudit]):
-		return refuse(CodeUsage, "", "give one source per command: zeek-dns with zeek-conn, or proxy-csv, or veil-audit")
 	case opt.Scope.Empty():
 		return refuse(CodeNoScope, "", "the tenant has no network_scope: say which addresses and names are yours")
 	case opt.Now.IsZero():

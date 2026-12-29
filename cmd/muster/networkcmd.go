@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -87,10 +86,6 @@ func (a *app) networkCmd(args []string) int {
 	if err != nil {
 		return a.unreadable("tenant.toml", err)
 	}
-	if scope.Empty() {
-		a.say("refused: network_scope is empty; list the addresses and names of this tenant in tenant.toml first")
-		return exitRefused
-	}
 	cat, err := catalog.Builtin()
 	if err != nil {
 		return a.internal(err)
@@ -158,10 +153,6 @@ type networkSpec struct {
 
 // networkSpecs splits KIND=FILE arguments and checks each kind against the source.
 func (a *app) networkSpecs(source string, specs []string) ([]networkSpec, int) {
-	if len(specs) > network.MaxFiles {
-		a.say("refused: %d files; the limit is %d", len(specs), network.MaxFiles)
-		return nil, exitRefused
-	}
 	var out []networkSpec
 	for _, s := range specs {
 		kind, path, ok := strings.Cut(s, "=")
@@ -201,19 +192,14 @@ func openRegular(path string) func() (io.ReadCloser, error) {
 }
 
 // secretLike tells the importer which strings look like a token, so that none
-// is stored. The key only makes the detector run; its output is thrown away.
+// is stored.
 func secretLike(eng *redact.Engine) func(string) bool {
-	key, err := redact.NewKey(bytes.Repeat([]byte{7}, 32))
-	if err != nil {
-		return func(string) bool { return true }
-	}
 	memo := map[string]bool{}
 	return func(s string) bool {
 		if v, ok := memo[s]; ok {
 			return v
 		}
-		r := eng.Textual([]byte(s), key)
-		v := r.Skipped != "" || r.Redactions > 0 || eng.MatchesShape([]byte(s))
+		v := eng.MatchesShape([]byte(s))
 		if len(memo) < 100_000 {
 			memo[s] = v
 		}

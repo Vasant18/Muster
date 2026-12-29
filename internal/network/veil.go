@@ -183,7 +183,7 @@ func (r *run) veilRow(f *fileRun, line int, plane *clientAgg, v veilLine) error 
 		f.partial = true
 	}
 	agent := ""
-	if a, ok := ValidIdent(v.agent); ok && (r.opt.IsSecretLike == nil || !r.opt.IsSecretLike(a)) {
+	if a, ok := ValidIdent(v.agent); ok && !r.secretLike(a, v.agent) {
 		agent = a
 	}
 	k := govKey{plane.key, agent, day(t)}

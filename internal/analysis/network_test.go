@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -193,5 +194,51 @@ func TestNetworkOwnerNeedsOneUser(t *testing.T) {
 	netClient(b, model.HostID(tenant, "host-1"), "10.20.1.5", map[string]string{model.ModeNetMatch: "name"}, "openai-api model-api - 4 0")
 	if src, o := ownerOf(b.run(), "10.20.1.5"); src != model.OwnerFileOwner || o == "" {
 		t.Errorf("host owner: %v %v", src, o)
+	}
+}
+
+func TestMS040SkippedFilesOfOtherHostsAreNotCounted(t *testing.T) {
+	b := netHost()
+	host := model.HostID(tenant, "host-1")
+	mine, other := model.SourceID(tenant, sha("mine.json")), model.SourceID(tenant, sha("other.json"))
+	b.hostSources = map[model.ID]map[model.ID]bool{host: {mine: true}, model.HostID(tenant, "host-2"): {other: true}}
+	b.notes = []model.Note{{Rule: "MS-902", Reason: "too-large", Source: other, Path: model.T("/home/bob/.claude/big.json")}}
+	fs := netFindings(b.run())
+	if len(fs) != 1 || strings.Contains(fs[0].Explanation.Raw(), "were not read") {
+		t.Fatalf("a file of another host is counted: %+v", fs)
+	}
+}
+
+func TestNetworkOwnerOnlyFromEvidence(t *testing.T) {
+	host := model.HostID(tenant, "host-1")
+	row := func(b *bld, label string) {
+		netClient(b, host, label, map[string]string{model.ModeNetMatch: "name"}, "openai-api model-api - 4 0")
+	}
+	// a shared row of owners.csv names no owner
+	b := &bld{}
+	netClient(b, "", "10.20.1.5", nil, "openai-api model-api - 4 0")
+	b.owners = []OwnerEntry{{Account: "network:addr:10.20.1.5", Principal: model.T("bob@example.com"), Shared: true}}
+	if src, o := ownerOf(b.run(), "10.20.1.5"); src != model.OwnerNone || o != "" {
+		t.Errorf("shared owners.csv row: %v %v", src, o)
+	}
+	// two people's agents on one host leave the client without an owner
+	b = &bld{}
+	b.agent("claude-code", model.CodingAgent, "alice", nil)
+	b.agent("codex", model.CodingAgent, "bob", nil)
+	row(b, "10.20.1.5")
+	if src, o := ownerOf(b.run(), "10.20.1.5"); src != model.OwnerNone || o != "" {
+		t.Errorf("two owners on a host: %v %v", src, o)
+	}
+	// the owner of another client is not the host agents' owner
+	b = &bld{}
+	b.agent("claude-code", model.CodingAgent, "alice", nil)
+	for i := 1; i <= 5; i++ {
+		label := fmt.Sprintf("10.20.1.%d", i)
+		row(b, label)
+		b.owners = append(b.owners, OwnerEntry{Account: "network:addr:" + label, Principal: model.T(fmt.Sprintf("p%d@example.com", i))})
+	}
+	row(b, "10.20.1.9")
+	if src, o := ownerOf(b.run(), "10.20.1.9"); src != model.OwnerFileOwner || o == "" {
+		t.Errorf("alice's host: %v %v", src, o)
 	}
 }

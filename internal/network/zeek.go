@@ -445,7 +445,7 @@ func (r *run) zeekDNS(f *fileRun, line int, t time.Time, client netip.Addr, row 
 		return err
 	}
 	name, ok := ValidName(row.query)
-	if !ok || strings.Contains(row.query, "*") {
+	if !ok {
 		r.drop(f, DropBadName, line)
 		r.counts.NamesNotInList++
 		return nil

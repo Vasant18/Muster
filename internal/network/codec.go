@@ -67,7 +67,7 @@ func Decode(gzipped []byte) (*Import, error) {
 	var imp Import
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&imp); err != nil || dec.More() {
+	if err := dec.Decode(&imp); err != nil {
 		return nil, fmt.Errorf("%w: does not follow its format", ErrStored)
 	}
 	if err := imp.check(); err != nil {

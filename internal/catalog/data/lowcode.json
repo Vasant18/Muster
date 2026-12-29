@@ -1,0 +1,897 @@
+{
+ "schema": "muster.lowcode-catalog/1.0",
+ "entries": [
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.webhook",
+   "role": "trigger",
+   "trigger_kind": "webhook",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.mcpTrigger",
+   "role": "trigger",
+   "trigger_kind": "mcp-server",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n/blob/master/packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpTrigger.node.ts"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.chatTrigger",
+   "role": "trigger",
+   "trigger_kind": "chat",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/integrations/builtin/core-nodes/n8n-nodes-langchain.chattrigger/README.md"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.formTrigger",
+   "role": "trigger",
+   "trigger_kind": "form",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.cron",
+   "role": "trigger",
+   "trigger_kind": "schedule",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.start",
+   "role": "trigger",
+   "trigger_kind": "manual",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.scheduleTrigger",
+   "role": "trigger",
+   "trigger_kind": "schedule",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.manualTrigger",
+   "role": "trigger",
+   "trigger_kind": "manual",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.executeWorkflowTrigger",
+   "role": "trigger",
+   "trigger_kind": "sub-workflow",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.agent",
+   "role": "agent",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/_workflows/advanced-ai/examples/let_your_ai_call_an_api.json"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.agentTool",
+   "role": "agent",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.mcpClientTool",
+   "role": "mcp-client",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n/blob/master/packages/@n8n/nodes-langchain/nodes/mcp/McpClientTool/McpClientTool.node.ts"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.mcpClient",
+   "role": "mcp-client",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": false,
+   "source": "https://github.com/n8n-io/n8n/blob/master/packages/@n8n/nodes-langchain/nodes/mcp/McpClientTool/McpClientTool.node.ts"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.toolWorkflow",
+   "role": "sub-workflow",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.executeWorkflow",
+   "role": "sub-workflow",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.toolCode",
+   "role": "code",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.code",
+   "role": "code",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.function",
+   "role": "code",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/configure-n8n/security/block-specific-nodes.md"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.executeCommand",
+   "role": "code",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/configure-n8n/security/block-specific-nodes.md"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.readWriteFile",
+   "role": "tool",
+   "classes": [
+    "read-private-data",
+    "write-data"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/configure-n8n/security/block-specific-nodes.md"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.httpRequest",
+   "role": "tool",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/_workflows/advanced-ai/examples/let_your_ai_call_an_api.json"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.n8n",
+   "role": "tool",
+   "classes": [
+    "manage-identity",
+    "write-data"
+   ],
+   "admin": true,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.discord",
+   "role": "tool",
+   "classes": [
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://github.com/n8n-io/n8n-docs/blob/main/docs/_workflows/advanced-ai/examples/let_your_ai_call_an_api.json"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.airtable",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "operations": [
+    {
+     "operation": "append",
+     "classes": [
+      "write-data"
+     ]
+    },
+    {
+     "operation": "get",
+     "classes": [
+      "read-private-data"
+     ]
+    },
+    {
+     "operation": "list",
+     "classes": [
+      "read-private-data"
+     ]
+    },
+    {
+     "operation": "search",
+     "classes": [
+      "read-private-data"
+     ]
+    }
+   ],
+   "confirmed": true,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.gmail",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "operations": [
+    {
+     "operation": "send",
+     "classes": [
+      "communicate-out"
+     ]
+    },
+    {
+     "operation": "get",
+     "classes": [
+      "read-private-data",
+      "ingest-untrusted"
+     ]
+    },
+    {
+     "operation": "getAll",
+     "classes": [
+      "read-private-data",
+      "ingest-untrusted"
+     ]
+    }
+   ],
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "@n8n/n8n-nodes-langchain.lmChat*",
+   "role": "model",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.set",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.if",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.switch",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.merge",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.respondToWebhook",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.noOp",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.stickyNote",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "n8n",
+   "match": "n8n-nodes-base.filter",
+   "role": "other",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://docs.n8n.io/integrations/builtin/node-types/"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/Catch Hook",
+   "role": "trigger",
+   "trigger_kind": "webhook",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/Catch Raw Hook",
+   "role": "trigger",
+   "trigger_kind": "webhook",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/Retrieve Poll",
+   "role": "trigger",
+   "trigger_kind": "poll",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/Custom Request",
+   "role": "tool",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/GET",
+   "role": "tool",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/POST",
+   "role": "tool",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Webhooks by Zapier/PUT",
+   "role": "tool",
+   "classes": [
+    "communicate-out",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/51051555581581-How-webhooks-work-in-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "Schedule by Zapier",
+   "role": "trigger",
+   "trigger_kind": "schedule",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://zapier.com/apps/schedule/integrations"
+  },
+  {
+   "platform": "zapier",
+   "match": "Sub-Zap by Zapier",
+   "role": "trigger",
+   "trigger_kind": "sub-workflow",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zap-workflows-in-your-Team-or-Enterprise-account"
+  },
+  {
+   "platform": "zapier",
+   "match": "Code by Zapier",
+   "role": "code",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://zapier.com/apps/code/integrations"
+  },
+  {
+   "platform": "zapier",
+   "match": "AI by Zapier",
+   "role": "agent",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": false,
+   "source": "https://help.zapier.com/hc/en-us/articles/47402591569805-Migrating-from-Agents-to-AI-by-Zapier"
+  },
+  {
+   "platform": "zapier",
+   "match": "execute_zapier_read_action",
+   "role": "tool",
+   "classes": [
+    "read-private-data",
+    "ingest-untrusted"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.zapier.com/mcp/overview/how-tools-work"
+  },
+  {
+   "platform": "zapier",
+   "match": "execute_zapier_write_action",
+   "role": "tool",
+   "classes": [
+    "write-data",
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://docs.zapier.com/mcp/overview/how-tools-work"
+  },
+  {
+   "platform": "agentforce",
+   "match": "retriever",
+   "role": "tool",
+   "classes": [
+    "read-private-data"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "namedQuery",
+   "role": "tool",
+   "classes": [
+    "read-private-data"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "slack",
+   "role": "tool",
+   "classes": [
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "mcpTool",
+   "role": "tool",
+   "classes": [
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "externalService",
+   "role": "tool",
+   "classes": [
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "api",
+   "role": "tool",
+   "classes": [
+    "communicate-out"
+   ],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "quickAction",
+   "role": "tool",
+   "classes": [
+    "write-data"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "createCatalogItemRequest",
+   "role": "tool",
+   "classes": [
+    "write-data"
+   ],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "apex",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "auraEnabled",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "executeIntegrationProcedure",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "standardInvocableAction",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "flow",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "unknown_tools": true,
+   "operations": [
+    {
+     "operation": "system-without-sharing",
+     "classes": [],
+     "admin": true
+    }
+   ],
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "generatePromptResponse",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "runExpressionSet",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  },
+  {
+   "platform": "agentforce",
+   "match": "stub",
+   "role": "tool",
+   "classes": [],
+   "admin": false,
+   "secrets": false,
+   "confirmed": true,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_genaifunction.htm"
+  }
+ ],
+ "ai_hosts": [
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "api.mistral.ai",
+  "api.cohere.com",
+  "api.groq.com",
+  "api.x.ai",
+  "openrouter.ai",
+  "api.together.xyz",
+  "api.deepseek.com",
+  "api.perplexity.ai",
+  "api.fireworks.ai",
+  "api.replicate.com",
+  "api-inference.huggingface.co",
+  "router.huggingface.co",
+  "*.openai.azure.com"
+ ],
+ "ai_steps": [
+  {
+   "app": "AI by Zapier",
+   "confirmed": true,
+   "source": "https://help.zapier.com/hc/en-us/articles/47402591569805-Migrating-from-Agents-to-AI-by-Zapier"
+  },
+  {
+   "app": "ChatGPT",
+   "confirmed": false,
+   "source": "https://zapier.com/apps/chatgpt/integrations"
+  },
+  {
+   "app": "OpenAI",
+   "confirmed": false,
+   "source": "https://zapier.com/apps/openai/integrations"
+  },
+  {
+   "app": "Anthropic (Claude)",
+   "confirmed": false,
+   "source": "https://zapier.com/apps/anthropic-claude/integrations"
+  },
+  {
+   "app": "Google Gemini",
+   "confirmed": false,
+   "source": "https://zapier.com/apps/google-gemini/integrations"
+  }
+ ],
+ "system_permissions": [
+  {
+   "name": "ModifyAllData",
+   "classes": [
+    "read-private-data",
+    "write-data"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "ViewAllData",
+   "classes": [
+    "read-private-data"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "ManageUsers",
+   "classes": [
+    "manage-identity"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "AuthorApex",
+   "classes": [
+    "execute-code"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "CustomizeApplication",
+   "classes": [
+    "write-data"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "ResetPasswords",
+   "classes": [
+    "manage-identity"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "ManageProfilesPermissionsets",
+   "classes": [
+    "manage-identity"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  },
+  {
+   "name": "Profile:System Administrator",
+   "classes": [
+    "read-private-data",
+    "write-data",
+    "manage-identity"
+   ],
+   "admin": true,
+   "confirmed": false,
+   "source": "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_permissionsetassignment.htm"
+  }
+ ]
+}

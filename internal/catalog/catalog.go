@@ -17,7 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/model"
 )
 
-//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json
+//go:embed data/catalog.json data/standards.json data/roles.json data/scopes.json data/lowcode.json
 var data embed.FS
 
 // Server is a known MCP server.
@@ -161,6 +161,11 @@ type Catalog struct {
 	SaaSScopes     []SaaSScope     `json:"-"`
 	SaaSAgentNames []SaaSAgentName `json:"-"`
 
+	LowCode         []LowCodeEntry   `json:"-"`
+	LowCodeAIHosts  []string         `json:"-"`
+	LowCodeAISteps  []LowCodeAIStep  `json:"-"`
+	LowCodeSysPerms []LowCodeSysPerm `json:"-"`
+
 	StandardsVersion string            `json:"-"`
 	Standards        map[string]Labels `json:"-"`
 	RolesVersion     string            `json:"-"`
@@ -227,6 +232,14 @@ func loadBuiltin() (*Catalog, error) {
 		return nil, err
 	}
 	c.SaaSScopes, c.SaaSAgentNames = sc.SaaSScopes, sc.SaaSAgentNames
+	if b, err = data.ReadFile("data/lowcode.json"); err != nil {
+		return nil, err
+	}
+	lc, err := ParseLowCode(b)
+	if err != nil {
+		return nil, err
+	}
+	c.LowCode, c.LowCodeAIHosts, c.LowCodeAISteps, c.LowCodeSysPerms = lc.LowCode, lc.LowCodeAIHosts, lc.LowCodeAISteps, lc.LowCodeSysPerms
 	return c, nil
 }
 

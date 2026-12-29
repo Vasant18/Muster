@@ -23,16 +23,17 @@ the program reads flags, the environment or the clock.
 | `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |
 | `muster tenant kit [--out DIR]` | build the collection kit | tenant key, release binaries next to `muster` | `kit-<slug>-<time>/` |
 | `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles | key | key |
+| `muster msp [--format table\|json\|md \| --json]` | one summary per tenant, for an MSP ([tenant-and-msp.md](tenant-and-msp.md)) | every tenant's latest two snapshots and `tenant.toml` | stdout |
 | `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
 | `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
 | `muster eval WORLD [--out FILE]` | run the whole pipeline on a world and print metrics against truth | built-in world | stdout, or FILE with `--out` |
 | `muster version` | version, commit, date, catalogue and collector versions (`muster --version` prints the first three on one line) | — | stdout |
 
-Later releases add `muster msp`, `muster net KIND FILE`,
+Later releases add `muster net KIND FILE`,
 `muster import-saas VENDOR --account ID KIND=FILE...` ([saas.md](saas.md)) and
 `muster import-cloud PROVIDER --account ID KIND=FILE...` ([cloud.md](cloud.md)).
 
-Every command except `collect`, `scan`, `verify`, `rules`, `sim`, `eval` and
+Every command except `collect`, `scan`, `verify`, `msp`, `rules`, `sim`, `eval` and
 `version` needs a tenant: `--tenant SLUG` or `MUSTER_TENANT`. With one tenant
 only, it is used.
 

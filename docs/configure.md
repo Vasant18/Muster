@@ -55,6 +55,8 @@ host_stale_days = 30
 registry_stale_days = 30
 accept_max_days = 365
 expected_hosts = 12
+show_hostnames_in_msp_view = false
+msp_share_names = false
 skill_sources_allowed = ["github.com/acme/skills"]
 saas_accounts = ["google:acme.example", "github:acme"]
 ```
@@ -67,6 +69,8 @@ saas_accounts = ["google:acme.example", "github:acme"]
 | `registry_stale_days` | 30 | 1 to 365 | A registry entry with no matching agent for longer is reported |
 | `accept_max_days` | 365 | 1 to 730 | Longest life of an accepted risk |
 | `expected_hosts` | not set | | How many machines you expect; reports show how many are missing |
+| `show_hostnames_in_msp_view` | `false` | | `muster msp` may name this tenant's stale hosts. Off: counts only |
+| `msp_share_names` | `false` | | `muster msp` may name this tenant's top agents and its stale repositories and accounts. Off: counts only |
 | `skill_sources_allowed` | none | | Skill sources you trust, added to the built-in `github.com/anthropics/skills`. An entry covers the paths under it |
 
 Keys that Muster does not know are ignored, so check the spelling.

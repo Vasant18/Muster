@@ -18,6 +18,7 @@ applies to the decoded data.
 | `registry-map.toml` | `muster.registry-map/1.0` | [registry-map](formats/registry-map.schema.json) | people | `census` |
 | `owners.csv` | CSV, header row | below | people (HR or directory export) | `analysis` |
 | `registry.json` | AgentShield's `GET /v1/agents` answer | AgentShield's | `curl` or `veilctl` | `census` |
+| `muster msp --json` output | `muster.msp/1.0` | [msp](formats/msp.schema.json) | `muster msp` | MSP tooling |
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` (later release) | a person |
 | `saas/<ts>-<vendor>-<d>.json.gz` (later release) | `muster.saas-import/1.0` | [saas-import](formats/saas-import.schema.json) | `muster import-saas` | `census` |
@@ -167,7 +168,8 @@ host_stale_days = 30          # a host not re-collected for this long is "stale"
 registry_stale_days = 30      # MS-042 after this many days unseen
 accept_max_days = 365         # longest allowed acceptance
 expected_hosts = 12           # optional; coverage line uses it
-show_hostnames_in_msp_view = false
+show_hostnames_in_msp_view = false   # lets `muster msp` show this tenant's stale hostnames
+msp_share_names = false              # lets `muster msp` show this tenant's agent, repository and account names
 saas_accounts = ["google:acme.example"]   # vendor:account; import-saas takes only these
 ```
 

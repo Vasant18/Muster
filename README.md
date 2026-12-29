@@ -185,7 +185,7 @@ and caches are never read.
 | `sh` and PowerShell scripts that write a bundle | early |
 | Windsurf | planned |
 | Importing SaaS grant exports and network logs | planned |
-| One view across several customers | planned |
+| One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |
 
 ## Configuration
 

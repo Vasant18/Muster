@@ -15,6 +15,13 @@
 - A census files each SaaS account as a scope of its own and reports it as
   such (snapshots are written as `muster.snapshot/1.2`). The report and
   `census.json` say which rules an import could not evaluate.
+- `muster msp` prints one summary per tenant: agents, unknown agents, open
+  findings by severity, new this week, top score and score bands, coverage, and
+  the change since the census before. It holds no evidence, path or name unless
+  the tenant allows it: `msp_share_names` for agent, repository and account
+  names, `show_hostnames_in_msp_view` for hostnames (`muster.tenant/1.1`). A
+  tenant that cannot be read is listed with a reason code and never stops the
+  others. Output is a table, JSON (`muster.msp/1.0`) or Markdown.
 - Gemini CLI settings are read: the approval mode, tool rules, MCP servers
   (`url`, `httpUrl`, `trust`, `includeTools`, `excludeTools`) and the lists that
   say which servers connect, in both the sections and the flat layout. A

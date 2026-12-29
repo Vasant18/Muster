@@ -81,16 +81,63 @@ field for it). A bundle collected after the rotation time with the old key id
 is refused; old bundles stay readable. The next diff shows each credential's fingerprint changing once with
 the note "collection key rotated".
 
-## MSP routine (later release: `muster msp`)
+## MSP routine: `muster msp`
 
-`muster msp` reads only a **summary** from each tenant's latest snapshot:
-counts, scores, finding IDs and rules, coverage. No evidence text, no paths,
-and no hostnames unless `show_hostnames_in_msp_view = true` in that tenant.
-The table: tenant, agents, unknown agents, critical findings, new this week,
-coverage, snapshot age.
+`muster msp [--format table|json|md | --json]` prints one summary per tenant.
+It opens each tenant the way every other command does, reads that tenant's
+latest snapshot (and the one before it, for the trend), and writes nothing.
+Each summary is computed from that tenant's own snapshots; nothing is merged
+and no tenant's value is compared with another's.
 
-Until then the MSP runs the per-tenant commands in a loop; nothing in v0.1
-crosses tenants.
+A summary holds:
+
+| Field | Meaning |
+|---|---|
+| tenant, name | the slug and the display name from `tenant.toml` |
+| taken at, age | when the latest census was taken, and its age in whole days |
+| agents, unknown agents | agents in the census, and those the AgentShield registry does not know |
+| open findings | counts of open findings by severity (accepted and fixed ones are not counted) |
+| new this week | open findings first seen within 7 days before the census |
+| top score, score bands | the highest agent score, and agents per band 0-24, 25-49, 50-74, 75-100 |
+| coverage | hosts collected and expected, stale hosts, stale repositories, stale SaaS accounts, as counts |
+| trend | change since the census before: agents, critical, high, open findings, opened, closed; or a note |
+
+It holds no evidence string, no path, no finding explanation and no host ID.
+The table shows tenant, name, agents, unknown agents, critical, high, new this
+week, top score, hosts (collected over expected), stale inputs, age and the
+change in agents, critical and high. The bottom row adds the columns; it adds
+numbers and nothing else.
+
+Names are off by default. Two settings in the tenant's own `tenant.toml`
+(see [configure.md](../configure.md)) decide:
+
+- `msp_share_names = true` lets the five highest-scoring agent names, the stale
+  repository names and the stale account names of that tenant appear.
+- `show_hostnames_in_msp_view = true` lets the hostnames of that tenant's stale
+  hosts appear.
+
+Each setting is read from the tenant it belongs to and applies to that tenant's
+summary only. A name longer than 200 bytes, or past the limit of 5 agents or 10
+of any other list, is not shown and is counted in `omitted`.
+
+Limits, each reported with its count:
+
+- at most 500 tenants are opened, in slug order; `tenants_skipped` counts the rest;
+- a snapshot over 64 MiB unpacked (a quarter of that stored) is not read: the
+  tenant is listed as unread with the reason `too-large`.
+
+A tenant that cannot be summarised is listed by its slug and a fixed reason code
+(`loose-mode`, `link`, `wrong-tenant`, `digest-mismatch`, `no-snapshot`,
+`settings-invalid`, `newer-schema`, `too-large`, `invalid`, `unreadable`). The
+others are still summarised. The reason never carries a path or file content.
+A census before the latest that cannot be read costs only the trend, with a
+note (`previous-` and the reason code). The command exits 3 when any tenant was
+unread or skipped, and 0 otherwise.
+
+The JSON output is `muster.msp/1.0`, described by
+[formats/msp.schema.json](formats/msp.schema.json). Every text goes through
+`safeout`: terminal escapes, Markdown, HTML and CSV-formula characters in a
+name cannot reach the reader as markup.
 
 ## Isolation tests
 
@@ -102,3 +149,11 @@ crosses tenants.
 | `TestReportHasOneTenant` | a report built for tenant A contains no ID, name or digest from tenant B in a two-tenant world |
 | `TestLooseModesRefused` | `MUSTER_HOME` or a key file readable by group or other: refused |
 | `TestKitContainsOnlyListed` | kit members are exactly the listed ones |
+| `TestMSPNoNamesByDefault` | with no setting, no name, hostname, path or explanation of any tenant is in the table, JSON or Markdown |
+| `TestMSPOneTenantsNamesNeverReachAnother` | a marker name and hostname planted in tenant A, which allows names, are in A's entry only: not in tenant B's, not in the totals, in every format |
+| `TestMSPSettingsAreSeparate` | `msp_share_names` does not show hostnames, and `show_hostnames_in_msp_view` does not show agent names |
+| `TestMSPUnreadTenantNeverStopsOthersOrLeaks` | loose mode, a link, a corrupt snapshot, a snapshot of another tenant, bad settings and no snapshot each give a slug and a reason; the others are still summarised; no content or path is printed |
+| `TestMSPBounds` | the tenant limit and the snapshot size limit are applied and reported |
+| `TestForeignRecordsAreLeftOutAndCounted` | a record, finding or score of another tenant in a snapshot is left out and counted |
+| `TestTotalsHoldOnlyNumbers` | every field of the totals is a number |
+| `TestMSPWritesNothing` | the home is the same after the command |

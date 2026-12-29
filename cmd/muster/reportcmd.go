@@ -263,7 +263,7 @@ func (a *app) exportCmd(args []string) int {
 	flags := flag.NewFlagSet("export", flag.ContinueOnError)
 	slug := flags.String("tenant", "", "")
 	rest, err := parseArgs(flags, args)
-	if err != nil || len(rest) != 1 || rest[0] != "agentshield-plan" {
+	if err != nil || len(rest) != 1 || rest[0] != "agentshield-plan" && rest[0] != "veil-policy" {
 		return a.usage("export")
 	}
 	return a.withSnapshots(*slug, func(s stored) int {
@@ -279,7 +279,12 @@ func (a *app) exportCmd(args []string) int {
 		if err != nil {
 			return a.internal(err)
 		}
-		plan := export.Plan(reportSnapshot(latest, set.Name), cat)
+		snap := reportSnapshot(latest, set.Name)
+		if rest[0] == "veil-policy" {
+			seed := export.VeilSeed(snap, cat)
+			return a.writeReports(s.tenant, latest.TakenAt, map[string][]byte{export.VeilPolicyFile: seed.Policy, export.VeilAuthzFile: seed.Authz})
+		}
+		plan := export.Plan(snap, cat)
 		return a.writeReports(s.tenant, latest.TakenAt, map[string][]byte{"agentshield-plan.sh": plan})
 	})
 }

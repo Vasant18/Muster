@@ -81,7 +81,7 @@ func commands() []command {
 		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
 		{"diff", "diff [--json] [--out FILE] [--tenant SLUG] [OLD] [NEW]", (*app).diffCmd},
 		{"eval", "eval WORLD [--out FILE]", (*app).evalCmd},
-		{"export", "export agentshield-plan [--tenant SLUG]", (*app).exportCmd},
+		{"export", "export agentshield-plan|veil-policy [--tenant SLUG]", (*app).exportCmd},
 		{"import", "import [--tenant SLUG] BUNDLE...", (*app).importBundles},
 		{"import-saas", "import-saas VENDOR --account ID KIND=FILE... [--tenant SLUG] [--exported-at TIME] [--partial] [--column FIELD=HEADER]...", (*app).saasCmd},
 		{"msp", "msp [--format table|json|md | --json]", (*app).mspCmd},

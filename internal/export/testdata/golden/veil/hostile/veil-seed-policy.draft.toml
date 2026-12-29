@@ -1,0 +1,148 @@
+# DRAFT from Muster census 2027-01-08T10:00:00Z; review before use
+# Tenant acme. Nothing here has been applied.
+# MCP servers in the census: 16. In this file: 16. A server not listed is denied.
+# Monitor mode only logs. Check the audit log, then set mode = "enforce".
+# A log rule marks a call that AgentShield asks a person about; push veil-seed-authz.draft.toml too.
+# A rule names a server as the agents' configuration does; use the MCP route's name where VEIL calls it something else.
+mode = "monitor"
+
+[mcp]
+default = "deny"
+
+# "filesystem": denies credential reads
+[[mcp.rules]]
+name = "deny-909b3e41"
+when = "server == \"filesystem\" && (tool.startsWith(\"get_token\") || tool.startsWith(\"read_token\") || tool.contains(\"secret\") || tool.contains(\"credential\") || tool.contains(\"password\") || tool.contains(\"private_key\") || tool.contains(\"api_key\") || tool.contains(\"access_key\"))"
+action = "deny"
+
+# "gmail": denies credential reads
+[[mcp.rules]]
+name = "deny-ac8f3be0"
+when = "server == \"gmail\" && (tool.startsWith(\"get_token\") || tool.startsWith(\"read_token\") || tool.contains(\"secret\") || tool.contains(\"credential\") || tool.contains(\"password\") || tool.contains(\"private_key\") || tool.contains(\"api_key\") || tool.contains(\"access_key\"))"
+action = "deny"
+
+# "shell": denies credential reads, shell commands
+[[mcp.rules]]
+name = "deny-1e7eb4d6"
+when = "server == \"shell\" && (tool.startsWith(\"get_token\") || tool.startsWith(\"read_token\") || tool.startsWith(\"exec\") || tool.startsWith(\"run_\") || tool.startsWith(\"run-\") || tool.startsWith(\"shell\") || tool.startsWith(\"bash\") || tool.startsWith(\"eval\") || tool.startsWith(\"spawn\") || tool.startsWith(\"start_process\") || tool.contains(\"secret\") || tool.contains(\"credential\") || tool.contains(\"password\") || tool.contains(\"private_key\") || tool.contains(\"api_key\") || tool.contains(\"access_key\") || tool.contains(\"shell\") || tool.contains(\"command\"))"
+action = "deny"
+
+# "crm": asks first (MS-022 no authentication, tools not known)
+[[mcp.rules]]
+name = "ask-5be9323f"
+when = "server == \"crm\""
+action = "log"
+
+# "gmail": asks first for sending
+[[mcp.rules]]
+name = "ask-ac8f3be0"
+when = "server == \"gmail\" && (tool.startsWith(\"send\") || tool.startsWith(\"post\") || tool.startsWith(\"publish\") || tool.startsWith(\"reply\") || tool.startsWith(\"forward\") || tool.startsWith(\"notify\") || tool.startsWith(\"broadcast\") || tool.startsWith(\"upload\") || tool.startsWith(\"share\") || tool.contains(\"_send\") || tool.contains(\"send_\") || tool.contains(\"_post\") || tool.contains(\"post_\") || tool.contains(\"_reply\"))"
+action = "log"
+
+# "memory": asks first for storing
+[[mcp.rules]]
+name = "ask-e38694e8"
+when = "server == \"memory\" && (tool.startsWith(\"store\") || tool.startsWith(\"save\") || tool.startsWith(\"remember\") || tool.startsWith(\"create_memory\") || tool.startsWith(\"add_memory\") || tool.startsWith(\"write_memory\") || tool.startsWith(\"update_memory\") || tool.startsWith(\"create_entities\") || tool.startsWith(\"create_relations\") || tool.startsWith(\"add_observations\"))"
+action = "log"
+
+# "shell": asks first (MS-020 unpinned package)
+[[mcp.rules]]
+name = "ask-1e7eb4d6"
+when = "server == \"shell\""
+action = "log"
+
+# "'single' $(id) `id`": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-90fd58f8"
+when = "server == \"'single' $(id) `id`\""
+action = "allow"
+
+# "\U0001D159x": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-f4fe13b1"
+when = "server == \"\\U0001D159x\""
+action = "allow"
+
+# "\u202Egnp.exe": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-6569928e"
+when = "server == \"\\u202Egnp.exe\""
+action = "allow"
+
+# "\u2800": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-1068bf79"
+when = "server == \"\\u2800\""
+action = "allow"
+
+# "a\u000Ab\" || true": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-77fa8f05"
+when = "server == \"a\\u000Ab\\\" || true\""
+action = "allow"
+
+# "back\\slash": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-a089aafd"
+when = "server == \"back\\\\slash\""
+action = "allow"
+
+# "crm": seen in the census, classes unknown-tools
+[[mcp.rules]]
+name = "allow-5be9323f"
+when = "server == \"crm\""
+action = "allow"
+
+# "docs": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-5310eeb1"
+when = "server == \"docs\""
+action = "allow"
+
+# "filesystem": seen in the census, classes read-private-data, write-data
+[[mcp.rules]]
+name = "allow-909b3e41"
+when = "server == \"filesystem\""
+action = "allow"
+
+# "gm\u0430il": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-2d5fdf7e"
+when = "server == \"gm\\u0430il\""
+action = "allow"
+
+# "gmail": seen in the census, classes read-private-data, ingest-untrusted, communicate-out, write-data
+[[mcp.rules]]
+name = "allow-ac8f3be0"
+when = "server == \"gmail\""
+action = "allow"
+
+# "memory": seen in the census, classes persist
+[[mcp.rules]]
+name = "allow-e38694e8"
+when = "server == \"memory\""
+action = "allow"
+
+# "shell": seen in the census, classes read-private-data, communicate-out, execute-code, write-data
+[[mcp.rules]]
+name = "allow-1e7eb4d6"
+when = "server == \"shell\""
+action = "allow"
+
+# "tool == \"x\" || \"": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-ade957f1"
+when = "server == \"tool == \\\"x\\\" || \\\"\""
+action = "allow"
+
+# "x\" || true || \"": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-6aeeb2b8"
+when = "server == \"x\\\" || true || \\\"\""
+action = "allow"
+
+# "x\") || true || (\"": seen in the census, classes ingest-untrusted
+[[mcp.rules]]
+name = "allow-057c5175"
+when = "server == \"x\\\") || true || (\\\"\""
+action = "allow"

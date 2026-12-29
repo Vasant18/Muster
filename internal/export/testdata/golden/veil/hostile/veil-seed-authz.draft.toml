@@ -1,0 +1,52 @@
+# DRAFT from Muster census 2027-01-08T10:00:00Z; review before use
+# Tenant acme. Nothing here has been applied.
+# MCP servers in the census: 16. In this file: 16. A server not listed is denied.
+# Register each agent with the role it has in agentshield-plan.sh. An agent with no role is denied.
+# A role gives every server that any agent of that role uses; narrow it for one agent by giving that agent its own role.
+anonymous = "deny"
+approval_ttl = "10m"
+approvers = 1
+
+[[role]]
+name = "assistant"
+allow = ["memory:*"]
+ask = ["crm:*"]
+
+[[role]]
+name = "data-operator"
+allow = ["docs:*", "filesystem:*", "gmail:*"]
+
+[[role]]
+name = "developer-assistant"
+allow = ["gmail:*"]
+ask = ["shell:*"]
+
+# "filesystem": denies credential reads
+[[rule]]
+name = "deny-909b3e41"
+when = "call.server == \"filesystem\" && (call.tool.startsWith(\"get_token\") || call.tool.startsWith(\"read_token\") || call.tool.contains(\"secret\") || call.tool.contains(\"credential\") || call.tool.contains(\"password\") || call.tool.contains(\"private_key\") || call.tool.contains(\"api_key\") || call.tool.contains(\"access_key\"))"
+effect = "deny"
+
+# "gmail": denies credential reads
+[[rule]]
+name = "deny-ac8f3be0"
+when = "call.server == \"gmail\" && (call.tool.startsWith(\"get_token\") || call.tool.startsWith(\"read_token\") || call.tool.contains(\"secret\") || call.tool.contains(\"credential\") || call.tool.contains(\"password\") || call.tool.contains(\"private_key\") || call.tool.contains(\"api_key\") || call.tool.contains(\"access_key\"))"
+effect = "deny"
+
+# "gmail": asks for sending
+[[rule]]
+name = "ask-ac8f3be0"
+when = "call.server == \"gmail\" && (call.tool.startsWith(\"send\") || call.tool.startsWith(\"post\") || call.tool.startsWith(\"publish\") || call.tool.startsWith(\"reply\") || call.tool.startsWith(\"forward\") || call.tool.startsWith(\"notify\") || call.tool.startsWith(\"broadcast\") || call.tool.startsWith(\"upload\") || call.tool.startsWith(\"share\") || call.tool.contains(\"_send\") || call.tool.contains(\"send_\") || call.tool.contains(\"_post\") || call.tool.contains(\"post_\") || call.tool.contains(\"_reply\"))"
+effect = "ask"
+
+# "memory": asks for storing
+[[rule]]
+name = "ask-e38694e8"
+when = "call.server == \"memory\" && (call.tool.startsWith(\"store\") || call.tool.startsWith(\"save\") || call.tool.startsWith(\"remember\") || call.tool.startsWith(\"create_memory\") || call.tool.startsWith(\"add_memory\") || call.tool.startsWith(\"write_memory\") || call.tool.startsWith(\"update_memory\") || call.tool.startsWith(\"create_entities\") || call.tool.startsWith(\"create_relations\") || call.tool.startsWith(\"add_observations\"))"
+effect = "ask"
+
+# "shell": denies credential reads, shell commands
+[[rule]]
+name = "deny-1e7eb4d6"
+when = "call.server == \"shell\" && (call.tool.startsWith(\"get_token\") || call.tool.startsWith(\"read_token\") || call.tool.startsWith(\"exec\") || call.tool.startsWith(\"run_\") || call.tool.startsWith(\"run-\") || call.tool.startsWith(\"shell\") || call.tool.startsWith(\"bash\") || call.tool.startsWith(\"eval\") || call.tool.startsWith(\"spawn\") || call.tool.startsWith(\"start_process\") || call.tool.contains(\"secret\") || call.tool.contains(\"credential\") || call.tool.contains(\"password\") || call.tool.contains(\"private_key\") || call.tool.contains(\"api_key\") || call.tool.contains(\"access_key\") || call.tool.contains(\"shell\") || call.tool.contains(\"command\"))"
+effect = "deny"

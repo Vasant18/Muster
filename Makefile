@@ -13,7 +13,7 @@ LDFLAGS            = -s -w -buildid= -X main.version=$(VERSION) -X main.commit=$
 PLATFORMS         := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 windows-amd64 windows-arm64
 DIST              ?= dist
 
-.PHONY: check vet test safety fuzz verify fmt audit build dist reproducible clean-tree mutation release docker
+.PHONY: check vet test test-veil safety fuzz verify fmt audit build dist reproducible clean-tree mutation release docker
 
 check: vet test safety fuzz verify fmt audit
 
@@ -61,6 +61,16 @@ TEST_TIMEOUT ?= 150m
 
 test:
 	$(GO) test -count=1 -timeout $(TEST_TIMEOUT) ./...
+
+# VEIL's own loaders read the seed policy. Needs VEIL's sources (VEIL_DIR) and
+# the module cache. Muster's go.mod does not depend on VEIL: a workspace file
+# in bin/ (not tracked) does, for this run only.
+VEIL_DIR ?= ../veil
+
+test-veil:
+	@set -e; v=$$(cd "$(VEIL_DIR)/controlplane" && pwd); mkdir -p bin; \
+	printf '%s\n\nuse (\n\t%s\n\t%s\n)\n' "$$(grep '^go ' go.mod)" "$(CURDIR)" "$$v" > bin/veil.work; \
+	GOWORK="$(CURDIR)/bin/veil.work" $(GO) test -count=1 -tags veilcp -run Veil ./internal/export
 
 # The safety tests again, verbose, so they are visible in the log.
 safety:

@@ -124,8 +124,10 @@ these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
    (the tenant's key, the default homes). `--inbox DIR` imports the bundle files
    directly inside DIR, at most 1000 a run. Those whose name is not imported yet
    come first: one for each machine named in them before any machine gets a
-   second, newest first, starting at a machine that changes with the time, so
-   that bundles refused in every run do not hold the places. A link, a folder or
+   second. The machine that starts, and every other pick of a machine's own
+   bundles, change with the time; the picks between are its newest. So bundles
+   refused in every run do not hold the places. A name dated after this
+   machine's clock comes last. A link, a folder or
    other file with a bundle's name is skipped and counted; a folder of more than
    100 000 entries is read only up to that point. Each cut is said on stderr and
    in the file, and leaving out a bundle that is not imported makes the exit code

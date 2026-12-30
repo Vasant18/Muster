@@ -433,35 +433,70 @@ func storedBundles(t *tenant.Tenant) (map[string]bool, error) {
 }
 
 // inTurns orders bundle names so that each machine named in them gets one
-// place before any gets a second, newest first. The machine that starts
-// changes with the time, so bundles that are refused in every run cannot hold
-// the same places for ever.
+// place before any gets a second. The machine that starts changes with the
+// time, and so does part of each machine's own order, so bundles that are
+// refused in every run cannot hold the same places for ever. A name dated after
+// now comes last.
 func inTurns(names []string, now time.Time) []string {
-	const stamp = len("-20060102T150405Z.muster.tgz")
+	const layout = "20060102T150405Z"
+	const tail = len("-" + layout + ".muster.tgz")
 	names = slices.Clone(names)
 	slices.Sort(names)
 	slices.Reverse(names)
-	byHost := map[string][]string{}
+	latest := now.UTC().Format(layout)
+	byHost, future := map[string][]string{}, []string{}
 	var hosts []string
 	for _, n := range names {
-		h := n[:len(n)-stamp]
+		h, at := n[:len(n)-tail], n[len(n)-tail+1:][:len(layout)]
+		if at > latest {
+			future = append(future, n)
+			continue
+		}
 		if byHost[h] == nil {
 			hosts = append(hosts, h)
 		}
 		byHost[h] = append(byHost[h], n)
 	}
-	if len(hosts) == 0 {
-		return nil
-	}
 	sum := sha256.Sum256([]byte(now.UTC().Format(time.RFC3339Nano)))
-	start := int(binary.BigEndian.Uint32(sum[:]) % uint32(len(hosts)))
-	hosts = append(slices.Clone(hosts[start:]), hosts[:start]...)
+	seed := int(binary.BigEndian.Uint32(sum[:]) >> 1)
+	hosts = rotate(hosts, seed)
+	for h, own := range byHost {
+		byHost[h] = newestAndRotating(own, seed)
+	}
 	out := make([]string, 0, len(names))
-	for turn := 0; len(out) < len(names); turn++ {
+	for turn, left := 0, len(names)-len(future); left > 0; turn++ {
 		for _, h := range hosts {
 			if turn < len(byHost[h]) {
 				out = append(out, byHost[h][turn])
+				left--
 			}
+		}
+	}
+	return append(out, rotate(future, seed)...)
+}
+
+func rotate(s []string, by int) []string {
+	if len(s) == 0 {
+		return s
+	}
+	by %= len(s)
+	return append(slices.Clone(s[by:]), s[:by]...)
+}
+
+// newestAndRotating takes in turn the newest name left and the next one of an
+// order that moves with the seed.
+func newestAndRotating(newestFirst []string, seed int) []string {
+	from := [2][]string{newestFirst, rotate(newestFirst, seed/7)}
+	taken := make(map[string]bool, len(newestFirst))
+	out := make([]string, 0, len(newestFirst))
+	for i := seed; len(out) < len(newestFirst); i++ {
+		l := &from[i%2]
+		for len(*l) > 0 && taken[(*l)[0]] {
+			*l = (*l)[1:]
+		}
+		if len(*l) > 0 {
+			taken[(*l)[0]] = true
+			out = append(out, (*l)[0])
 		}
 	}
 	return out

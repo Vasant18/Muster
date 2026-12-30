@@ -259,3 +259,49 @@ func TestWatchWritesCountsWhenTheChangesAreTooLong(t *testing.T) {
 	setLimit(t, &watchFileMax, 1<<20)
 	w.mustRun(t, t0.Add(96*time.Hour), "--expect-every", "25h")
 }
+
+func TestWatchReadsAMachineHiddenBehindItsOwnName(t *testing.T) {
+	for name, at := range map[string]time.Time{"dated in the future": t0.Add(9000 * time.Hour), "dated after the real one": t0.Add(-30 * time.Minute)} {
+		t.Run(name, func(t *testing.T) {
+			w := newWatchWorld(t)
+			setLimit(t, &inboxMax, 4)
+			dir := inboxOf(t, w, t0.Add(-time.Hour), "laptop")
+			for i := range 12 {
+				os.WriteFile(filepath.Join(dir, bundle.Name("acme", "laptop", at.Add(time.Duration(i)*time.Second))), []byte("not a bundle"), 0o600)
+			}
+			for i := range 40 {
+				w.run(t0.Add(time.Duration(i)*time.Hour), "--inbox", dir)
+				if len(w.importedNames(t)) == 1 {
+					return
+				}
+			}
+			t.Error("the real bundle was never read")
+		})
+	}
+}
+
+func TestInTurnsKeepsEveryNameOnce(t *testing.T) {
+	var names []string
+	for h := range 5 {
+		for i := range h * 3 {
+			names = append(names, bundle.Name("acme", fmt.Sprintf("h%d", h), t0.Add(time.Duration(i-4)*time.Hour)))
+		}
+	}
+	slices.Sort(names)
+	for i := range 200 {
+		got := inTurns(names, t0.Add(time.Duration(i)*time.Minute))
+		slices.Sort(got)
+		if !slices.Equal(got, names) {
+			t.Fatalf("run %d: %v", i, got)
+		}
+	}
+	late, real := bundle.Name("acme", "a", t0.Add(time.Hour)), bundle.Name("acme", "b", t0.Add(-time.Hour))
+	for i := range 20 {
+		if got := inTurns([]string{late, real}, t0.Add(time.Duration(i)*time.Second)); !slices.Equal(got, []string{real, late}) {
+			t.Fatalf("a name dated in the future is not last: %v", got)
+		}
+	}
+	if got := inTurns(nil, t0); len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+}

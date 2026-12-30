@@ -15,11 +15,20 @@ type Lock struct{ f *os.File }
 // Acquire takes the tenant's lock without waiting. root is the tenant's watch
 // folder; the lock file in it is empty and is never removed.
 func Acquire(root *os.Root) (*Lock, error) {
-	f, err := root.OpenFile(lockName, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
+	// os.Root follows a link inside its folder whatever the open flags say.
+	if fi, err := root.Lstat(lockName); err == nil && !fi.Mode().IsRegular() {
+		return nil, refused(ReasonNotRegular)
+	}
+	if hooks.beforeLock != nil {
+		hooks.beforeLock()
+	}
+	f, err := root.OpenFile(lockName, os.O_RDWR|os.O_CREATE|syscall.O_NONBLOCK, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+	opened, err := f.Stat()
+	named, lerr := root.Lstat(lockName)
+	if err != nil || lerr != nil || !named.Mode().IsRegular() || !os.SameFile(opened, named) {
 		f.Close()
 		return nil, refused(ReasonNotRegular)
 	}

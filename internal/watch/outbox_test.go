@@ -327,3 +327,62 @@ func TestOutboxFolderReplacedAfterTheCheck(t *testing.T) {
 		t.Errorf("the file is not in the checked folder: %v", err)
 	}
 }
+
+func TestOutboxNeverReplacesAFileThatAppearsBeforeTheLink(t *testing.T) {
+	w := newWorld(t)
+	ob, err := w.open(t, w.out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ob.Close()
+	defer func() { hooks.beforeLink = nil }()
+	secret := filepath.Join(w.root, "elsewhere.txt")
+	os.WriteFile(secret, []byte("keep me"), 0o600)
+
+	for name, c := range map[string]struct {
+		plant  func(path string)
+		reason string
+		wrote  bool
+	}{
+		"other content":    {func(p string) { os.WriteFile(p, []byte("other"), 0o600) }, ReasonExistsDifferent, false},
+		"the same content": {func(p string) { os.WriteFile(p, []byte("content"), 0o600) }, "", false},
+		"a link":           {func(p string) { os.Symlink(secret, p) }, ReasonNotRegular, false},
+	} {
+		file := FileName("acme", "diff", t1, []byte(name), "md")
+		path := filepath.Join(w.out, file)
+		hooks.beforeLink = func() { c.plant(path) }
+		wrote, err := ob.WriteOnce(file, []byte("content"))
+		hooks.beforeLink = nil
+		if c.reason == "" {
+			if err != nil || wrote {
+				t.Errorf("%s: %v %v", name, wrote, err)
+			}
+		} else {
+			refusedWith(t, err, c.reason)
+		}
+		if got, _ := os.ReadFile(secret); string(got) != "keep me" {
+			t.Errorf("%s: a link was followed: %q", name, got)
+		}
+		if got, _ := os.ReadFile(path); name == "other content" && string(got) != "other" {
+			t.Errorf("%s: the file was replaced: %q", name, got)
+		}
+	}
+	for _, e := range mustList(t, w.out) {
+		if strings.HasPrefix(e, ".") {
+			t.Errorf("a temporary file is left: %s", e)
+		}
+	}
+}
+
+func TestOutboxFolderSwappedBeforeItIsOpened(t *testing.T) {
+	w := newWorld(t)
+	other := filepath.Join(w.root, "other")
+	os.Mkdir(other, 0o700)
+	hooks.beforeOpenRoot = func() {
+		os.Rename(w.out, filepath.Join(w.root, "moved"))
+		os.Rename(other, w.out)
+	}
+	defer func() { hooks.beforeOpenRoot = nil }()
+	_, err := w.open(t, w.out)
+	refusedWith(t, err, ReasonFolderChanged)
+}

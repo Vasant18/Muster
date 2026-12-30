@@ -41,6 +41,9 @@ func (e *RefusedError) Unwrap() error { return ErrRefused }
 
 func refused(reason string) error { return &RefusedError{reason} }
 
+// hooks let a test act in the gap between a check and its use.
+var hooks struct{ beforeOpenRoot, beforeLink, beforeLock func() }
+
 // Outbox is the folder a run writes its files to.
 type Outbox struct{ root *os.Root }
 
@@ -81,6 +84,9 @@ func OpenOutbox(dir, home, tenant string) (*Outbox, error) {
 		return nil, refused(ReasonFolderNotDir)
 	case runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0:
 		return nil, refused(ReasonFolderLoose)
+	}
+	if hooks.beforeOpenRoot != nil {
+		hooks.beforeOpenRoot()
 	}
 	r, err := os.OpenRoot(target)
 	if err != nil {
@@ -163,6 +169,9 @@ func (o *Outbox) WriteOnce(name string, data []byte) (bool, error) {
 	cerr := f.Close()
 	if err := errors.Join(werr, serr, cerr); err != nil {
 		return false, err
+	}
+	if hooks.beforeLink != nil {
+		hooks.beforeLink()
 	}
 	if err := o.root.Link(tmp, name); err != nil {
 		if !errors.Is(err, fs.ErrExist) {

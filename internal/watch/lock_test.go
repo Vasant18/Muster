@@ -82,7 +82,7 @@ func TestLockRefusesALinkAndAFolder(t *testing.T) {
 	defer r.Close()
 	target := filepath.Join(dir, "target")
 	os.WriteFile(target, []byte("keep"), 0o600)
-	os.Symlink(target, filepath.Join(dir, lockName))
+	os.Symlink("target", filepath.Join(dir, lockName))
 	if l, err := Acquire(r); err == nil {
 		l.Release()
 		t.Error("a link was taken as the lock file")
@@ -95,5 +95,44 @@ func TestLockRefusesALinkAndAFolder(t *testing.T) {
 	if l, err := Acquire(r); err == nil {
 		l.Release()
 		t.Error("a folder was taken as the lock file")
+	}
+}
+
+func TestLockMakesNothingThroughADanglingLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links are checked on macOS and Linux")
+	}
+	dir := t.TempDir()
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	os.Symlink("target", filepath.Join(dir, lockName))
+	if l, err := Acquire(r); err == nil {
+		l.Release()
+		t.Error("a dangling link was taken as the lock file")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "target")); err == nil {
+		t.Error("a file was made at the target of the link")
+	}
+}
+
+func TestLockRefusesALinkThatAppearsBeforeTheOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links are checked on macOS and Linux")
+	}
+	dir := t.TempDir()
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	os.WriteFile(filepath.Join(dir, "target"), nil, 0o600)
+	hooks.beforeLock = func() { os.Symlink("target", filepath.Join(dir, lockName)) }
+	defer func() { hooks.beforeLock = nil }()
+	if l, err := Acquire(r); err == nil {
+		l.Release()
+		t.Error("a link that appeared before the open was taken as the lock file")
 	}
 }

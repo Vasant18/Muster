@@ -1,0 +1,8 @@
+    1 root     /sbin/init splash
+  412 root     /usr/lib/systemd/systemd-journald
+ 1834 alice    /home/alice/.local/bin/claude --resume
+ 1902 alice    node /home/alice/.nvm/versions/node/v22.4.0/lib/node_modules/@anthropic-ai/claude-code/cli.js
+ 2210 alice    /usr/bin/npx -y @modelcontextprotocol/server-filesystem /home/alice/work
+ 2377 bob      /usr/local/bin/codex exec --full-auto
+ 2401 bob      codex
+ 3055 alice    python3 /opt/tools/serve.py --port 9000

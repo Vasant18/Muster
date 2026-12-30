@@ -1,0 +1,4 @@
+    1 root     /sbin/launchd
+  655 alice    /Applications/Claude.app/Contents/MacOS/Claude
+  702 alice    /Applications/Cursor.app/Contents/MacOS/Cursor --type=renderer
+  910 alice    /opt/homebrew/bin/node /Users/alice/mcp/server.js --stdio

@@ -161,3 +161,7 @@ func JSON(data []byte) []byte {
 	}
 	return out
 }
+
+// Invisible reports whether r is a rune that a reader cannot see or that
+// reorders text, for code that must refuse such text on input.
+func Invisible(r rune) bool { return invisible(r) }

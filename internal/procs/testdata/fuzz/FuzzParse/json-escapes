@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"pid\":1,\"exe\":\"/x\\u0000\",\"args\":[\"a\"]}\n{\"pid\":2,\"args\":[\"\\u202e\"]}\n{\"pid\":3,\"exe\":\"/ok\",\"k\":{\"pid\":4}}\n")

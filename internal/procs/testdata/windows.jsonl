@@ -1,0 +1,4 @@
+{"pid":4,"user":"NT AUTHORITY\\SYSTEM","exe":null,"cmdline":"System"}
+{"pid":5120,"user":"CORP\\alice","exe":"C:\\Users\\alice\\AppData\\Local\\AnthropicClaude\\Claude.exe","cmdline":"\"C:\\Users\\alice\\AppData\\Local\\AnthropicClaude\\Claude.exe\" --flag"}
+{"pid":5188,"user":"CORP\\alice","exe":"C:\\Program Files\\nodejs\\node.exe","cmdline":"\"C:\\Program Files\\nodejs\\node.exe\" C:\\mcp\\server.js --stdio"}
+{"pid":6001,"user":"CORP\\alice","args":["C:\\Users\\alice\\.local\\bin\\claude.exe","-p","hi"],"note":"extra key"}

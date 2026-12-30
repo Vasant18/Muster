@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("#long\n#text\n#other\n1 a /x\n")

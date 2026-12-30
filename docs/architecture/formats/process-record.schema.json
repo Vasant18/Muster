@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/process-record.schema.json",
+  "title": "One line of a process list in JSON form, given to muster collect --processes",
+  "description": "One JSON object on one line. The record needs exe or one of args and cmdline, not both; a key whose value is null counts as absent. A key that is not listed is ignored and counted. See collectors.md, Process list, for the text form and the limits.",
+  "type": "object",
+  "required": [
+    "pid"
+  ],
+  "properties": {
+    "pid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "user": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "exe": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "args": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 8192
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cmdline": {
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 8192
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

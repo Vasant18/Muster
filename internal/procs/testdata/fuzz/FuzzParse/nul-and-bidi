@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("1 a /x\x00y\n2 a /x\xe2\x80\xaey\n3 b /ok\n")

@@ -165,3 +165,31 @@ func TestStandardsAndRolesChecks(t *testing.T) {
 		t.Error("unsafe role name accepted")
 	}
 }
+
+func TestAgentProcessesAreChecked(t *testing.T) {
+	good := `{"schema":"muster.catalog/1.0","version":"1","agent_processes":[{"tool":"a","name":"x"},{"tool":"a","name":"x","under":"/Y.app/"}]}`
+	if _, err := Parse([]byte(good)); err != nil {
+		t.Fatal(err)
+	}
+	for name, in := range map[string]string{
+		"no tool":         strings.Replace(good, `"tool":"a","name":"x"}`, `"tool":"","name":"x"}`, 1),
+		"no name":         strings.Replace(good, `"name":"x"}`, `"name":""}`, 1),
+		"a path as name":  strings.Replace(good, `"name":"x"}`, `"name":"bin/x"}`, 1),
+		"a Windows path":  strings.Replace(good, `"name":"x"}`, `"name":"bin\\x"}`, 1),
+		"an exe":          strings.Replace(good, `"name":"x"}`, `"name":"x.exe"}`, 1),
+		"a Windows under": strings.Replace(good, `"/Y.app/"`, `"\\Y.app\\"`, 1),
+		"a repeat":        strings.Replace(good, `,"under":"/Y.app/"`, ``, 1),
+		"an unknown key":  strings.Replace(good, `"name":"x"}`, `"name":"x","path":"/"}`, 1),
+	} {
+		if in == good {
+			t.Fatalf("%s: the test did not change the input", name)
+		}
+		if _, err := Parse([]byte(in)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c, err := Builtin()
+	if err != nil || len(c.AgentProcesses) == 0 {
+		t.Fatalf("the built-in catalogue names no agent programs: %v", err)
+	}
+}

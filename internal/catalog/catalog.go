@@ -106,6 +106,15 @@ type AgentCLI struct {
 	Tool    string `json:"tool,omitempty"`
 }
 
+// AgentProcess is the program of an agent product as a process list shows it:
+// the file name of the executable without ".exe", and, when the name alone
+// would fit another program, a part its path must contain, written with "/".
+type AgentProcess struct {
+	Tool  string `json:"tool"`
+	Name  string `json:"name"`
+	Under string `json:"under,omitempty"`
+}
+
 // AgentImage is a container image that runs an agent, written without a tag
 // and, for Docker Hub, without the registry.
 type AgentImage struct {
@@ -146,18 +155,19 @@ type Role struct {
 
 // Catalog is the loaded catalogue.
 type Catalog struct {
-	Schema              string        `json:"schema"`
-	Version             string        `json:"version"`
-	Servers             []Server      `json:"servers,omitempty"`
-	Tools               []Tool        `json:"tools,omitempty"`
-	Scopes              []Scope       `json:"scopes,omitempty"`
-	AIDomains           []AIDomain    `json:"ai_domains,omitempty"`
-	AgentActions        []AgentAction `json:"agent_actions,omitempty"`
-	AgentCLIs           []AgentCLI    `json:"agent_clis,omitempty"`
-	AgentImages         []AgentImage  `json:"agent_images,omitempty"`
-	Frameworks          []Framework   `json:"frameworks,omitempty"`
-	SkillSourcesAllowed []string      `json:"skill_sources_allowed,omitempty"`
-	TypoTargets         []string      `json:"typo_targets,omitempty"`
+	Schema              string         `json:"schema"`
+	Version             string         `json:"version"`
+	Servers             []Server       `json:"servers,omitempty"`
+	Tools               []Tool         `json:"tools,omitempty"`
+	Scopes              []Scope        `json:"scopes,omitempty"`
+	AIDomains           []AIDomain     `json:"ai_domains,omitempty"`
+	AgentActions        []AgentAction  `json:"agent_actions,omitempty"`
+	AgentCLIs           []AgentCLI     `json:"agent_clis,omitempty"`
+	AgentImages         []AgentImage   `json:"agent_images,omitempty"`
+	AgentProcesses      []AgentProcess `json:"agent_processes,omitempty"`
+	Frameworks          []Framework    `json:"frameworks,omitempty"`
+	SkillSourcesAllowed []string       `json:"skill_sources_allowed,omitempty"`
+	TypoTargets         []string       `json:"typo_targets,omitempty"`
 
 	SaaSScopes     []SaaSScope     `json:"-"`
 	SaaSAgentNames []SaaSAgentName `json:"-"`
@@ -377,6 +387,14 @@ func (c *Catalog) check() error {
 		if d.Domain == "" || d.Domain != strings.ToLower(d.Domain) || strings.HasPrefix(d.Domain, ".") {
 			return invalid("AI domain %q", d.Domain)
 		}
+	}
+	procs := map[AgentProcess]bool{}
+	for _, p := range c.AgentProcesses {
+		if p.Tool == "" || p.Name == "" || strings.ContainsAny(p.Name, `/\`) || strings.HasSuffix(p.Name, ".exe") ||
+			strings.Contains(p.Under, `\`) || procs[p] {
+			return invalid("agent process %s/%s is empty, has a path or \".exe\", or is repeated", p.Tool, p.Name)
+		}
+		procs[p] = true
 	}
 	images := map[string]bool{}
 	for _, i := range c.AgentImages {

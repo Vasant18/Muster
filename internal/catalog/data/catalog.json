@@ -115,6 +115,22 @@
     {"pattern": "aider-chat", "tool": "aider"},
     {"pattern": "opencode-ai", "tool": "opencode"}
   ],
+  "agent_processes": [
+    {"tool": "claude-code", "name": "claude"},
+    {"tool": "claude-code", "name": "cli.js", "under": "/node_modules/@anthropic-ai/claude-code/"},
+    {"tool": "codex", "name": "codex"},
+    {"tool": "codex", "name": "codex.js", "under": "/node_modules/@openai/codex/"},
+    {"tool": "gemini", "name": "gemini"},
+    {"tool": "gemini", "name": "index.js", "under": "/node_modules/@google/gemini-cli/"},
+    {"tool": "aider", "name": "aider"},
+    {"tool": "goose", "name": "goose"},
+    {"tool": "opencode", "name": "opencode"},
+    {"tool": "openclaw", "name": "openclaw"},
+    {"tool": "claude-desktop", "name": "Claude", "under": "/Claude.app/Contents/MacOS/"},
+    {"tool": "claude-desktop", "name": "Claude", "under": "/AnthropicClaude/"},
+    {"tool": "cursor", "name": "Cursor", "under": "/Cursor.app/Contents/MacOS/"},
+    {"tool": "cursor", "name": "Cursor", "under": "/Programs/cursor/"}
+  ],
   "agent_images": [
     {"image": "ghcr.io/openclaw/openclaw", "tool": "openclaw", "kind": "local-assistant"},
     {"image": "docker.all-hands.dev/all-hands-ai/openhands", "tool": "openhands", "kind": "local-assistant"},

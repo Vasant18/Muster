@@ -1,0 +1,55 @@
+{
+ "Entries": [
+  {
+   "Line": 1,
+   "PID": 4,
+   "User": "NT AUTHORITY\\SYSTEM",
+   "Exe": "",
+   "Args": [
+    "System"
+   ]
+  },
+  {
+   "Line": 2,
+   "PID": 5120,
+   "User": "CORP\\alice",
+   "Exe": "C:\\Users\\alice\\AppData\\Local\\AnthropicClaude\\Claude.exe",
+   "Args": [
+    "C:\\Users\\alice\\AppData\\Local\\AnthropicClaude\\Claude.exe",
+    "--flag"
+   ]
+  },
+  {
+   "Line": 3,
+   "PID": 5188,
+   "User": "CORP\\alice",
+   "Exe": "C:\\Program Files\\nodejs\\node.exe",
+   "Args": [
+    "C:\\Program Files\\nodejs\\node.exe",
+    "C:\\mcp\\server.js",
+    "--stdio"
+   ]
+  },
+  {
+   "Line": 4,
+   "PID": 6001,
+   "User": "CORP\\alice",
+   "Exe": "",
+   "Args": [
+    "C:\\Users\\alice\\.local\\bin\\claude.exe",
+    "-p",
+    "hi"
+   ]
+  }
+ ],
+ "Counts": {
+  "CutBytes": 0,
+  "CutLines": 0,
+  "LongLines": 0,
+  "Unreadable": 0,
+  "OverEntries": 0,
+  "DuplicatePID": 0,
+  "ArgsCut": 0,
+  "UnknownKeys": 1
+ }
+}

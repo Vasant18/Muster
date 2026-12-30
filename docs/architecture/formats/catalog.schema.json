@@ -256,6 +256,28 @@
         }
       }
     },
+    "agent_processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "under": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "agent_images": {
       "type": "array",
       "items": {

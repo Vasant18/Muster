@@ -338,9 +338,15 @@ func hasAuthHeader(h *parse.Node) bool {
 	return false
 }
 
-// mapCreds reads an env or headers map: every value that is a literal secret
-// or a reference to one becomes a credential. Every value of a repeated key
-// counts.
+// MapCreds reads a map whose members can hold secrets (env, envs, headers):
+// every value that is a literal secret or a reference to one becomes a
+// credential. Every value of a repeated key counts. A ${file:...} reference
+// is a platform reference. A secret written as a key is found by the sweep
+// every collector runs over the whole tree.
+func MapCreds(c Ctx, m *parse.Node, base string, lit, ref model.Place) []*model.Credential {
+	return mapCreds(c, m, base, lit, ref)
+}
+
 func mapCreds(c Ctx, m *parse.Node, base string, lit, ref model.Place) []*model.Credential {
 	if m == nil || m.Kind != parse.Map {
 		return nil
@@ -355,18 +361,47 @@ func mapCreds(c Ctx, m *parse.Node, base string, lit, ref model.Place) []*model.
 			v = e.Value.Value // a number or flag under a secret-like key is still a value there
 		}
 		val, p := Classify(e.Key, v)
-		place := lit
-		switch val {
-		case NotSecret:
-			continue
-		case Reference:
-			place = ref
-		}
-		cr := cred(c, place, base+"/"+parse.EscapePointer(e.Key), e.Key, p, e.Line)
-		cr.Ambiguous = m.Ambiguous(e.Key)
-		out = append(out, cr)
+		out = appendValueCred(c, out, m, base, e, val, p, v, lit, ref)
 	}
 	return out
+}
+
+// SecretValueCreds reads a map in which every member is a secret whatever it
+// is called (Continue's requestOptions.clientCertificate): each non-empty
+// value is a literal or a reference.
+func SecretValueCreds(c Ctx, m *parse.Node, base string) []*model.Credential {
+	if m == nil || m.Kind != parse.Map {
+		return nil
+	}
+	var out []*model.Credential
+	for _, e := range m.Entries {
+		v, ok := e.Value.Str()
+		if !ok {
+			if e.Value.Kind != parse.Number && e.Value.Kind != parse.Bool {
+				continue
+			}
+			v = e.Value.Value
+		}
+		val, p := classify(true, e.Key, v)
+		out = appendValueCred(c, out, m, base, e, val, p, v, model.PlaceConfigLiteral, model.PlaceEnvReference)
+	}
+	return out
+}
+
+func appendValueCred(c Ctx, out []*model.Credential, m *parse.Node, base string, e parse.Entry, val Value, p Placeholder, v string, lit, ref model.Place) []*model.Credential {
+	place := lit
+	switch val {
+	case NotSecret:
+		return out
+	case Reference:
+		place = ref
+		if ReferenceKind(v) == RefFile {
+			place = model.PlaceReference
+		}
+	}
+	cr := cred(c, place, base+"/"+parse.EscapePointer(e.Key), e.Key, p, e.Line)
+	cr.Ambiguous = m.Ambiguous(e.Key)
+	return append(out, cr)
 }
 
 // refCreds reads a map whose values name environment variables: every entry is

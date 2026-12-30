@@ -170,6 +170,10 @@ type Permission struct {
 	Decision    Decision `json:"decision,omitempty"`
 	Rule        Text     `json:"rule,omitzero"`
 	ToolPattern Text     `json:"tool_pattern,omitzero"`
+	// Rank is the precedence of the layer the rule came from in the tool's own
+	// order: a higher rank wins. 0 means the collector gives none and the flat
+	// order applies (deny, then ask, then allow).
+	Rank int `json:"rank,omitempty"`
 }
 
 // Capability is something a context can do, and whether a person is asked.

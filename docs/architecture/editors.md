@@ -132,6 +132,12 @@ host, so a tool that is not installed never gets a context.
 | `.rules` | Zed |
 | `.goosehints` | Goose |
 
+The instructions collector claims the kinds `windsurf/rules`, `cline/rules`,
+`roo/rules`, `continue/rules`, `goose/hints`, `zed/instructions` and
+`jetbrains/rules` (the JetBrains agent is `jetbrains-ai`). The sharing runs in
+`internal/ingest` after every collector has run, so it sees which agents the
+bundle shows.
+
 Skill files follow the same idea: a `SKILL.md` under `.agents/skills/` is
 collected once and gives one `Skill` record per tool present on the host that
 reads that folder (Windsurf, Cline, Goose, Zed). The skill's digest is stored

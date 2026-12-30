@@ -26,13 +26,26 @@ func parseRule(s string) rule {
 		if strings.ContainsAny(s, ") \t") {
 			return rule{}
 		}
-		return rule{tool: s, ok: true}
+		return rule{tool: zedMCP(s), ok: true}
 	}
 	tool := s[:i]
 	if tool == "" || !strings.HasSuffix(s, ")") || strings.ContainsAny(tool, ") \t") {
 		return rule{}
 	}
-	return rule{tool: tool, spec: strings.TrimSpace(s[i+1 : len(s)-1]), hasSpec: true, ok: true}
+	return rule{tool: zedMCP(tool), spec: strings.TrimSpace(s[i+1 : len(s)-1]), hasSpec: true, ok: true}
+}
+
+// zedMCP reads Zed's mcp:<server>:<tool> as mcp__<server>__<tool>, so that one
+// matcher serves every editor. The tool is what follows the last colon.
+func zedMCP(tool string) string {
+	rest, ok := strings.CutPrefix(tool, "mcp:")
+	if !ok || rest == "" || strings.HasPrefix(rest, ":") {
+		return tool
+	}
+	if i := strings.LastIndexByte(rest, ':'); i > 0 && i < len(rest)-1 {
+		return "mcp__" + rest[:i] + "__" + rest[i+1:]
+	}
+	return "mcp__" + strings.TrimSuffix(rest, ":")
 }
 
 // whole reports whether the rule covers every use of its tool.
@@ -100,7 +113,10 @@ func broadAllow(text string) bool {
 	if t == "*" || t == "mcp__*" || t == "mcp*" {
 		return true
 	}
-	shell := t == "bash" || t == "shell" || t == "run_shell_command" || t == "shelltool"
+	if t == "fetch" {
+		return r.whole()
+	}
+	shell := t == "bash" || t == "shell" || t == "run_shell_command" || t == "shelltool" || t == "exec" || t == "terminal" || t == "developer__shell"
 	if !shell {
 		return false
 	}

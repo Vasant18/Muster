@@ -76,6 +76,19 @@ type Tool struct {
 	ReadOnly bool          `json:"read_only,omitempty"`
 }
 
+// GalleryHosts are the hosts of one product's own extension gallery (MS-064).
+type GalleryHosts struct {
+	Tool  string   `json:"tool"`
+	Hosts []string `json:"hosts"`
+}
+
+// InstructionReaders lists the tools that read one shared instruction file or
+// folder (editors.md, "Instruction readers table").
+type InstructionReaders struct {
+	File  string   `json:"file"`
+	Tools []string `json:"tools"`
+}
+
 // Scope is an OAuth scope and what it grants.
 type Scope struct {
 	Provider string        `json:"provider"`
@@ -168,6 +181,9 @@ type Catalog struct {
 	Frameworks          []Framework    `json:"frameworks,omitempty"`
 	SkillSourcesAllowed []string       `json:"skill_sources_allowed,omitempty"`
 	TypoTargets         []string       `json:"typo_targets,omitempty"`
+
+	GalleryHosts       []GalleryHosts       `json:"gallery_hosts,omitempty"`
+	InstructionReaders []InstructionReaders `json:"instruction_readers,omitempty"`
 
 	SaaSScopes     []SaaSScope     `json:"-"`
 	SaaSAgentNames []SaaSAgentName `json:"-"`
@@ -396,6 +412,9 @@ func (c *Catalog) check() error {
 		}
 		procs[p] = true
 	}
+	if err := c.checkEditors(); err != nil {
+		return err
+	}
 	images := map[string]bool{}
 	for _, i := range c.AgentImages {
 		if i.Image == "" || i.Image != imageName(i.Image) || images[i.Image] {
@@ -471,4 +490,38 @@ func normal(k MatchKind, v string) string {
 		return v
 	}
 	return strings.ToLower(v)
+}
+
+var galleryHost = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+func (c *Catalog) checkEditors() error {
+	tools := map[string]bool{}
+	for _, g := range c.GalleryHosts {
+		if g.Tool == "" || tools[g.Tool] || len(g.Hosts) == 0 {
+			return invalid("gallery hosts of %q: tool empty or repeated, or no hosts", g.Tool)
+		}
+		tools[g.Tool] = true
+		for _, h := range g.Hosts {
+			if !galleryHost.MatchString(h) {
+				return invalid("gallery host %q of %s is not a lower case host name or *.host name", h, g.Tool)
+			}
+		}
+	}
+	files := map[string]bool{}
+	for _, r := range c.InstructionReaders {
+		k := strings.ToLower(r.File)
+		if k == "" || files[k] || len(r.Tools) == 0 || strings.HasPrefix(r.File, "/") || strings.HasSuffix(r.File, "/") ||
+			strings.ContainsAny(r.File, `\`) || strings.Contains(r.File, "..") || strings.Contains(r.File, "//") {
+			return invalid("instruction readers of %q: not a relative path, repeated, or no tools", r.File)
+		}
+		files[k] = true
+		seen := map[string]bool{}
+		for _, t := range r.Tools {
+			if t == "" || seen[t] {
+				return invalid("instruction readers of %s: tool %q empty or repeated", r.File, t)
+			}
+			seen[t] = true
+		}
+	}
+	return nil
 }

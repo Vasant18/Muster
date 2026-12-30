@@ -199,6 +199,7 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 			r.run(in)
 		}
 	}
+	r.shareSkills()
 	r.dropLoneContexts()
 }
 
@@ -250,6 +251,9 @@ func (r *reader) run(in collect.Input) {
 		}
 	}
 	r.out.Records = append(r.out.Records, res.Records...)
+	if c := claimer(in.File); c != nil && c.Name() == "instructions" {
+		r.out.Records = append(r.out.Records, r.shareInstructionFile(in, collect.SourceID(in))...)
+	}
 	r.out.Notes = append(r.out.Notes, res.Notes...)
 }
 

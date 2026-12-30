@@ -16,16 +16,23 @@ type ctxAnalysis struct {
 	product  string
 	servers  []serverUse
 	perms    []*model.Permission
-	pmode    string // permission-mode family after precedence
-	approval string // codex approval policy, lower case
-	caps     []capInfo
-	sandbox  claudeSandbox
-	ciSemi   bool // a CI trigger whose authors are semi-trusted (same-repo pull requests)
-	skillsU  []*model.Skill
-	legs     [3]legResult
-	verdict  model.Verdict
-	xSupport []capInfo // the capabilities that made the X leg yes
-	unknownA bool      // an X capability had unknown autonomy
+	pm       modeEntry // the permission mode that applies
+	pmode    string    // permission-mode family after precedence
+	pmodeRaw string    // the mode's value as written, lower case
+	// The editors' approve-everything switches: Windsurf's local tools bypass
+	// and Zed's tool permission default.
+	localBypass bool
+	toolDefault string // allow, confirm or deny; "" when not set
+	switchKey   string // the key of the switch that set localBypass or toolDefault allow
+	approval    string // codex approval policy, lower case
+	caps        []capInfo
+	sandbox     claudeSandbox
+	ciSemi      bool // a CI trigger whose authors are semi-trusted (same-repo pull requests)
+	skillsU     []*model.Skill
+	legs        [3]legResult
+	verdict     model.Verdict
+	xSupport    []capInfo // the capabilities that made the X leg yes
+	unknownA    bool      // an X capability had unknown autonomy
 }
 
 // serverUse is one server in a context and whether it is active.
@@ -145,8 +152,15 @@ func (w *world) contextParts(ca *ctxAnalysis) {
 			w.unparsed = append(w.unparsed, p.ID)
 		}
 	}
-	pm, _, _ := permissionMode(ca.a, c)
+	pm, pmOK, _ := permissionMode(ca.a, c)
+	if ca.product == "goose" && (!pmOK || !gooseMode(pm.val)) {
+		// Goose starts in auto mode unless a file says otherwise.
+		pm = modeEntry{name: model.ModePermission, val: "auto"}
+	}
+	ca.pm = pm
 	ca.pmode = permissive(pm.val)
+	ca.pmodeRaw = norm(pm.val)
+	ca.editorSwitches()
 	if ca.a != nil && ca.product == "claude-code" {
 		ca.sandbox = sandboxOf(ca.a, c, ca.perms)
 		if ca.sandbox.state != "" {
@@ -159,6 +173,40 @@ func (w *world) contextParts(ca *ctxAnalysis) {
 	for _, s := range w.skills {
 		if s.Agent == c.Agent && !w.skillAllowed(s) && !w.skillOff(c, s) {
 			ca.skillsU = append(ca.skillsU, s)
+		}
+	}
+}
+
+// gooseMode reports a value Goose reads. A restricting value must be spelled
+// exactly: Goose falls back to auto for one it does not know.
+func gooseMode(v string) bool {
+	switch strings.TrimSpace(v) {
+	case "auto", "approve", "smart_approve", "chat":
+		return true
+	}
+	return false
+}
+
+// editorSwitches reads Windsurf's local_tools_bypass (user, managed and flag
+// layers only: a project file cannot set it) and Zed's tool permission
+// default (every layer; a project value is applied).
+func (ca *ctxAnalysis) editorSwitches() {
+	var user []modeEntry
+	for _, e := range modes(ca.a, ca.c, model.ModeLocalToolsBypass) {
+		if e.scope != model.ScopeProject && e.scope != model.ScopeLocal {
+			user = append(user, e)
+		}
+	}
+	if e, ok := pick(user); ok && truthy(e.val) {
+		ca.localBypass, ca.switchKey = true, e.key
+	}
+	if e, ok := mode(ca.a, ca.c, model.ModeToolPermissionDefault); ok {
+		switch v := norm(e.val); v {
+		case "deny", "confirm":
+			ca.toolDefault = v
+		default:
+			// A value the product does not know is read as the loosest.
+			ca.toolDefault, ca.switchKey = "allow", e.key
 		}
 	}
 }
@@ -186,13 +234,17 @@ func (w *world) skillAllowed(s *model.Skill) bool {
 // precedence: deny, then never-ask modes, then ask, then allow, then modes,
 // then the product default.
 func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
+	top := ca.topLayer(t)
 	for _, p := range ca.perms {
 		r := parseRule(ruleText(p))
-		if p.Decision == model.DecisionDeny && r.whole() && r.matches(t.names, false) {
+		if p.Decision == model.DecisionDeny && p.Rank <= 0 && r.whole() && r.matches(t.names, false) {
 			return model.Deny
 		}
 	}
-	if ca.pmode == "bypass" || ca.pmode == "yolo" || t.trust || (ca.product == "codex" && ca.approval == "never") {
+	if top == model.DecisionDeny {
+		return model.Deny
+	}
+	if ca.pmode == "bypass" || ca.pmode == "yolo" || ca.localBypass || t.trust || (ca.product == "codex" && ca.approval == "never") {
 		return model.Autonomous
 	}
 	// Sandbox auto-allow skips a bare ask rule, and dontAsk does not refuse it.
@@ -201,9 +253,15 @@ func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
 	}
 	for _, p := range ca.perms {
 		r := parseRule(ruleText(p))
-		if p.Decision == model.DecisionAsk && r.whole() && r.matches(t.names, false) {
+		if p.Decision == model.DecisionAsk && p.Rank <= 0 && r.whole() && r.matches(t.names, false) {
 			return model.Ask
 		}
+	}
+	if top == model.DecisionAsk {
+		return model.Ask
+	}
+	if top == model.DecisionAllow {
+		return model.Autonomous
 	}
 	for _, p := range ca.perms {
 		if p.Decision == model.DecisionAllow && parseRule(ruleText(p)).matches(t.names, true) {
@@ -219,8 +277,60 @@ func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
 		return model.Deny
 	case ca.pmode == "auto":
 		return model.Autonomous
+	case ca.toolDefault == "allow":
+		return model.Autonomous
+	case ca.toolDefault == "deny":
+		return model.Deny
+	case ca.toolDefault == "confirm" && !t.readOnly:
+		return model.Ask
 	}
 	return ca.productDefault(t)
+}
+
+// topLayer is the decision of the highest-ranked layer that has a rule for
+// the tool, for products whose layers have an order (Permission.Rank): inside
+// a layer deny beats ask beats allow. Rules without a rank (or with one that
+// is not positive) are not in the order; the caller reads them flat, and a
+// deny among them still wins.
+func (ca *ctxAnalysis) topLayer(t toolRef) model.Decision {
+	best, got := 0, model.Decision("")
+	for _, p := range ca.perms {
+		if p.Rank <= 0 || p.Rank < best {
+			continue
+		}
+		r := parseRule(ruleText(p))
+		switch p.Decision {
+		case model.DecisionDeny, model.DecisionAsk:
+			if !r.whole() || !r.matches(t.names, false) {
+				continue
+			}
+		case model.DecisionAllow:
+			if !r.matches(t.names, true) {
+				continue
+			}
+		default:
+			continue
+		}
+		if p.Rank > best {
+			best, got = p.Rank, ""
+		}
+		if decisionOrder(p.Decision) > decisionOrder(got) {
+			got = p.Decision
+		}
+	}
+	return got
+}
+
+func decisionOrder(d model.Decision) int {
+	switch d {
+	case model.DecisionDeny:
+		return 3
+	case model.DecisionAsk:
+		return 2
+	case model.DecisionAllow:
+		return 1
+	}
+	return 0
 }
 
 func (ca *ctxAnalysis) productDefault(t toolRef) model.Autonomy {
@@ -239,6 +349,23 @@ func (ca *ctxAnalysis) productDefault(t toolRef) model.Autonomy {
 		}
 		return model.Autonomous // on-request and on-failure run inside the sandbox without asking
 	case "claude-desktop", "vscode", "copilot":
+		return model.Ask
+	case "windsurf":
+		if t.readOnly {
+			return model.Autonomous
+		}
+		return model.Ask
+	case "zed":
+		// Zed's own tools edit inside the project without asking.
+		if t.readOnly || t.write && !(len(t.names) > 0 && strings.HasPrefix(t.names[0], "mcp__")) {
+			return model.Autonomous
+		}
+		return model.Ask
+	case "goose":
+		// Auto mode was decided before this point.
+		if ca.pmodeRaw == "smart_approve" && t.readOnly {
+			return model.Autonomous
+		}
 		return model.Ask
 	case "openclaw":
 		return model.Autonomous

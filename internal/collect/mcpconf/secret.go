@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/redact"
@@ -33,9 +34,63 @@ func FindPlaceholder(s string) (Placeholder, bool) {
 	return p, true
 }
 
-// refRe matches the variable references the tools expand at start-up, and the
-// secrets and vars expressions of a Copilot agent file.
-var refRe = regexp.MustCompile(`\$\{\{\s*(secrets|vars)\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}|\$\{[A-Za-z_][A-Za-z0-9_.]*(:-[^}]*)?\}|\$\{(env|input):[^}]+\}|\{env:[A-Za-z_][A-Za-z0-9_]*\}|^env:[A-Za-z_][A-Za-z0-9_]*$|\$[A-Za-z_][A-Za-z0-9_]*`)
+// refRe matches the variable references the tools expand at start-up, the
+// secrets, vars and inputs expressions of a Copilot agent file or a Continue
+// block, and Windsurf's ${file:...}, which names a file it never reads here.
+var refRe = regexp.MustCompile(`\$\{\{\s*(secrets|vars|inputs)\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}|\$\{[A-Za-z_][A-Za-z0-9_.]*(:-[^}]*)?\}|\$\{(env|input|file):[^}]+\}|\{env:[A-Za-z_][A-Za-z0-9_]*\}|^env:[A-Za-z_][A-Za-z0-9_]*$|\$[A-Za-z_][A-Za-z0-9_]*`)
+
+var (
+	fileRefRe  = regexp.MustCompile(`\$\{file:[^}]+\}`)
+	inputRefRe = regexp.MustCompile(`\$\{\{\s*inputs\.`)
+)
+
+// RefKind says what a reference points at.
+type RefKind int
+
+const (
+	RefNone     RefKind = iota // not a reference, or a literal with a reference glued on
+	RefVariable                // an environment variable, or a secrets or vars expression
+	RefInput                   // ${{ inputs.X }}: asked of the user when the block is used
+	RefFile                    // ${file:...}: a file that is only named, never opened
+)
+
+// MaxRefPath is how much of a file reference's path is copied anywhere.
+const MaxRefPath = 255
+
+// ReferenceKind says what kind of reference a value is. A value that holds
+// more than references and an auth word is a literal: RefNone.
+func ReferenceKind(v string) RefKind {
+	if !IsReference(v) || residue(v) >= 8 {
+		return RefNone
+	}
+	switch {
+	case fileRefRe.MatchString(v):
+		return RefFile
+	case inputRefRe.MatchString(v):
+		return RefInput
+	}
+	return RefVariable
+}
+
+// FileReference returns the path of a value that is only a ${file:...}
+// reference, cut at MaxRefPath bytes without splitting a character. The file
+// is never opened: this package reads no file.
+func FileReference(v string) (path string, cut, ok bool) {
+	v = strings.TrimSpace(v)
+	rest, ok := strings.CutPrefix(v, "${file:")
+	if !ok || !strings.HasSuffix(v, "}") || strings.ContainsRune(rest[:len(rest)-1], '}') || len(rest) < 2 {
+		return "", false, false
+	}
+	path = rest[:len(rest)-1]
+	if len(path) <= MaxRefPath {
+		return path, false, true
+	}
+	n := MaxRefPath
+	for n > 0 && !utf8.RuneStart(path[n]) {
+		n--
+	}
+	return path[:n], true, true
+}
 
 // IsReference reports whether s names a variable instead of holding a value.
 func IsReference(s string) bool { return refRe.MatchString(strings.TrimSpace(s)) }
@@ -68,14 +123,18 @@ const (
 
 // Classify decides what a key's value is. A placeholder always means a
 // literal secret was there, whatever the key is called.
-func Classify(key, value string) (Value, Placeholder) {
+func Classify(key, value string) (Value, Placeholder) { return classify(false, key, value) }
+
+// classify is Classify; secretMember says the map holds only secrets, so the
+// key's name does not matter.
+func classify(secretMember bool, key, value string) (Value, Placeholder) {
 	if p, ok := FindPlaceholder(value); ok {
 		return Literal, p
 	}
 	if strings.TrimSpace(value) == "" {
 		return NotSecret, Placeholder{}
 	}
-	secret := SecretKey(key)
+	secret := secretMember || SecretKey(key)
 	if IsReference(value) && residue(value) < 8 {
 		if secret || SecretKey(refName(value)) {
 			return Reference, Placeholder{}
@@ -101,6 +160,9 @@ func residue(v string) int {
 // refName is the variable a reference names, for the secret-key check.
 func refName(v string) string {
 	v = strings.TrimSpace(v)
+	if p, _, ok := FileReference(v); ok {
+		return p[strings.LastIndexAny(p, `/\`)+1:]
+	}
 	if rest, ok := strings.CutPrefix(v, "${{"); ok {
 		_, name, _ := strings.Cut(rest, ".")
 		return strings.TrimSpace(strings.TrimSuffix(name, "}}"))

@@ -31,6 +31,9 @@ a key without a scope is user scope. The names are constants in
 | `claude_auto_mode` | what `autoMode` loosens in the auto mode classifier, one per line |
 | `claude_skills_off`, `claude_skills_on` | names that `skillOverrides` sets to `off`, or to anything else, one per line |
 | `additionalDirectories` | Claude Code `permissions.additionalDirectories`, one path per line; evidence only |
+| `local_tools_bypass`, `tool_permission_default` | Windsurf `local_tools_bypass_permissions` (user, managed and flag layers only: a project value is a note, `MS-033` info) and Zed `agent.tool_permissions.default` (`deny`, `confirm`, `allow`; a value not listed reads as `allow`). `permission_mode` also takes Windsurf `normal`, `accept-edits`, `smart` and `dangerous` (`dangerous` is bypass), and Goose `auto`, `approve`, `smart_approve` and `chat`; Goose starts in `auto` when no file sets a mode |
+| `extension_gallery` | one `<setting> <host>` line per extension gallery URL set (`MS-064`); the scope of the key says which layer set it |
+| `permission_mode_source`, `read_config_from`, `model_endpoints`, `data_destinations`, `editor_sandbox`, `editor_sandbox_openings`, `trust_all_worktrees`, `approval_state`, `extensions`, `auto_import_settings`, `tls_verification`, `acp_custom_mcp`, `acp_idea_mcp`, `acp_command`, `tool_policy_state` | evidence of the seven editors, listed on [editors.md](editors.md); no rule decides on them except where that page says so. The list-valued ones hold one item per line and merge by union |
 | `mcp_state` | `known` when the collector saw which servers are enabled (then `Context.active_servers` is the truth); otherwise every declared server counts as active "if enabled" |
 | `gateway_bind`, `gateway_auth` (`present` / `absent`) | OpenClaw |
 | `ci_triggers`, `ci_secrets`, `ci_uses` | one item per line |
@@ -202,6 +205,12 @@ except `push`, `schedule`, `workflow_dispatch`, `workflow_call`, `release`,
 `repository_dispatch` and the other write-access events; `pull_request` is
 semi-trusted (U `possible`).
 
+A permission with a `rank` comes from a product whose layers are ordered
+(`docs/architecture/editors.md`, Precedence): the highest rank that has a rule
+for the tool decides, and inside it deny beats ask beats allow. Rules without a
+rank are read flat, and a flat deny still wins over a ranked allow. A project
+allow that a higher-ranked deny or ask outranks is `MS-033` info, not high.
+
 Permission-pattern matching follows each product's syntax (Claude Code:
 `Tool`, `Tool(specifier)`, `mcp__server`, `mcp__server__tool`; prefixes with
 `:*`), implemented as a small matcher per product with fixtures; an
@@ -355,8 +364,10 @@ positive and negative fixtures named in the table are in
 | MS-022 | remote server with `auth = none` (plain `http` or `ws` with no header, OAuth block, helper or secret in the URL; over TLS it is `unknown`, since the tool may sign in when asked) and host not loopback | high | the URL | `localhost`, OAuth block present |
 | MS-023 | remote server with scheme `http` and host not loopback, or host is an IP literal | high | the URL | `http://127.0.0.1:…` |
 | MS-024 | server `trust = true` (Gemini) or equivalent auto-approve-all-tools setting | medium | the key | — |
+| MS-025 | an allow rule `mcp__<server>__<tool>` (Zed `mcp:<server>:<tool>`) of an editor agent: one finding per server and layer, naming the count and the first five tools. Not for a server the catalogue lists as read-only, a list of tools it lists as read-only, a server a file turns off, or a deny or ask entry | medium; high when the list is `*` or over 1,000 tools and the server can write, run code or send out | the permissions and the server | an empty list; catalogued read-only tools |
 | MS-030 | context mode in {bypassPermissions, auto} with any write-data or execute-code cap (the context's mode is the loosest of the settings' mode and every `subagent_permission_mode` that applies, since the agent can run as the subagent); Codex `danger-full-access`; Codex `approval_policy = never` with `sandbox_mode != read-only` | high; critical in auto mode when user or managed `autoMode` replaces the built-in block rules, which makes it another finding | the mode key and scope | `plan` mode; managed `disableBypassPermissionsMode` with project trying bypass (that is MS-033 info) |
 | MS-031 | allow rule that matches every command or tool: `Bash`, `Bash(*)`, `Bash(:*)`, `*`, `mcp__*`, or a prefix rule for an interpreter or network tool (`curl`, `wget`, `python`, `node`, `bash`, `sh`, `ssh`, `nc`) | medium | the rule | `Bash(npm test:*)` |
+| MS-064 | an editor agent's user, project or local layer sets an extension gallery URL whose host is not the product's own (catalogue `gallery_hosts`) and not a host of `skill_sources_allowed`; a host that could not be read counts. A managed value does not fire | medium | the setting and the host | the default host; a listed host; a managed value |
 | MS-032 | `disableAllHooks = true` in user or project scope while managed hooks exist; `disableBypassPermissionsMode` absent in managed settings when managed settings exist | medium | key | — |
 | MS-033 | a project or local scope file sets a permissive mode (also for a subagent: high when it can write or run code, info when limited to read-only tools), `enableAllProjectMcpServers = true`, `autoMode` (ignored there: info), `sandbox.autoAllowBashIfSandboxed` where the sandbox is on, `sandbox.enabled` that turns on a sandbox which auto-allows, or adds allow rules matching MS-031; severity info when current versions ignore it (bypass/auto in project scope) | high / info | key and file | same keys in user scope |
 | MS-040 | an `observed-client` whose unexplained providers include a non-shared `model-api`, `agent-platform`, `coding-assistant` or `mcp-server` entry with at least one event in the window that is not NXDOMAIN only; the client is not shared and its host, if matched, is not stale | medium when matched to a host; low when not | the usage rows | an agent that explains the provider; `chat-app` or `model-hub` entries; a `shared` entry alone; usage older than the window; a shared address |
@@ -471,9 +482,9 @@ a sorting aid; the report says so.
 |---|---|---|---|
 | MS-001, MS-002 | ASI01, ASI02 | — | AML.T0051, AML.T0086 |
 | MS-010, MS-011, MS-012 | ASI03 | — | — |
-| MS-020, MS-021, MS-060, MS-073, MS-112 | ASI04 | — | AML.T0010 |
+| MS-020, MS-021, MS-060, MS-064, MS-073, MS-112 | ASI04 | — | AML.T0010 |
 | MS-022, MS-023 | ASI03, ASI07 | — | — |
-| MS-024, MS-030, MS-031, MS-033, MS-110 | ASI02 (MS-030 also ASI03) | — | AML.T0053 |
+| MS-024, MS-025, MS-030, MS-031, MS-033, MS-110 | ASI02 (MS-030 also ASI03) | — | AML.T0053 |
 | MS-032 | ASI02 | — | — |
 | MS-040, MS-041, MS-042 | ASI10 | MCP09 | — |
 | MS-050, MS-051 | ASI05 | — | — |

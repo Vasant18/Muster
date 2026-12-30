@@ -70,7 +70,7 @@ func samples() []Record {
 			Agent: agent, Place: PlaceEnvLiteral, KeyName: T("GITHUB_TOKEN"), KindGuess: "github-pat",
 			Fingerprint: "0123456789ab", LengthClass: L64, FileMode: "0644", SharedFolder: true},
 		&Permission{Common: common(KindPermission, PermissionID(tenant, ctx, "~alice/src/shop/.claude/settings.json", DecisionAllow, "Bash(*)")),
-			Context: ctx, Scope: ScopeProject, Decision: DecisionAllow, Rule: T("Bash(*)"), ToolPattern: T(hostile[7])},
+			Context: ctx, Scope: ScopeProject, Decision: DecisionAllow, Rule: T("Bash(*)"), ToolPattern: T(hostile[7]), Rank: 2},
 		&Capability{Common: common(KindCapability, capID), Context: ctx, Class: ReadPrivateData,
 			Autonomy: Autonomous, Reach: ReachLocal, DerivedFrom: []ID{srv}, NarrowedTo: T("~alice")},
 		&Owner{Common: common(KindOwner, own), Principal: T("alice@example.com"), Name: T("Alice"),

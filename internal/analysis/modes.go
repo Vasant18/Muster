@@ -137,7 +137,7 @@ func permissionMode(a *model.Agent, c *model.Context) (eff modeEntry, ok bool, a
 			x := e
 			x.val = strings.TrimSpace(value)
 			v := norm(x.val)
-			ignored := (v == "bypasspermissions" || v == "auto") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
+			ignored := (v == "bypasspermissions" || v == "auto" || v == "dangerous") && (e.scope == model.ScopeProject || e.scope == model.ScopeLocal)
 			if v == "bypasspermissions" && disabled || v == "auto" && noAuto {
 				ignored = true
 			}
@@ -240,9 +240,12 @@ func loosening(v string) int {
 
 // Looseness orders (MS-110 and merging); a higher rank is looser.
 var modeOrder = map[string][]string{
-	model.ModePermission: {"plan", "default", "acceptedits", "dontask", "auto_edit", "auto", "yolo", "bypasspermissions"},
-	model.ModeApproval:   {"untrusted", "on-request", "on-failure", "never"},
-	model.ModeSandbox:    {"read-only", "workspace-write", "danger-full-access"},
+	model.ModePermission: {"plan", "chat", "default", "approve", "acceptedits", "smart", "smart_approve", "dontask", "auto_edit", "auto", "yolo", "bypasspermissions"},
+
+	// Zed's default for a tool with no rule of its own.
+	model.ModeToolPermissionDefault: {"deny", "confirm", "allow"},
+	model.ModeApproval:              {"untrusted", "on-request", "on-failure", "never"},
+	model.ModeSandbox:               {"read-only", "workspace-write", "danger-full-access"},
 
 	// Any other value is unknown, which ranks looser: auto counts as off only on "disable".
 	model.ModeDisableAuto:         {"disable", "off"},
@@ -256,8 +259,15 @@ var modeOrder = map[string][]string{
 
 // modeRank returns the looseness rank of a value, or -1 when unknown.
 func modeRank(name, v string) int {
-	if name == model.ModePermission && norm(v) == "manual" {
-		v = "default"
+	if name == model.ModePermission {
+		switch norm(v) {
+		case "manual", "normal":
+			v = "default"
+		case "accept-edits":
+			v = "acceptedits"
+		case "dangerous":
+			v = "bypasspermissions"
+		}
 	}
 	o, ok := modeOrder[name]
 	if !ok {
@@ -278,7 +288,9 @@ func modeRank(name, v string) int {
 var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandboxHosts: true, model.ModeSandboxOpenings: true,
 	model.ModeAutoMode: true, model.ModeSkillsOn: true, model.ModeSubagentTools: true, model.ModeTerminalAutoApprove: true,
 	model.ModeEditsAutoApprove: true, model.ModeURLsAutoApprove: true, model.ModeTrustedFolders: true, model.ModeCITriggers: true,
-	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true, model.ModePermissionReadings: true}
+	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true, model.ModePermissionReadings: true,
+	model.ModeExtensionGallery: true, model.ModeReadConfigFrom: true, model.ModeModelEndpoints: true, model.ModeDataDestinations: true,
+	model.ModeEditorSandboxOpening: true, model.ModeExtensions: true, model.ModeACPCommand: true}
 
 func union(a, b string) string {
 	l := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)
@@ -350,8 +362,10 @@ func looserMode(name, a, b string) bool {
 // product falls back to its default for a value it does not know.
 func permissive(v string) string {
 	switch norm(v) {
-	case "bypasspermissions":
+	case "bypasspermissions", "dangerous":
 		return "bypass"
+	case "accept-edits":
+		return "acceptEdits"
 	case "yolo":
 		return "yolo"
 	case "auto":

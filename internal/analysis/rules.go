@@ -67,6 +67,7 @@ func (w *world) rules() {
 	w.credentialRules()
 	w.serverRules()
 	w.modeRules()
+	w.editorRules()
 	w.registryRules()
 	w.hookRules()
 	w.skillRules()
@@ -359,6 +360,14 @@ func editDistance(a, b string, max int) int {
 	return prev[len(rb)]
 }
 
+func productName(tool string) string {
+	switch tool {
+	case "goose":
+		return "Goose"
+	}
+	return "Claude Code"
+}
+
 // MS-030 to MS-033.
 func (w *world) modeRules() {
 	for _, a := range w.agents {
@@ -437,21 +446,31 @@ func (w *world) modeRules() {
 				}
 			case name == model.ModeAutoMode:
 				w.emit("MS-033", subj, model.Info, "", k+" sets autoMode from a project file; Claude Code does not read it there", modeEvidence(a, name), k)
+			case name == model.ModeLocalToolsBypass && truthy(v.Raw()):
+				w.emit("MS-033", subj, model.Info, "", k+" tries to approve every local tool from a project file; it is read from the user layer only", modeEvidence(a, name), k)
+			case name == model.ModeToolPermissionDefault && !slices.Contains([]string{"deny", "confirm"}, norm(v.Raw())):
+				w.emit("MS-033", subj, model.High, "", k+" sets "+v.Raw()+" as the default for tools, from a project file", modeEvidence(a, name), k)
 			case name == model.ModeEnableAllProjectMcp && truthy(v.Raw()):
 				w.emit("MS-033", subj, model.High, "", k+" approves every project server from a project file", modeEvidence(a, name), k)
 			}
 		}
 	}
 	w.repositorySandboxRule()
+	blocked := w.indexBlockers()
 	for _, p := range w.perms {
 		if p.Decision != model.DecisionAllow || !broadAllow(ruleText(p)) {
 			continue
 		}
 		w.emit("MS-031", p.ID, model.Medium, "", "allow rule "+ruleText(p)+" allows every command or tool", p.Evidence)
 		if p.Scope == model.ScopeProject || p.Scope == model.ScopeLocal {
+			if by := w.outrankedBy(blocked, p); by != nil {
+				w.emit("MS-033", p.ID, model.Info, "", "a project file adds allow rule "+ruleText(p)+", which the "+string(by.Decision)+" rule "+ruleText(by)+" of a higher layer outranks", append(slices.Clone(p.Evidence), by.Evidence...))
+				continue
+			}
 			w.emit("MS-033", p.ID, model.High, "", "a project file adds allow rule "+ruleText(p), p.Evidence)
 		}
 	}
+	w.projectServerRule()
 	for _, c := range w.contexts {
 		ca := w.ctxa[c.ID]
 		var why, key string
@@ -463,14 +482,18 @@ func (w *world) modeRules() {
 		}
 		switch {
 		case (ca.pmode == "bypass" || ca.pmode == "auto" || ca.pmode == "yolo") && loose:
-			pm, _, _ := permissionMode(ca.a, c)
+			pm := ca.pm
 			why, key = "permission mode "+pm.val+" lets tools that write or run code act without asking", pm.key
 			if pm.key == "" {
-				why = "no permission mode Claude Code knows is configured, so it starts in auto mode: tools that write or run code act without asking"
+				why = "no permission mode " + productName(ca.product) + " knows is configured, so it starts in auto mode: tools that write or run code act without asking"
 			}
 			if _, n, _ := parseModeKey(pm.key); n == model.ModeSubagentPermission {
 				why = "a subagent's permission mode " + pm.val + " lets tools that write or run code act without asking"
 			}
+		case ca.localBypass && loose:
+			why, key = "local_tools_bypass approves every local tool without asking", ca.switchKey
+		case ca.toolDefault == "allow" && loose:
+			why, key = "tool_permission_default allow lets tools that write or run code act without asking", ca.switchKey
 		case ca.product == "codex":
 			rank, sb := codexSandboxRank(ca.a, c)
 			if rank == 3 {
@@ -498,6 +521,64 @@ func (w *world) modeRules() {
 			w.emit("MS-030", c.ID, sev, "", why, modeEvidence(ca.a, name), keys...)
 		}
 	}
+}
+
+// blockers indexes the ranked deny and ask rules that cover a whole tool: the
+// ones of one context, and the ones that hold for every context of an agent.
+type blockers struct {
+	byContext, byAgent map[model.ID][]*model.Permission
+	highest            map[blockerKey]*model.Permission
+}
+
+type blockerKey struct {
+	context model.ID
+	tool    string
+}
+
+func (w *world) indexBlockers() *blockers {
+	b := &blockers{byContext: map[model.ID][]*model.Permission{}, byAgent: map[model.ID][]*model.Permission{},
+		highest: map[blockerKey]*model.Permission{}}
+	for _, q := range w.perms {
+		if q.Rank <= 0 || (q.Decision != model.DecisionDeny && q.Decision != model.DecisionAsk) || !parseRule(ruleText(q)).whole() {
+			continue
+		}
+		c, ok := w.ctxBy[q.Context]
+		if ok && (q.Scope == model.ScopeManaged || q.Scope == model.ScopeFlag || q.Scope == model.ScopeUser || isUserContext(c)) {
+			b.byAgent[c.Agent] = append(b.byAgent[c.Agent], q)
+		} else {
+			b.byContext[q.Context] = append(b.byContext[q.Context], q)
+		}
+	}
+	return b
+}
+
+// outrankedBy returns a deny or ask rule for the same tool from a layer that
+// ranks higher and applies where the allow rule does, or nil. Only products
+// that rank their layers have one.
+func (w *world) outrankedBy(b *blockers, p *model.Permission) *model.Permission {
+	if p.Rank <= 0 {
+		return nil
+	}
+	k := blockerKey{p.Context, strings.ToLower(parseRule(ruleText(p)).tool)}
+	best, done := b.highest[k]
+	if !done {
+		var agentWide []*model.Permission
+		if c, ok := w.ctxBy[p.Context]; ok {
+			agentWide = b.byAgent[c.Agent]
+		}
+		for _, l := range [][]*model.Permission{b.byContext[p.Context], agentWide} {
+			for _, q := range l {
+				if (best == nil || q.Rank > best.Rank) && parseRule(ruleText(q)).matches([]string{k.tool}, true) {
+					best = q
+				}
+			}
+		}
+		b.highest[k] = best
+	}
+	if best == nil || best.Rank <= p.Rank {
+		return nil
+	}
+	return best
 }
 
 // MS-041, MS-042.

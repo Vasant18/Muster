@@ -174,6 +174,23 @@ var ruleCases = map[string][2]func() *bld{
 		},
 		func() *bld { b := &bld{}; plain(b, map[string]string{"user.permission_mode": "plan"}); return b },
 	},
+	"MS-025": {
+		func() *bld {
+			b := &bld{}
+			_, c := editor(b, "cline", nil)
+			b.stdio(c, "db", "npx", []string{"-y", "db-mcp@1.0.0"}, "db-mcp@1.0.0", model.PinExact)
+			b.perm(c, model.ScopeUser, model.DecisionAllow, "mcp__db__run_query")
+			return b
+		},
+		func() *bld {
+			b := &bld{}
+			_, c := editor(b, "cline", nil)
+			fs := "@modelcontextprotocol/server-filesystem@1.0.0"
+			b.stdio(c, "files", "npx", []string{"-y", fs}, fs, model.PinExact)
+			b.perm(c, model.ScopeUser, model.DecisionAllow, "mcp__files__read_file")
+			return b
+		},
+	},
 	"MS-031": {
 		func() *bld {
 			b := &bld{}
@@ -299,6 +316,20 @@ var ruleCases = map[string][2]func() *bld{
 		},
 	},
 	"MS-062": {note("MS-062"), nothing},
+	"MS-064": {
+		func() *bld {
+			b := &bld{}
+			a, _ := editor(b, "vscode", nil)
+			a.Modes["user.extension_gallery"] = model.T("extensions.gallery.serviceUrl gallery.example.test")
+			return b
+		},
+		func() *bld {
+			b := &bld{}
+			a, _ := editor(b, "vscode", nil)
+			a.Modes["user.extension_gallery"] = model.T("extensions.gallery.serviceUrl marketplace.visualstudio.com")
+			return b
+		},
+	},
 	"MS-070": {examples["E"], func() *bld {
 		b := &bld{}
 		ciAgent(b, map[string]string{"ci_triggers": "push\nschedule", "ci_secrets": "NPM_TOKEN", "ci_permissions": "contents: write",

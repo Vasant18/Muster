@@ -57,6 +57,30 @@ const (
 	ModeUnattendedServers   = "unattended_servers"                  // IDs of servers a Copilot agent file declares, one per line
 )
 
+// Agent.Modes keys of the seven editors (docs/architecture/editors.md).
+// permission_mode also takes Windsurf's normal, accept-edits, smart and
+// dangerous, and Goose's auto, approve, smart_approve and chat.
+const (
+	ModeLocalToolsBypass      = "local_tools_bypass"      // Windsurf local_tools_bypass_permissions: true approves every local tool; user layer only
+	ModeToolPermissionDefault = "tool_permission_default" // Zed agent.tool_permissions.default: confirm, allow or deny
+	ModePermissionSource      = "permission_mode_source"  // "default" when permission_mode is the product's default and not written in a file (evidence)
+	ModeReadConfigFrom        = "read_config_from"        // Windsurf: the other tools whose files it also reads, one per line (evidence)
+	ModeExtensionGallery      = "extension_gallery"       // "<setting name> <host>" per extension gallery URL set (MS-064); the key's scope decides whether it counts
+	ModeModelEndpoints        = "model_endpoints"         // hosts of language-model endpoints, one per line (evidence)
+	ModeDataDestinations      = "data_destinations"       // hosts and paths of development-data destinations, one per line (evidence)
+	ModeEditorSandbox         = "editor_sandbox"          // Zed agent.sandbox_permissions: on, off or unknown (evidence)
+	ModeEditorSandboxOpening  = "editor_sandbox_openings" // one line per opening of an editor's sandbox (evidence)
+	ModeTrustAllWorktrees     = "trust_all_worktrees"     // Zed session.trust_all_worktrees (evidence)
+	ModeApprovalState         = "approval_state"          // not-in-files: the approval toggles live in app state, so autonomy is unknown
+	ModeExtensions            = "extensions"              // Zed auto_install_extensions, one id per line (evidence)
+	ModeAutoImportSettings    = "auto_import_settings"    // Roo roo-cline.autoImportSettingsPath: a platform reference, never opened (evidence)
+	ModeTLSVerification       = "tls_verification"        // Continue requestOptions.verifySsl: false is noted (evidence)
+	ModeACPCustomMCP          = "acp_custom_mcp"          // JetBrains default_mcp_settings.use_custom_mcp (evidence)
+	ModeACPIdeaMCP            = "acp_idea_mcp"            // JetBrains use_idea_mcp: the IDE's own MCP server is handed to outside agents (evidence)
+	ModeACPCommand            = "acp_command"             // the command line of an outside agent an editor starts, one "<agent> <command>" per line (evidence)
+	ModeToolPolicyState       = "tool_policy_state"       // not-in-files: Continue's tool policies
+)
+
 // Agent.Modes keys of a SaaS agent (agent_kind saas-agent), set by the importers.
 const (
 	ModeSaaSAppID       = "saas_app_id"       // the vendor's stable ID of the app; the agent's ID is built from it

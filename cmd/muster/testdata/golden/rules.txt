@@ -28,6 +28,9 @@ MS-023  high             A remote server uses plain HTTP or an IP address
 MS-024  medium           A server is trusted: its tools run without asking
         labels: ASI02, AML.T0053
         points: 6 medium
+MS-025  high / medium    An editor runs tools of an MCP server without asking: a pre-approved list that is not read-only
+        labels: ASI02, AML.T0053
+        points: 8 high, 6 medium
 MS-030  critical / high  The agent may write or run code without asking (bypass or auto mode, full-access sandbox, approval never)
         labels: ASI02, ASI03, AML.T0053
         points: 20 critical, 15 high
@@ -63,6 +66,9 @@ MS-061  medium           A skill or instruction file changed since the previous 
 MS-062  medium           An instruction file hides text
         labels: ASI01, AML.T0051
         points: 6 medium
+MS-064  medium           An extension gallery is set to a host that is not the product's own or on the allow list
+        labels: ASI04, AML.T0010
+        points: 10 medium
 MS-070  critical / high  An untrusted trigger starts a CI agent that holds secrets or a write token
         labels: ASI01, ASI03, AML.T0051
         points: 35 critical, 35 high

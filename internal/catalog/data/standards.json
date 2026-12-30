@@ -73,6 +73,14 @@
         "AML.T0053"
       ]
     },
+    "MS-025": {
+      "owasp_agentic": [
+        "ASI02"
+      ],
+      "mitre_atlas": [
+        "AML.T0053"
+      ]
+    },
     "MS-030": {
       "owasp_agentic": [
         "ASI02",
@@ -160,6 +168,14 @@
       ],
       "mitre_atlas": [
         "AML.T0051"
+      ]
+    },
+    "MS-064": {
+      "owasp_agentic": [
+        "ASI04"
+      ],
+      "mitre_atlas": [
+        "AML.T0010"
       ]
     },
     "MS-070": {

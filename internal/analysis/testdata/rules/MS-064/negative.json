@@ -1,0 +1,58 @@
+{
+  "records": [
+    {
+      "id": "agt_39cf6e9eed40",
+      "kind": "agent",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_e2bc7a26206c",
+          "path": "/home/alice/.vscode/settings.json",
+          "line": 1,
+          "pointer": "/"
+        }
+      ],
+      "name": "vscode",
+      "agent_kind": "coding-agent",
+      "tool": "vscode",
+      "host": "hst_84d9f4de7304",
+      "os_user": "alice",
+      "modes": {
+        "mcp_state@ctx_dc865aed0f04": "known",
+        "user.extension_gallery": "extensions.gallery.serviceUrl marketplace.visualstudio.com"
+      },
+      "registry": "not-compared",
+      "contexts": [
+        "ctx_dc865aed0f04"
+      ]
+    },
+    {
+      "id": "ctx_dc865aed0f04",
+      "kind": "context",
+      "tenant": "example",
+      "confidence": "declared",
+      "evidence": [
+        {
+          "source": "src_e2bc7a26206c",
+          "path": "/home/alice/.vscode/settings.json",
+          "line": 1,
+          "pointer": "/"
+        }
+      ],
+      "agent": "agt_39cf6e9eed40",
+      "legs": {
+        "P": {
+          "state": ""
+        },
+        "U": {
+          "state": ""
+        },
+        "X": {
+          "state": ""
+        }
+      },
+      "verdict": ""
+    }
+  ]
+}

@@ -433,3 +433,36 @@ func TestNoteJSONCarriesNamesOnly(t *testing.T) {
 		t.Fatalf("%s %v", b, err)
 	}
 }
+
+func TestPermissionRankIsKeptAndBounded(t *testing.T) {
+	s := censusSchema(t)
+	var p *Permission
+	for _, r := range samples() {
+		if x, ok := r.(*Permission); ok {
+			p = x
+		}
+	}
+	if p == nil || p.Rank == 0 {
+		t.Fatal("the sample permission has no rank")
+	}
+	good, _ := json.Marshal(p)
+	if !strings.Contains(string(good), `"rank":2`) {
+		t.Errorf("rank not written: %s", good)
+	}
+	for name, rank := range map[string]any{"zero": 0, "negative": -1, "too high": 101, "text": "2", "fraction": 1.5} {
+		var m map[string]any
+		_ = json.Unmarshal(good, &m)
+		m["rank"] = rank
+		b, _ := json.Marshal(m)
+		if s.ValidateRef(b, "#/$defs/permission") == nil {
+			t.Errorf("schema accepted a %s rank", name)
+		}
+	}
+	// A permission without a rank writes no rank field.
+	q := *p
+	q.Rank = 0
+	b, _ := json.Marshal(&q)
+	if strings.Contains(string(b), "rank") {
+		t.Errorf("an unranked permission wrote a rank: %s", b)
+	}
+}

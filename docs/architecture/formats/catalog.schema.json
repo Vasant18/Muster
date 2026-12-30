@@ -348,6 +348,55 @@
       "items": {
         "type": "string"
       }
+    },
+    "gallery_hosts": {
+      "type": "array",
+      "description": "the hosts of each product's own extension gallery; MS-064 does not fire for them. A host is lower case, without scheme, port or path; a leading *. names the subdomains",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool",
+          "hosts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "instruction_readers": {
+      "type": "array",
+      "description": "for a shared instruction file or folder, the tools that read it; a tool is the agent's tool name",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "tools"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "a file name or a relative path, matched at the end of a path or as a folder inside it, without case"
+          },
+          "tools": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   }
 }

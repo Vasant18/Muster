@@ -24,7 +24,7 @@ import (
 
 const (
 	name    = "instructions"
-	version = "2"
+	version = "3"
 )
 
 // Limits of the scan (collectors.md, "Instruction files").
@@ -53,7 +53,33 @@ func (Collector) Name() string    { return name }
 func (Collector) Version() string { return version }
 
 // kinds are the instruction files read; the part before the slash is the tool.
-var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions", "gemini/instructions"}
+var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions", "gemini/instructions",
+	"windsurf/rules", "cline/rules", "roo/rules", "continue/rules", "goose/hints", "zed/instructions", "jetbrains/rules"}
+
+// ToolOfKind is the tool an instruction kind belongs to, named as its agent is.
+func ToolOfKind(kind string) string {
+	tool, _, _ := strings.Cut(kind, "/")
+	if tool == "jetbrains" {
+		return "jetbrains-ai"
+	}
+	return tool
+}
+
+// FileContext is the context a tool reads an instruction file in: the user's,
+// or the project the file lies in.
+func FileContext(in collect.Input, tool string, src model.ID) *model.Context {
+	user := in.File.User.Raw()
+	agent := model.AgentID(in.Tenant, in.Host, tool, user, "user")
+	project := ""
+	if in.File.Scope == "project" || in.File.Scope == "local" {
+		project = collect.FileProject(in.File, user)
+	}
+	c := &model.Context{Agent: agent, Project: model.T(project)}
+	c.Common = model.Common{ID: model.ContextID(in.Tenant, agent, project), Kind: model.KindContext,
+		Tenant: in.Tenant, Confidence: model.Declared,
+		Evidence: []model.Evidence{{Source: src, Path: in.File.Path}}}
+	return c
+}
 
 // Claims takes the instruction files of each tool.
 func (Collector) Claims(f collect.File) bool { return slices.Contains(kinds, f.Kind) }
@@ -65,17 +91,7 @@ func (Collector) Collect(in collect.Input) collect.Result {
 	var res collect.Result
 	src := collect.Source(in, name, version, "instructions", nil, false)
 	res.Records = append(res.Records, src)
-	tool, _, _ := strings.Cut(in.File.Kind, "/")
-	user := in.File.User.Raw()
-	agent := model.AgentID(in.Tenant, in.Host, tool, user, "user")
-	project := ""
-	if in.File.Scope == "project" || in.File.Scope == "local" {
-		project = collect.FileProject(in.File, user)
-	}
-	c := &model.Context{Agent: agent, Project: model.T(project)}
-	c.Common = model.Common{ID: model.ContextID(in.Tenant, agent, project), Kind: model.KindContext,
-		Tenant: in.Tenant, Confidence: model.Declared,
-		Evidence: []model.Evidence{{Source: src.ID, Path: in.File.Path}}}
+	c := FileContext(in, ToolOfKind(in.File.Kind), src.ID)
 	res.Notes = append(res.Notes, Scan(in, in.Text)...)
 	if in.File.Kind == "copilot/instructions" && isAgentFile(in.File.Path.Raw()) {
 		records, notes, refused := agentServers(in)

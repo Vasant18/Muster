@@ -151,3 +151,48 @@ func imageName(ref string) string {
 	}
 	return ref
 }
+
+// GalleryHost reports whether host is one of the hosts of the product's own
+// extension gallery. The host compares without case, a trailing dot or a port;
+// "*.x" names the subdomains of x, not x itself.
+func (c *Catalog) GalleryHost(tool, host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	host = strings.TrimSuffix(host, ".")
+	if i := strings.LastIndexByte(host, ':'); i > 0 && strings.Trim(host[i+1:], "0123456789") == "" && host[i+1:] != "" {
+		host = host[:i]
+	}
+	if host == "" || strings.ContainsAny(host, "*/ ") {
+		return false
+	}
+	for _, g := range c.GalleryHosts {
+		if g.Tool != tool {
+			continue
+		}
+		for _, h := range g.Hosts {
+			if sub, ok := strings.CutPrefix(h, "*"); ok {
+				if strings.HasSuffix(host, sub) && len(host) > len(sub) {
+					return true
+				}
+			} else if host == h {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ReadersOf lists, sorted, the tools that read the file or folder at
+// path: every table row whose name ends the path, or is a folder in it. Names
+// compare without case and with / or \ as the separator.
+func (c *Catalog) ReadersOf(path string) []string {
+	p := "/" + strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
+	var out []string
+	for _, r := range c.InstructionReaders {
+		k := "/" + strings.ToLower(r.File)
+		if strings.HasSuffix(p, k) || strings.Contains(p, k+"/") {
+			out = append(out, r.Tools...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}

@@ -124,7 +124,7 @@ for them.
 
 **Verify, then analyse.** The analyst machine checks the digests, limits, tenant
 and key of each bundle before reading it. Files are parsed into records, and
-36 rules run over them. Every string that came from a customer file is escaped
+49 rules run over them. Every string that came from a customer file is escaped
 on the way out and shown as quoted data.
 
 ![The pipeline from an allow list on the customer host to escaped reports on the analyst machine](docs/diagrams/muster-pipeline.png)
@@ -183,7 +183,7 @@ and caches are never read.
 | Capability | State |
 |---|---|
 | Census of agents, owners, tools, servers and credentials | ready |
-| Trifecta check and 36 rules, labelled with OWASP Agentic, OWASP MCP and MITRE ATLAS IDs ([rules](docs/architecture/analysis.md)) | ready |
+| Trifecta check and 49 rules, labelled with OWASP Agentic, OWASP MCP and MITRE ATLAS IDs ([rules](docs/architecture/analysis.md)) | ready |
 | Reports in HTML, Markdown, JSON and CSV | ready |
 | Differences between censuses, and accepted risks with an expiry date | ready |
 | Comparison with a registry file (unknown and stale agents) | ready |

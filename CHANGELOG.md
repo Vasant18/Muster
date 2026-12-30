@@ -21,6 +21,14 @@
   path or the command of its MCP server. An agent the list does not show stays
   unknown. Muster still reads no process table and starts no process. The
   collection scripts do not take the option.
+- Shared groundwork for more coding editors (Windsurf, Cline, Roo Code,
+  Continue, Goose, Zed, JetBrains AI Assistant): `${file:...}` and
+  `${{ inputs.X }}` are read as references and the file is never opened;
+  `oauthClientSecret` is a secret name; a permission can carry the rank of its
+  layer; `MS-025` reports tools of an MCP server an editor runs without
+  asking, and `MS-064` an extension gallery that is not the product's own.
+  `MS-024`, `MS-030`, `MS-031` and `MS-033` read the editors' approval
+  settings and project layers. The collectors for the editors follow.
 - `docs/data-handling.md` states what Muster reads, never reads, stores and
   deletes. A test fails when a path, symbol, test name or link in it is wrong.
 - `make dist` also writes a CycloneDX SBOM for each archive and one SLSA v1

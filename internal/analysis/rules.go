@@ -464,7 +464,7 @@ func (w *world) modeRules() {
 		w.emit("MS-031", p.ID, model.Medium, "", "allow rule "+ruleText(p)+" allows every command or tool", p.Evidence)
 		if p.Scope == model.ScopeProject || p.Scope == model.ScopeLocal {
 			if by := w.outrankedBy(blocked, p); by != nil {
-				w.emit("MS-033", p.ID, model.Info, "", "a project file adds allow rule "+ruleText(p)+", which the "+string(by.Decision)+" rule "+ruleText(by)+" of a higher layer outranks", append(slices.Clone(p.Evidence), by.Evidence...))
+				w.emit("MS-033", p.ID, model.Info, "", "a project file adds allow rule "+ruleText(p)+", which the "+string(by.Decision)+" rule "+ruleText(by)+" overrides", append(slices.Clone(p.Evidence), by.Evidence...))
 				continue
 			}
 			w.emit("MS-033", p.ID, model.High, "", "a project file adds allow rule "+ruleText(p), p.Evidence)
@@ -552,9 +552,9 @@ func (w *world) indexBlockers() *blockers {
 	return b
 }
 
-// outrankedBy returns a deny or ask rule for the same tool from a layer that
-// ranks higher and applies where the allow rule does, or nil. Only products
-// that rank their layers have one.
+// outrankedBy returns a deny or ask rule for the same tool that applies where
+// the allow rule does and comes from its layer or one that ranks higher, or nil.
+// Only products that rank their layers have one.
 func (w *world) outrankedBy(b *blockers, p *model.Permission) *model.Permission {
 	if p.Rank <= 0 {
 		return nil
@@ -575,7 +575,7 @@ func (w *world) outrankedBy(b *blockers, p *model.Permission) *model.Permission 
 		}
 		b.highest[k] = best
 	}
-	if best == nil || best.Rank <= p.Rank {
+	if best == nil || best.Rank < p.Rank {
 		return nil
 	}
 	return best

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -386,6 +387,31 @@ func TestProjectLayerLoosening(t *testing.T) {
 			ranked(b.perm(p, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
 			ranked(b.perm(u, model.ScopeUser, model.DecisionDeny, "Exec(rm -rf)"), 3)
 		}, []string{"high"}},
+		{"a deny in the same layer wins", func(b *bld, u, p *model.Context) {
+			ranked(b.perm(p, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
+			ranked(b.perm(p, model.ScopeProject, model.DecisionDeny, "Exec"), 1)
+		}, []string{"info"}},
+		{"a higher allow takes nothing back", func(b *bld, u, p *model.Context) {
+			ranked(b.perm(p, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
+			ranked(b.perm(u, model.ScopeUser, model.DecisionAllow, "Exec"), 3)
+		}, []string{"high"}},
+		{"a higher deny in the same project", func(b *bld, u, p *model.Context) {
+			ranked(b.perm(p, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
+			ranked(b.perm(p, model.ScopeLocal, model.DecisionDeny, "Exec"), 2)
+		}, []string{"info"}},
+		{"the highest deny counts", func(b *bld, u, p *model.Context) {
+			ranked(b.perm(p, model.ScopeLocal, model.DecisionAllow, "Exec"), 2)
+			ranked(b.perm(p, model.ScopeProject, model.DecisionDeny, "Exec"), 1)
+			ranked(b.perm(u, model.ScopeUser, model.DecisionDeny, "Exec"), 3)
+		}, []string{"info"}},
+		{"a deny in one project does not speak for another", func(b *bld, u, p *model.Context) {
+			a := b.agentOf(u)
+			other := b.ctx(a, "/home/alice/other", "")
+			known(a, other)
+			ranked(b.perm(p, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
+			ranked(b.perm(p, model.ScopeLocal, model.DecisionDeny, "Exec"), 2)
+			ranked(b.perm(other, model.ScopeProject, model.DecisionAllow, "Exec"), 1)
+		}, []string{"high", "info"}},
 		{"a deny of another editor's user layer", func(b *bld, u, p *model.Context) {
 			other := b.agent("cline", model.CodingAgent, "alice", nil)
 			oc := b.ctx(other, "", "")
@@ -921,5 +947,110 @@ func TestAProjectServerWithALongNameIsCut(t *testing.T) {
 	e := findings(b.run(), "MS-033")[0].Explanation.Raw()
 	if !strings.Contains(e, "(cut)") || len(e) > 250 {
 		t.Errorf("explanation of %d bytes", len(e))
+	}
+}
+
+func TestPreApprovedReadsServersThatAreOnlyListedAsActive(t *testing.T) {
+	b := &bld{}
+	_, c := editor(b, "cline", nil)
+	b.remote(c, "far", "https", "mcp.example.net", model.AuthNone)
+	c.Servers = nil
+	b.perm(c, model.ScopeUser, model.DecisionAllow, "mcp__far__*")
+	if got := severities(b.run(), "MS-025"); !slices.Equal(got, []string{"high"}) {
+		t.Errorf("MS-025 = %v", got)
+	}
+}
+
+func TestAServerInManyContextsIsCitedOnce(t *testing.T) {
+	b := &bld{}
+	a, c := editor(b, "cline", nil)
+	first := b.stdio(c, "srv", "one", nil, "", model.PinNotApplicable)
+	// Contexts are read in ID order, so the second server goes in the last one.
+	var many []*model.Context
+	for i := range 7 {
+		many = append(many, b.ctx(a, fmt.Sprintf("/home/alice/p%d", i), ""))
+	}
+	slices.SortFunc(many, func(x, y *model.Context) int { return cmp.Compare(x.ID, y.ID) })
+	last := many[len(many)-1]
+	for _, p := range many[:len(many)-1] {
+		p.Servers = append(p.Servers, first.ID)
+	}
+	other := b.stdio(last, "srv", "two", nil, "", model.PinNotApplicable)
+	other.Evidence = []model.Evidence{ev("/home/alice/zz/.mcp.json", 3, "/mcpServers/srv")}
+	b.perm(c, model.ScopeUser, model.DecisionAllow, "mcp__srv__write")
+	got := findings(b.run(), "MS-025")
+	if len(got) != 1 || !slices.ContainsFunc(got[0].Evidence, func(e model.Evidence) bool { return e.Path.Raw() == "/home/alice/zz/.mcp.json" }) {
+		t.Errorf("the second server of that name is not cited: %+v", got)
+	}
+}
+
+func TestPreApprovedRuleShapes(t *testing.T) {
+	long := strings.Repeat("n", 200)
+	for _, tc := range []struct {
+		name   string
+		server string
+		rules  []string
+		want   []string
+	}{
+		{"a one letter tool of a server with __ in its name", "a__b", []string{"mcp__a__b__c"}, []string{"1 tool of server a__b run without asking: c"}},
+		{"no tool", "srv", []string{"mcp__srv__"}, nil},
+		{"no server", "srv", []string{"mcp____tool"}, nil},
+		{"capitals name the same server and tool", "srv", []string{"mcp__Srv__a", "mcp__srv__a", "mcp__srv__b"}, []string{"2 tools of server srv run without asking: a, b"}},
+		{"a long server name is cut", long, []string{"mcp__" + long + "__write"}, []string{"of server " + long[:80] + " (cut) run"}},
+	} {
+		b := &bld{}
+		_, c := editor(b, "cline", nil)
+		b.stdio(c, tc.server, "srv", nil, "", model.PinNotApplicable)
+		for _, r := range tc.rules {
+			b.perm(c, model.ScopeUser, model.DecisionAllow, r)
+		}
+		got := findings(b.run(), "MS-025")
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: %d findings, want %d", tc.name, len(got), len(tc.want))
+			continue
+		}
+		for i, w := range tc.want {
+			if !strings.Contains(got[i].Explanation.Raw(), w) {
+				t.Errorf("%s: %q lacks %q", tc.name, got[i].Explanation.Raw(), w)
+			}
+		}
+	}
+}
+
+func TestPreApprovedToolsOfTwoProjectsStaySeparate(t *testing.T) {
+	b := &bld{}
+	a, _ := editor(b, "cline", nil)
+	for _, dir := range []string{"/home/alice/one", "/home/alice/two"} {
+		p := b.ctx(a, dir, "")
+		b.perm(p, model.ScopeProject, model.DecisionAllow, "mcp__srv__write")
+	}
+	if got := findings(b.run(), "MS-025"); len(got) != 2 {
+		t.Errorf("%d findings, want one per project", len(got))
+	}
+}
+
+func TestClip(t *testing.T) {
+	for in, want := range map[string]string{"abc": "abc", "abcd": "abc (cut)", "abé": "ab (cut)"} {
+		if got := clip(in, 3); got != want {
+			t.Errorf("clip(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAnUnknownServerStateLeavesEveryServerOn(t *testing.T) {
+	b := &bld{}
+	a := b.agent("cline", model.CodingAgent, "alice", nil)
+	c := b.ctx(a, "", "")
+	p := b.ctx(a, "/home/alice/proj", "")
+	b.stdio(c, "srv", "srv", nil, "", model.PinNotApplicable)
+	b.stdio(p, "added", "added", nil, "", model.PinNotApplicable)
+	c.ActiveServers, p.ActiveServers = nil, nil
+	b.perm(c, model.ScopeUser, model.DecisionAllow, "mcp__srv__write")
+	r := b.run()
+	if n := len(findings(r, "MS-025")); n != 1 {
+		t.Errorf("MS-025: %d findings", n)
+	}
+	if n := len(findings(r, "MS-033")); n != 1 {
+		t.Errorf("MS-033: %d findings", n)
 	}
 }

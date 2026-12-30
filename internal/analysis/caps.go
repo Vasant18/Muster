@@ -260,9 +260,6 @@ func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
 	if top == model.DecisionAsk {
 		return model.Ask
 	}
-	if top == model.DecisionAllow {
-		return model.Autonomous
-	}
 	for _, p := range ca.perms {
 		if p.Decision == model.DecisionAllow && parseRule(ruleText(p)).matches(t.names, true) {
 			return model.Autonomous

@@ -199,7 +199,7 @@ func (w *world) preApproved(k approvalKey, declared *agentServers, ps []approval
 	slices.SortFunc(ps, func(x, y approval) int { return cmp.Compare(x.perm.ID, y.perm.ID) })
 	var tools []string
 	seen := map[string]bool{}
-	wildcard, allRead := false, known
+	wildcard, allRead := false, true
 	for _, p := range ps {
 		if strings.HasSuffix(p.tool, "*") {
 			wildcard = true

@@ -78,7 +78,7 @@ func commands() []command {
 	return []command{
 		{"accept", "accept RULE SUBJECT --reason TEXT --by EMAIL --days N [--tenant SLUG]", (*app).acceptCmd},
 		{"census", "census [--fail-on LEVEL] [--tenant SLUG]", (*app).censusCmd},
-		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--list]", (*app).collect},
+		{"collect", "collect [--key FILE] [--out DIR] [--home DIR]... [--projects DIR]... [--tenant SLUG] [--processes FILE] [--list]", (*app).collect},
 		{"diff", "diff [--json] [--out FILE] [--tenant SLUG] [OLD] [NEW]", (*app).diffCmd},
 		{"eval", "eval WORLD [--out FILE]", (*app).evalCmd},
 		{"export", "export agentshield-plan|veil-policy|siem-jsonl|siem-cef|tickets-csv [--include accepted,closed] [--limit N] [--tenant SLUG]", (*app).exportCmd},

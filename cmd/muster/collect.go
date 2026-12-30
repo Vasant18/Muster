@@ -54,6 +54,7 @@ func (a *app) collect(args []string) int {
 	out := fs.String("out", ".", "")
 	slug := fs.String("tenant", "", "")
 	list := fs.Bool("list", false, "")
+	processes := fs.String("processes", "", "")
 	var homes, projects multi
 	fs.Var(&homes, "home", "")
 	fs.Var(&projects, "projects", "")
@@ -72,6 +73,9 @@ func (a *app) collect(args []string) int {
 		}
 		homes = hs
 	}
+	if *list && *processes != "" {
+		return a.usage("collect")
+	}
 	if *list {
 		for _, l := range al.ListLines(a.goos, slashAll(homes), slashAll(projects), root) {
 			f := strings.Split(l, "\t")
@@ -84,6 +88,12 @@ func (a *app) collect(args []string) int {
 		return exitOK
 	}
 
+	var pl *processList
+	if *processes != "" {
+		if pl, err = readProcessList(*processes); err != nil {
+			return a.fail("--processes", err)
+		}
+	}
 	key, keyID, keyDir, code := a.collectionKey(*keyPath)
 	if code != exitOK {
 		return code
@@ -104,7 +114,7 @@ func (a *app) collect(args []string) int {
 		a.say("a tenant slug is 1 to 40 of a-z, 0-9 and -")
 		return exitUsage
 	}
-	b, code := a.gather(tslug, al, key, keyID, homes, projects)
+	b, code := a.gatherWith(pl, tslug, al, key, keyID, homes, projects)
 	if code != exitOK {
 		return code
 	}
@@ -140,6 +150,12 @@ func (a *app) sayNotRead(b collected) {
 // gather reads the homes and the projects and builds the bundle.
 func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID string,
 	homes, projects []string) (collected, int) {
+	return a.gatherWith(nil, tslug, al, key, keyID, homes, projects)
+}
+
+// gatherWith is gather with the operator's process list, when there is one.
+func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, key redact.Key, keyID string,
+	homes, projects []string) (collected, int) {
 	root := a.euid == 0
 	eng, err := redact.Default()
 	if err != nil {
@@ -161,6 +177,9 @@ func (a *app) gather(tslug string, al *catalog.Allowlist, key redact.Key, keyID 
 	}
 	if root {
 		c.fixed()
+	}
+	if pl != nil {
+		c.addProcessList(pl)
 	}
 	host, _ := a.hostname()
 	cat, _ := catalog.Builtin()

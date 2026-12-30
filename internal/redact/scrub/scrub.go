@@ -97,6 +97,8 @@ func Structural(e *redact.Engine, text []byte, format string, k redact.Key, lim 
 // stringsOf parses text as format names it; ok is false when nothing reads it.
 func stringsOf(text []byte, format string, lim parse.Limits) ([]redact.StringValue, bool) {
 	switch format {
+	case "process-list":
+		return processValues(text), true
 	case "systemd":
 		return unitValues(text), true
 	case "plist":
@@ -153,6 +155,46 @@ func commandValues(line string, depth int) []redact.StringValue {
 				out = append(out, commandValues(w, depth-1)...)
 			}
 		}
+	}
+	return out
+}
+
+// processLimits bound the one line of a process list read as JSON.
+var processLimits = parse.Limits{MaxBytes: 8 << 10, MaxDepth: 4, MaxNodes: 600, MaxString: 8 << 10}
+
+// processValues lists the strings of a process list, line by line: a JSON
+// record as the tree it is, whose command strings are read as command lines,
+// and any other line as the words of a command, so that a flag names the word
+// after it and a NAME=value word names its value. A JSON line that does not
+// parse is read as words too.
+func processValues(text []byte) []redact.StringValue {
+	var out []redact.StringValue
+	for _, line := range strings.Split(string(text), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if line[0] == '{' {
+			if res := parse.Parse(parse.JSON, []byte(line), processLimits); res.Tree != nil && res.Tree.Root != nil {
+				out = append(out, Values(res.Tree, []byte(line))...)
+				for _, e := range res.Tree.Root.Entries {
+					if e.Value.Kind == parse.String && (e.Key == "cmdline" || e.Key == "command") {
+						out = append(out, commandValues(e.Value.Value, 1)...)
+					}
+				}
+				continue
+			}
+		}
+		words := strings.Fields(line)
+		for _, w := range words {
+			if name, v, ok := strings.Cut(w, "="); ok && name != "" {
+				out = append(out, redact.StringValue{Key: name, Value: v})
+			} else {
+				out = append(out, redact.StringValue{Value: w})
+			}
+		}
+		out = append(out, flagValues(words)...)
+		out = append(out, commandValues(line, 1)...)
 	}
 	return out
 }

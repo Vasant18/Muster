@@ -21,6 +21,7 @@ import (
 	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
+	"github.com/Vasant18/muster/internal/procs"
 	"github.com/Vasant18/muster/internal/redact"
 	"github.com/Vasant18/muster/internal/redact/scrub"
 	"github.com/Vasant18/muster/internal/tenant"
@@ -224,6 +225,9 @@ func kindFormats(al *catalog.Allowlist) map[string]string {
 func formatOf(formats map[string]string, kind, name string) string {
 	if f := formats[kind]; f != "" {
 		return f
+	}
+	if kind == procs.Kind {
+		return "process-list"
 	}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".json", ".jsonc", ".json5":

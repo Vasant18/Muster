@@ -69,16 +69,25 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 	if err != nil {
 		return nil, a.internal(err)
 	}
+	if code := a.storeCensus(t, snap, data); code != exitOK {
+		return nil, code
+	}
+	return snap, worst
+}
+
+// storeCensus writes the encoded snapshot, which a census may already hold, and
+// prints its summary line.
+func (a *app) storeCensus(t *tenant.Tenant, snap *census.Snapshot, data []byte) int {
 	st, done, err := snapshots(t)
 	if err != nil {
-		return nil, a.fail("snapshots", err)
+		return a.fail("snapshots", err)
 	}
 	defer done()
 	name, err := st.Write(data)
 	if errors.Is(err, store.ErrExists) {
 		name = store.Name(snap.TakenAt, data)
 	} else if err != nil {
-		return nil, a.fail("snapshots", err)
+		return a.fail("snapshots", err)
 	}
 	repos, accounts, flows, sources, clouds := 0, 0, 0, 0, 0
 	for _, in := range snap.Inputs {
@@ -112,7 +121,7 @@ func (a *app) takeCensus(t *tenant.Tenant) (*census.Snapshot, int) {
 		also += fmt.Sprintf(", %d cloud account(s)", clouds)
 	}
 	fmt.Fprintf(a.stdout, "snapshot %s: %d host(s)%s, %d finding(s)\n", term(name), len(snap.Inputs)-repos-accounts-flows-sources-clouds, also, len(snap.Findings))
-	return snap, worst
+	return exitOK
 }
 
 // buildCensus is takeCensus without storing or printing.

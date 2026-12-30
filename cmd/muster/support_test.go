@@ -25,6 +25,7 @@ import (
 	"github.com/Vasant18/muster/internal/saas"
 	"github.com/Vasant18/muster/internal/sim"
 	"github.com/Vasant18/muster/internal/tenant"
+	"github.com/Vasant18/muster/internal/watch"
 )
 
 const supportPage = "../../docs/support.md"
@@ -128,7 +129,7 @@ func codeVersions(t *testing.T) map[string]string {
 	t.Helper()
 	want := dataFileVersions(t)
 	for _, s := range []string{bundle.Schema, census.Schema, report.Schema, tenant.TenantSchema, msp.Schema,
-		export.SIEMSchema, sim.TruthSchema, saas.Schema, lowcode.Schema, network.Schema, cloud.Schema} {
+		export.SIEMSchema, sim.TruthSchema, saas.Schema, lowcode.Schema, network.Schema, cloud.Schema, watch.Schema} {
 		kind, version := kindAndVersion(t, s)
 		want[kind] = version
 	}

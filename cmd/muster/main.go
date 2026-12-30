@@ -20,6 +20,7 @@ import (
 	"github.com/Vasant18/muster/internal/store"
 	"github.com/Vasant18/muster/internal/tenant"
 	"github.com/Vasant18/muster/internal/walk"
+	"github.com/Vasant18/muster/internal/watch"
 )
 
 // version is set at release with -ldflags "-X main.version=...".
@@ -31,6 +32,8 @@ const (
 	exitUsage    = 2
 	exitRefused  = 3
 	exitInternal = 4
+	exitMissed   = 5 // watch only: the run was done, and an earlier run was missed
+	exitBusy     = 6 // watch only: another run of the tenant was in progress
 )
 
 // app is everything a command may read from the outside world. Tests replace
@@ -97,6 +100,7 @@ func commands() []command {
 		{"rules", "rules [--json] [ID]", (*app).rulesCmd},
 		{"verify", "verify [--json] BUNDLE", (*app).verifyCmd},
 		{"version", "version [--json]", (*app).versionCmd},
+		{"watch", "watch --out DIR [--expect-every DURATION] [--format md,json] [--collect] [--inbox DIR] [--tenant SLUG] [BUNDLE...]", (*app).watchCmd},
 	}
 }
 
@@ -156,7 +160,7 @@ func (a *app) internal(err error) int {
 
 func refusedErr(err error) bool {
 	return errors.Is(err, tenant.ErrRefused) || errors.Is(err, bundle.ErrRefused) ||
-		errors.Is(err, walk.ErrRefused) || errors.Is(err, store.ErrRefused) ||
+		errors.Is(err, walk.ErrRefused) || errors.Is(err, store.ErrRefused) || errors.Is(err, watch.ErrRefused) ||
 		errors.Is(err, model.ErrNewerSchema) || errors.Is(err, errRefused)
 }
 
@@ -165,6 +169,7 @@ func reasonOf(err error) string {
 	var be *bundle.RefusedError
 	var we *walk.RefusedError
 	var se *store.RefusedError
+	var wa *watch.RefusedError
 	var ce *cliRefusal
 	switch {
 	case errors.As(err, &ce):
@@ -177,6 +182,8 @@ func reasonOf(err error) string {
 		return we.Reason
 	case errors.As(err, &se):
 		return se.Reason
+	case errors.As(err, &wa):
+		return wa.Reason
 	case errors.Is(err, model.ErrNewerSchema):
 		return "newer schema than this build reads"
 	}

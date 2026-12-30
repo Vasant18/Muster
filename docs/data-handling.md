@@ -203,6 +203,10 @@ Nothing. Muster does not send data.
   `syscall/js` is in its import graph, and no package of the module imports one.
   This also means it opens no port (`TestNoNet`).
 - The binary starts no process and loads no plugin (`TestNoExec`).
+- Nothing waits, starts or replaces a process, or handles a signal in code that
+  Muster ships: `muster watch` is started by the operator's scheduler and
+  never loops, sleeps or forks (`TestPlantedViolationsAreCaught`,
+  `TestArchitecture`).
 - Both rules are checked on macOS, Linux and Windows builds, and the check is
   itself tested against a module that breaks each rule
   (`TestArchitecture`, `TestPlantedViolationsAreCaught`).
@@ -279,6 +283,7 @@ MUSTER_HOME/                     0700
     saas/  lowcode/  cloud/  network/    0400   stored imports
     snapshots/*.json.gz          0400   one for each census
     reports/<time>/              0700   report and export files, 0600
+    watch/lock                   0600   empty; held while `muster watch` runs
     accepted.toml, registry.json, registry.loaded   0600   written by `muster accept` and `muster registry`
     owners.csv, weights.toml, code-links.csv, network-clients.csv   0600   written by you
 ```
@@ -315,6 +320,20 @@ Code and tests:
   (`internal/tenant/fs.go#replace`). It writes each through a temporary name and
   a rename, so a reader never sees half a file.
 
+- `muster watch` also writes the files of each run into a folder that you name
+  with `--out`: a diff or a baseline, once, mode 0600, never replacing a file and
+  never through a link. The folder is made with mode 0700 or must already be
+  private; a folder in another tenant's data, or in this tenant's data other
+  than `reports/`, is refused
+  (`internal/watch/outbox.go#OpenOutbox`, `internal/watch/outbox.go#WriteOnce`).
+  Tests: `TestOutboxRefusesBadFolders`, `TestOutboxRefusesTenantData`,
+  `TestOutboxWriteOnceNeverFollowsOrReplaces`, `TestWatchHostileFolders`,
+  `TestWatchRefusesAFileThatIsNotOurs`, `TestWatchOneTenantOnly`. The lock file
+  `watch/lock` holds nothing and is held with a lock of the file system, so a
+  run that is killed does not leave the tenant locked
+  (`internal/watch/lock_flock.go#Acquire`; `TestLockRefusesAnOverlappingRun`,
+  `TestWatchOverlappingRunsRefuseEachOther`).
+
 Muster writes no log file. It writes messages to the error output
 (`cmd/muster/main.go#say`). If you keep that output, it holds file paths and
 tenant names.
@@ -337,6 +356,7 @@ does not name its file.
 | Temporary folder of `muster scan` | `cmd/muster/scancmd.go#collectInto` |
 | Made-up worlds (no real data) | `cmd/muster/simcmd.go#emptyDir`, `cmd/muster/evalcmd.go#evalCmd`, `internal/sim/sim.go#Write` |
 | Files replaced through a temporary name | `internal/tenant/fs.go#replace` |
+| Files of `muster watch`: its folder, its files and its lock | `internal/watch/outbox.go#OpenOutbox`, `internal/watch/outbox.go#WriteOnce`, `internal/watch/lock_flock.go#Acquire`, `cmd/muster/watchcmd.go#watchCmd` |
 
 ## How long data is kept
 
@@ -351,12 +371,18 @@ What the code does:
   `muster eval`, which holds made-up data
   (`internal/tenant/fs.go#replace`, `internal/store/store.go#Write`,
   `cmd/muster/reportcmd.go#replaceFile`, `cmd/muster/scancmd.go#collectInto`,
-  `cmd/muster/evalcmd.go#evalCmd`). `TestDataHandlingReferencesExist` fails if
-  another file starts to remove files.
+  `cmd/muster/evalcmd.go#evalCmd`) and the temporary file of a `muster watch`
+  file (`internal/watch/outbox.go#WriteOnce`). `TestDataHandlingReferencesExist`
+  fails if another file starts to remove files.
 - **Bundles.** Every imported bundle stays. A census reads only the newest
   bundle of each machine (`cmd/muster/censuscmd.go#hostBundles`), and the older
   ones stay unread on disk.
 - **Snapshots.** Every census writes a new snapshot. None is removed.
+- **Watch files.** Every `muster watch` run writes one file for each format into
+  the folder you named, and `--collect` stores one more bundle in the tenant.
+  None is removed, and a bundle in the `--inbox` folder is left where it is. A
+  run killed between making its temporary file and linking it can leave a file
+  named `.watch-<hex>.tmp`; delete it.
 - **Reports.** Every `muster report` writes a new folder named by the census
   time. None is removed. [operate.md](operate.md#disk) says you may remove old
   ones.
@@ -438,6 +464,7 @@ is in [outputs.md](architecture/outputs.md#files).
 | `report.html`, `report.md` | Every agent, finding, owner and project path, with the evidence (file path and position). Machines by ID, not by name. | The customer's security team. |
 | `audit.csv` | One row for each agent: name, tool, owner, machine ID, findings, score. | The customer's auditors. |
 | `diff.md` | What changed since the census before. | The customer's security team. |
+| `<slug>-diff-<time>-<digest>.md`, `.json` and `<slug>-baseline-…` (from `muster watch`, in the folder you name) | The same changes as `diff.md`, with the times of both censuses and whether a run was missed; for a first run, only counts. With `--format json`, record IDs and the old and new value of each changed field (`TestWatchWritesTheDiffOnce`, `TestWatchOutputNeverHoldsRawControlCharacters`). | The customer's security team. |
 | `census.json` | Every record of the snapshot: **machine names**, user names, project paths, credential key names and fingerprints. It is for other tools. | The customer only. |
 | `siem-findings.jsonl`, `siem-findings.cef`, `tickets.csv` | The open findings with the machine ID, the owner's e-mail address and the explanation. | The customer's SIEM and ticket system. |
 | `agentshield-plan.sh`, `veil-seed-*.draft.toml` | Agent names, owners, server names and commands, for an administrator to review. | The customer's administrator. |

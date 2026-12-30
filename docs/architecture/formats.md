@@ -19,6 +19,7 @@ applies to the decoded data.
 | `owners.csv` | CSV, header row | below | people (HR or directory export) | `analysis` |
 | `registry.json` | AgentShield's `GET /v1/agents` answer | AgentShield's | `curl` or `veilctl` | `census` |
 | `muster msp --json` output | `muster.msp/1.0` | [msp](formats/msp.schema.json) | `muster msp` | MSP tooling |
+| `muster watch --format json` file | `muster.watch/1.0` | [watch](formats/watch.schema.json) | `muster watch` | a person or a script |
 | `agentshield-plan.sh` | shell | [outputs.md](outputs.md) | `export` | a person |
 | `veil-seed-policy.draft.toml` | VEIL policy TOML | VEIL's | `export` | a person |
 | `veil-seed-authz.draft.toml` | AgentShield policy TOML | VEIL's | `export` | a person |

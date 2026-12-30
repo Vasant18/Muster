@@ -1,0 +1,96 @@
+{
+  "schema": "muster.watch/1.0",
+  "tenant": "acme",
+  "run": "diff",
+  "census": "2027-01-09T09:12:44Z",
+  "previous": "2027-01-08T09:12:44Z",
+  "gap_seconds": 86400,
+  "expected_every_seconds": 90000,
+  "missed": false,
+  "diff": {
+    "added": [
+      {
+        "id": "src_d2e57c322f46",
+        "kind": "source"
+      }
+    ],
+    "removed": [
+      {
+        "id": "src_c3dd7a3eea85",
+        "kind": "source"
+      }
+    ],
+    "changed": [
+      {
+        "id": "agt_a58556bd5664",
+        "kind": "agent",
+        "fields": [
+          {
+            "path": "/modes/user.permission_mode",
+            "old": "plan",
+            "new": "bypassPermissions"
+          }
+        ]
+      },
+      {
+        "id": "cap_26177709888f",
+        "kind": "capability",
+        "fields": [
+          {
+            "path": "/autonomy",
+            "old": "deny",
+            "new": "autonomous"
+          }
+        ]
+      },
+      {
+        "id": "cap_453c0fd64082",
+        "kind": "capability",
+        "fields": [
+          {
+            "path": "/autonomy",
+            "old": "deny",
+            "new": "autonomous"
+          }
+        ]
+      },
+      {
+        "id": "cap_4598544976be",
+        "kind": "capability",
+        "fields": [
+          {
+            "path": "/autonomy",
+            "old": "deny",
+            "new": "autonomous"
+          }
+        ]
+      },
+      {
+        "id": "cap_c4889d98ce46",
+        "kind": "capability",
+        "fields": [
+          {
+            "path": "/autonomy",
+            "old": "deny",
+            "new": "autonomous"
+          }
+        ]
+      }
+    ],
+    "findings_new": [
+      {
+        "id": "fnd_1046f763c3dd",
+        "kind": "finding"
+      },
+      {
+        "id": "fnd_473f6bf7289c",
+        "kind": "finding"
+      },
+      {
+        "id": "fnd_caa7d5111bdc",
+        "kind": "finding"
+      }
+    ],
+    "findings_closed": []
+  }
+}

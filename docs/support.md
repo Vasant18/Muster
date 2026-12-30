@@ -103,6 +103,7 @@ here differs from the code.
 | `muster.lowcode-import` | 1.0 | yes, stored imports (note 5) | none older exists | unknown field: refused | refused |
 | `muster.network-import` | 1.0 | yes, stored imports (note 5) | none older exists | unknown field: refused | refused |
 | `muster.msp` | 1.0 | no, written for other tools | none | none | none |
+| `muster.watch` | 1.0 | no, written for other tools | none | none | none |
 | `muster.siem-finding` | 1.0 | no, written for a SIEM | none | none | none |
 | `muster.truth` | 1.0 | no, written by `muster sim` | none | none | none |
 | `muster.catalog` | 1.0 | built in only (note 6) | read | unknown field: refused | refused |

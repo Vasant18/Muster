@@ -49,6 +49,11 @@ func (a *app) importBundles(args []string) int {
 		return code
 	}
 	defer t.Close()
+	return a.importMany(t, paths)
+}
+
+// importMany imports each bundle and returns the worst exit code.
+func (a *app) importMany(t *tenant.Tenant, paths []string) int {
 	eng, err := redact.Default()
 	if err != nil {
 		return a.internal(err)

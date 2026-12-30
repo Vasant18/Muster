@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vasant18/muster/schemas/watch.schema.json",
+  "title": "Muster watch run (muster watch --format json)",
+  "type": "object",
+  "required": ["schema", "tenant", "run", "census", "missed"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "pattern": "^muster\\.watch/1\\.[0-9]+$"},
+    "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+    "run": {"enum": ["diff", "baseline"]},
+    "census": {"type": "string", "format": "date-time"},
+    "previous": {"type": "string", "format": "date-time"},
+    "gap_seconds": {"type": "integer", "minimum": 0},
+    "expected_every_seconds": {"type": "integer", "minimum": 60, "maximum": 31622400},
+    "missed": {"type": "boolean"},
+    "notes": {"type": "array", "items": {"type": "string", "maxLength": 300}},
+    "diff": {
+      "type": "object",
+      "required": ["added", "removed", "changed", "findings_new", "findings_closed"],
+      "properties": {
+        "added": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "removed": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "changed": {"type": "array", "items": {"type": "object", "required": ["id", "kind", "fields"]}},
+        "findings_new": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "findings_closed": {"type": "array", "items": {"type": "object", "required": ["id", "rule", "subject", "reason"]}},
+        "coverage": {"type": "object", "required": ["old", "new"]}
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "required": ["records", "agents", "open_findings"],
+      "additionalProperties": false,
+      "properties": {
+        "records": {"type": "integer", "minimum": 0},
+        "agents": {"type": "integer", "minimum": 0},
+        "open_findings": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0},
+          "propertyNames": {"enum": ["info", "low", "medium", "high", "critical"]}
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {"properties": {"run": {"const": "diff"}}, "required": ["run", "diff", "previous", "gap_seconds"]},
+    {"properties": {"run": {"const": "baseline"}}, "required": ["run", "baseline"]}
+  ],
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {"id": {"type": "string"}, "kind": {"type": "string"}}
+    }
+  }
+}

@@ -41,6 +41,10 @@ func TestNoNet(t *testing.T) {
 	})
 }
 
+func TestNoProcessTableRead(t *testing.T) {
+	expectNone(t, func(v string) bool { return strings.Contains(v, "names the process table") })
+}
+
 func TestNoRawInRenderers(t *testing.T) {
 	expectNone(t, func(v string) bool { return strings.Contains(v, "calls Raw") })
 }
@@ -68,6 +72,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 		"internal/analysis: imports os; only cmd/muster, walk, bundle, tenant and store touch files",
 		"internal/analysis/analysis.go:14: time.Now; take the time from internal/clock",
 		"internal/analysis/analysis.go:16: time.Since; take the time from internal/clock",
+		"internal/analysis/analysis.go:18: names the process table",
 		"internal/analysis: core package imports edge package internal/store",
 		"internal/model: base package imports internal/catalog",
 		"internal/collect/claudecode/claudecode.go:5: Collect must return collect.Result and no error",
@@ -99,7 +104,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 func TestLayerTable(t *testing.T) {
 	cases := map[string]layer{
 		"cmd/muster": cmdLayer, "internal/model": baseLayer, "internal/catalog": baseLayer,
-		"internal/collect/codex": coreLayer, "internal/collect/gemini": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
+		"internal/collect/codex": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
 		"internal/testkit/schemacheck": testOnly, "scripts": toolLayer, "internal/model/sub": unknownLayer,
 		"internal/walk/x": unknownLayer, "internal/other": unknownLayer, "cmd/other": unknownLayer,
 	}

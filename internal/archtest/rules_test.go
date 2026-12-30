@@ -52,7 +52,7 @@ func layerOf(rel string) layer {
 			return unknownLayer
 		}
 		return baseLayer
-	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp", "lowcode", "network", "brand", "cloud":
+	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp", "lowcode", "network", "brand", "cloud", "procs":
 		return coreLayer
 	case "walk", "bundle", "tenant", "store", "ingest":
 		if strings.Contains(strings.TrimPrefix(rel, "internal/"), "/") {
@@ -419,6 +419,10 @@ func checkSource(p pkg, add func(string, ...any)) error {
 					p.rel != "internal/clock" && l != toolLayer {
 					add("%s: time.%s; take the time from internal/clock", where(x), x.Sel.Name)
 				}
+			case *ast.BasicLit:
+				if s, err := strconv.Unquote(x.Value); err == nil && x.Kind == token.STRING && namesProcessTable(s) {
+					add("%s: names the process table; Muster reads no process list of its own", where(x))
+				}
 			case *ast.FuncDecl:
 				if collector && x.Name.Name == "Collect" && x.Recv != nil && !returnsResultOnly(x.Type) {
 					add("%s: Collect must return collect.Result and no error", where(x))
@@ -428,6 +432,28 @@ func checkSource(p pkg, add func(string, ...any)) error {
 		})
 	}
 	return nil
+}
+
+// processTable lists what a program names to read the table of running
+// processes: the proc file system, the BSD kernel's process tree and the
+// Windows tools and classes that list processes.
+var processTable = []string{"/proc", "kern.proc", "Win32_Process", "Get-Process", "tasklist", "CreateToolhelp32Snapshot", "EnumProcesses"}
+
+// namesProcessTable says that a string literal is one of them: "/proc" alone or
+// with a path below it, or one of the others as a word of the text.
+func namesProcessTable(s string) bool {
+	for _, w := range processTable {
+		if w == "/proc" {
+			if s == w || strings.HasPrefix(s, w+"/") {
+				return true
+			}
+			continue
+		}
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
 }
 
 func wallClock(name string) bool { return name == "Now" || name == "Since" || name == "Until" }

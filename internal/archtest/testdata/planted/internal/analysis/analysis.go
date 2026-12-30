@@ -14,3 +14,5 @@ var _ = os.Getenv
 var clock = time.Now
 
 func Age(t time.Time) time.Duration { return time.Since(t) }
+
+var procs = "/proc/self/stat"

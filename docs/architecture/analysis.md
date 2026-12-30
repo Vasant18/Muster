@@ -397,6 +397,9 @@ cloud rules (`MS-083`, `MS-084`, `MS-085`) are specified with their importers.
 and the owner order of cloud agents in [cloud.md](cloud.md). `MS-100` does not
 apply to an `observed-client`: it is an observation, and `MS-040` is its finding.
 
+The rules for more editors (`MS-025`, `MS-064`, and the extensions to `MS-024`,
+`MS-030`, `MS-031` and `MS-033`) are specified in [editors.md](editors.md).
+
 **Looseness order** (MS-110): Claude Code modes `plan` < `default` <
 `acceptEdits` < `dontAsk` (stricter for unlisted, listed separately) < `auto`
 < `bypassPermissions`; Codex sandbox `read-only` < `workspace-write` (no

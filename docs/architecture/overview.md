@@ -14,6 +14,7 @@ implement without guessing. Read in this order:
 | [census.md](census.md) | snapshots, diff, drift, accepted risks, registry |
 | [saas.md](saas.md) | SaaS exports: export steps, files, records, owners, rules, refusals |
 | [cloud.md](cloud.md) | cloud and cluster inventories: export steps, files, records, owners, rules, refusals |
+| [editors.md](editors.md) | Windsurf, Cline, Roo Code, Continue, Goose, Zed and JetBrains AI Assistant: files, fields, precedence, secrets, rules, refusals |
 | [outputs.md](outputs.md) | reports and exports, escaping per format |
 | [cli.md](cli.md) | commands, flags, exit codes, environment |
 | [tenant-and-msp.md](tenant-and-msp.md) | tenant directories, keys, isolation |

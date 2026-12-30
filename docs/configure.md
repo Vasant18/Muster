@@ -47,7 +47,7 @@ stops with `refused: loose-mode`.
 ### tenant.toml
 
 ```toml
-schema = "muster.tenant/1.2"
+schema = "muster.tenant/1.3"
 name = "Acme Ltd"
 slug = "acme"
 created = "2027-01-02T09:00:00Z"
@@ -55,6 +55,7 @@ host_stale_days = 30
 registry_stale_days = 30
 accept_max_days = 365
 expected_hosts = 12
+require_signed_bundles = false
 show_hostnames_in_msp_view = false
 msp_share_names = false
 skill_sources_allowed = ["github.com/acme/skills"]
@@ -76,6 +77,7 @@ cloud_accounts = ["aws:123456789012", "gcp:acme-agents"]
 | `registry_stale_days` | 30 | 1 to 365 | A registry entry with no matching agent for longer is reported |
 | `accept_max_days` | 365 | 1 to 730 | Longest life of an accepted risk |
 | `expected_hosts` | not set | | How many machines you expect; reports show how many are missing |
+| `require_signed_bundles` | `false` | `true` or `false` | `muster import` takes only sealed bundles signed by a key of this tenant's signed kits (`muster tenant kit --signed`); a plain bundle is refused as `unsigned`. A value that is not `true` or `false` counts as `true`, as does the key written in other capitals or placed under a table such as `[[saas_accounts]]`, and a `tenant.toml` that cannot be read stops the import. A build from before `muster.tenant/1.3` ignores the key |
 | `show_hostnames_in_msp_view` | `false` | | `muster msp` may name this tenant's stale hosts. Off: counts only |
 | `msp_share_names` | `false` | | `muster msp` may name this tenant's top agents and its stale repositories and accounts. Off: counts only |
 | `msp_name` | not set | up to 100 characters, one visible line | Your name, as the MSP, on the client report. A value with a control or invisible character stops every command with `refused: bad-name` |

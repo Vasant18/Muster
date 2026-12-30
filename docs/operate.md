@@ -59,7 +59,9 @@ of a tenant writes `acme-baseline-…` instead of an empty diff. Run the same ce
 again and it writes nothing and says `nothing new`. Keep the folder private: the
 files name agents, owners and paths. Muster deletes no bundle of the inbox, no
 snapshot and no watch file, so remove old ones yourself; `--collect` stores one
-more bundle each run.
+more bundle each run. The inbox takes plain and sealed bundles. When you turn on
+`require_signed_bundles`, take the plain ones out of it: each would be refused in
+every run.
 
 A run is **missed** when the time since the last census is longer than
 `--expect-every`. Set it a little above the interval of the schedule (25h for a

@@ -720,7 +720,7 @@ a clean result, or turn the report into an attack on the reader.
 | CSV formula injection | cells that start with `= + - @ \t \r` are prefixed with `'` |
 | Prompt injection into whoever reads the report with an assistant | the report marks evidence blocks as quoted data and never places raw file text in headings or instructions; the JSON keeps evidence in separate fields |
 | An attacker plants a file to *hide* an agent | the census also reports "evidence quality": files skipped, truncated, unreadable; an unreadable config is a finding, not silence |
-| An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; signed bundles are for a later release |
+| An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; a tenant can require bundles signed with KRYPT, so a bundle from a machine that holds no signing key is refused |
 | Cross-tenant leakage | tenant directory boundary, per-tenant keys, summary-only MSP view, path checks |
 | Collector script modified before use | script digests are published with the release; the script is short and printed in the docs |
 | Supply chain of Muster | standard library, two pinned parsers and four pinned KRYPT packages; no downloads at run time; release tarballs with checksums and signed tags |

@@ -122,7 +122,7 @@ these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
 3. Refuses when the latest snapshot is dated after the clock of this machine.
 4. Brings in what it is given. `--collect` collects this machine as `scan` does
    (the tenant's key, the default homes). `--inbox DIR` imports the bundle files
-   directly inside DIR, at most 1000 a run. Those whose name is not imported yet
+   (`.muster.tgz` and `.muster.sealed`) directly inside DIR, at most 1000 a run. Those whose name is not imported yet
    come first: one for each machine named in them before any machine gets a
    second. The machine that starts, and every other pick of a machine's own
    bundles, change with the time; the picks between are its newest. So bundles
@@ -133,7 +133,9 @@ these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
    in the file, and leaving out a bundle that is not imported makes the exit code
    3. Each `BUNDLE` argument is imported as `import` does. A bundle that is
    refused, or that cannot be stored, makes the exit code 3 or 4, and the run
-   goes on with the census. Nothing else is
+   goes on with the census. For a tenant that
+   requires signed bundles, a plain bundle left in DIR is refused in every run,
+   and so is an older bundle that was never imported: take them out. Nothing else is
    collected: a process list, other homes, SaaS and cloud exports are brought in
    with `collect` and the `import` commands first.
 5. Takes the census as `census` does, but does not store it yet.

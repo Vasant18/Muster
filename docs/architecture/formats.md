@@ -13,7 +13,7 @@ applies to the decoded data.
 | `keys/bundle-recipient.key`, `keys/signers/<id>.pub`, kit `bundle-recipient.pub` and `bundle-signing.key` | PEM blocks | [Key files](#key-files-for-sealed-bundles) below | `muster tenant kit --signed`, `muster tenant rotate-key` | `tenant`, `collect` |
 | `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.5` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
-| `tenant.toml` | `muster.tenant/1.2` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
+| `tenant.toml` | `muster.tenant/1.3` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
 | `accepted.toml` | `muster.accepted/1.0` | [accepted](formats/accepted.schema.json) | `muster accept`, people | `census` |
 | `weights.toml` | `muster.weights/1.0` | [weights](formats/weights.schema.json) | people | `analysis` |
 | `catalog.local.toml` | `muster.catalog/1.0` | [catalog](formats/catalog.schema.json) | people | `catalog` (merged over the built-in one) |
@@ -257,7 +257,7 @@ define every record type.
 ## tenant.toml
 
 ```toml
-schema = "muster.tenant/1.2"
+schema = "muster.tenant/1.3"
 name = "Acme Ltd"
 slug = "acme"                 # [a-z0-9-]{1,40}; the directory name
 created = 2027-01-02T09:00:00Z

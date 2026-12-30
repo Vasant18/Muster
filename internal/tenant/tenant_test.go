@@ -79,7 +79,7 @@ func TestTenantInitLayoutAndModes(t *testing.T) {
 		t.Errorf("key id %q", id)
 	}
 	toml, _ := tn.ReadFile("tenant.toml", 1<<20)
-	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.2"`) {
+	if !strings.Contains(string(toml), `name = "Acme \"Ltd\"\u000A"`) || !strings.Contains(string(toml), `schema = "muster.tenant/1.3"`) {
 		t.Errorf("tenant.toml:\n%s", toml)
 	}
 	if _, err := h.Create("acme", "again", clk); !errors.Is(err, ErrExists) {

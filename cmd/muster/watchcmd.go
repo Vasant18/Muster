@@ -374,12 +374,17 @@ func (a *app) readInbox(t *tenant.Tenant, dir string) (inboxRead, int) {
 	var fresh, again []string
 	skipped := 0
 	for _, e := range entries {
+		// A sealed bundle is stored under the plain name of what is in it.
+		held := e.Name()
+		if bundle.ValidSealedName(held) {
+			held = bundle.PlainName(held)
+		}
 		switch {
-		case !bundle.ValidName(e.Name()):
+		case !bundle.ValidName(held):
 		case !e.Type().IsRegular():
 			a.say("%s: skipped: not a regular file", term(e.Name()))
 			skipped++
-		case stored[e.Name()]:
+		case stored[held]:
 			again = append(again, e.Name())
 		default:
 			fresh = append(fresh, e.Name())
@@ -439,7 +444,7 @@ func storedBundles(t *tenant.Tenant) (map[string]bool, error) {
 // now comes last.
 func inTurns(names []string, now time.Time) []string {
 	const layout = "20060102T150405Z"
-	const tail = len("-" + layout + ".muster.tgz")
+	const tail = len("-" + layout)
 	names = slices.Clone(names)
 	slices.Sort(names)
 	slices.Reverse(names)
@@ -447,7 +452,8 @@ func inTurns(names []string, now time.Time) []string {
 	byHost, future := map[string][]string{}, []string{}
 	var hosts []string
 	for _, n := range names {
-		h, at := n[:len(n)-tail], n[len(n)-tail+1:][:len(layout)]
+		stem := strings.TrimSuffix(strings.TrimSuffix(n, ".muster.tgz"), ".muster.sealed")
+		h, at := stem[:len(stem)-tail], stem[len(stem)-len(layout):]
 		if at > latest {
 			future = append(future, n)
 			continue

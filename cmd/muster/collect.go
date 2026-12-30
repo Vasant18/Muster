@@ -55,6 +55,8 @@ func (a *app) collect(args []string) int {
 	slug := fs.String("tenant", "", "")
 	list := fs.Bool("list", false, "")
 	processes := fs.String("processes", "", "")
+	sealTo := fs.String("seal-to", "", "")
+	signKey := fs.String("sign-key", "", "")
 	var homes, projects multi
 	fs.Var(&homes, "home", "")
 	fs.Var(&projects, "projects", "")
@@ -98,6 +100,10 @@ func (a *app) collect(args []string) int {
 	if code != exitOK {
 		return code
 	}
+	sealer, code := a.sealerFor(*sealTo, *signKey)
+	if code != exitOK {
+		return code
+	}
 	tslug := *slug
 	if tslug == "" {
 		tslug = a.getenv("MUSTER_TENANT")
@@ -121,7 +127,15 @@ func (a *app) collect(args []string) int {
 	if err := os.MkdirAll(*out, 0o700); err != nil {
 		return a.fail("--out", err)
 	}
-	if err := bundle.Save(*out, b.name, b.data, b.sum); err != nil {
+	if sealer != nil {
+		if b, err = sealCollected(sealer, b, tslug, a.clock.Now()); err != nil {
+			return a.fail(b.name, err)
+		}
+		err = bundle.SaveSealed(*out, b.name, b.data, b.sum)
+	} else {
+		err = bundle.Save(*out, b.name, b.data, b.sum)
+	}
+	if err != nil {
 		return a.fail(b.name, err)
 	}
 	a.sayNotRead(b)

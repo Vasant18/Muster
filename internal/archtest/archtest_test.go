@@ -41,6 +41,50 @@ func TestNoNet(t *testing.T) {
 	})
 }
 
+func TestKryptPackagesAreTheLibraryOnly(t *testing.T) {
+	expectNone(t, func(v string) bool { return strings.Contains(v, "KRYPT package") })
+	m, err := loadModule("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tg := range targets {
+		from, _, err := m.graph(targetContext(tg.goos, tg.goarch), "cmd/muster")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range kryptAllowed {
+			if _, ok := from[p]; !ok {
+				t.Errorf("binary (%s) does not reach %s: the check would pass on nothing", tg.goos, p)
+			}
+		}
+	}
+}
+
+// The check must name each KRYPT package that does not belong, or it proves nothing.
+func TestKryptViolationsAreNamed(t *testing.T) {
+	from := map[string]edge{"example.com/m/cmd/muster": {}}
+	for _, p := range kryptAllowed {
+		from[p] = edge{from: "example.com/m/cmd/muster", to: p}
+	}
+	if v := kryptViolations("linux", from); len(v) != 0 {
+		t.Fatalf("the allowed packages are refused: %v", v)
+	}
+	for _, p := range []string{"server", "store", "store/remote", "vault", "chain", "cert", "keyfile", "cmd/kryptd", "internal/armor", "newpackage"} {
+		g := map[string]edge{"example.com/m/cmd/muster": {}, kryptModule + "/sign": {from: "example.com/m/cmd/muster"}}
+		g[kryptModule+"/"+p] = edge{from: kryptModule + "/sign", to: kryptModule + "/" + p}
+		v := kryptViolations("linux", g)
+		if len(v) != 1 || !strings.Contains(v[0], kryptModule+"/"+p) {
+			t.Errorf("%s: %v", p, v)
+		}
+	}
+	if v := kryptViolations("linux", map[string]edge{kryptModule: {}}); len(v) != 1 {
+		t.Errorf("the module root: %v", v)
+	}
+	if v := kryptViolations("linux", map[string]edge{kryptModule + "x/server": {}}); len(v) != 0 {
+		t.Errorf("another module whose name starts the same: %v", v)
+	}
+}
+
 func TestNoProcessTableRead(t *testing.T) {
 	expectNone(t, func(v string) bool { return strings.Contains(v, "names the process table") })
 }
@@ -113,7 +157,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 func TestLayerTable(t *testing.T) {
 	cases := map[string]layer{
 		"cmd/muster": cmdLayer, "internal/model": baseLayer, "internal/catalog": baseLayer,
-		"internal/collect/codex": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
+		"internal/collect/codex": coreLayer, "internal/seal": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
 		"internal/testkit/schemacheck": testOnly, "internal/watch": edgeLayer, "internal/watch/x": unknownLayer, "scripts": toolLayer, "internal/model/sub": unknownLayer,
 		"internal/walk/x": unknownLayer, "internal/other": unknownLayer, "cmd/other": unknownLayer,
 	}

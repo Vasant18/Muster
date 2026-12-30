@@ -95,7 +95,8 @@ here differs from the code.
 | `muster.bundle` | 1.1 | yes | read (1.0) | read; unknown fields counted (note 1) | refused |
 | `muster.snapshot` | 1.5 | yes | read (1.0 to 1.4) | read, unless a record has an unknown field (note 2) | refused |
 | `muster.census` | 1.0 | no, written for other tools | none | none | none |
-| `muster.tenant` | 1.2 | yes | read (1.0, 1.1) | read; unknown keys ignored with no note (note 3) | refused |
+| `muster.tenant` | 1.3 | yes | read (1.0 to 1.2) | read; unknown keys ignored with no note (note 3) | refused |
+| `muster.sealed` | 1.0 | yes, sealed bundles (note 8) | none older exists | read; extension bytes counted, not read | refused |
 | `muster.accepted` | 1.0 | yes | read | unknown key at the top: file refused; in an entry: entry not applied and reported (note 4) | refused |
 | `muster.weights` | 1.0 | yes | read | unknown key, point or modifier: file refused | refused |
 | `muster.registry-map` | 1.0 | yes | read | unknown key at the top: file refused | refused |
@@ -131,7 +132,10 @@ here differs from the code.
    rule in decisions.md, which says unknown fields of a newer minor are
    ignored. It is the reason a downgrade is not supported.
 3. **Tenant.** `tenant.toml` is decoded without checking for unknown keys. A
-   key that a newer minor version added is ignored and nothing says so.
+   key that a newer minor version added is ignored and nothing says so. A build
+   from before `muster.tenant/1.3` ignores `require_signed_bundles` the same
+   way, so it imports a plain bundle into a tenant that requires signing. Do
+   not run an older build against such a tenant.
 4. **Accepted risks.** A file with an unknown top-level key is refused as a
    whole. An entry with an unknown key is not applied, and the census reports
    it as an invalid acceptance, so the finding stays open.
@@ -143,6 +147,9 @@ here differs from the code.
    supply one: `catalog.local.toml` is not read by this release. The schema
    check protects the build, not a customer's files.
 7. **Redaction and allow list.** The built-in files accept exactly `1.0`.
+8. **Sealed bundle.** A newer minor version may add bytes to the signed header.
+   They are signed with the rest and not read; `muster verify` and `muster
+   import` say how many. A newer major version is refused as `newer-schema`.
 
 ## How a security fix reaches you
 

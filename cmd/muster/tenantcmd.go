@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Vasant18/muster/internal/seal"
 	"github.com/Vasant18/muster/internal/tenant"
 )
 
@@ -93,7 +94,7 @@ func (a *app) tenantRotate(args []string) int {
 		return a.fail("rotate-key", err)
 	}
 	fmt.Fprintf(a.stdout, "collection key %s\n", id)
-	a.say("bundles made with the old key after now are refused; build a new kit with muster tenant kit")
+	a.say("bundles made with the old key after now are refused; build a new kit with muster tenant kit (a kit made with --signed needs a new one too)")
 	return exitOK
 }
 
@@ -101,6 +102,7 @@ func (a *app) tenantKit(args []string) int {
 	fs := flag.NewFlagSet("tenant kit", flag.ContinueOnError)
 	slug := fs.String("tenant", "", "")
 	out := fs.String("out", ".", "")
+	signed := fs.Bool("signed", false, "")
 	if pos, err := parseArgs(fs, args); err != nil || len(pos) != 0 {
 		return a.usage("tenant")
 	}
@@ -136,8 +138,21 @@ func (a *app) tenantKit(args []string) int {
 		}
 		members[n], modes[n] = b, 0o700
 	}
+	if *signed {
+		pub, err := t.EnsureRecipientKey()
+		if err != nil {
+			return a.fail("bundle recipient key", err)
+		}
+		signer, err := t.NewKitSigner()
+		if err != nil {
+			return a.fail("kit signing key", err)
+		}
+		members[recipientPubName] = seal.EncodeRecipientPublic(pub)
+		members[signingKeyName] = seal.EncodeKitSigning(signer)
+		a.say("this kit signs its bundles with key %s and encrypts them to key %s", signer.Public().ID(), pub.ID())
+	}
 	dir := "kit-" + t.Slug + "-" + a.clock.Now().UTC().Format("20060102T150405Z")
-	members["README.txt"] = kitReadme(t.Slug, dir, slices.Sorted(mapKeys(bins)))
+	members["README.txt"] = kitReadme(t.Slug, dir, slices.Sorted(mapKeys(bins)), *signed)
 	members["SHA256SUMS"] = sums(members)
 	if err := os.MkdirAll(*out, 0o700); err != nil {
 		return a.fail("--out", err)
@@ -269,7 +284,7 @@ func readRegular(p string, max int64) ([]byte, error) {
 	return b, nil
 }
 
-func kitReadme(slug, dir string, bins []string) []byte {
+func kitReadme(slug, dir string, bins []string, signed bool) []byte {
 	var b strings.Builder
 	b.WriteString(`Muster collection kit for tenant ` + slug + `
 
@@ -309,7 +324,22 @@ How to run it (from this directory)
     pwsh -File collect-windows.ps1
   Add --list to either to see what it would read. A script cannot redact as thoroughly as the binary, so use the binary if
   you can.
-
+`)
+	if signed {
+		b.WriteString(`
+Signed and encrypted bundles
+  This kit also holds bundle-signing.key and bundle-recipient.pub. The
+  binary finds them next to itself, signs the bundle with the first, encrypts
+  it to the second, and writes <tenant>-<host>-<time>.muster.sealed and its
+  .sha256 in place of the .muster.tgz. Send that file back. Only the binary
+  can do this: the two scripts write a plain bundle, which a tenant that
+  requires signed bundles refuses. A bundle is never written unsigned when one
+  of the two files is missing or cannot be used; the binary stops instead.
+  bundle-signing.key is private like collect.key: keep it out of the bundle's
+  way and delete this directory afterwards.
+`)
+	}
+	b.WriteString(`
 Sending the bundle back
   Send the .muster.tgz to your provider. Give them the digest in the
   .sha256 file by a different channel (a call or a message), so they can

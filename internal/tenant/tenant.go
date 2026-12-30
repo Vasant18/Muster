@@ -61,12 +61,25 @@ var (
 
 // RefusedError names why a path or bundle was refused. It never carries the
 // path.
-type RefusedError struct{ Reason string }
+type RefusedError struct {
+	Reason string
+	// Detail holds counts only, for a limit.
+	Detail string
+}
 
-func (e *RefusedError) Error() string { return "tenant: refused: " + e.Reason }
+func (e *RefusedError) Error() string {
+	if e.Detail != "" {
+		return "tenant: refused: " + e.Reason + " (" + e.Detail + ")"
+	}
+	return "tenant: refused: " + e.Reason
+}
 func (e *RefusedError) Unwrap() error { return ErrRefused }
 
 func refused(reason string) error { return &RefusedError{Reason: reason} }
+
+func countDetail(n, limit int) string {
+	return fmt.Sprintf("%d kept, limit %d", n, limit)
+}
 
 // Home is MUSTER_HOME.
 type Home struct{ root *os.Root }
@@ -231,7 +244,7 @@ func (h *Home) Create(slug, name string, clk clock.Clock) (*Tenant, error) {
 }
 
 // TenantSchema is the tenant.toml schema this build writes.
-var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 2}.String()
+var TenantSchema = model.Schema{Kind: "tenant", Major: 1, Minor: 3}.String()
 
 func tenantTOML(name, slug, created string) []byte {
 	var b strings.Builder
@@ -265,17 +278,20 @@ func tomlString(s string) string {
 
 // Settings is tenant.toml.
 type Settings struct {
-	Schema              string   `json:"schema" toml:"schema"`
-	Name                string   `json:"name" toml:"name"`
-	Slug                string   `json:"slug" toml:"slug"`
-	Created             string   `json:"created" toml:"created"`
-	HostStaleDays       int      `json:"host_stale_days,omitempty" toml:"host_stale_days,omitempty"`
-	RegistryStaleDays   int      `json:"registry_stale_days,omitempty" toml:"registry_stale_days,omitempty"`
-	AcceptMaxDays       int      `json:"accept_max_days,omitempty" toml:"accept_max_days,omitempty"`
-	ExpectedHosts       int      `json:"expected_hosts,omitempty" toml:"expected_hosts,omitempty"`
-	ShowHostnamesInMSP  bool     `json:"show_hostnames_in_msp_view,omitempty" toml:"show_hostnames_in_msp_view,omitempty"`
-	MSPShareNames       bool     `json:"msp_share_names,omitempty" toml:"msp_share_names,omitempty"`
-	SkillSourcesAllowed []string `json:"skill_sources_allowed,omitempty" toml:"skill_sources_allowed,omitempty"`
+	Schema             string `json:"schema" toml:"schema"`
+	Name               string `json:"name" toml:"name"`
+	Slug               string `json:"slug" toml:"slug"`
+	Created            string `json:"created" toml:"created"`
+	HostStaleDays      int    `json:"host_stale_days,omitempty" toml:"host_stale_days,omitempty"`
+	RegistryStaleDays  int    `json:"registry_stale_days,omitempty" toml:"registry_stale_days,omitempty"`
+	AcceptMaxDays      int    `json:"accept_max_days,omitempty" toml:"accept_max_days,omitempty"`
+	ExpectedHosts      int    `json:"expected_hosts,omitempty" toml:"expected_hosts,omitempty"`
+	ShowHostnamesInMSP bool   `json:"show_hostnames_in_msp_view,omitempty" toml:"show_hostnames_in_msp_view,omitempty"`
+	MSPShareNames      bool   `json:"msp_share_names,omitempty" toml:"msp_share_names,omitempty"`
+	// RequireSignedBundles makes import take sealed bundles only, signed by a
+	// key of this tenant's kits.
+	RequireSignedBundles bool     `json:"require_signed_bundles,omitempty" toml:"require_signed_bundles,omitempty"`
+	SkillSourcesAllowed  []string `json:"skill_sources_allowed,omitempty" toml:"skill_sources_allowed,omitempty"`
 	// SaaSAccounts are the vendor accounts this tenant owns, as "vendor:ID".
 	SaaSAccounts []string `json:"saas_accounts,omitempty" toml:"saas_accounts,omitempty"`
 	// LowCodeAccounts are the low-code accounts this tenant owns, as "platform:ID".
@@ -578,8 +594,18 @@ func (t *Tenant) RotateKey(clk clock.Clock) (string, error) {
 		return "", err
 	}
 	line := clk.Now().UTC().Truncate(time.Second).Format(time.RFC3339) + " " + oldID + " " + newID + "\n"
-	if err := t.WriteFile(rotationLog, append(logged, line...)); err != nil {
+	// The collection key has changed by now: it is logged whatever happens
+	// to the sealed-bundle keys.
+	more, sealErr := t.rotateSealKeys(clk)
+	logged = append(logged, line...)
+	for _, l := range more {
+		logged = append(logged, l...)
+	}
+	if err := t.WriteFile(rotationLog, logged); err != nil {
 		return "", err
+	}
+	if sealErr != nil {
+		return "", sealErr
 	}
 	return newID, nil
 }
@@ -596,7 +622,8 @@ func (t *Tenant) rotatedAt(keyID string) (time.Time, error) {
 	}
 	for _, line := range strings.Split(string(logged), "\n") {
 		f := strings.Fields(line)
-		if len(f) == 3 && f[1] == keyID {
+		// Four fields name a kind of key a build before sealed bundles does not know.
+		if (len(f) == 3 || len(f) == 4) && f[1] == keyID {
 			at, err := time.Parse(time.RFC3339, f[0])
 			if err != nil {
 				return time.Time{}, refused(ReasonBadKey)
@@ -676,6 +703,15 @@ func (t *Tenant) StoreBundle(host model.ID, name string, tgz []byte, sum string)
 		return err
 	}
 	return createOnce(t.root, dir+"/"+name+".sha256", bundle.Sidecar(sum, name), 0o400)
+}
+
+// HoldsBundle reports whether a bundle of that name is stored for the host.
+func (t *Tenant) HoldsBundle(host model.ID, name string) bool {
+	if !host.Valid() || host.Kind() != model.KindHost || !bundle.ValidName(name) {
+		return false
+	}
+	fi, err := t.root.Lstat("bundles/" + string(host) + "/" + name)
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // saasFile is the name of a stored SaaS import: UTC time, vendor, 12 hex of its digest.

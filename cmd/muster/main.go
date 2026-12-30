@@ -17,6 +17,7 @@ import (
 	"github.com/Vasant18/muster/internal/clock"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/seal"
 	"github.com/Vasant18/muster/internal/store"
 	"github.com/Vasant18/muster/internal/tenant"
 	"github.com/Vasant18/muster/internal/walk"
@@ -142,7 +143,7 @@ func term(s string) string { return safeout.Term(model.T(s)) }
 // name their reason; nothing here carries file content.
 func (a *app) fail(what string, err error) int {
 	if refusedErr(err) {
-		a.say("%s: refused: %s", term(what), term(reasonOf(err)))
+		a.say("%s: refused: %s%s", term(what), term(reasonOf(err)), term(detailOf(err)))
 		return exitRefused
 	}
 	var pe *os.PathError
@@ -161,7 +162,27 @@ func (a *app) internal(err error) int {
 func refusedErr(err error) bool {
 	return errors.Is(err, tenant.ErrRefused) || errors.Is(err, bundle.ErrRefused) ||
 		errors.Is(err, walk.ErrRefused) || errors.Is(err, store.ErrRefused) || errors.Is(err, watch.ErrRefused) ||
-		errors.Is(err, model.ErrNewerSchema) || errors.Is(err, errRefused)
+		errors.Is(err, model.ErrNewerSchema) || errors.Is(err, errRefused) || errors.Is(err, seal.ErrRefused)
+}
+
+// detailOf is the numbers behind a refusal, in brackets, or nothing.
+func detailOf(err error) string {
+	var te *tenant.RefusedError
+	var be *bundle.RefusedError
+	var sl *seal.RefusedError
+	d := ""
+	switch {
+	case errors.As(err, &sl):
+		d = sl.Detail
+	case errors.As(err, &te):
+		d = te.Detail
+	case errors.As(err, &be):
+		d = be.Detail
+	}
+	if d == "" {
+		return ""
+	}
+	return " (" + d + ")"
 }
 
 func reasonOf(err error) string {
@@ -170,10 +191,13 @@ func reasonOf(err error) string {
 	var we *walk.RefusedError
 	var se *store.RefusedError
 	var wa *watch.RefusedError
+	var sl *seal.RefusedError
 	var ce *cliRefusal
 	switch {
 	case errors.As(err, &ce):
 		return ce.reason
+	case errors.As(err, &sl):
+		return sl.Reason
 	case errors.As(err, &te):
 		return te.Reason
 	case errors.As(err, &be):

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"flag"
@@ -10,6 +12,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Vasant18/muster/internal/analysis"
 	"github.com/Vasant18/muster/internal/bundle"
@@ -18,6 +21,7 @@ import (
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/repo"
 	"github.com/Vasant18/muster/internal/safeout"
+	"github.com/Vasant18/muster/internal/seal"
 )
 
 // Set at release with -ldflags "-X main.commit=... -X main.date=...".
@@ -214,6 +218,13 @@ func (a *app) verifyCmd(args []string) int {
 	if err != nil || len(rest) != 1 {
 		return a.usage("verify")
 	}
+	head, err := bundle.PeekFile(rest[0], len(seal.Magic))
+	if err != nil {
+		return a.fail(rest[0], err)
+	}
+	if seal.IsSealed(head) {
+		return a.verifySealed(rest[0], *asJSON)
+	}
 	b, checked, err := bundle.ReadFile(rest[0], bundle.DefaultLimits())
 	if err != nil {
 		return a.fail(rest[0], err)
@@ -251,5 +262,80 @@ func (a *app) verifyCmd(args []string) int {
 	row("skipped", "%d", s.Skipped)
 	row("credential files", "%d", s.CredentialFiles)
 	row("redactions", "%d textual, %d structural", s.Textual, s.Structural)
+	return exitOK
+}
+
+// sealedSummary is what verify prints for a sealed bundle: the header, which
+// is signed and not encrypted. Nothing of the bundle inside is shown.
+type sealedSummary struct {
+	File        string `json:"file"`
+	SHA256      string `json:"sha256"`
+	Sidecar     bool   `json:"sidecar"`
+	Schema      string `json:"schema"`
+	Tenant      string `json:"tenant"`
+	SealedAt    string `json:"sealed_at"`
+	Signer      string `json:"signer_key_id"`
+	Recipient   string `json:"recipient_key_id"`
+	Signature   string `json:"signature_suite"`
+	KeyWrapping string `json:"key_wrapping_suite"`
+	Cipher      string `json:"cipher_suite"`
+	BundleSize  uint64 `json:"bundle_size"`
+	Unread      int    `json:"unread_extension_bytes,omitempty"`
+	Checks      string `json:"checks"`
+}
+
+// verifySealed checks a sealed bundle's structure and the digest of its
+// ciphertext. It has no keys, so it cannot check the signature or decrypt:
+// import does both.
+func (a *app) verifySealed(path string, asJSON bool) int {
+	data, err := bundle.ReadFileBytes(path, seal.FileLimit(seal.MaxPlain))
+	if err != nil {
+		return a.fail(path, err)
+	}
+	h, err := seal.ParseHeader(data)
+	if err == nil {
+		err = h.CheckCiphertext(data)
+	}
+	if err != nil {
+		return a.fail(path, err)
+	}
+	d := sha256.Sum256(data)
+	sum := hex.EncodeToString(d[:])
+	checked, err := bundle.CheckSidecar(path, sum)
+	if err != nil {
+		return a.fail(path, err)
+	}
+	if h.UnreadExtension > 0 {
+		a.say("%d extension byte(s) from a newer version were not read", h.UnreadExtension)
+	}
+	s := sealedSummary{
+		File: term(filepath.Base(path)), SHA256: sum, Sidecar: checked,
+		Schema: fmt.Sprintf("muster.sealed/%d.%d", h.Major, h.Minor), Tenant: term(h.Tenant),
+		SealedAt: time.Unix(h.SealedAt, 0).UTC().Format(time.RFC3339),
+		Signer:   h.Signer.String(), Recipient: h.Recipient.String(),
+		Signature: h.Sig.String(), KeyWrapping: h.KEM.String(), Cipher: h.AEAD.String(),
+		BundleSize: h.PlainSize, Unread: h.UnreadExtension,
+		Checks: "structure and the digest of the encrypted part; import checks the signature and decrypts",
+	}
+	if asJSON {
+		return a.printJSON(s)
+	}
+	side := "matches the .sha256 file"
+	if !checked {
+		side = "no .sha256 file to compare with"
+	}
+	row := func(name, format string, args ...any) {
+		fmt.Fprintf(a.stdout, "%-17s %s\n", name, fmt.Sprintf(format, args...))
+	}
+	row("file", "%s", s.File)
+	row("sha256", "%s", s.SHA256)
+	row("", "%s", side)
+	row("schema", "%s", s.Schema)
+	row("tenant", "%s", s.Tenant)
+	row("sealed at", "%s", s.SealedAt)
+	row("signed by", "%s (%s)", s.Signer, s.Signature)
+	row("encrypted to", "%s (%s, %s)", s.Recipient, s.KeyWrapping, s.Cipher)
+	row("bundle size", "%d bytes", s.BundleSize)
+	row("checked", "%s", s.Checks)
 	return exitOK
 }

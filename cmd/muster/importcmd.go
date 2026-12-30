@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,17 +14,23 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/pelletier/go-toml/v2"
+
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/census"
 	"github.com/Vasant18/muster/internal/ingest"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 	"github.com/Vasant18/muster/internal/procs"
 	"github.com/Vasant18/muster/internal/redact"
 	"github.com/Vasant18/muster/internal/redact/scrub"
+	"github.com/Vasant18/muster/internal/seal"
 	"github.com/Vasant18/muster/internal/tenant"
 )
 
@@ -63,40 +70,153 @@ func (a *app) importMany(t *tenant.Tenant, paths []string) int {
 		return a.internal(err)
 	}
 	formats := kindFormats(al)
+	req, code := a.signingRequired(t)
+	if code != exitOK {
+		return code
+	}
+	if req {
+		paths = byCollectionTime(paths)
+	}
 	worst := exitOK
 	for _, p := range paths {
-		if c := a.importOne(t, eng, formats, p); c > worst {
+		if c := a.importOne(t, eng, formats, p, req); c > worst {
 			worst = c
 		}
 	}
 	return worst
 }
 
-func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string]string, p string) int {
+// signingRequired reads the tenant's require_signed_bundles. A setting that is
+// unclear counts as true, and settings that cannot be read stop the import:
+// neither ever lets an unsigned bundle in.
+func (a *app) signingRequired(t *tenant.Tenant) (bool, int) {
+	req, odd, err := t.RequiresSignedBundles(toml.Unmarshal)
+	if err != nil {
+		return false, a.fail("tenant.toml", err)
+	}
+	if odd {
+		a.say("require_signed_bundles is not a plain true or false above the first table: read as true")
+	}
+	return req, exitOK
+}
+
+var nameTime = regexp.MustCompile(`-([0-9]{8}T[0-9]{6}Z)\.muster\.`)
+
+// byCollectionTime orders paths by the time in each file name, so the order
+// on the command line never decides which of two bundles of a host is the
+// older. Names with no time come last, in name order.
+func byCollectionTime(paths []string) []string {
+	key := func(p string) string {
+		if m := nameTime.FindStringSubmatch(filepath.Base(p)); m != nil {
+			return m[1]
+		}
+		return "~"
+	}
+	out := slices.Clone(paths)
+	slices.SortStableFunc(out, func(x, y string) int {
+		return cmp.Or(cmp.Compare(key(x), key(y)), cmp.Compare(filepath.Base(x), filepath.Base(y)), cmp.Compare(x, y))
+	})
+	return out
+}
+
+// importOne imports the bundle at p. req is the tenant's requirement that a
+// bundle be signed; a sealed bundle is checked whether or not it is set.
+func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string]string, p string, req bool) int {
 	name := filepath.Base(p)
-	b, checked, err := bundle.ReadFile(p, bundle.DefaultLimits())
+	head, err := bundle.PeekFile(p, len(seal.Magic))
 	if err != nil {
 		return a.fail(name, err)
 	}
-	if !checked {
-		a.say("%s: no .sha256 beside it; compare the digest %s with the one the sender gave", term(name), b.SHA256)
+	max := bundle.DefaultLimits().MaxTotal
+	if seal.IsSealed(head) {
+		max = seal.FileLimit(seal.MaxPlain)
+	}
+	data, err := bundle.ReadFileBytes(p, max)
+	if err != nil {
+		return a.fail(name, err)
+	}
+	sealed := seal.IsSealed(data)
+	if !sealed && int64(len(data)) > bundle.DefaultLimits().MaxTotal {
+		return a.fail(name, refuse("total-size"))
+	}
+	var b *bundle.Bundle
+	var by *seal.Header
+	stored := data // the bundle's own bytes: the file, or what was sealed
+	switch {
+	case sealed:
+		if b, by, stored, err = a.openSealed(t, name, p, data); err != nil {
+			return a.fail(name, err)
+		}
+	case strings.HasSuffix(name, ".muster.sealed"):
+		return a.fail(name, &seal.RefusedError{Reason: seal.ReasonMalformed})
+	case req:
+		a.say("%s: refused: unsigned (this tenant requires signed bundles: require_signed_bundles)", term(name))
+		return exitRefused
+	default:
+		if b, err = bundle.Read(bytes.NewReader(data), bundle.DefaultLimits()); err != nil {
+			return a.fail(name, err)
+		}
+		checked, err := bundle.CheckSidecar(p, b.SHA256)
+		if err != nil {
+			return a.fail(name, err)
+		}
+		if !checked {
+			a.say("%s: no .sha256 beside it; compare the digest %s with the one the sender gave", term(name), b.SHA256)
+		}
 	}
 	m := b.Manifest
 	if m.BundleKind == "repo" {
 		a.say("%s: refused: a repo bundle is written into the tenant by muster repo", term(name))
 		return exitRefused
 	}
-	if !bundle.ValidName(name) || !strings.HasPrefix(name, m.Tenant+"-") {
+	at, _ := time.Parse(time.RFC3339, m.CollectedAt)
+	storeName := name
+	if by != nil {
+		// What was signed names the file: a sealed bundle under another name is
+		// not stored as the bundle it is.
+		if !bundle.ValidSealedName(name) || !strings.HasPrefix(name, m.Tenant+"-") {
+			a.say("%s: refused: bad-name", term(name))
+			return exitRefused
+		}
+		if bundle.SealedName(bundle.Name(m.Tenant, m.Host.Hostname.Raw(), at)) != name {
+			a.say("%s: refused: name-mismatch", term(name))
+			return exitRefused
+		}
+		storeName = bundle.PlainName(name)
+		switch {
+		case by.SealedAt < at.Unix():
+			a.say("%s: refused: bad-time (sealed before it was collected)", term(name))
+			return exitRefused
+		case time.Unix(by.SealedAt, 0).After(a.clock.Now().Add(census.MaxClockSkew)):
+			a.say("%s: refused: from-the-future (sealed more than a day after this machine's clock)", term(name))
+			return exitRefused
+		}
+	}
+	if !bundle.ValidName(storeName) || !strings.HasPrefix(storeName, m.Tenant+"-") {
 		a.say("%s: refused: bad-name", term(name))
 		return exitRefused
 	}
-	at, _ := time.Parse(time.RFC3339, m.CollectedAt)
 	acc, err := t.AcceptBundle(m.Tenant, m.CollectionKeyID, at)
 	if err != nil {
 		return a.fail(name, err)
 	}
 	if acc.Note != nil {
 		a.say("%s: %s", term(name), term(acc.Note.Message.Raw()))
+	}
+	host := model.HostID(m.Tenant, hostLocator(acc.Key, m.Host))
+	if by != nil && req {
+		last, err := t.SignedLatest(host)
+		if err != nil {
+			return a.fail(name, err)
+		}
+		if at.Before(last) {
+			if t.HoldsBundle(host, storeName) {
+				a.say("%s: already imported", term(name))
+				return exitOK
+			}
+			a.say("%s: refused: replayed (an older bundle than one already imported for this host)", term(name))
+			return exitRefused
+		}
 	}
 	var k redact.Key
 	if acc.Key != nil {
@@ -151,22 +271,60 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 		}
 		tgz = buf.Bytes()
 	} else {
-		if tgz, err = readAll(p); err != nil {
-			return a.fail(name, err)
-		}
-		if d := sha256.Sum256(tgz); hex.EncodeToString(d[:]) != sum {
-			return a.fail(name, refuse("changed"))
-		}
+		tgz = stored
 	}
-	host := model.HostID(m.Tenant, hostLocator(acc.Key, m.Host))
-	if err := t.StoreBundle(host, name, tgz, sum); err != nil {
+	signedBy := ""
+	if by != nil {
+		if code := a.markSigned(t, host, at, req, sum); code != exitOK {
+			return code
+		}
+		signedBy = " signed by " + by.Signer.String()
+	}
+	if err := t.StoreBundle(host, storeName, tgz, sum); err != nil {
 		if errors.Is(err, fs.ErrExist) || errors.Is(err, tenant.ErrExists) {
 			a.say("%s: already imported", term(name))
 			return exitOK
 		}
 		return a.fail(name, err)
 	}
-	fmt.Fprintf(a.stdout, "imported %s host %s sha256 %s\n", term(name), host, sum)
+	fmt.Fprintf(a.stdout, "imported %s host %s sha256 %s%s\n", term(name), host, sum, signedBy)
+	return exitOK
+}
+
+// openSealed checks and opens a sealed bundle and reads the bundle in it. It
+// returns the header, the bundle and the bundle's bytes.
+func (a *app) openSealed(t *tenant.Tenant, name, p string, data []byte) (*bundle.Bundle, *seal.Header, []byte, error) {
+	d := sha256.Sum256(data)
+	checked, err := bundle.CheckSidecar(p, hex.EncodeToString(d[:]))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !checked {
+		a.say("%s: no .sha256 beside it; compare the digest %s with the one the sender gave", term(name), hex.EncodeToString(d[:]))
+	}
+	plain, h, err := seal.Open(data, t.SealTrust())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	b, err := bundle.Read(bytes.NewReader(plain), bundle.DefaultLimits())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return b, h, plain, nil
+}
+
+// markSigned records that a signed bundle of the host collected at that time
+// was accepted. When signing is not required a mark that cannot be written
+// is only reported; it will stop the requirement from being turned on.
+func (a *app) markSigned(t *tenant.Tenant, host model.ID, at time.Time, req bool, sum string) int {
+	err := t.NoteSigned(host, at, sum)
+	switch {
+	case err == nil:
+		return exitOK
+	case req:
+		return a.fail("signed-latest", err)
+	}
+	a.say("signed-latest: not updated (%s)", term(reasonOf(err)))
 	return exitOK
 }
 

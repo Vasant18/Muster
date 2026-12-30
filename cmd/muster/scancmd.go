@@ -93,5 +93,5 @@ func (a *app) collectInto(t *tenant.Tenant) int {
 	if err := bundle.Save(dir, b.name, b.data, b.sum); err != nil {
 		return a.fail(b.name, err)
 	}
-	return a.importOne(t, eng, kindFormats(al), filepath.Join(dir, b.name))
+	return a.importOne(t, eng, kindFormats(al), filepath.Join(dir, b.name), false)
 }

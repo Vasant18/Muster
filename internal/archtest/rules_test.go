@@ -52,7 +52,7 @@ func layerOf(rel string) layer {
 			return unknownLayer
 		}
 		return baseLayer
-	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp", "lowcode", "network", "brand", "cloud", "procs":
+	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp", "lowcode", "network", "brand", "cloud", "procs", "seal":
 		return coreLayer
 	case "walk", "bundle", "tenant", "store", "ingest", "watch":
 		if strings.Contains(strings.TrimPrefix(rel, "internal/"), "/") {
@@ -88,6 +88,28 @@ var oneShot = map[string][]string{
 // have no loop without a condition and start no goroutine.
 func isWatchFile(rel, name string) bool {
 	return rel == "internal/watch" || (rel == "cmd/muster" && strings.HasPrefix(name, "watch"))
+}
+
+// kryptModule is the sibling product whose library packages the binary uses
+// for sealed bundles.
+const kryptModule = "github.com/Vasant18/krypt"
+
+// kryptAllowed are the only packages of KRYPT the binary may reach: the four
+// library packages and the encoding package they share. The rest of KRYPT
+// (its server, store, vault, chain, certificates, key files and commands)
+// reaches the network or the disk.
+var kryptAllowed = []string{kryptModule + "/kem", kryptModule + "/sign", kryptModule + "/stream",
+	kryptModule + "/suite", kryptModule + "/internal/wire"}
+
+// kryptViolations lists each KRYPT package in a graph that is not allowed.
+func kryptViolations(goos string, from map[string]edge) []string {
+	var out []string
+	for imp := range from {
+		if (imp == kryptModule || strings.HasPrefix(imp, kryptModule+"/")) && !slices.Contains(kryptAllowed, imp) {
+			out = append(out, fmt.Sprintf("binary (%s): KRYPT package %s is not one of the library packages: %s", goos, imp, chain(from, imp)))
+		}
+	}
+	return out
 }
 
 // fileAccess may be imported only by cmd, edge and tool packages.
@@ -341,6 +363,9 @@ func check(root string) ([]string, error) {
 				continue
 			}
 			add("binary (%s): %s imports unsafe", t.goos, u)
+		}
+		for _, v := range kryptViolations(t.goos, from) {
+			add("%s", v)
 		}
 		for imp := range from {
 			if slices.Contains(banned, imp) {

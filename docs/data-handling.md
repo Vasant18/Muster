@@ -253,10 +253,27 @@ How it is protected:
 | Bounded reading | Size, member count, compression ratio and links are limited. | `TestZipBombRefused`, `TestLinkEntryRefused`, `TestMemberSizesRefused` |
 | File mode | A bundle is written with mode 0600 where it is collected and 0400 in the tenant folder. | `internal/bundle/file.go#Save`, `internal/tenant/tenant.go#StoreBundle`; `TestCollectFixtureHomeVerifies` |
 
-A bundle is **not encrypted** and **not signed**. Anyone who can read the file
-can read the redacted text in it. Treat a bundle as sensitive. Move it by a
-channel you trust and delete it after import. Signed and encrypted bundles are
-a planned part ([build plan](architecture/build-plan.md#v03-wider-reach)).
+A plain bundle is **not encrypted** and **not signed**. Anyone who can read
+the file can read the redacted text in it. Treat a bundle as sensitive. Move it
+by a channel you trust and delete it after import.
+
+A bundle can instead be **sealed**: `muster collect` with a kit made by
+`muster tenant kit --signed` encrypts it to the tenant's recipient key and signs
+it, and writes `<tenant>-<host>-<time>.muster.sealed` in place of the
+`.muster.tgz`. Only `muster collect` does this; the two scripts write plain
+bundles. A tenant that sets `require_signed_bundles = true` refuses a plain
+bundle and any sealed bundle that was changed, signed by an unknown or retired
+key, made for another tenant, or older than one already imported for the host.
+A sealed bundle is checked before it is decrypted. The reasons, the formats and
+the limits are in [security](architecture/security.md#signed-and-encrypted-bundles)
+(`internal/seal/seal.go#Open`, `cmd/muster/importcmd.go#importOne`;
+`TestRequireSignedRefusesEveryBadBundle`, `TestEveryRegionTamperRefused`). The
+tenant's recipient key `keys/bundle-recipient.key` and each kit's
+`bundle-signing.key` are private keys in plain files with mode 0600, not sealed
+with a passphrase, and the kit holds the signing key
+(`TestKitNeverCarriesThePrivateKey`). The stored copy of a sealed bundle is the
+plain bundle, so it is not encrypted at rest. Each host has a `signed-latest`
+file with the collection time of the newest signed bundle imported for it.
 
 The collection key is 32 random bytes in `tenants/<slug>/keys/collection.key`.
 Muster uses it to make fingerprints and to tie a bundle to a tenant. It does not
@@ -344,8 +361,9 @@ does not name its file.
 
 | Purpose | Code |
 |---|---|
-| Collection bundle in `--out` | `cmd/muster/collect.go#collect`, `internal/bundle/file.go#Save` |
+| Collection bundle in `--out` | `cmd/muster/collect.go#collect`, `internal/bundle/file.go#Save`, `internal/bundle/file.go#SaveSealed` |
 | Tenant, kit, key rotation | `cmd/muster/tenantcmd.go#tenantInit`, `cmd/muster/tenantcmd.go#tenantKit`, `internal/tenant/tenant.go#Create`, `internal/tenant/tenant.go#RotateKey` |
+| Keys of sealed bundles, and the mark of the newest signed bundle per host | `internal/tenant/sealkeys.go#EnsureRecipientKey`, `internal/tenant/sealkeys.go#NewKitSigner`, `internal/tenant/sealkeys.go#rotateSealKeys`, `internal/tenant/sealkeys.go#NoteSigned` |
 | `MUSTER_HOME` | `internal/tenant/tenant.go#OpenHome` |
 | Stored bundles and imports | `internal/tenant/fs.go#createOnce`, `internal/tenant/fs.go#mkdirPrivate` |
 | Snapshots | `internal/store/store.go#Write` |
@@ -572,8 +590,10 @@ These are gaps in what this page can promise. Each is an open decision.
    file, redacted, in `repos/`.
 3. **No delete or retention command.** Nothing is removed. Removing one machine
    means removing every snapshot.
-4. **Bundles are not encrypted or signed**, in transit or at rest. Use disk
-   encryption on the analyst machine.
+4. **Plain bundles are not encrypted or signed**, and a sealed bundle is
+   decrypted when it is imported: the stored copy is a plain bundle. The private
+   keys of sealed bundles are not protected by a passphrase. Use disk encryption
+   on the analyst machine.
 5. **On Windows Muster does not check who can read a file.** Put `MUSTER_HOME`
    in a folder that only the operator can read.
 6. **The Linux machine ID is in the bundle manifest** in plain text.

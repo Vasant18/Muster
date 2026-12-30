@@ -268,7 +268,7 @@ func (r *evalRun) host(t *tenant.Tenant, key redact.Key, keyID string, host sim.
 		return a.fail(b.name, err)
 	}
 	defer os.RemoveAll(out)
-	return a.importOne(t, r.eng, kindFormats(r.al), filepath.Join(out, b.name))
+	return a.importOne(t, r.eng, kindFormats(r.al), filepath.Join(out, b.name), false)
 }
 
 // owners puts the week's owners file, or none, where the census reads it.

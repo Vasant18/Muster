@@ -101,8 +101,8 @@ bundle is read before the signature and the digest have passed.
 1. Read the file, refusing a link or anything but a regular file, and refuse it
    over the size limit (`sealed-too-large`, with the size and the limit). Read
    the tenant's setting `require_signed_bundles` (`settings-unreadable` when
-   `tenant.toml` cannot be read; a value that is not true or false is read as
-   true, with a note).
+   `tenant.toml` cannot be read; a value that is not true or false, the key in
+   other capitals, or the key under a table is read as true, with a note).
 2. A file that does not start with the sealed magic is a plain bundle. When the
    tenant requires signing, it is refused (`unsigned`) before any of it is
    parsed. When it does not, it imports as before.
@@ -141,7 +141,9 @@ bundle is read before the signature and the digest have passed.
     a day ahead of the clock (`from-the-future`); the collection key ID is
     checked as for any bundle.
 13. For a tenant that requires signing: the bundle is not older than the newest
-    signed bundle already imported for the same host (`replayed`). Bundles in
+    signed bundle already imported for the same host (`replayed`). An older
+    bundle that the tenant already holds under the same name is reported
+    `already imported` and nothing is written. Bundles in
     one command are taken in the order of their collection times, not the
     order on the command line, so the order of the arguments never decides the
     outcome.
@@ -173,9 +175,11 @@ is stable and listed here. A count follows it where a limit is the cause.
 | `unknown-recipient` | the tenant has no recipient key with that ID: the bundle was sealed to another key | `TestWrongRecipientRefused` |
 | `cannot-open` | the data key does not open with the recipient key | `TestWrongRecipientRefused` |
 | `replayed` | a tenant that requires signing, a bundle older than the host's newest signed bundle | `TestReplayedOlderBundleRefused` |
+| `ledger-unreadable` | a tenant that requires signing, and the host's `signed-latest` file is damaged: no older bundle is let through | `TestReplayedOlderBundleRefused` |
 | `from-the-future` | collected more than a day ahead of the clock | `TestSealedBundleFromTheFutureRefused` |
 | `bad-time` | the bundle says it was sealed before it was collected | `TestSealedBundleFromTheFutureRefused` |
-| `name-mismatch` | the file name does not carry the manifest's tenant and collection time | `TestSealedNameMustMatchTheManifest` |
+| `name-mismatch` | the file name is not the one the manifest gives (tenant, host and collection time) | `TestSealedNameMustMatchTheManifest` |
+| `bad-name` | the file name is not a sealed bundle's name | `TestSealedNameMustMatchTheManifest` |
 | `sealed-malformed` | a short file, a length that does not fit, a bad field, trailing bytes in the header | `TestTruncatedRefused`, `FuzzOpenSealed` |
 | `sealed-too-large` | the file or a field is over its limit; the counts are printed | `TestOversizeRefused`, `TestLengthFieldsAreBoundedBeforeAllocation` |
 | `newer-schema` | major version above 1 | `TestNewerMajorRefused` |

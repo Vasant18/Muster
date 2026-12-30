@@ -101,6 +101,8 @@ var ErrRefused = errors.New("bundle: refused")
 type RefusedError struct {
 	Reason string
 	Member int
+	// Detail is the numbers behind a limit, never a name or content.
+	Detail string
 	Err    error // model.ErrNewerSchema for a newer major; never content
 }
 
@@ -108,6 +110,9 @@ func (e *RefusedError) Error() string {
 	s := "bundle: refused: " + e.Reason
 	if e.Member >= 0 {
 		s += fmt.Sprintf(" (member %d)", e.Member)
+	}
+	if e.Detail != "" {
+		s += " (" + e.Detail + ")"
 	}
 	if e.Err != nil {
 		s += ": " + e.Err.Error()
@@ -124,6 +129,10 @@ func (e *RefusedError) Unwrap() []error {
 
 func refused(reason string, member int) error {
 	return &RefusedError{Reason: reason, Member: member}
+}
+
+func refusedAt(reason, format string, args ...any) error {
+	return &RefusedError{Reason: reason, Member: -1, Detail: fmt.Sprintf(format, args...)}
 }
 
 func memberName(i int) string {
@@ -244,9 +253,9 @@ func (g *guard) Read(p []byte) (int, error) {
 	g.n += int64(n)
 	switch {
 	case g.n > g.lim.MaxTotal:
-		g.fail = refused(ReasonTotalSize, -1)
+		g.fail = refusedAt(ReasonTotalSize, "over %d bytes unpacked, limit %d", g.lim.MaxTotal, g.lim.MaxTotal)
 	case g.n > g.lim.RatioFloor && g.n > g.lim.MaxRatio*max(g.in.n, 1):
-		g.fail = refused(ReasonRatio, -1)
+		g.fail = refusedAt(ReasonRatio, "%d bytes unpacked from %d read, limit %d to 1", g.n, g.in.n, g.lim.MaxRatio)
 	}
 	if g.fail != nil {
 		return 0, g.fail

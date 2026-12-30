@@ -15,6 +15,16 @@
   list of changes too long for a file each exit 3 and do not stop the census.
   Another run of the tenant in progress exits 6. No network code, loop, sleep
   or process start was added, and an architecture test now bans them.
+- Signed and encrypted bundles. A kit made with `muster tenant kit --signed`
+  makes `muster collect` write `<tenant>-<host>-<time>.muster.sealed`, a bundle
+  signed with the kit's key and encrypted to the tenant's key with KRYPT
+  v0.1.1 (`muster.sealed/1.0`). With `require_signed_bundles = true` in
+  `tenant.toml` (`muster.tenant/1.3`) `muster import` refuses a plain bundle, a
+  changed one, one from an unknown, retired or other tenant's key, a weaker
+  suite, and a bundle older than one already imported for the host. Every
+  refusal names its reason, and a sealed bundle is verified before it is
+  decrypted. The collection scripts still write plain bundles. Muster depends
+  on KRYPT for the first time (four library packages, pinned in `go.sum`).
 - `muster collect --processes FILE` keeps a process list that the operator made
   (`ps` text or JSON lines) in the bundle, redacted and hashed, and the census
   marks an agent as seen running only when a line shows its program with a full

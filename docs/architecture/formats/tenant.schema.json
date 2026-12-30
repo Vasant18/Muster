@@ -49,6 +49,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "require_signed_bundles": {
+      "type": "boolean",
+      "default": false
+    },
     "show_hostnames_in_msp_view": {
       "type": "boolean",
       "default": false

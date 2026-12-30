@@ -62,6 +62,15 @@ func TestAProcessListMarksTheAgentsItShows(t *testing.T) {
 		if !a.SeenRunning {
 			t.Errorf("%s: not marked", name)
 		}
+		// no collector claims the list, and it is not reported as a file that could not be read
+		if base := office().read(t, host); cb.FilesUnparsed != base.FilesUnparsed || cb.FilesRead != base.FilesRead+1 {
+			t.Errorf("%s: files read %d unparsed %d", name, cb.FilesRead, cb.FilesUnparsed)
+		}
+		for _, n := range cb.Notes {
+			if n.Path.Raw() == procs.Path {
+				t.Errorf("%s: a note on a clean list: %+v", name, n)
+			}
+		}
 		var cited []model.Evidence
 		for _, e := range a.Evidence {
 			if e.Path.Raw() == procs.Path {

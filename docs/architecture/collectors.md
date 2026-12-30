@@ -475,6 +475,164 @@ followed, and each is noted. Agents, variables, secrets, commands, long
 command lines and nested shells are capped, and a note gives the number not
 read.
 
+## Process list
+
+A configuration file says an agent is installed, not that it runs. An operator
+who wants the census to say which agents were running can give `muster collect`
+a list of processes. **Muster never reads the process table.** No code reads
+`/proc`, calls a system interface for processes or starts `ps`
+(`TestNoProcessTableRead`, `TestNoExec`); the operator makes the list, with the
+tools of the machine, and Muster reads the file.
+
+```
+ps -axww -o pid=,user=,args= > processes.txt
+muster collect --processes processes.txt
+```
+
+`--processes FILE` takes a regular file: a link, a folder or a pipe is refused
+and nothing is collected (`TestProcessListFileIsRefusedUnlessRegular`). It does
+not combine with `--list`. The scripts do not take it; the list is a feature of
+the binary.
+
+### Format
+
+UTF-8 text (a byte order mark at the start is dropped), one process on each
+line, lines ended by a line feed or a carriage return and line feed. A blank
+line is skipped. A line that starts with `{` is a
+JSON record; any other line is a text record. A line may be of either kind.
+
+| Kind | Line | Notes |
+|---|---|---|
+| text | `<pid> <user> <command line>` | what `ps -axww -o pid=,user=,args=` prints, with no header. Words in the command line are split at spaces and tabs; a path with a space is split too and never matches. A header line is not a record. |
+| JSON | `{"pid": 5120, "user": "CORP\\alice", "exe": "C:\\...\\Claude.exe", "cmdline": "..."}` | [process-record.schema.json](formats/process-record.schema.json) |
+
+A JSON record has `pid` (an integer, 1 to 4294967295, required), `user` (at
+most 64 bytes), `exe` (the executable's path) and the command line as either
+`args` (a list of words) or `cmdline` (one string, split at spaces and tabs;
+a double quote groups words and is dropped; there are no escapes). It needs
+`exe` or a command line. A key whose value is `null` counts as absent (PowerShell
+writes `null` for what it cannot read). A key the format does not define is
+ignored and counted. A repeated key makes the line unreadable.
+On Windows:
+
+```
+Get-CimInstance Win32_Process | ForEach-Object {
+  $o = (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User
+  [pscustomobject]@{pid=$_.ProcessId; user=$o; exe=$_.ExecutablePath; cmdline=$_.CommandLine} | ConvertTo-Json -Compress
+} | Out-File -Encoding utf8 processes.jsonl
+```
+
+A text record's pid is 1 to 10 digits, with no leading zero. A user has no space.
+A text list cannot tell a line feed inside an argument from the end of a line, so
+a process that prints one can forge a line; a JSON record cannot be forged this
+way. The forged line can only mark an agent of the account that runs it.
+
+### What is kept, and what is refused
+
+The list is hostile text (a process name and its arguments are chosen by
+whoever started the process). Each line is read alone:
+
+| Line | Result |
+|---|---|
+| holds invalid UTF-8, a NUL, a carriage return inside the line, a control character other than a tab, or a character a reader cannot see: bidirectional controls, zero-width and format characters, tag characters, variation selectors, the no-break and ideographic spaces, U+2800 and U+1D159 | unreadable; counted; the same test is made again on every string inside a JSON record, after its escapes are decoded |
+| longer than 8,192 bytes | not read; counted |
+| not a record (wrong fields, a bad pid, a header, a comment) | unreadable; counted |
+| a pid that appears again | the first of identical lines is kept; when the lines differ none of them is kept, so the order of the list never decides; each such line is counted |
+
+Limits, each counted as a note (`MS-900`, reason `process-list-*`, the count in
+the message):
+
+| Limit | Value | Reason |
+|---|---|---|
+| bytes read | 4 MiB, cut at the end of a line | `process-list-cut` |
+| lines read | 20,000 | `process-list-cut` |
+| line length | 8,192 bytes | `process-list-line-length` |
+| unreadable lines | all counted | `process-list-unreadable` |
+| records used | 10,000 | `process-list-entries` |
+| words in one command line | 256 | `process-list-args` |
+| keys the format does not define | counted | `process-list-unknown-keys` |
+| pids that appear again | counted | `process-list-duplicate-pid` |
+| lists in one bundle | 1; with more, none is used | `process-list-repeated` |
+
+`muster collect` reads at most the first 4 MiB of the file, keeps at most the
+first 20,000 lines, and writes each line it cannot keep as `#long` or `#text`
+so that line numbers stay those of the operator's list. It says what it cut on
+stderr. When the file was cut, the bundle's file entry has `truncated` set and
+`orig_size`, and the census reads it as a note (`TestHostileProcessListIsBoundedAndNoted`).
+The limits are applied again when a bundle is read, since a bundle is hostile too
+(`TestLimitsReportThemselvesWithACount`, `FuzzParse`).
+
+### In the bundle
+
+The list is one file of the bundle, kind `process-list/list`, path
+`process-list`, like any other file: redacted, counted in `redactions`, hashed
+(`sha256`, `size`) and listed in the manifest. Bundle schema 1.1 is unchanged: a
+list is one more kind of file. A build that does not know the kind reports the
+file as not parsed.
+
+A command line can hold a secret. The list goes through the same two passes as
+every other file ([redaction.md](redaction.md)): the textual pass over the whole
+text, then a structural pass that reads each line (a JSON record as a tree, with
+its map keys; a text record as the words of a command line, so that a flag names
+the word after it and `NAME=value` names its value). A secret that cannot be
+found as written drops the list and says so (`TestProcessListSecretsAreRedacted`,
+`TestCollectStoresTheProcessListRedactedAndHashed`; the structural pass runs
+again at `import`). Secrets can sit in map keys: a key that is a secret is
+replaced, and the record then has a key the format does not define.
+
+### Matching
+
+The census reads the list when it reads the bundle (`internal/procs`, called by
+`ingest`). A record shows an agent **running** in two ways and no other.
+
+1. **The program.** The record's program has an absolute path (a `/` path on
+   macOS and Linux; a drive or share path on Windows), its file name is a
+   name that the catalogue's `agent_processes` give the agent's tool (and its path
+   holds the `under` part when the entry has one), and the record's account is
+   the account the agent was collected for. The program is `exe` when the record
+   has it, else the first word of the command line; when that is `node`, `nodejs`,
+   `bun`, `deno` or `python`, it is the word right after, which must not be a flag.
+   A file name matches exactly, with `.exe` removed on Windows. A Windows account
+   may carry a domain and ignores case.
+2. **The server.** The record's command line is, word for word, the command and
+   arguments of a stdio MCP server of the bundle, the command may be given
+   with its path, and one agent of the record's account uses the server. A command
+   with no arguments is matched only by its whole path. A server used by more than one
+   such agent marks none, and is counted (`process-list-ambiguous`).
+
+An agent so shown has `seen_running` set, and cites at most five lines of the
+list as evidence: the file, the line number and nothing from the line.
+
+Not enough, each noted or counted where it could be mistaken: a name with no
+path (`process-list-no-path`), a relative path, another account, a record
+without an account, a name that only looks like the program, a program of
+the same name in another case, the name inside a path or an argument. A **record
+that fits nothing says nothing.** The census never writes "not running": an agent
+the list does not show stays unknown, because a list taken at one moment, cut at a
+limit or made by someone else proves nothing about absence. `seen_running` is set
+by the list and by the network join ([network.md](network.md)) and by nothing
+else (`TestNothingIsRunningWithoutAProcessList`,
+`TestAListThatShowsNothingLeavesTheAgentUnknown`, `TestWhatDoesNotMarkAnAgent`).
+
+A process shown by the list is also not an agent of its own: the list creates
+no record. The list's text never reaches a record, a note or a report; a note
+holds a count, a report holds an agent and a line number
+(`TestNothingOfTheListReachesTheRecords`).
+
+A program of the right name in an absolute path run by the right account counts,
+and Muster cannot tell a copy from the original: the list is the operator's
+statement, and the evidence says which lines were used. The names and the `under`
+parts of the catalogue are from tool documentation and are to be confirmed
+against a real install, like the **[d]** items above.
+
+### In reports
+
+The agent table has a "Seen running" column only when a record marked an agent,
+and a cell says `yes` only for a marked agent; every other cell is empty
+(`TestReportsShowRunningOnlyWhereMarked`). `census.json` carries `seen_running` on
+the marked agents only. `seen_running` is a volatile field: it is not in the
+record hash, so it never makes a diff.
+
 ## Skill folders
 
 For every collected `SKILL.md` the binary and both scripts list its folder,

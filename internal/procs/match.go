@@ -135,9 +135,9 @@ func (s style) program(e Entry) (string, bool) {
 	if !interpreter.MatchString(s.baseName(p)) {
 		return p, true
 	}
-	// Only a script named right after the interpreter counts: a flag may take
-	// a value that is not the program.
-	if len(rest) == 0 || strings.HasPrefix(rest[0].Raw(), "-") {
+	// Only the word right after the interpreter counts: a flag is never an
+	// absolute path, and the word a flag takes is not the program.
+	if len(rest) == 0 {
 		return "", false
 	}
 	return rest[0].Raw(), true

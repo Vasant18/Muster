@@ -31,6 +31,7 @@ applies to the decoded data.
 | `cloud/<ts>-<provider>-<d>.json.gz` | `muster.cloud-import/1.0` | [cloud-import](formats/cloud-import.schema.json) | `muster import-cloud` | `census` |
 | `network/<ts>-<d>.json.gz` | `muster.network-import/1.0` | [network-import](formats/network-import.schema.json) | `muster import-network` | `census` |
 | `network-clients.csv` | CSV, header `client,host` | [network.md](network.md) | people | `census` |
+| process list (`--processes FILE`) | text, or JSON lines | [process-record](formats/process-record.schema.json), [collectors.md](collectors.md#process-list) | people (`ps`, PowerShell) | `collect`; kept in the bundle as the file `process-list` |
 | `code-links.csv` | CSV, header `agent,repo` | [cloud.md](cloud.md) | people | `census` |
 | `truth.json` (simulator) | `muster.truth/1.0` | [truth](formats/truth.schema.json) | `sim` | `eval` |
 
@@ -122,7 +123,10 @@ over 100:1 (a "zip bomb"). Each refusal is exit code 3 with the reason.
 }
 ```
 
-`kind` is set at collection from the allowlist in [collectors.md](collectors.md):
+`kind` is set at collection from the allowlist in [collectors.md](collectors.md)
+(the one file that is not on the allowlist is the operator's process list, kind
+`process-list/list`, path `process-list`; it is the only file `collect` reads that
+no allowlist entry names, because the operator named it):
 the collector that claims a file is chosen by `kind`, never by guessing from
 content. `credential_files` lists auth files whose content is **never**
 copied; only metadata and the top-level key names are recorded.

@@ -9,7 +9,7 @@ the program reads flags, the environment or the clock.
 
 | Command | Does | Reads | Writes |
 |---|---|---|---|
-| `muster collect [--key FILE] [--out DIR] [--home DIR]… [--projects DIR]… [--list]` | scan this machine, write one bundle | allowlisted files under the homes | `DIR/<tenant>-<hostname>-<time>.muster.tgz` and `.sha256` |
+| `muster collect [--key FILE] [--out DIR] [--home DIR]… [--projects DIR]… [--processes FILE] [--list]` | scan this machine, write one bundle | allowlisted files under the homes, and the process list that `--processes` names ([collectors.md](collectors.md#process-list)) | `DIR/<tenant>-<hostname>-<time>.muster.tgz` and `.sha256` |
 | `muster scan` | `collect` then `census` on the same machine, for a first look | as above | a one-off tenant `local` under `$MUSTER_HOME` |
 | `muster repo PATH [--authors FILE]` | scan a checkout for agent workflows and frameworks | files under PATH (no `.git` internals) | a repo bundle in the tenant |
 | `muster verify BUNDLE` | check digests and limits; print the manifest summary | the bundle and its `.sha256` | nothing |
@@ -149,6 +149,7 @@ the detection rules and the worlds, and the output says so.
 muster collect --list           # print every path it would read, read nothing
 muster collect                  # uses ./collect.key next to the binary if present
 muster collect --key FILE       # key file from the kit; never a key on the command line
+muster collect --processes FILE # also keep the process list you made, to show which agents ran
 ```
 
 `collect` prints the paths before reading them (as the scripts do), writes the
@@ -159,6 +160,14 @@ Without `--tenant` or `MUSTER_TENANT`, the tenant is taken from the kit
 directory the key sits in (`kit-<slug>-<time>`), else `local`. `--list`
 prints one line per path, `kind`, `scope`, `content` or `metadata`, and the
 path; the scripts print the same lines for the same homes and projects.
+
+`--processes FILE` names a process list that the operator made with `ps` or
+PowerShell ([collectors.md](collectors.md#process-list) gives the format and the
+limits). Muster never reads the process table itself and starts no process. The
+file must be a regular file; a link, a folder or a missing file ends the command with
+exit code 3 before anything is collected. The list goes into the bundle as one
+redacted file, and what was cut is said on stderr. `--list` and `--processes` do
+not go together (exit code 2). The collection scripts do not take the option.
 
 ## Import, in detail
 

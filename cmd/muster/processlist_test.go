@@ -166,6 +166,9 @@ func TestProcessListFileIsRefusedUnlessRegular(t *testing.T) {
 		if c := ta.do("collect", "--home", home, "--out", out, "--processes", arg); c != exitRefused {
 			t.Errorf("%s: exit %d: %s", name, c, ta.err.String())
 		}
+		if name != "a missing file" && !strings.Contains(ta.err.String(), "process-list-not-a-regular-file") {
+			t.Errorf("%s: the reason is not said: %s", name, ta.err.String())
+		}
 		if m, _ := filepath.Glob(filepath.Join(out, "*")); len(m) != 0 {
 			t.Errorf("%s: a bundle was written", name)
 		}
@@ -232,5 +235,69 @@ func TestImportRedactsASecretAProcessListHid(t *testing.T) {
 	}
 	if !strings.Contains(ta.err.String(), "a secret reached this bundle") {
 		t.Errorf("import did not say so: %s", ta.err.String())
+	}
+}
+
+func TestProcessListReadStopsAtTheSizeLimit(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "big")
+	write(t, file, strings.Repeat("1 u /p\n", procs.MaxBytes/6))
+	pl, err := readProcessList(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.raw) != procs.MaxBytes+1 || pl.size <= int64(len(pl.raw)) {
+		t.Fatalf("read %d of %d bytes", len(pl.raw), pl.size)
+	}
+}
+
+func TestProcessListNameSwappedBetweenChecksIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	write(t, a, "1 u /p\n")
+	write(t, b, "2 u /p\n")
+	lfi, err := os.Lstat(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := sameAsListed(lfi, f); err == nil || !strings.Contains(err.Error(), "process-list-changed") {
+		t.Fatalf("a swapped file was accepted: %v", err)
+	}
+	g, _ := os.Open(a)
+	defer g.Close()
+	if _, err := sameAsListed(lfi, g); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProcessListWithASecretNotFoundAsWrittenIsNotKept(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	var v string
+	b, _, _ := processFixture(t, ta, func(*planted) string {
+		v = "pw" + tokens.Fill(18, tokens.Alpha, 21)
+		// the secret is written with an escape, so it cannot be located in the file
+		return "1 alice /sbin/init\n" + `{"pid":2,"user":"alice","cmdline":"run --password \u0070` + v[1:] + `"}` + "\n"
+	})
+	for _, f := range b.Manifest.Files {
+		if f.Kind == procs.Kind {
+			t.Fatal("the list was kept")
+		}
+	}
+	var why string
+	for _, s := range b.Manifest.Skipped {
+		if s.Path.Raw() == procs.Path {
+			why = s.Reason.Raw()
+		}
+	}
+	if why != "secret-not-located" {
+		t.Errorf("skipped reason %q", why)
+	}
+	if !strings.Contains(ta.err.String(), "the process list was not kept") || strings.Contains(ta.err.String(), v[2:]) {
+		t.Errorf("stderr: %s", ta.err.String())
 	}
 }

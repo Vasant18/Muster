@@ -154,7 +154,11 @@ is written:
   `entrypoint` or `Program`, including a command quoted inside it;
 - in a unit file, the value of each `Environment=` variable with a secret-like
   name, the same flags on `Exec*=` lines, and `SetCredential=`;
-- in a property list, the value beside a secret-like `<key>`.
+- in a property list, the value beside a secret-like `<key>`;
+- in a process list (`process-list`), each line alone: a JSON record as a tree,
+  with its map keys, and any other line as the words of a command line, so that a
+  flag names the word after it and `NAME=value` names its value
+  ([collectors.md](collectors.md#process-list)).
 
 A quoted value keeps its quotes around the placeholder, so the stored file
 still parses (`TestRedactedFileStillParses`). A secret that cannot be found as

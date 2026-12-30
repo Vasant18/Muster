@@ -327,7 +327,7 @@
     },
     "processes": {
       "type": "array",
-      "description": "later release: process names of known agents",
+      "description": "reserved, not written: the process list is a file of kind process-list/list",
       "items": {
         "type": "string"
       }

@@ -51,6 +51,7 @@ func TestWhatDoesNotMarkAnAgent(t *testing.T) {
 		"a dotted relative path":          "1 alice bin/claude\n",
 		"another account":                 "1 bob /usr/local/bin/claude\n",
 		"a root process":                  "1 root /usr/local/bin/claude\n",
+		"an account that extends it":      "1 alice2 /usr/local/bin/claude\n",
 		"no account":                      `{"pid":1,"exe":"/usr/local/bin/claude"}` + "\n",
 		"a longer name":                   "1 alice /usr/local/bin/claude-code\n",
 		"a name that ends the same":       "1 alice /usr/local/bin/notclaude\n",

@@ -44,6 +44,10 @@ Parsers apply the managed allow and deny lists for servers when they fill
 no note raises `MS-900` itself. Two records with the same ID are merged:
 every candidate value counts and a setting keeps its looser value; a list
 keeps every item (`claude_skills_off` only the names every reading has).
+`seen_running` on an agent is set by a process list given to `collect` and by the
+network join, and merges as true when either reading says so; it is never set
+back, and no rule reads it. A list that does not show an agent leaves it unknown
+([collectors.md](collectors.md#process-list)).
 
 ```
 Run(records, catalog, weights, accepted):

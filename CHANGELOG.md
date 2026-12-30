@@ -4,6 +4,12 @@
 
 ### Added
 
+- `muster collect --processes FILE` keeps a process list that the operator made
+  (`ps` text or JSON lines) in the bundle, redacted and hashed, and the census
+  marks an agent as seen running only when a line shows its program with a full
+  path or the command of its MCP server. An agent the list does not show stays
+  unknown. Muster still reads no process table and starts no process. The
+  collection scripts do not take the option.
 - `docs/data-handling.md` states what Muster reads, never reads, stores and
   deletes. A test fails when a path, symbol, test name or link in it is wrong.
 - `make dist` also writes a CycloneDX SBOM for each archive and one SLSA v1

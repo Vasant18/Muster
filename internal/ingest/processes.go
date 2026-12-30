@@ -90,7 +90,7 @@ func (r *reader) facts() procs.Facts {
 	}
 	for _, rec := range r.out.Records {
 		s, ok := rec.(*model.McpServer)
-		if !ok || s.Transport != model.TransportStdio || s.Command.IsZero() {
+		if !ok || s.Command.IsZero() {
 			continue
 		}
 		srv := procs.Server{Command: s.Command.Raw()}

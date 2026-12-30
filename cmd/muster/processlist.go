@@ -36,15 +36,25 @@ func readProcessList(name string) (*processList, error) {
 		return nil, err
 	}
 	defer f.Close()
-	ofi, err := f.Stat()
-	if err != nil || !os.SameFile(lfi, ofi) {
-		return nil, refuse("process-list-changed")
+	ofi, err := sameAsListed(lfi, f)
+	if err != nil {
+		return nil, err
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, procs.MaxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	return &processList{raw: raw, size: ofi.Size(), mode: ofi.Mode().Perm(), mtime: ofi.ModTime()}, nil
+}
+
+// sameAsListed refuses a file that is not the one Lstat described: the name
+// was swapped between the two calls.
+func sameAsListed(lfi os.FileInfo, f *os.File) (os.FileInfo, error) {
+	ofi, err := f.Stat()
+	if err != nil || !os.SameFile(lfi, ofi) {
+		return nil, refuse("process-list-changed")
+	}
+	return ofi, nil
 }
 
 // addProcessList puts the list in the bundle as one file, redacted like every

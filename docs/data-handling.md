@@ -24,7 +24,7 @@ service. The organisation that runs it controls all the data it makes.
 | Question | Answer |
 |---|---|
 | Does Muster send data anywhere? | No. The `muster` program has no network code, opens no port and starts no process. |
-| What does it read? | Agent configuration files on a list that is built into the program, repository files, and exports you give it. |
+| What does it read? | Agent configuration files on a list that is built into the program, repository files, and exports you give it, among them a process list that you make. |
 | Does it read prompts or chat history? | No. It reads instruction files such as `CLAUDE.md`, which people write for an assistant. See [what it never reads](#what-muster-never-reads-or-keeps). |
 | Does it keep secret values? | It replaces the secret values it recognises before it writes anything. A secret it cannot recognise stays. See [known limits](#known-limits). |
 | Where is the data? | In one folder, `MUSTER_HOME`. On macOS and Linux Muster refuses to run when others can read it. See [known limits](#known-limits) for Windows. |
@@ -92,6 +92,24 @@ The shell script starts ordinary system tools, which its header lists, and no
 network tool. The PowerShell script starts no program
 (`TestPowerShellStartsNoProgram`).
 
+`muster collect --processes FILE` also reads one file that you name: a list of
+processes that you made with `ps` or PowerShell. Muster never reads the process
+table itself and starts no program to do it (`TestNoProcessTableRead`,
+`TestNoExec`). The file must be a regular file, not a link
+(`cmd/muster/processlist.go#readProcessList`;
+`TestProcessListFileIsRefusedUnlessRegular`). Muster keeps at most its first 4 MiB
+and 20,000 lines, redacts it like every other file and stores it in the bundle
+with its hash (`internal/procs/procs.go#Prepare`;
+`TestCollectStoresTheProcessListRedactedAndHashed`,
+`TestHostileProcessListIsBoundedAndNoted`). It uses the list for one thing: to
+mark an agent as seen running, when a line shows the agent's program or its MCP
+server. It never marks an agent as not running
+(`internal/procs/match.go#Match`; `TestAListThatShowsNothingLeavesTheAgentUnknown`,
+`TestNothingIsRunningWithoutAProcessList`). Nothing from a line goes into a
+record, a note or a report except a line number
+(`TestNothingOfTheListReachesTheRecords`). The format and the limits are in
+[collectors.md](architecture/collectors.md#process-list).
+
 ### In a repository
 
 `muster repo DIR` reads files of one checkout: workflow files, action files,
@@ -154,7 +172,7 @@ can read is refused (`TestLooseModesRefused`).
 | A file that is not on the allowlist | `TestCollectFixtureHomeVerifies` |
 | A file that a configuration file points to | A path inside a configuration file is read as text. Muster opens a file only when the allowlist names it. A plugin file that points outside its folder is named in a note and not opened (`TestPluginReferencesNeverLeaveThePluginsDirectory`). The one exception is a tool's project list, which names folders to search for allowlisted files, with checks (`TestProjectBehindALinkAndASlashIsRefused`). |
 | The contents of a link target | Links are recorded and not followed (`TestWalkNeverFollowsLinks`). |
-| Environment variables, the process list, memory | Muster reads only the variables listed above and starts no process (`TestNoExec`). The `processes` field of the bundle manifest exists and nothing writes it (`internal/bundle/manifest.go#Manifest`). |
+| Environment variables, the process table, memory | Muster reads only the variables listed above, reads no process table and starts no process (`TestNoProcessTableRead`, `TestNoExec`). A process list that you make and name with `--processes` is read as a file ([what Muster reads](#on-a-machine)). The `processes` field of the bundle manifest is not written (`internal/bundle/manifest.go#Manifest`). |
 | Network payloads | Muster does not capture traffic. From a log it keeps counts (`TestNetworkImportStoresOnlyAggregates`, `TestNetworkURLPathNeverStored`). |
 | Secret values of a service export | `TestOktaClientSecretNeverStored`, `TestCloudEnvValuesNeverStored`, `TestLowcodeNeverStoresValues` |
 | The collection key, in a bundle, a store or a report | `TestCollectionKeyStaysOutOfBundlesAndReports` |
@@ -168,6 +186,9 @@ What Muster does keep, and that you may not expect:
   not only the fields that the rules use. An instruction file (`CLAUDE.md`,
   Cursor rules, `AGENTS.md`) is cut at 64 KiB (`internal/catalog/allowlist.go#InstructionBytes`).
   People write these files, so they can hold business text.
+- **A process list.** When you give one, the bundle holds its redacted text, at
+  most the first 4 MiB and 20,000 lines. A command line can hold business text,
+  such as a file name or a project name. See [what Muster reads](#on-a-machine).
 - **Tool state files.** `~/.claude.json` is on the allowlist because it lists
   projects and servers. Muster keeps all of it, redacted. The other keys in it
   are kept too. See [known limits](#known-limits).

@@ -115,6 +115,16 @@ the list below, in a copy of the tree.
 | a renderer calls `Text.Raw` | `TestNoRawInRenderers` |
 | the twin uses `\s` in one shape | `TestShapesPortableSubset`, `TestTwinsAgree` |
 | the tenant path joins an unchecked slug | `TestTenantPathEscapeRefused` |
+| a process list line with a NUL, bidi or invisible character is kept | `TestHostileTextIsRefused`, `TestJSONRefusals` |
+| a process list is not cut at its line, byte or entry limit | `TestLimits` |
+| a pid used twice with different content is kept | `TestDuplicatePIDs` |
+| matching accepts a program with no absolute path, or an account that is not the agent's | `TestWhatDoesNotMarkAnAgent` |
+| a server of two agents marks both | `TestAServerOfManyAgentsMarksNone` |
+| a process list that shows nothing marks an agent running | `TestAListThatShowsNothingLeavesTheAgentUnknown` |
+| the process list skips the structural pass | `TestProcessListSecretsAreRedacted`, `TestImportRedactsASecretAProcessListHid` |
+| `collect` accepts a link as the process list | `TestProcessListFileIsRefusedUnlessRegular` |
+| a report shows the running column with no agent marked | `TestReportsShowRunningOnlyWhereMarked` |
+| the architecture test stops finding a name of the process table | `archtest.TestPlantedViolationsAreCaught` |
 
 ## Short mode
 

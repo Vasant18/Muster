@@ -109,7 +109,9 @@ paths, replaces secrets, and writes one `.muster.tgz` with a manifest and a
 `.sha256`. A secret becomes `MUSTER-REDACTED-<length>-<fingerprint>`. The
 fingerprint is keyed with the customer's own key, so the census can say two
 places hold the same token without knowing the token. You move the file; Muster
-never does.
+never does. With `--processes FILE` it also keeps a process list that you made,
+so that the census can mark the agents it shows running; Muster never reads the
+process table itself.
 
 ![Collection: an allow list, a check of each path before opening it, redaction, and one bundle per machine](docs/diagrams/muster-collect.png)
 

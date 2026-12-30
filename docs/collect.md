@@ -30,6 +30,27 @@ Project folders come from the list Claude Code keeps in `.claude.json`, up to
 is not read. Add others with `--projects DIR`; those are read as named, whoever
 owns them.
 
+### Which agents were running
+
+A configuration file shows that an agent is installed, not that it ran. To have
+the census say which agents were running, make a process list with the tools of
+the machine and give the file to `collect`. Muster does not read the process table
+and starts no program, so the list is yours to make:
+
+```
+ps -axww -o pid=,user=,args= > processes.txt          # macOS and Linux
+muster collect --tenant acme --processes processes.txt
+```
+
+On Windows, [the format](architecture/collectors.md#process-list) shows a
+PowerShell command that writes JSON lines. The list is redacted like every other
+file, a command line that holds a secret included, and bounded: at most 4 MiB and
+20,000 lines, with a note saying what was cut. An agent is marked running only
+when a line of the list shows its program with a full path, run by the account the
+agent belongs to, or the command of one of its MCP servers word for word. An agent
+the list does not show stays unknown: the report never says "not running". The
+collection scripts do not take a process list.
+
 ## A repository
 
 ```

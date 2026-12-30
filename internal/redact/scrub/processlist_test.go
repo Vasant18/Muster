@@ -101,6 +101,21 @@ func TestAListThatHidesASecretFromThePassIsNotKept(t *testing.T) {
 	if out.Drop == "" && bytes.Contains(out.Text, []byte(v)) {
 		t.Fatalf("kept the secret: %q", out.Text)
 	}
+	// a command line with a secret written as an escape is the same
+	text = `{"pid":2,"user":"u","cmdline":"run --password \u0070` + v[1:] + `"}` + "\n"
+	if out := File(engine(t), []byte(text), "process-list", key(t), parse.Limits{}); out.Drop != DropUnresolved {
+		t.Fatalf("drop %q", out.Drop)
+	}
+}
+
+func TestAVariableWordIsRedactedWhateverItsValueHolds(t *testing.T) {
+	v := "ev" + tokens.Fill(16, tokens.Alpha, 10)
+	for _, val := range []string{v, v + ",x", "é" + v, "{" + v + "}", "'" + v + "'"} {
+		out := listFile(t, "1 alice /usr/bin/env MY_SECRET_TOKEN="+val+" /bin/run\n")
+		if bytes.Contains(out.Text, []byte(val)) {
+			t.Errorf("%q: %q", val, out.Text)
+		}
+	}
 }
 
 func FuzzProcessListRedaction(f *testing.F) {

@@ -776,3 +776,50 @@ func FuzzKeyFile(f *testing.F) {
 		}
 	})
 }
+
+func TestHeaderFieldsOutOfRangeRefused(t *testing.T) {
+	k := newKeys(t)
+	data := mustSeal(t, k, sample(10))
+	for name, c := range map[string]struct {
+		change func(*Header)
+		reason string
+	}{
+		"a tenant that is a path": {func(h *Header) { h.Tenant = "../x" }, ReasonMalformed},
+		"no sealing time":         {func(h *Header) { h.SealedAt = 0 }, ReasonMalformed},
+		"a sealing time far out":  {func(h *Header) { h.SealedAt = 1<<62 + 1 }, ReasonMalformed},
+		"a wrapped key too long":  {func(h *Header) { h.Wrapped = make([]byte, maxWrapped+1) }, ReasonTooLarge},
+		"an extension too long": {func(h *Header) {
+			h.Minor, h.Extension = 1, make([]byte, maxExtension+1)
+		}, ReasonTooLarge},
+	} {
+		_, err := ParseHeader(resign(t, k, data, c.change))
+		wantRefused(t, name, nil, err, c.reason)
+	}
+}
+
+func TestSealRefusesABundleOverTheLimit(t *testing.T) {
+	k := newKeys(t)
+	if _, err := Seal(make([]byte, MaxPlain+1), k.params("acme")); err == nil {
+		t.Error("sealed a bundle that could never be opened")
+	}
+}
+
+func TestSealerRefusesOlderSuitesBeforeSealing(t *testing.T) {
+	k := newKeys(t)
+	weakSig, _ := sign.Generate(suite.Ed25519)
+	weakKEM, _ := kem.Generate(suite.X25519)
+	for name, c := range map[string]struct {
+		signer *sign.PrivateKey
+		to     *kem.PublicKey
+	}{
+		"an older signature scheme": {weakSig, k.rcpt.Public()},
+		"an older key wrapping":     {k.sig, weakKEM.Public()},
+	} {
+		s, err := NewSealer(EncodeKitSigning(c.signer), EncodeRecipientPublic(c.to))
+		if s != nil || err == nil {
+			t.Errorf("%s: a sealer was made", name)
+			continue
+		}
+		wantRefused(t, name, nil, err, ReasonDowngrade)
+	}
+}

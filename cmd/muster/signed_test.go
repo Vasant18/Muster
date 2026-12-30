@@ -337,6 +337,10 @@ func TestClaimsSignedAndFailsIsAlwaysRefused(t *testing.T) {
 			t.Errorf("a changed byte %d: exit %d", at, c)
 		}
 	}
+	renamed := putSealed(t, filepath.Join(ta.dir, "renamed"), filepath.Base(sealed), mustRead(t, plain))
+	if c := ta.importAt(t0.Add(time.Hour), renamed); c != exitRefused || !strings.Contains(ta.err.String(), "sealed-malformed") {
+		t.Errorf("a plain bundle under a sealed name: %d %s", c, ta.err.String())
+	}
 	stranger, _ := sign.Generate(suite.MLDSA65Ed25519)
 	_, to := loadKitKeys(t, kit)
 	path := sealFile(t, filepath.Join(ta.dir, "stranger"), plain, seal.Params{Tenant: "acme", Signer: stranger, To: to, At: t0})
@@ -920,6 +924,15 @@ func TestCollectSealingNeedsBothKeysAndNeverFallsBack(t *testing.T) {
 		}
 		noBundle(name)
 	}
+	if run("--seal-to", pub, "--sign-key", link); !strings.Contains(ta.err.String(), "key-not-regular") {
+		t.Errorf("a link: %s", ta.err.String())
+	}
+	// A flag wins over its variable.
+	ta.env["MUSTER_SEAL_TO"], ta.env["MUSTER_SIGN_KEY"] = wrongKind, wrongKind
+	if c := run("--seal-to", pub, "--sign-key", key); c != exitOK {
+		t.Fatalf("flags over variables: %d %s", c, ta.err.String())
+	}
+	os.RemoveAll(out)
 	// The variables name files, as for the collection key.
 	ta.env["MUSTER_SEAL_TO"], ta.env["MUSTER_SIGN_KEY"] = pub, key
 	if c := run(); c != exitOK {
@@ -1111,6 +1124,24 @@ func TestWatchTakesSealedBundlesFromAnInbox(t *testing.T) {
 	if !strings.Contains(ta.err.String(), "already imported") {
 		t.Errorf("the second run: %s", ta.err.String())
 	}
+	// What is imported already does not take a place from what is not.
+	b := ta.collectSealed(t, home, kit, filepath.Join(ta.dir, "w2"), t0.Add(90*time.Minute))
+	for _, f := range []string{b, b + ".sha256"} {
+		if err := os.Rename(f, filepath.Join(inbox, filepath.Base(f))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	was := inboxMax
+	inboxMax = 1
+	defer func() { inboxMax = was }()
+	ta.at(t0.Add(2 * time.Hour))
+	ta.err.Reset()
+	if c := ta.do("watch", "--tenant", "acme", "--out", filepath.Join(ta.dir, "watch-out"), "--inbox", inbox); c != exitOK {
+		t.Errorf("a full inbox: exit %d: %s", c, ta.err.String())
+	}
+	if n := len(ta.storedBundles(t, "acme")); n != 3 {
+		t.Errorf("%d stored: %s", n, ta.err.String())
+	}
 }
 
 func TestInboxOrderOfSealedNames(t *testing.T) {
@@ -1118,8 +1149,118 @@ func TestInboxOrderOfSealedNames(t *testing.T) {
 	a := sealedName("a", t0.Add(-time.Hour))
 	b := bundle.Name("acme", "b", t0.Add(-2*time.Hour))
 	later := sealedName("a", t0.Add(48*time.Hour))
-	got := inTurns([]string{later, a, b}, t0)
-	if len(got) != 3 || got[2] != later || !slices.Contains(got[:2], a) || !slices.Contains(got[:2], b) {
-		t.Errorf("order %v", got)
+	// The order among equals moves with the time; a date after now stays last.
+	for i := range 40 {
+		got := inTurns([]string{later, a, b}, t0.Add(time.Duration(i)*time.Second))
+		if len(got) != 3 || got[2] != later || !slices.Contains(got[:2], a) || !slices.Contains(got[:2], b) {
+			t.Fatalf("order at +%ds: %v", i, got)
+		}
+	}
+}
+
+func TestMarkThatCannotBeWrittenStopsASigningTenant(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	h, err := ta.home()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	tn, code := ta.openTenant(h, "acme")
+	if code != exitOK {
+		t.Fatal(code, ta.err.String())
+	}
+	defer tn.Close()
+	host := model.HostID("acme", "locator")
+	dir := ta.tenantFile("acme", filepath.Join("bundles", string(host)))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "signed-latest"), []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := strings.Repeat("ab", 32)
+	if c := ta.markSigned(tn, host, t0, true, sum); c == exitOK {
+		t.Error("a signing tenant went on without a mark")
+	}
+	if c := ta.markSigned(tn, host, t0, false, sum); c != exitOK {
+		t.Errorf("a tenant that does not require signing: %d", c)
+	}
+}
+
+func TestForgedDateFromAnotherKitCanBeUndone(t *testing.T) {
+	ta := newTestApp(t)
+	var p planted
+	home, _ := fixtureHome(t, ta.dir, &p)
+	ta.initAcme(t)
+	kit := ta.signedKit(t)
+	other := ta.signedKit(t)
+	ta.requireSigned(t, "acme")
+	signer, _ := loadKitKeys(t, other)
+	id := signer.Public().ID().String()
+
+	forged := ta.collectSealed(t, home, other, filepath.Join(ta.dir, "forged"), t0.Add(20*time.Hour))
+	if c := ta.importAt(t0, forged); c != exitOK || !strings.Contains(ta.out.String(), "signed by "+id) {
+		t.Fatalf("forged: %d %s %s", c, ta.out.String(), ta.err.String())
+	}
+	stored := ta.storedBundles(t, "acme")
+	if len(stored) != 1 {
+		t.Fatalf("stored %v", stored)
+	}
+	real := ta.collectSealed(t, home, kit, filepath.Join(ta.dir, "real"), t0.Add(time.Hour))
+	if c := ta.importAt(t0.Add(2*time.Hour), real); c != exitRefused || !strings.Contains(ta.err.String(), "refused: replayed") {
+		t.Fatalf("real after forged: %d %s", c, ta.err.String())
+	}
+
+	for _, f := range []string{
+		ta.tenantFile("acme", "keys/signers/"+id+".pub"),
+		stored[0], stored[0] + ".sha256",
+		filepath.Join(filepath.Dir(stored[0]), "signed-latest"),
+	} {
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := ta.importAt(t0.Add(3*time.Hour), real); c != exitOK || !strings.Contains(ta.out.String(), "imported ") {
+		t.Fatalf("real after the undo: %d %s", c, ta.err.String())
+	}
+	if c := ta.importAt(t0.Add(3*time.Hour), forged); c != exitRefused || !strings.Contains(ta.err.String(), "unknown-signer") {
+		t.Errorf("forged after the undo: %d %s", c, ta.err.String())
+	}
+	if c := ta.do("scan"); c != exitOK && c != exitFindings {
+		t.Errorf("scan after the undo: %d %s", c, ta.err.String())
+	}
+}
+
+func TestUnclearSigningSettingIsSaid(t *testing.T) {
+	const said = "is not a plain true or false above the first table"
+	for name, c := range map[string]struct {
+		lines string
+		odd   bool
+	}{
+		"plain":          {"require_signed_bundles = true\n", false},
+		"other capitals": {"Require_Signed_Bundles = true\n", true},
+		"a text":         {"require_signed_bundles = \"yes\"\n", true},
+	} {
+		ta := newTestApp(t)
+		var p planted
+		home, _ := fixtureHome(t, ta.dir, &p)
+		ta.initAcme(t)
+		bundle := ta.collectPlain(t, home, ta.signedKit(t), filepath.Join(ta.dir, "out"), t0)
+		ta.mspTenantDo(t, "acme", func(tn tenantFiles) {
+			cur, err := tn.ReadFile("tenant.toml", 1<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tn.WriteFile("tenant.toml", append([]byte(c.lines), cur...)); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if code := ta.importAt(t0.Add(time.Hour), bundle); code != exitRefused {
+			t.Errorf("%s: %d %s", name, code, ta.err.String())
+		}
+		if got := strings.Contains(ta.err.String(), said); got != c.odd {
+			t.Errorf("%s: said %v: %s", name, got, ta.err.String())
+		}
 	}
 }

@@ -415,7 +415,8 @@ func TestSignedLatest(t *testing.T) {
 		t.Errorf("mode %v %v", m, err)
 	}
 	for name, body := range map[string]string{"garbage": "not a time\n", "empty": "", "a time and no digest": "2027-01-08T09:12:44Z\n",
-		"a digest that is not hex": "2027-01-08T09:12:44Z " + strings.Repeat("zz", 32) + "\n"} {
+		"a digest that is not hex": "2027-01-08T09:12:44Z " + strings.Repeat("zz", 32) + "\n",
+		"a digest cut short":       "2027-01-08T09:12:44Z abab\n", "too long to read": strings.Repeat("a", 300)} {
 		if err := a.WriteFile("bundles/"+string(host)+"/signed-latest", []byte(body)); err != nil {
 			t.Fatal(err)
 		}
@@ -441,5 +442,34 @@ func TestSealKeysOfOtherSortsAreNotMistaken(t *testing.T) {
 	}
 	if _, _, err := a.SealTrust().Recipient(sign.KeyID{7}); !errors.Is(err, seal.ErrUnknownKey) {
 		t.Errorf("an id that names no file: %v", err)
+	}
+}
+
+func TestSealKeyFilesMustBeWhatTheirNamesSay(t *testing.T) {
+	h, dir := home(t)
+	a := create(t, h, "acme")
+	if _, err := a.NewKitSigner(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.EnsureRecipientKey(); err != nil {
+		t.Fatal(err)
+	}
+	keys := filepath.Join(dir, "tenants", "acme", "keys")
+	if err := os.WriteFile(filepath.Join(keys, "signers", "notes.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := a.signerIDs(); err != nil || len(ids) != 1 {
+		t.Errorf("a stray file counted as a signer: %v %v", ids, err)
+	}
+	current, err := os.ReadFile(filepath.Join(keys, "bundle-recipient.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := sign.KeyID{7}
+	if err := os.WriteFile(filepath.Join(keys, "bundle-recipient.key."+other.String()), current, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if k, _, err := a.SealTrust().Recipient(other); k != nil || reasonOf(err) != seal.ReasonBadKey {
+		t.Errorf("a key kept under another key's ID: %v", err)
 	}
 }

@@ -220,6 +220,21 @@ delete its file from `keys/signers/`; its bundles are then `unknown-signer`.
 - KRYPT has not had an independent audit, and neither has this use of it.
 - The replay check is the order of a host's signed bundles. It does not stop
   someone who holds a kit from sealing a new bundle with a false content.
+- A signature does not name a host. With `require_signed_bundles`, any kit of
+  the tenant can sign for any host, so the holder of one kit can import a
+  bundle for another host dated up to a day ahead. That host's real bundles
+  are then refused as `replayed` until its clock passes that time
+  (`TestForgedDateFromAnotherKitCanBeUndone`).
+  - How you see it: the line that imported the bundle ends with
+    `signed by <signer ID>`, an ID that the host's other import lines do not
+    have. Keep the output of `import` and `watch`; Muster records the signer
+    nowhere else.
+  - How to undo it, in the tenant's directory: delete
+    `keys/signers/<signer ID>.pub`; in `bundles/<host>/`, delete the forged
+    bundle, its `.sha256` file and `signed-latest`; then import the host's
+    newest real bundle again, which writes the mark again, and run
+    `muster scan` again. Every other bundle signed with the removed key is now
+    `unknown-signer`, so make a new kit for the machines that used it.
 
 ## Build gates
 

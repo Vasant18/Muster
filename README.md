@@ -100,7 +100,10 @@ Open `report.html`. To hand a client a summary in plain words, with your own
 name and logo (`msp_name` and `msp_logo` in `tenant.toml`), run
 `./muster report --tenant acme --format client`. For a quick look at your own machine instead:
 `./muster collect --list` shows every path Muster would read, then
-`./muster scan` and `./muster report --tenant local`.
+`./muster scan` and `./muster report --tenant local`. To run the census on a
+schedule, have your own scheduler start `muster watch`, which writes what
+changed to a folder and says when a run was missed
+([operate.md](docs/operate.md#on-a-schedule)).
 
 ## How it works
 

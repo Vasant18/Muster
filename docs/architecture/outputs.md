@@ -58,6 +58,25 @@ the record's own tenant, so a missing one counts as foreign and shows at once.
 
 All go to `tenants/<slug>/reports/<taken_at>/`, mode 0600, directory 0700.
 
+## Watch files
+
+`muster watch` writes the same diff to a folder that the operator names
+([cli.md](cli.md#watch-in-detail)), in files that are not in the table above:
+
+| File | Holds |
+|---|---|
+| `<slug>-diff-<census time>-<digest>.md` | a header (tenant, both census times, the gap, the expected interval, whether the run was missed, notes with counts) and then the text of `diff.md` |
+| `<slug>-diff-<census time>-<digest>.json` | `muster.watch/1.0` ([watch.schema.json](formats/watch.schema.json)): the same header fields and the `diff` that `muster diff --json` prints |
+| `<slug>-baseline-<census time>-<digest>.md` and `.json` | the first run of a tenant: the same header and the counts of records, agents and open findings, not a diff |
+
+The digest is the first 12 hex characters of SHA-256 over the file's content, so
+the same census gives the same name and a second run writes nothing. Every
+string that came from a customer file goes through the same code as `diff.md`
+(`report.DiffMarkdown`) or `diff --json` (`safeout.JSON`); everything else in the
+header is a time, a count, a checked slug or a sentence of ours. The files are
+written with mode 0600 into a folder with mode 0700, never replace a file, and
+never follow a link.
+
 ## Example (expected golden output)
 
 The simulator world `small-office` (three made-up machines, one repository)

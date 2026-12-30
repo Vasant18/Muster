@@ -129,7 +129,7 @@ Update the Status column in the same commit that finishes a part.
 | More editors: Zed and JetBrains | the `zed` and `jetbrains` collectors and the shared reader for outside (ACP) agents | as above; patterns never run on content; the JetBrains MCP gap is said per host | More editors: groundwork | 1 | not started |
 | Process list input | an optional process list given to `muster collect` (never read by Muster itself from the OS) that marks agents as running | a hostile process list is bounded and noted; analysis marks `running` only from it | — | 1 | built |
 | Signed and encrypted bundles | bundles signed and encrypted with KRYPT's format to the tenant's key | `import` refuses an unsigned or wrongly signed bundle when the tenant requires signing; round trip with KRYPT's library at a tagged version | — | 2 | not started |
-| Watch mode | `muster watch`: collect on a schedule given by the operator's scheduler, census, and write the diff to a folder | no network code is added; the diff is written once per run; a missed run is noted, not hidden | — | 1 | not started |
+| Watch mode | `muster watch`: collect on a schedule given by the operator's scheduler, census, and write the diff to a folder | no network code is added; the diff is written once per run; a missed run is noted, not hidden | — | 1 | built |
 
 ### v1.0: ready to sell
 

@@ -26,6 +26,8 @@ $MUSTER_HOME/                          0700
       network/                         0700  network imports, 0400 each (later release)
       snapshots/                       0700
         20270108T100000Z-3f9a0c1d2e4b.json.gz               0400
+      watch/                           0700  created by `muster watch`
+        lock                           0600  empty; held while a run is in progress, never removed
       branding/                        0700  optional; the MSP's logo for the client report (PNG or JPEG, 0600)
       accepted.toml                    0600
       owners.csv                       0600

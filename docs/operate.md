@@ -28,6 +28,8 @@ schedule, keep the output with your scheduler.
 | 2 | usage error |
 | 3 | input refused |
 | 4 | internal error |
+| 5 | `muster watch` only: done, and a run was missed |
+| 6 | `muster watch` only: another run of the tenant was in progress |
 
 ## A weekly round
 
@@ -39,6 +41,105 @@ muster report --tenant acme
 ```
 
 Importing the same bundle twice does nothing and says `already imported`.
+
+## On a schedule
+
+`muster watch` is one run: it imports what you give it, takes a census, and writes
+what changed since the census before to a folder. It never loops and never
+schedules itself; your scheduler starts it. The full steps are in
+[cli.md](architecture/cli.md#watch-in-detail).
+
+```
+muster watch --tenant acme --out /var/muster/acme-watch --inbox /var/muster/inbox \
+  --expect-every 25h --format md,json
+```
+
+Each run writes `acme-diff-<census time>-<digest>.md` (and `.json`); the first run
+of a tenant writes `acme-baseline-…` instead of an empty diff. Run the same census
+again and it writes nothing and says `nothing new`. Keep the folder private: the
+files name agents, owners and paths. Muster deletes no bundle of the inbox, no
+snapshot and no watch file, so remove old ones yourself; `--collect` stores one
+more bundle each run.
+
+A run is **missed** when the time since the last census is longer than
+`--expect-every`. Set it a little above the interval of the schedule (25h for a
+daily job). The run still happens, the header of its file says `MISSED RUN` with
+the gap, the diff covers the whole gap, and the exit code is 5. Make your
+scheduler alert on a code other than 0. Code 6 means the tenant's previous run
+had not finished, so this run did nothing; code 3 means something was refused
+(read stderr); a run is never retried by Muster.
+
+The launchd example was run once on macOS from a throwaway folder and label (with
+`RunAtLoad` in place of the calendar trigger, and other paths) and removed
+again: it imported a bundle, wrote the baseline, and a second start wrote a diff.
+The cron, systemd and Task Scheduler examples were not run: read them as a
+starting point and test them on your own machine first. Change every path.
+
+cron (`crontab -e`), every day at 02:30; `MAILTO` receives what cron captures:
+
+```
+MUSTER_HOME=/var/muster
+30 2 * * * /usr/local/bin/muster watch --tenant acme --out /var/muster/acme-watch --inbox /var/muster/inbox --expect-every 25h
+```
+
+launchd (`~/Library/LaunchAgents/com.example.muster-watch.plist`; load it with
+`launchctl bootstrap gui/$(id -u) <file>`):
+
+```
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.example.muster-watch</string>
+  <key>ProgramArguments</key><array>
+    <string>/usr/local/bin/muster</string><string>watch</string>
+    <string>--tenant</string><string>acme</string>
+    <string>--out</string><string>/Users/me/muster/acme-watch</string>
+    <string>--inbox</string><string>/Users/me/muster/inbox</string>
+    <string>--expect-every</string><string>25h</string>
+  </array>
+  <key>EnvironmentVariables</key><dict><key>MUSTER_HOME</key><string>/Users/me/.muster</string></dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>2</integer><key>Minute</key><integer>30</integer></dict>
+  <key>StandardErrorPath</key><string>/Users/me/muster/watch.log</string>
+</dict></plist>
+```
+
+systemd (`muster-watch.service` and `muster-watch.timer` in
+`~/.config/systemd/user/`; enable with `systemctl --user enable --now
+muster-watch.timer`). A service that exits with 5 shows as failed, which is what
+you want to see:
+
+```
+# muster-watch.service
+[Unit]
+Description=Muster watch run
+[Service]
+Type=oneshot
+Environment=MUSTER_HOME=%h/.muster
+ExecStart=/usr/local/bin/muster watch --tenant acme --out %h/muster/acme-watch --inbox %h/muster/inbox --expect-every 25h
+
+# muster-watch.timer
+[Unit]
+Description=Muster watch, daily
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=false
+[Install]
+WantedBy=timers.target
+```
+
+Leave `Persistent` off: a timer that runs missed jobs when the machine wakes
+would hide the missed run behind a late one.
+
+Windows Task Scheduler (PowerShell, run as the user that owns `MUSTER_HOME`):
+
+```
+$action  = New-ScheduledTaskAction -Execute 'C:\muster\muster.exe' -Argument 'watch --tenant acme --out C:\muster\acme-watch --inbox C:\muster\inbox --expect-every 25h'
+$trigger = New-ScheduledTaskTrigger -Daily -At 2:30am
+Register-ScheduledTask -TaskName 'Muster watch' -Action $action -Trigger $trigger
+```
+
+Set the task's "do not start a new instance" option, and do not let it run
+missed starts. The Windows lock is built and cross-compiled, and has not run.
 
 ## A report for your client
 

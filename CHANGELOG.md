@@ -4,6 +4,15 @@
 
 ### Added
 
+- `muster watch` is one scheduled run, started by the operator's own scheduler:
+  it imports what it is given (`--collect`, `--inbox`, bundle arguments), takes
+  a census and writes what changed since the census before to a folder, once,
+  under a name that carries the census time and a digest of the content
+  (`muster.watch/1.0` for JSON). The first run writes a baseline. With
+  `--expect-every` a gap longer than the interval is a missed run: it is said
+  in the file and on stderr and exits 5, and the diff covers the whole gap.
+  Another run of the tenant in progress exits 6. No network code, loop, sleep
+  or process start was added, and an architecture test now bans them.
 - `muster collect --processes FILE` keeps a process list that the operator made
   (`ps` text or JSON lines) in the bundle, redacted and hashed, and the census
   marks an agent as seen running only when a line shows its program with a full

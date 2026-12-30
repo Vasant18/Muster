@@ -20,6 +20,7 @@ the program reads flags, the environment or the clock.
 | `muster export agentshield-plan` | write the plan | snapshot | `reports/<time>/agentshield-plan.sh` |
 | `muster export veil-policy` | write a starting VEIL policy: data plane rules and AgentShield roles | snapshot | `reports/<time>/veil-seed-policy.draft.toml`, `veil-seed-authz.draft.toml` |
 | `muster export siem-jsonl\|siem-cef\|tickets-csv [--include accepted,closed] [--limit N]` | write the findings for a SIEM or a ticket system ([outputs.md](outputs.md#findings-exports)) | the latest snapshot, and the one before it with `--include closed` | `reports/<time>/siem-findings.jsonl`, `siem-findings.cef` or `tickets.csv` |
+| `muster watch --out DIR [--expect-every DURATION] [--format md,json] [--collect] [--inbox DIR] [BUNDLE…]` | one scheduled run: import what is given, take a census, write what changed to DIR ([Watch, in detail](#watch-in-detail)) | what `import` and `scan` read, `--inbox`, the latest snapshot | `snapshots/`, `watch/lock`, and `DIR/<tenant>-diff-<time>-<digest>.md` or `.json` (`baseline` for the first run) |
 | `muster registry FILE` | load an AgentShield agent list | the file | `registry.json` |
 | `muster accept RULE SUBJECT --reason TEXT --by EMAIL --days N` | add an acceptance | `accepted.toml` | `accepted.toml` (rewritten through a temp file and rename) |
 | `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |
@@ -103,6 +104,61 @@ the latest census; `--include accepted,closed` adds the accepted findings and
 the ones the census closed since the one before. `--limit N` writes at most N
 findings (1 to 100 000). Whatever a limit or a check left out is
 named on stderr with its count. The exit code is 0 when the file was written.
+
+## Watch, in detail
+
+`watch` is one run. The operator's scheduler (cron, launchd, a Windows task, a
+systemd timer) starts it again; Muster never loops, sleeps, forks or schedules
+itself, opens no network connection or port, and starts no process. A run does
+these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
+(nothing in step 4 happens after a refusal in step 1 to 3):
+
+1. Takes the tenant's lock (`tenants/<slug>/watch/lock`). A run that finds it
+   held ends with exit code 6 and does nothing else.
+2. Opens the output folder `--out DIR`: it is made with mode 0700 when it is
+   absent (its parent must exist). A link, a file, a folder that group or others
+   can use, and a folder inside another tenant's data or inside this tenant's
+   own data other than `reports/` are refused (exit code 3).
+3. Refuses when the latest snapshot is dated after the clock of this machine.
+4. Brings in what it is given. `--collect` collects this machine as `scan` does
+   (the tenant's key, the default homes). `--inbox DIR` imports every bundle file
+   directly inside DIR: at most 1000 a run, oldest name first; a link, a folder
+   or other file with a bundle's name is skipped and counted; a folder of more
+   than 100 000 entries is read only up to that point. Each cut is said on stderr
+   and in the file. Each `BUNDLE` argument is imported as `import` does. A bundle
+   that is refused makes the exit code 3, and the run goes on. Nothing else is
+   collected: a process list, other homes, SaaS and cloud exports are brought in
+   with `collect` and the `import` commands first.
+5. Takes the census as `census` does, but does not store it yet.
+6. Compares it with the newest stored snapshot that sorts before it, and builds
+   the file: a baseline when there is no such snapshot (the first run), else the
+   header and the same changes that `diff` prints (`--format md`, the default), or
+   `muster.watch/1.0` JSON (`--format json`). `--format md,json` writes both. A
+   file over 32 MiB is refused with its size (exit code 3) and the census is not
+   stored; `census` and `diff --out FILE` do the same job by hand.
+7. Writes each file once, under `<tenant>-diff-<census time>-<digest of the
+   content>.<ext>` (`baseline` instead of `diff` for the first run). A file with
+   that name and the same content is "nothing new" and is left alone; a file with
+   that name and other content is refused; nothing is ever replaced. The file is
+   written to a temporary name and linked into place, with mode 0600, so the
+   folder must allow hard links.
+8. Stores the snapshot. The file comes first so that a run that cannot write its
+   file leaves the next run to cover the same changes.
+
+`--expect-every DURATION` (1m to 8784h, such as `25h` or `90m`) says how often
+the scheduler should run. When the time since the previous snapshot is longer, the
+run is **missed**: stderr and the header of the file say so with both times, the
+diff covers the whole gap (nothing is filled in), and the exit code is 5 when
+nothing worse happened. Choose a value a little longer than the schedule. Without
+`--expect-every` the header says that a missed run is not checked. A first run has
+no gap.
+
+The tenant is named with `--tenant` (or `MUSTER_TENANT`, or it is the only one);
+one run reads and writes one tenant, and the file names carry its slug.
+
+Exit codes of `watch` are those in the table below. Code 6 means the run did
+nothing. A run that is both missed and refused (3) says both and exits 3; code 5
+is given only when nothing worse happened.
 
 ## Accept
 
@@ -191,6 +247,8 @@ way, without `MS-903`. Census raises `MS-903` from those notes.
 | 2 | usage error (unknown flag, missing argument, no tenant) |
 | 3 | input refused (bundle digest mismatch, limit exceeded, newer schema major, path outside the tenant, wrong tenant in the manifest) |
 | 4 | internal error (a bug; the message asks for a report with `muster version`) |
+| 5 | `watch` only: the run was done, and the time since the last census is longer than `--expect-every` (a missed run) |
+| 6 | `watch` only: another run of the tenant holds its lock; this one did nothing |
 
 A collector problem is never an exit code: it is a note and an MS-9xx finding.
 

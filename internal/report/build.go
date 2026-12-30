@@ -135,6 +135,12 @@ func (v *view) subject(id model.ID) []seg {
 
 func (v *view) agentTable() block {
 	t := table{head: []string{"Agent", "Tool", "Host", "Owner", "Trifecta", "Score", "Registry", "Open findings"}}
+	// The column appears only when a record showed an agent running: no row
+	// says "not running", since nothing shows that.
+	running := slices.ContainsFunc(v.agents, func(a *model.Agent) bool { return a.SeenRunning })
+	if running {
+		t.head = append(t.head, "Seen running")
+	}
 	for _, a := range v.agents {
 		owner := w("none")
 		if o, ok := v.owner(a); ok && !o.Principal.IsZero() {
@@ -160,8 +166,16 @@ func (v *view) agentTable() block {
 				open++
 			}
 		}
-		t.rows = append(t.rows, [][]seg{{qid(a.ID)}, {qs(a.Tool)}, host, {owner},
-			{qs(string(a.Verdict))}, {num(v.score(a))}, {qs(string(a.Registry))}, {num(open)}})
+		row := [][]seg{{qid(a.ID)}, {qs(a.Tool)}, host, {owner},
+			{qs(string(a.Verdict))}, {num(v.score(a))}, {qs(string(a.Registry))}, {num(open)}}
+		if running {
+			seen := []seg(nil)
+			if a.SeenRunning {
+				seen = []seg{w("yes")}
+			}
+			row = append(row, seen)
+		}
+		t.rows = append(t.rows, row)
 	}
 	if len(t.rows) == 0 {
 		t.rows = append(t.rows, [][]seg{{w("none")}, nil, nil, nil, nil, nil, nil, nil})

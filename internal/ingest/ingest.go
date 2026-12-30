@@ -29,6 +29,7 @@ import (
 	"github.com/Vasant18/muster/internal/collect/services"
 	"github.com/Vasant18/muster/internal/collect/vscode"
 	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/procs"
 	"github.com/Vasant18/muster/internal/redact/scrub"
 	"github.com/Vasant18/muster/internal/repo"
 )
@@ -121,6 +122,7 @@ func Bundle(opt Options, host model.ID, name string, b *bundle.Bundle) (census.B
 		}
 	}
 	r.collect(b, gone)
+	r.processes(b, gone)
 	r.skipped()
 	r.notes(b.Notes.Raw(), gone)
 	return r.out, nil
@@ -168,6 +170,9 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 		groups[tool] = append(groups[tool], in)
 	}
 	for i, f := range r.m.Files {
+		if f.Kind == procs.Kind {
+			continue // read by processes, not by a collector
+		}
 		in := collect.Input{File: collect.File{Path: f.Path, Kind: f.Kind, Scope: f.Scope, User: f.User,
 			Project: f.Project, SHA256: f.SHA256, Size: f.Size, Mode: f.Mode, UID: f.UID, MTime: f.MTime,
 			Truncated: f.Truncated, Siblings: f.Siblings, SiblingsCut: f.SiblingsCut}}

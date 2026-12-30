@@ -1227,8 +1227,8 @@ func TestForgedDateFromAnotherKitCanBeUndone(t *testing.T) {
 	if c := ta.importAt(t0.Add(3*time.Hour), forged); c != exitRefused || !strings.Contains(ta.err.String(), "unknown-signer") {
 		t.Errorf("forged after the undo: %d %s", c, ta.err.String())
 	}
-	if c := ta.do("scan"); c != exitOK && c != exitFindings {
-		t.Errorf("scan after the undo: %d %s", c, ta.err.String())
+	if c := ta.do("census", "--tenant", "acme"); c != exitOK {
+		t.Errorf("census after the undo: %d %s", c, ta.err.String())
 	}
 }
 

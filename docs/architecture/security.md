@@ -233,7 +233,7 @@ delete its file from `keys/signers/`; its bundles are then `unknown-signer`.
     `keys/signers/<signer ID>.pub`; in `bundles/<host>/`, delete the forged
     bundle, its `.sha256` file and `signed-latest`; then import the host's
     newest real bundle again, which writes the mark again, and run
-    `muster scan` again. Every other bundle signed with the removed key is now
+    `muster census` again. Every other bundle signed with the removed key is now
     `unknown-signer`, so make a new kit for the machines that used it.
 
 ## Build gates

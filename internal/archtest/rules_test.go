@@ -54,7 +54,7 @@ func layerOf(rel string) layer {
 		return baseLayer
 	case "parse", "redact", "collect", "repo", "analysis", "census", "report", "export", "sim", "eval", "saas", "msp", "lowcode", "network", "brand", "cloud", "procs":
 		return coreLayer
-	case "walk", "bundle", "tenant", "store", "ingest":
+	case "walk", "bundle", "tenant", "store", "ingest", "watch":
 		if strings.Contains(strings.TrimPrefix(rel, "internal/"), "/") {
 			return unknownLayer
 		}
@@ -73,7 +73,22 @@ var baseAllowed = map[string][]string{
 
 // banned may not be in the binary's import graph, nor imported by any
 // package of the module.
-var banned = []string{"os/exec", "plugin", "net", "net/http", "net/rpc", "net/smtp", "crypto/tls", "syscall/js"}
+var banned = []string{"os/exec", "plugin", "net", "net/http", "net/rpc", "net/smtp", "crypto/tls", "syscall/js", "os/signal"}
+
+// oneShot lists, per standard package, what a program that a scheduler starts
+// may not call: waiting, and starting or replacing a process. Tools and tests
+// are exempt.
+var oneShot = map[string][]string{
+	"time":    {"Sleep", "After", "AfterFunc", "Tick", "NewTimer", "NewTicker"},
+	"os":      {"StartProcess"},
+	"syscall": {"ForkExec", "StartProcess", "Exec", "Setsid"},
+}
+
+// isWatchFile says that a file belongs to `muster watch`, which must also
+// have no loop without a condition and start no goroutine.
+func isWatchFile(rel, name string) bool {
+	return rel == "internal/watch" || (rel == "cmd/muster" && strings.HasPrefix(name, "watch"))
+}
 
 // fileAccess may be imported only by cmd, edge and tool packages.
 func fileAccess(imp string) bool {
@@ -399,6 +414,13 @@ func checkSource(p pkg, add func(string, ...any)) error {
 			add("%s: imports unsafe", file)
 		}
 		timeName := importName(f, "time")
+		oneShotNames := map[string]string{}
+		for pkgPath := range oneShot {
+			if n := importName(f, pkgPath); n != "" {
+				oneShotNames[n] = pkgPath
+			}
+		}
+		watchFile := isWatchFile(p.rel, name)
 		where := func(n ast.Node) string {
 			pos := fset.Position(n.Pos())
 			return path.Join(p.rel, name) + ":" + strconv.Itoa(pos.Line)
@@ -415,9 +437,21 @@ func checkSource(p pkg, add func(string, ...any)) error {
 				}
 			case *ast.SelectorExpr:
 				// a selector, not a call: time.Now passed as a value counts too
+				if id, ok := x.X.(*ast.Ident); ok && l != toolLayer && l != testOnly && oneShotNames[id.Name] != "" &&
+					slices.Contains(oneShot[oneShotNames[id.Name]], x.Sel.Name) {
+					add("%s: %s.%s; Muster is started by a scheduler and never waits or starts a process", where(x), oneShotNames[id.Name], x.Sel.Name)
+				}
 				if id, ok := x.X.(*ast.Ident); ok && timeName != "" && id.Name == timeName && wallClock(x.Sel.Name) &&
 					p.rel != "internal/clock" && l != toolLayer {
 					add("%s: time.%s; take the time from internal/clock", where(x), x.Sel.Name)
+				}
+			case *ast.GoStmt:
+				if watchFile {
+					add("%s: a goroutine in muster watch; a run does one thing and ends", where(x))
+				}
+			case *ast.ForStmt:
+				if watchFile && x.Cond == nil && x.Init == nil && x.Post == nil {
+					add("%s: a loop with no condition in muster watch; the scheduler repeats runs, not the program", where(x))
 				}
 			case *ast.BasicLit:
 				if s, err := strconv.Unquote(x.Value); err == nil && x.Kind == token.STRING && namesProcessTable(s) {

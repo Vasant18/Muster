@@ -83,6 +83,15 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 		"internal/parse: imports unsafe",
 		"internal/walk/walk.go: imports unsafe",
 		"binary (darwin): example.com/planted/internal/parse imports unsafe",
+		"internal/analysis/analysis.go:20: time.Sleep; Muster is started by a scheduler and never waits",
+		"internal/analysis/analysis.go:22: time.After; Muster is started by a scheduler and never waits",
+		"internal/watch/watch.go:11: a goroutine in muster watch",
+		"internal/watch/watch.go:12: a loop with no condition in muster watch",
+		"internal/watch/watch.go:13: time.Sleep; Muster is started by a scheduler and never waits",
+		"internal/watch/watch.go:18: os.StartProcess; Muster is started by a scheduler and never waits or starts a process",
+		"internal/watch/watch.go:19: syscall.ForkExec; Muster is started by a scheduler and never waits or starts a process",
+		"internal/watch: imports os/signal",
+		"binary (darwin): imports os/signal:",
 	}
 	for _, w := range want {
 		found := false
@@ -105,7 +114,7 @@ func TestLayerTable(t *testing.T) {
 	cases := map[string]layer{
 		"cmd/muster": cmdLayer, "internal/model": baseLayer, "internal/catalog": baseLayer,
 		"internal/collect/codex": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
-		"internal/testkit/schemacheck": testOnly, "scripts": toolLayer, "internal/model/sub": unknownLayer,
+		"internal/testkit/schemacheck": testOnly, "internal/watch": edgeLayer, "internal/watch/x": unknownLayer, "scripts": toolLayer, "internal/model/sub": unknownLayer,
 		"internal/walk/x": unknownLayer, "internal/other": unknownLayer, "cmd/other": unknownLayer,
 	}
 	for rel, want := range cases {

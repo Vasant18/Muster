@@ -16,3 +16,7 @@ var clock = time.Now
 func Age(t time.Time) time.Duration { return time.Since(t) }
 
 var procs = "/proc/self/stat"
+
+func Wait() { time.Sleep(time.Second) }
+
+func Later() <-chan time.Time { return time.After(time.Second) }

@@ -869,3 +869,20 @@ func TestWatchFileSizeLimitReportsItsCount(t *testing.T) {
 		t.Errorf("files %v, %d snapshots", w.written(t), w.snapshotCount(t, "acme"))
 	}
 }
+
+func TestWatchSaysAMissedRunEvenWhenTheCensusFails(t *testing.T) {
+	w := newWatchWorld(t)
+	w.mustRun(t, t0, laptopBundle(t, w.ta, t0.Add(-time.Hour), plan))
+	stored, _ := filepath.Glob(filepath.Join(w.home(), "tenants", "acme", "bundles", "hst_*", "*.muster.tgz*"))
+	for _, f := range stored {
+		os.Remove(f)
+	}
+	files := w.written(t)
+	c := w.run(t0.Add(72*time.Hour), "--expect-every", "25h")
+	if c != exitRefused || !strings.Contains(w.ta.err.String(), "missed run") || !strings.Contains(w.ta.err.String(), "72h0m0s") {
+		t.Errorf("exit %d: %s", c, w.ta.err.String())
+	}
+	if got := w.written(t); !slices.Equal(got, files) || w.snapshotCount(t, "acme") != 1 {
+		t.Errorf("files %v, %d snapshots", got, w.snapshotCount(t, "acme"))
+	}
+}

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,7 +29,7 @@ import (
 // looks at.
 var inboxMax = 1000
 
-const inboxScan = 100000
+var inboxScan = 100000
 
 // watchFileMax is the largest file a run writes; a test lowers it.
 var watchFileMax = watch.MaxFile
@@ -87,13 +90,12 @@ func (a *app) watchCmd(args []string) int {
 	}
 	defer lock.Release()
 
-	var notes []string
+	var in inboxRead
 	if *inbox != "" {
-		files, n, code := a.inboxBundles(*inbox)
-		if code != exitOK {
+		if in, code = a.readInbox(t, *inbox); code != exitOK {
 			return code
 		}
-		bundles, notes = append(files, bundles...), n
+		bundles = append(in.paths, bundles...)
 	}
 	homeDir, err := a.homeDir()
 	if err != nil {
@@ -120,21 +122,25 @@ func (a *app) watchCmd(args []string) int {
 		return exitRefused
 	}
 
+	// Said here so that nothing later can stop the run before it is said.
+	missedSaid := latest != nil && watch.Missed(now.Sub(latest.TakenAt), expected)
+	if missedSaid {
+		a.say("missed run: the last census was taken %s before this run; a run was expected every %s", now.Sub(latest.TakenAt).Truncate(time.Second), expected)
+	}
+
 	worst := exitOK
+	if in.incomplete {
+		worst = exitRefused
+	}
 	if *collect {
-		worst = a.collectInto(t)
+		worst = max(worst, a.collectInto(t))
 	}
 	if len(bundles) > 0 {
 		worst = max(worst, a.importMany(t, bundles))
 	}
-	if worst == exitInternal {
-		return worst
-	}
+	// One bad bundle must not stop the census of every other machine.
 	snap, code := a.buildCensus(t)
 	if snap == nil {
-		if latest != nil && watch.Missed(now.Sub(latest.TakenAt), expected) {
-			a.say("missed run: the last census was taken %s before this run; a run was expected every %s", now.Sub(latest.TakenAt).Truncate(time.Second), expected)
-		}
 		return max(worst, code)
 	}
 	worst = max(worst, code)
@@ -147,14 +153,15 @@ func (a *app) watchCmd(args []string) int {
 	if code != exitOK {
 		return code
 	}
-	run := watch.Run{Tenant: t.Slug, Census: snap.TakenAt, Expected: expected, Notes: notes}
+	run := watch.Run{Tenant: t.Slug, Census: snap.TakenAt, Expected: expected, Notes: in.notes}
 	if previous != nil {
 		run.Previous = previous.TakenAt
 	}
 	kind, files, code := a.watchFiles(t, run, previous, snap, formats)
-	if code != exitOK {
+	if files == nil {
 		return code
 	}
+	worst = max(worst, code)
 	for _, f := range formats {
 		name := watch.FileName(t.Slug, kind, snap.TakenAt, files[f], f)
 		wrote, err := ob.WriteOnce(name, files[f])
@@ -176,7 +183,9 @@ func (a *app) watchCmd(args []string) int {
 		a.say("first run: this census is a baseline; there is no earlier census to compare with")
 	}
 	if run.Missed() {
-		a.say("missed run: the last census was taken %s before this one; a run was expected every %s", run.Gap(), run.Expected)
+		if !missedSaid {
+			a.say("missed run: the last census was taken %s before this one; a run was expected every %s", run.Gap(), run.Expected)
+		}
 		if worst == exitOK {
 			worst = exitMissed
 		}
@@ -223,7 +232,9 @@ func (a *app) previousCensus(t *tenant.Tenant, st *store.Store, own string) (*ce
 }
 
 // watchFiles builds the content of each file of the run: a baseline for the
-// first one, else the diff that `muster diff` would print.
+// first one, else the diff that `muster diff` would print. A diff too long for
+// a file is replaced by its counts, with exitRefused, so that the census is
+// stored and the next run has less to cover. No files means the run cannot go on.
 func (a *app) watchFiles(t *tenant.Tenant, run watch.Run, previous, snap *census.Snapshot, formats []string) (string, map[string][]byte, int) {
 	files := map[string][]byte{}
 	if previous == nil {
@@ -266,13 +277,43 @@ func (a *app) watchFiles(t *tenant.Tenant, run watch.Run, previous, snap *census
 			files[f] = data
 		}
 	}
-	for f, data := range files {
-		if len(data) > watchFileMax {
-			a.say("refused: the %s file would be %d bytes, over the limit of %d; nothing was written and the census was not stored; run muster census, then muster diff --out FILE", f, len(data), watchFileMax)
-			return "", nil, exitRefused
+	code := exitOK
+	for _, f := range formats {
+		size := len(files[f])
+		if size <= watchFileMax {
+			continue
 		}
+		code = exitRefused
+		note := fmt.Sprintf("the list of changes would be %d bytes, over the limit of %d, so this file holds counts only", size, watchFileMax)
+		a.say("the %s file: %s; muster diff --out FILE writes the list until the next census", f, note)
+		cut, sum := run, summaryOf(d, snap)
+		cut.Notes = append(slices.Clone(run.Notes), note)
+		if f == "md" {
+			files[f] = append(watch.Header(cut), watch.SummaryMarkdown(sum)...)
+			continue
+		}
+		doc := cut.Document("summary")
+		doc.Summary = &sum
+		data, err := encodeJSON(doc)
+		if err != nil {
+			return "", nil, a.internal(err)
+		}
+		files[f] = data
 	}
-	return "diff", files, exitOK
+	return "diff", files, code
+}
+
+func summaryOf(d census.Diff, s *census.Snapshot) watch.Summary {
+	sum := watch.Summary{Added: len(d.Added), Removed: len(d.Removed), Changed: len(d.Changed),
+		FindingsNew: map[string]int{}, FindingsClosed: len(d.FindingsClosed)}
+	severity := make(map[model.ID]model.Severity, len(s.Findings))
+	for _, f := range s.Findings {
+		severity[f.ID] = f.Severity
+	}
+	for _, f := range d.FindingsNew {
+		sum.FindingsNew[severity[f.ID].Name()]++
+	}
+	return sum
 }
 
 func baselineOf(s *census.Snapshot) watch.Baseline {
@@ -288,33 +329,49 @@ func baselineOf(s *census.Snapshot) watch.Baseline {
 	return b
 }
 
-// inboxBundles lists the bundles in an inbox folder, oldest name first, up to
-// inboxMax. A link, a folder or another file kind with a bundle's name is
-// skipped and counted; the notes carry every count into the run's file.
-func (a *app) inboxBundles(dir string) ([]string, []string, int) {
+// inboxRead is what a run takes from its inbox.
+type inboxRead struct {
+	paths      []string
+	notes      []string
+	incomplete bool // a bundle that is not imported yet was left out
+}
+
+// readInbox picks at most inboxMax bundles of an inbox folder. Bundles stay in
+// the folder after an import, so those come last and do not use up the places.
+// A link, a folder or another file kind with a bundle's name is skipped and
+// counted; the notes carry every count into the run's file.
+func (a *app) readInbox(t *tenant.Tenant, dir string) (inboxRead, int) {
+	var in inboxRead
 	fi, err := os.Lstat(dir)
 	if err != nil {
-		return nil, nil, a.fail(dir, err)
+		return in, a.fail(dir, err)
 	}
 	if fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
 		a.say("%s: refused: the inbox must be a folder and not a link", term(dir))
-		return nil, nil, exitRefused
+		return in, exitRefused
 	}
 	f, err := os.Open(dir)
 	if err != nil {
-		return nil, nil, a.fail(dir, err)
+		return in, a.fail(dir, err)
 	}
 	defer f.Close()
 	entries, err := f.ReadDir(inboxScan)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, nil, a.fail(dir, err)
+		return in, a.fail(dir, err)
 	}
-	slices.SortFunc(entries, func(x, y os.DirEntry) int { return strings.Compare(x.Name(), y.Name()) })
-	var notes, names []string
+	note := func(format string, args ...any) {
+		in.notes = append(in.notes, fmt.Sprintf(format, args...))
+		a.say("%s", in.notes[len(in.notes)-1])
+	}
 	if len(entries) == inboxScan {
-		notes = append(notes, fmt.Sprintf("the inbox listing was cut at %d entries; later entries were not looked at", inboxScan))
-		a.say("%s", notes[len(notes)-1])
+		note("the inbox listing was cut at %d entries; later entries were not looked at", inboxScan)
+		in.incomplete = true
 	}
+	stored, err := storedBundles(t)
+	if err != nil {
+		return in, a.fail("bundles", err)
+	}
+	var fresh, again []string
 	skipped := 0
 	for _, e := range entries {
 		switch {
@@ -322,21 +379,90 @@ func (a *app) inboxBundles(dir string) ([]string, []string, int) {
 		case !e.Type().IsRegular():
 			a.say("%s: skipped: not a regular file", term(e.Name()))
 			skipped++
+		case stored[e.Name()]:
+			again = append(again, e.Name())
 		default:
-			names = append(names, e.Name())
+			fresh = append(fresh, e.Name())
 		}
 	}
 	if skipped > 0 {
-		notes = append(notes, fmt.Sprintf("%d inbox entr(ies) skipped: not a regular file", skipped))
+		in.notes = append(in.notes, fmt.Sprintf("%d inbox entr(ies) skipped: not a regular file", skipped))
 	}
-	if len(names) > inboxMax {
-		notes = append(notes, fmt.Sprintf("%d bundle(s) left for the next run: the inbox holds more than %d", len(names)-inboxMax, inboxMax))
-		a.say("%s", notes[len(notes)-1])
-		names = names[:inboxMax]
+	fresh = inTurns(fresh, a.clock.Now())
+	if left := len(fresh) - inboxMax; left > 0 {
+		note("%d bundle(s) left for the next run: the inbox holds more than %d that are not imported", left, inboxMax)
+		in.incomplete = true
+		fresh = fresh[:inboxMax]
 	}
-	paths := make([]string, len(names))
-	for i, n := range names {
-		paths[i] = filepath.Join(dir, n)
+	slices.Sort(again)
+	if left := len(fresh) + len(again) - inboxMax; left > 0 {
+		note("%d bundle(s) not read again: a bundle with the same name is already imported", left)
+		again = again[:len(again)-left]
 	}
-	return paths, notes, exitOK
+	for _, n := range append(fresh, again...) {
+		in.paths = append(in.paths, filepath.Join(dir, n))
+	}
+	return in, exitOK
+}
+
+// storedBundles is the set of bundle names the tenant holds.
+func storedBundles(t *tenant.Tenant) (map[string]bool, error) {
+	r, err := t.Sub("bundles")
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	hosts, err := fs.ReadDir(r.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for _, h := range hosts {
+		if !h.IsDir() {
+			continue
+		}
+		files, err := fs.ReadDir(r.FS(), h.Name())
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			names[f.Name()] = true
+		}
+	}
+	return names, nil
+}
+
+// inTurns orders bundle names so that each machine named in them gets one
+// place before any gets a second, newest first. The machine that starts
+// changes with the time, so bundles that are refused in every run cannot hold
+// the same places for ever.
+func inTurns(names []string, now time.Time) []string {
+	const stamp = len("-20060102T150405Z.muster.tgz")
+	names = slices.Clone(names)
+	slices.Sort(names)
+	slices.Reverse(names)
+	byHost := map[string][]string{}
+	var hosts []string
+	for _, n := range names {
+		h := n[:len(n)-stamp]
+		if byHost[h] == nil {
+			hosts = append(hosts, h)
+		}
+		byHost[h] = append(byHost[h], n)
+	}
+	if len(hosts) == 0 {
+		return nil
+	}
+	sum := sha256.Sum256([]byte(now.UTC().Format(time.RFC3339Nano)))
+	start := int(binary.BigEndian.Uint32(sum[:]) % uint32(len(hosts)))
+	hosts = append(slices.Clone(hosts[start:]), hosts[:start]...)
+	out := make([]string, 0, len(names))
+	for turn := 0; len(out) < len(names); turn++ {
+		for _, h := range hosts {
+			if turn < len(byHost[h]) {
+				out = append(out, byHost[h][turn])
+			}
+		}
+	}
+	return out
 }

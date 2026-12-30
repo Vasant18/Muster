@@ -11,6 +11,8 @@
   (`muster.watch/1.0` for JSON). The first run writes a baseline. With
   `--expect-every` a gap longer than the interval is a missed run: it is said
   in the file and on stderr and exits 5, and the diff covers the whole gap.
+  A bundle that is refused, an inbox with more bundles than a run reads and a
+  list of changes too long for a file each exit 3 and do not stop the census.
   Another run of the tenant in progress exits 6. No network code, loop, sleep
   or process start was added, and an architecture test now bans them.
 - `muster collect --processes FILE` keeps a process list that the operator made

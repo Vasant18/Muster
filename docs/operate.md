@@ -66,8 +66,13 @@ A run is **missed** when the time since the last census is longer than
 daily job). The run still happens, the header of its file says `MISSED RUN` with
 the gap, the diff covers the whole gap, and the exit code is 5. Make your
 scheduler alert on a code other than 0. Code 6 means the tenant's previous run
-had not finished, so this run did nothing; code 3 means something was refused
-(read stderr); a run is never retried by Muster.
+had not finished, so this run did nothing; code 3 means something was refused or
+left out (read stderr); a run is never retried by Muster.
+
+A bundle stays in the inbox after it is imported. Muster reads the ones it does
+not hold yet first, so old ones do not get in the way, but remove them from time
+to time: at most 1000 are read in a run. A bundle that is refused stays too, and
+makes every run exit 3 until you remove it.
 
 The launchd example was run once on macOS from a throwaway folder and label (with
 `RunAtLoad` in place of the calendar trigger, and other paths) and removed

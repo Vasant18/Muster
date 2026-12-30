@@ -730,9 +730,8 @@ func TestWatchInboxLimitReportsItsCount(t *testing.T) {
 	old := inboxMax
 	inboxMax = 3
 	defer func() { inboxMax = old }()
-	w.mustRun(t, t0, "--inbox", inbox)
-	if !strings.Contains(w.ta.err.String(), "1 bundle(s) left for the next run") {
-		t.Errorf("stderr:\n%s", w.ta.err.String())
+	if c := w.run(t0, "--inbox", inbox); c != exitRefused || !strings.Contains(w.ta.err.String(), "1 bundle(s) left for the next run") {
+		t.Errorf("exit %d: %s", c, w.ta.err.String())
 	}
 	_, md := w.file(t, "acme-baseline-*.md")
 	if !strings.Contains(string(md), "1 bundle(s) left for the next run") {
@@ -852,21 +851,6 @@ func TestWatchStoresNoCensusWhenItCannotWriteTheFile(t *testing.T) {
 	_, md := w.file(t, "acme-diff-20270109T091244Z-*.md")
 	if !strings.Contains(string(md), "bypassPermissions") || w.snapshotCount(t, "acme") != 2 {
 		t.Errorf("%d snapshots\n%s", w.snapshotCount(t, "acme"), md)
-	}
-}
-
-func TestWatchFileSizeLimitReportsItsCount(t *testing.T) {
-	w := newWatchWorld(t)
-	w.mustRun(t, t0, laptopBundle(t, w.ta, t0.Add(-time.Hour), plan))
-	old := watchFileMax
-	watchFileMax = 200
-	defer func() { watchFileMax = old }()
-	c := w.run(t0.Add(24*time.Hour), laptopBundle(t, w.ta, t0.Add(23*time.Hour), bypass))
-	if c != exitRefused || !strings.Contains(w.ta.err.String(), "over the limit of 200") || !regexp.MustCompile(`would be [0-9]+ bytes`).MatchString(w.ta.err.String()) {
-		t.Errorf("exit %d: %s", c, w.ta.err.String())
-	}
-	if len(w.written(t)) != 1 || w.snapshotCount(t, "acme") != 1 {
-		t.Errorf("files %v, %d snapshots", w.written(t), w.snapshotCount(t, "acme"))
 	}
 }
 

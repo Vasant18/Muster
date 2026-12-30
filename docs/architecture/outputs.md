@@ -66,7 +66,7 @@ All go to `tenants/<slug>/reports/<taken_at>/`, mode 0600, directory 0700.
 | File | Holds |
 |---|---|
 | `<slug>-diff-<census time>-<digest>.md` | a header (tenant, both census times, the gap, the expected interval, whether the run was missed, notes with counts) and then the text of `diff.md` |
-| `<slug>-diff-<census time>-<digest>.json` | `muster.watch/1.0` ([watch.schema.json](formats/watch.schema.json)): the same header fields and the `diff` that `muster diff --json` prints |
+| `<slug>-diff-<census time>-<digest>.json` | `muster.watch/1.0` ([watch.schema.json](formats/watch.schema.json)): the same header fields and the `diff` that `muster diff --json` prints; or, when that is too long for a file, `run` is `summary` and `summary` holds the counts |
 | `<slug>-baseline-<census time>-<digest>.md` and `.json` | the first run of a tenant: the same header and the counts of records, agents and open findings, not a diff |
 
 The digest is the first 12 hex characters of SHA-256 over the file's content, so

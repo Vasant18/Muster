@@ -8,7 +8,7 @@
   "properties": {
     "schema": {"type": "string", "pattern": "^muster\\.watch/1\\.[0-9]+$"},
     "tenant": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
-    "run": {"enum": ["diff", "baseline"]},
+    "run": {"enum": ["diff", "summary", "baseline"]},
     "census": {"type": "string", "format": "date-time"},
     "previous": {"type": "string", "format": "date-time"},
     "gap_seconds": {"type": "integer", "minimum": 0},
@@ -27,6 +27,19 @@
         "coverage": {"type": "object", "required": ["old", "new"]}
       }
     },
+    "summary": {
+      "type": "object",
+      "description": "Counts of the changes, when the list of them is too long for a file",
+      "required": ["added", "removed", "changed", "findings_new", "findings_closed"],
+      "additionalProperties": false,
+      "properties": {
+        "added": {"type": "integer", "minimum": 0},
+        "removed": {"type": "integer", "minimum": 0},
+        "changed": {"type": "integer", "minimum": 0},
+        "findings_new": {"$ref": "#/$defs/by_severity"},
+        "findings_closed": {"type": "integer", "minimum": 0}
+      }
+    },
     "baseline": {
       "type": "object",
       "required": ["records", "agents", "open_findings"],
@@ -34,19 +47,21 @@
       "properties": {
         "records": {"type": "integer", "minimum": 0},
         "agents": {"type": "integer", "minimum": 0},
-        "open_findings": {
-          "type": "object",
-          "additionalProperties": {"type": "integer", "minimum": 0},
-          "propertyNames": {"enum": ["info", "low", "medium", "high", "critical"]}
-        }
+        "open_findings": {"$ref": "#/$defs/by_severity"}
       }
     }
   },
   "oneOf": [
     {"properties": {"run": {"const": "diff"}}, "required": ["run", "diff", "previous", "gap_seconds"]},
+    {"properties": {"run": {"const": "summary"}}, "required": ["run", "summary", "previous", "gap_seconds"]},
     {"properties": {"run": {"const": "baseline"}}, "required": ["run", "baseline"]}
   ],
   "$defs": {
+    "by_severity": {
+      "type": "object",
+      "additionalProperties": {"type": "integer", "minimum": 0},
+      "propertyNames": {"enum": ["info", "low", "medium", "high", "critical"]}
+    },
     "ref": {
       "type": "object",
       "required": ["id", "kind"],

@@ -118,30 +118,48 @@ type Baseline struct {
 func BaselineMarkdown(b Baseline) []byte {
 	var s strings.Builder
 	s.WriteString("# Baseline census\n\n")
-	fmt.Fprintf(&s, "- Records: %d\n- Agents: %d\n", b.Records, b.Agents)
-	open := 0
-	for _, n := range b.OpenFindings {
-		open += n
-	}
-	fmt.Fprintf(&s, "- Open findings: %d", open)
+	fmt.Fprintf(&s, "- Records: %d\n- Agents: %d\n- Open findings: %s", b.Records, b.Agents, bySeverity(b.OpenFindings))
+	s.WriteString("\n\nThe next run compares its census with this one.\n")
+	return []byte(s.String())
+}
+
+// Summary is what a run's file holds when the list of changes is too long
+// for it.
+type Summary struct {
+	Added          int            `json:"added"`
+	Removed        int            `json:"removed"`
+	Changed        int            `json:"changed"`
+	FindingsNew    map[string]int `json:"findings_new"`
+	FindingsClosed int            `json:"findings_closed"`
+}
+
+// SummaryMarkdown is the body of a file that holds counts only.
+func SummaryMarkdown(s Summary) []byte {
+	return fmt.Appendf(nil, "# Counts of the changes since the last census\n\n- Records added: %d\n- Records removed: %d\n- Records changed: %d\n- New findings: %s\n- Closed findings: %d\n",
+		s.Added, s.Removed, s.Changed, bySeverity(s.FindingsNew), s.FindingsClosed)
+}
+
+// bySeverity is a total, and its parts from the most severe down.
+func bySeverity(counts map[string]int) string {
+	total := 0
 	var parts []string
 	for _, sev := range []string{"critical", "high", "medium", "low", "info"} {
-		if n := b.OpenFindings[sev]; n > 0 {
+		if n := counts[sev]; n > 0 {
+			total += n
 			parts = append(parts, fmt.Sprintf("%d %s", n, sev))
 		}
 	}
-	if len(parts) > 0 {
-		fmt.Fprintf(&s, " (%s)", strings.Join(parts, ", "))
+	if total == 0 {
+		return "0"
 	}
-	s.WriteString("\n\nThe next run compares its census with this one.\n")
-	return []byte(s.String())
+	return fmt.Sprintf("%d (%s)", total, strings.Join(parts, ", "))
 }
 
 // Document is the JSON file of a run.
 type Document struct {
 	Schema          string       `json:"schema"`
 	Tenant          string       `json:"tenant"`
-	Run             string       `json:"run"` // diff or baseline
+	Run             string       `json:"run"` // diff, summary or baseline
 	Census          time.Time    `json:"census"`
 	Previous        *time.Time   `json:"previous,omitempty"`
 	GapSeconds      *int64       `json:"gap_seconds,omitempty"`
@@ -149,10 +167,12 @@ type Document struct {
 	Missed          bool         `json:"missed"`
 	Notes           []string     `json:"notes,omitempty"`
 	Diff            *census.Diff `json:"diff,omitempty"`
+	Summary         *Summary     `json:"summary,omitempty"`
 	Baseline        *Baseline    `json:"baseline,omitempty"`
 }
 
-// Document starts the JSON file of the run; the caller sets Diff or Baseline.
+// Document starts the JSON file of the run; the caller sets Diff, Summary or
+// Baseline.
 func (r Run) Document(kind string) Document {
 	d := Document{Schema: Schema, Tenant: r.Tenant, Run: kind, Census: r.Census.UTC(), Missed: r.Missed(), Notes: r.Notes}
 	if !r.First() {

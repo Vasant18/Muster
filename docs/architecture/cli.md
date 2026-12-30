@@ -121,21 +121,28 @@ these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
    own data other than `reports/` are refused (exit code 3).
 3. Refuses when the latest snapshot is dated after the clock of this machine.
 4. Brings in what it is given. `--collect` collects this machine as `scan` does
-   (the tenant's key, the default homes). `--inbox DIR` imports every bundle file
-   directly inside DIR: at most 1000 a run, oldest name first; a link, a folder
-   or other file with a bundle's name is skipped and counted; a folder of more
-   than 100 000 entries is read only up to that point. Each cut is said on stderr
-   and in the file. Each `BUNDLE` argument is imported as `import` does. A bundle
-   that is refused makes the exit code 3, and the run goes on. Nothing else is
+   (the tenant's key, the default homes). `--inbox DIR` imports the bundle files
+   directly inside DIR, at most 1000 a run. Those whose name is not imported yet
+   come first: one for each machine named in them before any machine gets a
+   second, newest first, starting at a machine that changes with the time, so
+   that bundles refused in every run do not hold the places. A link, a folder or
+   other file with a bundle's name is skipped and counted; a folder of more than
+   100 000 entries is read only up to that point. Each cut is said on stderr and
+   in the file, and leaving out a bundle that is not imported makes the exit code
+   3. Each `BUNDLE` argument is imported as `import` does. A bundle that is
+   refused, or that cannot be stored, makes the exit code 3 or 4, and the run
+   goes on with the census. Nothing else is
    collected: a process list, other homes, SaaS and cloud exports are brought in
    with `collect` and the `import` commands first.
 5. Takes the census as `census` does, but does not store it yet.
 6. Compares it with the newest stored snapshot that sorts before it, and builds
    the file: a baseline when there is no such snapshot (the first run), else the
    header and the same changes that `diff` prints (`--format md`, the default), or
-   `muster.watch/1.0` JSON (`--format json`). `--format md,json` writes both. A
-   file over 32 MiB is refused with its size (exit code 3) and the census is not
-   stored; `census` and `diff --out FILE` do the same job by hand.
+   `muster.watch/1.0` JSON (`--format json`). `--format md,json` writes both. When
+   a file would be over 32 MiB it holds the header, the size and the counts of the
+   changes instead of the list, and the exit code is 3. The census is still
+   stored, so the next run has only its own changes to cover; `diff --out FILE`
+   writes the whole list.
 7. Writes each file once, under `<tenant>-diff-<census time>-<digest of the
    content>.<ext>` (`baseline` instead of `diff` for the first run). A file with
    that name and the same content is "nothing new" and is left alone; a file with
@@ -147,7 +154,8 @@ these things in this order. A refusal in steps 1 to 3 and 6 to 8 ends the run
 
 `--expect-every DURATION` (1m to 8784h, such as `25h` or `90m`) says how often
 the scheduler should run. When the time since the previous snapshot is longer, the
-run is **missed**: stderr and the header of the file say so with both times, the
+run is **missed**: stderr says so before anything is imported, so that no later
+failure can hide it; the header of the file says so with both times, the
 diff covers the whole gap (nothing is filled in), and the exit code is 5 when
 nothing worse happened. Choose a value a little longer than the schedule. Without
 `--expect-every` the header says that a missed run is not checked. A first run has

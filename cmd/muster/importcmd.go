@@ -146,7 +146,8 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 		}
 		var buf bytes.Buffer
 		if sum, err = bundle.Write(&buf, man, []byte(notes), files); err != nil {
-			return a.internal(err)
+			// What the sender put in it decides this, so it is no bug of ours.
+			return a.fail(name, refuse("cannot-store-redacted"))
 		}
 		tgz = buf.Bytes()
 	} else {

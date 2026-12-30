@@ -9,6 +9,8 @@ applies to the decoded data.
 | File | Kind | Schema | Written by | Read by |
 |---|---|---|---|---|
 | `bundle.json` inside a bundle | `muster.bundle/1.1` | [bundle-manifest](formats/bundle-manifest.schema.json) | collectors | `bundle` |
+| `<name>.muster.sealed` | `muster.sealed/1.0` | [Sealed bundle](#sealed-bundle) below (binary: no JSON Schema) | `muster collect` with a signed kit | `muster import`, `muster verify` |
+| `keys/bundle-recipient.key`, `keys/signers/<id>.pub`, kit `bundle-recipient.pub` and `bundle-signing.key` | PEM blocks | [Key files](#key-files-for-sealed-bundles) below | `muster tenant kit --signed`, `muster tenant rotate-key` | `tenant`, `collect` |
 | `snapshots/<ts>-<d>.json.gz` | `muster.snapshot/1.5` | [snapshot](formats/snapshot.schema.json) | `store` | `census`, `report` |
 | `census.json` | `muster.census/1.0` | [census](formats/census.schema.json) | `report` | other tools, Inquest |
 | `tenant.toml` | `muster.tenant/1.2` | [tenant](formats/tenant.schema.json) | `muster tenant init`, people | `tenant` |
@@ -132,6 +134,90 @@ the collector that claims a file is chosen by `kind`, never by guessing from
 content. `credential_files` lists auth files whose content is **never**
 copied; only metadata and the top-level key names are recorded.
 
+## Sealed bundle
+
+A bundle can be sealed: signed with a key from the tenant's kit and encrypted
+to the tenant's recipient key, with the formats of KRYPT, the sibling backup
+product (`github.com/Vasant18/krypt`, library packages `suite`, `kem`, `sign`
+and `stream`, at tag v0.1.1). The design and the reasons are in
+[security.md](security.md#signed-and-encrypted-bundles). The file is named
+`<tenant>-<host-hint>-<UTC yyyymmddThhmmssZ>.muster.sealed`, with a `.sha256`
+file beside it that holds the SHA-256 of the whole file. Only `muster collect`
+writes one. The collection scripts cannot do KRYPT's cryptography and write
+`.muster.tgz` bundles only.
+
+The inside is the bundle above, byte for byte. Sealing is done after
+redaction, never before. The encoding is KRYPT's: fixed-width big-endian
+integers, no optional field, nothing left over after the last field.
+
+```
+magic           8   "MUSTSEAL"
+major           1   1
+minor           1   0
+sig suite       2   KRYPT suite.Sig:  0x0201 ML-DSA-65 and Ed25519 together
+kem suite       2   KRYPT suite.KEM:  0x647a MLKEM768-X25519
+aead suite      2   KRYPT suite.AEAD: 0x0001 AES-256-GCM in 64 KiB segments
+tenant length   1   1 to 40
+tenant          n   the tenant slug
+signer id      16   KRYPT key ID of the signing key
+recipient id   16   KRYPT key ID of the recipient key
+sealed at       8   Unix seconds, from the clock of the machine that sealed
+plain size      8   bytes of the .muster.tgz inside
+wrapped length  2   1 to 2048
+wrapped key     n   kem.Wrap of a random 32-byte data key to the recipient key
+cipher size     8   bytes of the stream that follows the signature
+cipher sha256  32   SHA-256 of that stream
+extension len   2   0 to 4096
+extension       n   empty in 1.0
+signature       n   sign.SignatureSize(sig suite) bytes; signs every byte above
+ciphertext      n   KRYPT stream.Writer output of the .muster.tgz
+```
+
+- **Signature.** `sign.PrivateKey.Sign("muster sealed bundle", header)`, where
+  `header` is every byte from `magic` to the end of `extension`. KRYPT's
+  composite signature signs the scheme and the purpose with the message, so a
+  signature of another purpose or scheme does not verify.
+- **Data key and binding.** `context` is every byte from `magic` to the end of
+  `plain size`. `bind` is the SHA-256 of `"muster sealed context v1\0"` and
+  `context`. The data key is wrapped with `info` set to
+  `"muster sealed key v1\0"` and `bind`, and the stream is bound to `bind`, so
+  neither can be moved to another header.
+- **Sizes.** The ciphertext is exactly `stream.EncryptedSize(plain size)`
+  bytes, and `cipher size` must say so. The whole file is
+  `header + signature + cipher size` bytes with nothing after it.
+- **What is in the clear.** The tenant slug (it is also in the file name), two
+  key IDs, three suite IDs, the time it was sealed and the size of the bundle.
+  The host name, every path and every file are inside the encrypted part. The
+  file name still carries the host hint that `bundle.Name` builds, as it does
+  for a plain bundle.
+- **Versions.** The schema is `muster.sealed/1.0`. A reader accepts major 1
+  and any minor. A newer minor may put fields in `extension`, which the
+  signature covers; the importer does not read them and says how many bytes it
+  left unread. A newer major is refused (`newer-schema`).
+- **Limits** (each refusal gives its counts): `plain size` is at most 512 MiB,
+  the limit for a whole bundle; the file is at most the encrypted size of that
+  plus 64 KiB for the header and the signature; every length field is checked
+  against its own limit and against the bytes that remain before anything is
+  allocated for it. What is inside is read under the bundle limits above, so a
+  decompression bomb is refused with the same counts as a plain bundle.
+
+### Key files for sealed bundles
+
+All are PEM blocks of one block each, with no headers and nothing after the
+block. The bytes inside are KRYPT's own encodings (`Bytes` and `Parse` of the
+`kem` and `sign` packages), so a key is the same value in Muster and in KRYPT.
+
+| File | PEM type | Holds | Mode |
+|---|---|---|---|
+| `keys/bundle-recipient.key` (tenant) | `MUSTER BUNDLE RECIPIENT KEY` | the tenant's KRYPT recipient private key | 0600 |
+| `keys/bundle-recipient.key.<id>` (tenant) | the same | a recipient key rotated out, kept to open old sealed bundles | 0400 |
+| `keys/signers/<id>.pub` (tenant) | `KRYPT SIGNING PUBLIC KEY` | the public key of one kit's signing key | 0600 |
+| `bundle-recipient.pub` (kit) | `KRYPT RECIPIENT PUBLIC KEY` | the tenant's recipient public key | 0600 |
+| `bundle-signing.key` (kit) | `MUSTER KIT SIGNING KEY` | this kit's signing private key | 0600 |
+
+`<id>` is a KRYPT key ID in 32 lowercase hexadecimal characters. A kit never
+holds the tenant's recipient private key (`TestKitNeverCarriesThePrivateKey`).
+
 ## Snapshot
 
 One file per `muster census` run:
@@ -179,6 +265,7 @@ host_stale_days = 30          # a host not re-collected for this long is "stale"
 registry_stale_days = 30      # MS-042 after this many days unseen
 accept_max_days = 365         # longest allowed acceptance
 expected_hosts = 12           # optional; coverage line uses it
+require_signed_bundles = false       # when true, `import` takes only sealed bundles signed by a key of this tenant's kits
 show_hostnames_in_msp_view = false   # lets `muster msp` show this tenant's stale hostnames
 msp_share_names = false              # lets `muster msp` show this tenant's agent, repository and account names
 msp_name = "Northwind IT"     # optional; the MSP's name on the client report

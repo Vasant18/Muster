@@ -45,13 +45,17 @@ bundles are not encrypted.
 ## What Muster trusts
 
 - The person who runs it, and that person's machine.
-- The people who send bundles, to send what their machine holds. Bundles are
-  **not signed**: a digest shows a bundle was not changed, not who made it.
+- The people who send bundles, to send what their machine holds. A plain
+  bundle is **not signed**: a digest shows a bundle was not changed, not who
+  made it. A sealed bundle made by `muster collect` with a signed kit is
+  signed and encrypted, and a tenant can require it
+  ([security.md](architecture/security.md#signed-and-encrypted-bundles)); the
+  collection scripts write plain bundles.
 - Its own binary. Archives are not code-signed. Check `SHA256SUMS`, or build
   from source: two builds of the same commit are byte for byte equal.
 
-The dependencies are the Go standard library and two parsers, for YAML and TOML,
-pinned in `go.sum`.
+The dependencies are the Go standard library, two parsers (YAML and TOML) and
+four library packages of KRYPT, pinned in `go.sum`.
 
 ## What Muster does not protect against
 

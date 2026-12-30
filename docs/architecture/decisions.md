@@ -7,19 +7,25 @@ commit as the code.
 ## Language and dependencies
 
 **Chosen.** Go 1.27.4, module `github.com/Vasant18/muster`, everything under
-`internal/` except `cmd/muster`. Standard library first. Two third-party
-modules, both pinned in `go.mod` and vendored in release builds:
+`internal/` except `cmd/muster`. Standard library first. Three third-party
+modules, all pinned in `go.mod` and vendored in release builds:
 
 | Module | Version | Used for |
 |---|---|---|
 | `go.yaml.in/yaml/v3` | v3.0.4 | GitHub workflow files, Continue configs, skill front matter |
 | `github.com/pelletier/go-toml/v2` | v2.4.3 | Codex `config.toml`, Muster's own TOML files |
+| `github.com/Vasant18/krypt` | v0.1.1 | the signed and encrypted bundle: its `suite`, `kem`, `sign` and `stream` packages only |
 
 **Why.** YAML and TOML are large grammars; writing our own readers for hostile
 input invites the parser-differential bugs a census must not have. Both
 modules are widely used and maintained. `go-toml/v2` is already a dependency
-of VEIL, so the platform carries one TOML reader. No other dependency is
-allowed without a new entry here.
+of VEIL, so the platform carries one TOML reader. KRYPT is the sibling backup
+product; a sealed bundle uses its signature, key-wrapping and stream formats
+instead of cryptography made here, at a tag and never a local `replace`. Only
+the four library packages are imported, and an architecture test refuses any
+other package of KRYPT in the binary (the server and store packages hold
+network and disk code). No other dependency is allowed without a new entry
+here.
 
 ## Reading JSON
 

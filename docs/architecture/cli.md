@@ -9,10 +9,10 @@ the program reads flags, the environment or the clock.
 
 | Command | Does | Reads | Writes |
 |---|---|---|---|
-| `muster collect [--key FILE] [--out DIR] [--home DIR]… [--projects DIR]… [--processes FILE] [--list]` | scan this machine, write one bundle | allowlisted files under the homes, and the process list that `--processes` names ([collectors.md](collectors.md#process-list)) | `DIR/<tenant>-<hostname>-<time>.muster.tgz` and `.sha256` |
+| `muster collect [--key FILE] [--seal-to FILE --sign-key FILE] [--out DIR] [--home DIR]… [--projects DIR]… [--processes FILE] [--list]` | scan this machine, write one bundle, sealed when both key files are given | allowlisted files under the homes, and the process list that `--processes` names ([collectors.md](collectors.md#process-list)) | `DIR/<tenant>-<hostname>-<time>.muster.tgz` (`.muster.sealed` when sealed) and `.sha256` |
 | `muster scan` | `collect` then `census` on the same machine, for a first look | as above | a one-off tenant `local` under `$MUSTER_HOME` |
 | `muster repo PATH [--authors FILE]` | scan a checkout for agent workflows and frameworks | files under PATH (no `.git` internals) | a repo bundle in the tenant |
-| `muster verify BUNDLE` | check digests and limits; print the manifest summary | the bundle and its `.sha256` | nothing |
+| `muster verify BUNDLE` | check digests and limits; print the manifest summary; for a sealed bundle, check its structure and print its header (the tenant's keys are needed to check the signature, so `import` does that) | the bundle and its `.sha256` | nothing |
 | `muster import BUNDLE…` | verify, run the structural pass, copy into the tenant | bundles | `bundles/<host>/` |
 | `muster census` | read the newest bundle of each host, analyse, write a snapshot | `bundles/`, `accepted.toml`, latest snapshot | `snapshots/` |
 | `muster diff [OLD] [NEW]` | compare two snapshots (default: the last two) | snapshots | stdout or `--out` |
@@ -24,8 +24,8 @@ the program reads flags, the environment or the clock.
 | `muster registry FILE` | load an AgentShield agent list | the file | `registry.json` |
 | `muster accept RULE SUBJECT --reason TEXT --by EMAIL --days N` | add an acceptance | `accepted.toml` | `accepted.toml` (rewritten through a temp file and rename) |
 | `muster tenant init SLUG --name NAME` | create a tenant | — | `tenants/<slug>/`, new key |
-| `muster tenant kit [--out DIR]` | build the collection kit | tenant key, release binaries next to `muster` | `kit-<slug>-<time>/` |
-| `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles | key | key |
+| `muster tenant kit [--signed] [--out DIR]` | build the collection kit; with `--signed`, also the tenant's recipient public key and a new signing key for sealed bundles | tenant key, release binaries next to `muster` | `kit-<slug>-<time>/`, and with `--signed` the tenant's recipient key and the signing key's public half |
+| `muster tenant rotate-key` | new key; old key kept as `collection.key.<keyid>` for reading old bundles; the same for the recipient key of sealed bundles, and the kit signing keys are retired | keys | keys, `rotations.log` |
 | `muster msp [--format table\|json\|md \| --json]` | one summary per tenant, for an MSP ([tenant-and-msp.md](tenant-and-msp.md)) | every tenant's latest two snapshots and `tenant.toml` | stdout |
 | `muster rules [ID]` | list rules with conditions and labels | built-in catalogue | stdout |
 | `muster sim WORLD --out DIR` | write a synthetic world | — | DIR |
@@ -227,6 +227,15 @@ directory the key sits in (`kit-<slug>-<time>`), else `local`. `--list`
 prints one line per path, `kind`, `scope`, `content` or `metadata`, and the
 path; the scripts print the same lines for the same homes and projects.
 
+`--seal-to FILE` and `--sign-key FILE` name the two files of a signed kit
+(`bundle-recipient.pub`, `bundle-signing.key`); they are also found through
+`MUSTER_SEAL_TO` and `MUSTER_SIGN_KEY` (paths, never keys) or next to the
+binary. With both, `collect` writes `<tenant>-<host>-<time>.muster.sealed`, and
+no plain bundle ([security.md](security.md#signed-and-encrypted-bundles)). With
+only one, the exit code is 2; with a file it cannot use (a link, a loose mode on
+the private key, a wrong kind of key, over 8 KiB), 3. It never falls back to a
+plain bundle. Redaction is done before sealing.
+
 `--processes FILE` names a process list that the operator made with `ps` or
 PowerShell ([collectors.md](collectors.md#process-list) gives the format and the
 limits). Muster never reads the process table itself and starts no process. The
@@ -248,6 +257,16 @@ located keeps its manifest entry with empty content and a `skipped` entry
 `dropped at import: …`. A property list that cannot be read is emptied the same
 way, without `MS-903`. Census raises `MS-903` from those notes.
 
+A sealed bundle (`.muster.sealed`) is verified and decrypted first, as
+[security.md](security.md#signed-and-encrypted-bundles) lists, and then goes
+through everything above as the plain bundle it holds; the stored copy is that
+plain bundle, and the output line ends with `signed by <key id>`. A tenant with
+`require_signed_bundles = true` refuses a plain bundle (`unsigned`), and takes
+the bundles of one command in the order of their collection times. A sealed
+bundle that fails verification is refused whether or not the tenant requires
+signing. A tenant that does not require signing imports a plain bundle as it
+always did.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -255,7 +274,7 @@ way, without `MS-903`. Census raises `MS-903` from those notes.
 | 0 | done; no finding at or above `--fail-on` (default: none, so always 0) |
 | 1 | done; findings at or above `--fail-on LEVEL` (`info`…`critical`), for CI use |
 | 2 | usage error (unknown flag, missing argument, no tenant) |
-| 3 | input refused (bundle digest mismatch, limit exceeded, newer schema major, path outside the tenant, wrong tenant in the manifest) |
+| 3 | input refused (bundle digest mismatch, limit exceeded, newer schema major, path outside the tenant, wrong tenant in the manifest, a sealed bundle that does not verify, an unsigned bundle where signing is required). The reason is the word after `refused:` on stderr |
 | 4 | internal error (a bug; the message asks for a report with `muster version`) |
 | 5 | `watch` only: the run was done, and the time since the last census is longer than `--expect-every` (a missed run) |
 | 6 | `watch` only: another run of the tenant holds its lock; this one did nothing |
@@ -269,6 +288,7 @@ A collector problem is never an exit code: it is a note and an MS-9xx finding.
 | `MUSTER_HOME` | root for tenants; default `~/.muster` (Windows `%LOCALAPPDATA%\muster`) |
 | `MUSTER_TENANT` | default tenant slug |
 | `MUSTER_COLLECT_KEY` | **path** to a collection key file (never the key itself) |
+| `MUSTER_SEAL_TO`, `MUSTER_SIGN_KEY` | **paths** to the recipient public key and the kit signing key for a sealed bundle |
 | `NO_COLOR` | no colour in terminal output |
 | `SOURCE_DATE_EPOCH` | used by `sim` and tests only, through the injected clock |
 

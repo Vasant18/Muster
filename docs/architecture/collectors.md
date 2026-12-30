@@ -21,6 +21,12 @@ optional and reports the file version it saw. See
 - Each allowlist entry: `kind` (`tool/file`), OS, path pattern relative to a
   home directory or a fixed root, scope, whether it is a credential file
   (metadata only), the size limit class.
+- **Sealed output.** `muster collect` can seal the bundle it builds (sign it
+  and encrypt it to the tenant, [security.md](security.md#signed-and-encrypted-bundles)).
+  Sealing happens after redaction and does not change the bundle, so a sealed
+  and a plain bundle of one machine give one census. The collection scripts
+  cannot do KRYPT's cryptography: they write plain bundles only, and a tenant
+  that requires signing refuses them.
 - **Homes.** Run as an ordinary user: that user's home only. Run as root or
   Administrator: every home under `/Users`, `/home`, `C:\Users` (excluding
   system accounts by a fixed list) and the managed-settings roots.

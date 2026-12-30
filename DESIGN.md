@@ -624,7 +624,8 @@ Follows `PRODUCT-STANDARD.md`.
   (weekly diff, accepted risks, owners file); bad day (an unknown agent holds
   a trifecta: what to check, how to hand the plan to AgentShield); limits.
 - Go 1.27.4, module `github.com/Vasant18/muster`: the standard library plus
-  two parsers, `go.yaml.in/yaml/v3` and `github.com/pelletier/go-toml/v2`
+  two parsers, `go.yaml.in/yaml/v3` and `github.com/pelletier/go-toml/v2`, and
+  four library packages of `github.com/Vasant18/krypt` for sealed bundles
   (reasons in [docs/architecture/decisions.md](docs/architecture/decisions.md)).
   Muster's own settings files are TOML.
   Product modules are used at tagged versions only (no relative `replace`).
@@ -722,7 +723,7 @@ a clean result, or turn the report into an attack on the reader.
 | An attacker plants a file to forge a *clean* result | results include source digests; `muster verify` detects tampering after collection; signed bundles are for a later release |
 | Cross-tenant leakage | tenant directory boundary, per-tenant keys, summary-only MSP view, path checks |
 | Collector script modified before use | script digests are published with the release; the script is short and printed in the docs |
-| Supply chain of Muster | standard library plus two pinned parsers; no downloads at run time; release tarballs with checksums and signed tags |
+| Supply chain of Muster | standard library, two pinned parsers and four pinned KRYPT packages; no downloads at run time; release tarballs with checksums and signed tags |
 
 ## Honest limits
 

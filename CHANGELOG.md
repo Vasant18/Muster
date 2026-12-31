@@ -4,6 +4,9 @@
 
 ### Added
 
+- Windsurf and Devin desktop setups are read: MCP servers, permissions and
+  permission modes, hooks, the system policy file, gallery settings, rules and
+  skills. The collection scripts collect these files.
 - `muster watch` is one scheduled run, started by the operator's own scheduler:
   it imports what it is given (`--collect`, `--inbox`, bundle arguments), takes
   a census and writes what changed since the census before to a folder, once,
@@ -169,8 +172,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-54427bf8715ad0637db48b31b397592a56dd00e2793c4cb86b004489710dc470  collect-unix.sh
-74dabb528f2fac4a5daa87938c75861a80926969ec6cf2ce718aae29ef1ff086  collect-windows.ps1
+9d650ab49728e08fdf89eb703cb448cd9ba774c7f98d68788c8e3d9f9c4eb906  collect-unix.sh
+c38304ee2efe6026f7d1a6066d4174ff6d17638d704628c7983b53e54ba59ac7  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

@@ -273,7 +273,7 @@ func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cu
 
 // ProjectsLeftOut is the note for projects a file lists and CapProjects did not pick.
 func ProjectsLeftOut(in Input, cut int) model.Note {
-	return model.Note{Rule: "MS-900", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path,
+	return model.Note{Rule: "MS-902", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path,
 		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are", cut, MaxProjects))}
 }
 

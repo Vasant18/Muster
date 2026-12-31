@@ -25,11 +25,22 @@ func pathsOf(notes []model.Note) []string {
 	return out
 }
 
-func leftOut(cb census.Bundle, rule string) []string {
+func leftOut(cb census.Bundle) []string {
 	var out []string
-	for _, n := range notesOf(cb, rule, collect.ReasonLimits) {
-		if strings.Contains(n.Message.Raw(), "not read: at most") {
+	for _, n := range notesOf(cb, "MS-902", collect.ReasonLimits) {
+		if strings.Contains(n.Message.Raw(), "listed projects were not read") {
 			out = append(out, n.Message.Raw())
+		}
+	}
+	return out
+}
+
+// scannedOnly are the files listed as past a limit.
+func scannedOnly(cb census.Bundle) []string {
+	var out []string
+	for _, n := range notesOf(cb, "MS-902", collect.ReasonLimits) {
+		if strings.Contains(n.Message.Raw(), "scanned for hidden text only") {
+			out = append(out, n.Path.Raw())
 		}
 	}
 	slices.Sort(out)
@@ -54,36 +65,32 @@ func ruleBundle(backwards bool) *maker {
 	return m
 }
 
-func TestRuleFilesPastTheLimitAreCountedAndNotRead(t *testing.T) {
+func TestRuleFilesPastTheLimitGiveNoContext(t *testing.T) {
 	host := model.HostID(tenant, "host-a")
 	cb := ruleBundle(false).read(t, host)
-	read := pathsOf(notesOf(cb, "MS-062", ""))
-	if want := 2*instructions.MaxPerProject + 2; len(read) != want {
-		t.Fatalf("%d files read, want %d", len(read), want)
-	}
-	for path, want := range map[string]bool{
-		"/Users/alice/p/.cursor/rules/r199.mdc": true, "/Users/alice/p/.cursor/rules/r200.mdc": false,
-		"~alice/.devin/rules/u199.md": true, "~alice/.devin/rules/u200.md": false,
-		"/Users/alice/q/.cursor/rules/q.mdc": true, "/Users/alice/p/CLAUDE.md": true,
-	} {
-		if got := slices.Contains(read, path); got != want {
-			t.Errorf("%s read: %v", path, got)
-		}
+	if n := len(pathsOf(notesOf(cb, "MS-062", ""))); n != 2*instructions.MaxPerProject+8 {
+		t.Errorf("hidden text found in %d files: every one is scanned", n)
 	}
 	want := []string{
-		"3 cursor rule or instruction files were not read: at most 200 per tool and project are",
-		"3 windsurf rule or instruction files were not read: at most 200 per tool and project are",
+		"/Users/alice/p/.cursor/rules/r200.mdc", "/Users/alice/p/.cursor/rules/r201.mdc", "/Users/alice/p/.cursor/rules/r202.mdc",
+		"~alice/.devin/rules/u200.md", "~alice/.devin/rules/u201.md", "~alice/.devin/rules/u202.md",
 	}
-	if got := leftOut(cb, "MS-902"); !slices.Equal(got, want) {
-		t.Errorf("notes: %q", got)
+	got := scannedOnly(cb)
+	if !slices.Equal(got, want) {
+		t.Errorf("past the limit: %q", got)
 	}
-	if other := ruleBundle(true).read(t, host); !slices.Equal(pathsOf(notesOf(other, "MS-062", "")), read) {
-		t.Error("the order of the bundle decided which files were read")
+	for _, r := range cb.Records {
+		if c, ok := r.(*model.Context); ok && slices.Contains(want, c.Evidence[0].Path.Raw()) {
+			t.Errorf("%s gave a context", c.Evidence[0].Path.Raw())
+		}
+	}
+	if other := ruleBundle(true).read(t, host); !slices.Equal(scannedOnly(other), got) {
+		t.Error("the order of the bundle decided which files were past the limit")
 	}
 	take(t, cb)
 }
 
-func TestASecretInARuleFileThatWasNotReadStillHasItsSource(t *testing.T) {
+func TestASecretInARuleFilePastTheLimitHasItsSource(t *testing.T) {
 	m := ruleBundle(false)
 	last := fmt.Sprintf("~alice/.devin/rules/u%03d.md", instructions.MaxPerProject+2)
 	m.b.Notes = model.T("Collected\n" + ingest.SecretLine(scrub.SecretNote(last, 1, 1)))
@@ -141,7 +148,7 @@ func TestOnlyTheProjectLimitOfAStateFileIsRead(t *testing.T) {
 		t.Errorf("%d servers of the user", n)
 	}
 	want := []string{"3 listed projects were not read: at most 200 per user are"}
-	if got := leftOut(cb, "MS-900"); !slices.Equal(got, want) {
+	if got := leftOut(cb); !slices.Equal(got, want) {
 		t.Errorf("notes: %q", got)
 	}
 }
@@ -194,7 +201,7 @@ func TestOnlyTheProjectLimitOfACodexConfigIsRead(t *testing.T) {
 		t.Errorf("%d contexts, p197 %v p202 %v", len(got), got["~alice/p197"], got["~alice/p202"])
 	}
 	want := []string{"3 listed projects were not read: at most 200 per user are"}
-	if got := leftOut(cb, "MS-900"); !slices.Equal(got, want) {
+	if got := leftOut(cb); !slices.Equal(got, want) {
 		t.Errorf("notes: %q", got)
 	}
 	take(t, cb)

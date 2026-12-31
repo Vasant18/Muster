@@ -5,14 +5,22 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
 )
 
-// overLimit marks the rule and instruction files past the limit of their tool
-// and place, chosen by path so that the bundle's order decides nothing.
-func (r *reader) overLimit(gone map[string]bool) map[int]bool {
+// pastLimit is a rule or instruction file past the limit of its tool and place.
+type pastLimit struct {
+	file        int
+	tool, where string
+	of          int // how many of that tool and place are past it
+}
+
+// overLimit finds the rule and instruction files past the limit, chosen by
+// path so that the bundle's order decides nothing.
+func (r *reader) overLimit(gone map[string]bool) []pastLimit {
 	type place struct{ tool, scope, user, project string }
 	files := map[place][]int{}
 	for i, f := range r.m.Files {
@@ -27,64 +35,54 @@ func (r *reader) overLimit(gone map[string]bool) map[int]bool {
 		}
 		files[at] = append(files[at], i)
 	}
-	over := map[int]bool{}
-	for _, list := range files {
+	byPath := func(a, b int) int {
+		x, y := r.m.Files[a], r.m.Files[b]
+		return cmp.Or(cmp.Compare(x.Path.Raw(), y.Path.Raw()), cmp.Compare(x.SHA256, y.SHA256))
+	}
+	var over []pastLimit
+	for at, list := range files {
 		if len(list) <= instructions.MaxPerProject {
 			continue
 		}
-		slices.SortFunc(list, func(a, b int) int {
-			x, y := r.m.Files[a], r.m.Files[b]
-			return cmp.Or(cmp.Compare(x.Path.Raw(), y.Path.Raw()), cmp.Compare(x.SHA256, y.SHA256))
-		})
-		for _, i := range list[instructions.MaxPerProject:] {
-			over[i] = true
+		where := cmp.Or(at.project, "the system folders")
+		if at.project == "" && at.user != "" {
+			where = "~" + at.user
+		}
+		slices.SortFunc(list, byPath)
+		left := list[instructions.MaxPerProject:]
+		for _, i := range left {
+			over = append(over, pastLimit{file: i, tool: at.tool, where: where, of: len(left)})
 		}
 	}
+	slices.SortFunc(over, func(a, b pastLimit) int {
+		return cmp.Or(cmp.Compare(a.tool, b.tool), cmp.Compare(a.where, b.where), byPath(a.file, b.file))
+	})
 	return over
 }
 
-// leaveOut records the files that were counted and not read: a source for each,
-// which the secret lines of notes.txt may name, and one note per tool.
-func (r *reader) leaveOut(over map[int]bool) {
-	if len(over) == 0 {
-		return
-	}
-	read := map[model.ID]bool{}
-	for _, rec := range r.out.Records {
-		if s, ok := rec.(*model.Source); ok {
-			read[s.ID] = true
+// scanOnly reads the files past a limit for hidden text and nothing else: no
+// context and no record comes of them, and each is listed.
+func (r *reader) scanOnly(b *bundle.Bundle, over []pastLimit) {
+	scanner := instructions.Collector{}
+	for n, p := range over {
+		f := r.m.Files[p.file]
+		in := collect.Input{Tenant: r.opt.Tenant, Host: r.host, Text: b.Files[p.file], Catalog: r.opt.Catalog, File: collect.File{
+			Path: f.Path, Kind: f.Kind, Scope: f.Scope, User: f.User, Project: f.Project, SHA256: f.SHA256, Size: f.Size,
+			Mode: f.Mode, UID: f.UID, MTime: f.MTime, Truncated: f.Truncated}}
+		res := collect.Run(scanner, in)
+		for _, rec := range res.Records {
+			if s, ok := rec.(*model.Source); ok {
+				r.out.Records = append(r.out.Records, s)
+			}
+		}
+		r.out.Notes = append(r.out.Notes, res.Notes...)
+		r.out.Collectors[scanner.Name()] = scanner.Version()
+		r.out.FilesRead++
+		if n < MaxNotes {
+			r.out.Notes = append(r.out.Notes, model.Note{Rule: "MS-902", Reason: collect.ReasonLimits, Source: collect.SourceID(in), Path: f.Path,
+				Message: model.T(fmt.Sprintf("one of %d %s rule or instruction files of %s past the limit of %d: scanned for hidden text only",
+					p.of, p.tool, p.where, instructions.MaxPerProject))})
 		}
 	}
-	count := map[string]int{}
-	first := map[string]collect.Input{}
-	var tools []string
-	for i, f := range r.m.Files {
-		if !over[i] {
-			continue
-		}
-		in := collect.Input{Tenant: r.opt.Tenant, Host: r.host, File: collect.File{Path: f.Path, Kind: f.Kind, Scope: f.Scope,
-			User: f.User, Project: f.Project, SHA256: f.SHA256, Size: f.Size, Mode: f.Mode, UID: f.UID, MTime: f.MTime}}
-		if id := collect.SourceID(in); !read[id] {
-			read[id] = true
-			s := collect.Source(in, "", "", "", nil, false)
-			s.Parse = model.ParseNotParsed
-			r.out.Records = append(r.out.Records, s)
-		}
-		r.out.FilesSkipped++
-		tool := instructions.CountedTool(f.Kind, f.Path.Raw())
-		if count[tool] == 0 {
-			tools = append(tools, tool)
-		}
-		count[tool]++
-		if was, ok := first[tool]; !ok || f.Path.Raw() < was.File.Path.Raw() {
-			first[tool] = in
-		}
-	}
-	slices.Sort(tools)
-	for _, tool := range tools {
-		in := first[tool]
-		r.out.Notes = append(r.out.Notes, model.Note{Rule: "MS-902", Reason: collect.ReasonLimits, Source: collect.SourceID(in),
-			Path: in.File.Path, Message: model.T(fmt.Sprintf("%d %s rule or instruction files were not read: at most %d per tool and project are",
-				count[tool], tool, instructions.MaxPerProject))})
-	}
+	r.more("manifest", len(over)-MaxNotes, "rule files past a limit")
 }

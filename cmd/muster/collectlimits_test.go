@@ -71,9 +71,9 @@ func TestCollectReadsAtMostTheRuleFilesLimitPerToolAndPlace(t *testing.T) {
 			// Another tool there, and the same tool elsewhere, have their own count.
 			write(t, filepath.Join(p, ".clinerules", "a.md"), "x\n")
 			write(t, filepath.Join(q, ".cursor", "rules", "q.mdc"), "x\n")
-			// Continue's rule files are of two kinds and count together.
-			writeRules(t, filepath.Join(q, ".continue", "rules"), "a%03d.yaml", limit)
-			writeRules(t, filepath.Join(q, ".continue", "rules"), "b%03d.md", over)
+			// Continue's rule blocks can declare servers and are not counted.
+			writeRules(t, filepath.Join(q, ".continue", "rules"), "a%03d.yaml", 2)
+			writeRules(t, filepath.Join(q, ".continue", "rules"), "b%03d.md", limit+over)
 			// The user's own and the system's are counted apart from any project.
 			writeRules(t, filepath.Join(home, ".devin", "rules"), "u%03d.md", limit+over)
 			writeRules(t, filepath.Join(ta.fixedRoot, "etc", "windsurf", "rules"), "m%03d.md", limit+over)
@@ -91,7 +91,7 @@ func TestCollectReadsAtMostTheRuleFilesLimitPerToolAndPlace(t *testing.T) {
 			if n := len(under(b, sq+"/.cursor/rules")); n != 1 {
 				t.Errorf("%d rules of the other project", n)
 			}
-			if n := len(under(b, sq+"/.continue/rules")); n != limit {
+			if n := len(under(b, sq+"/.continue/rules")); n != limit+2 {
 				t.Errorf("%d continue rules", n)
 			}
 			for _, dir := range []string{"~alice/.devin/rules", "/etc/windsurf/rules"} {
@@ -130,11 +130,13 @@ func TestEveryInstructionKindIsCounted(t *testing.T) {
 			t.Errorf("%s: read as instructions %v, counted as %q", e.Kind, claimed, tool)
 		}
 	}
-	if got := instructions.CountedTool("continue/block", `C:\p\.continue\rules\x.yaml`); got != "continue" {
-		t.Errorf("a continue rule block counts as %q", got)
-	}
-	if got := instructions.CountedTool("continue/block", "/p/.continue/models/x.yaml"); got != "" {
-		t.Errorf("a continue model block counts as %q", got)
+	for kind, path := range map[string]string{
+		"continue/block":       `C:\p\.continue\rules\x.yaml`,
+		"copilot/instructions": `/p/.GitHub/agents/x.md`,
+	} {
+		if got := instructions.CountedTool(kind, path); got != "" {
+			t.Errorf("%s, which can declare servers, counts as %q", path, got)
+		}
 	}
 }
 

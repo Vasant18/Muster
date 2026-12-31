@@ -31,8 +31,11 @@ import (
 	"github.com/Vasant18/muster/internal/walk"
 )
 
-// maxBundleFiles is a variable so that a test can fill a small bundle.
-var maxBundleFiles = 5000
+// Variables so that a test can reach them with few files.
+var (
+	maxBundleFiles = 5000
+	maxNamedCuts   = 5000 // rule files left out that are named one by one
+)
 
 const (
 	maxProjectsPerUser = collect.MaxProjects
@@ -192,7 +195,10 @@ func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, k
 	for _, q := range c.queued {
 		c.project(q.dir, q.as)
 	}
-	flagged, left := distinctProjects(projects)
+	flagged, left, bad := distinctProjects(projects)
+	if bad {
+		c.notes = append(c.notes, "bad-path: a project name with a line break in --projects")
+	}
 	if left > 0 {
 		c.notes = append(c.notes, fmt.Sprintf("too-many projects in --projects: only the first %d were read; left out: %d", maxProjectsPerUser, left))
 	}
@@ -414,6 +420,8 @@ type collector struct {
 	queued       []queuedProject // named by state files, read after every home
 	rules        map[rulePlace]*ruleCount
 	cutRules     []rulePlace   // in the order first cut
+	named        int           // rule files left out that are named
+	unnamed      bool          // some rule file left out is only counted
 	known        []fs.FileInfo // every user home
 	full         bool
 }
@@ -469,7 +477,12 @@ func (c *collector) home(dir string) {
 	c.entries(p, func(e catalog.AllowEntry, rel string, raw []byte) {
 		if e.Kind == "claude-code/state" && rel == ".claude.json" {
 			var left int
-			if projects, left = projectsOf(raw, c.a.goos); left > 0 {
+			var bad bool
+			projects, left, bad = projectsOf(raw, c.a.goos)
+			if bad {
+				c.notes = append(c.notes, "bad-path: a project name with a line break in "+p.display(rel))
+			}
+			if left > 0 {
 				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read; left out: %d", p.display(rel), maxProjectsPerUser, left))
 			}
 		}
@@ -481,11 +494,16 @@ func (c *collector) home(dir string) {
 }
 
 // distinctProjects is the first maxProjectsPerUser different directories of
-// those given, and how many more there were.
-func distinctProjects(dirs []string) (keep []string, left int) {
+// those given, and how many more there were; bad says that one with a line
+// break was refused.
+func distinctProjects(dirs []string) (keep []string, left int, bad bool) {
 	seen := map[string]bool{}
 	for _, d := range dirs {
 		k := filepath.Clean(d)
+		if hasLineBreak(d) {
+			bad = true
+			continue
+		}
 		if d == "" || seen[k] {
 			continue
 		}
@@ -496,8 +514,10 @@ func distinctProjects(dirs []string) (keep []string, left int) {
 		}
 		keep = append(keep, d)
 	}
-	return keep, left
+	return keep, left, bad
 }
+
+func hasLineBreak(s string) bool { return strings.ContainsAny(s, "\n\r") }
 
 // ruleNotes counts the rule files left out, ahead of the other notes so that a
 // census that lists only so many notes keeps these.
@@ -507,6 +527,9 @@ func (c *collector) ruleNotes() {
 		n := c.rules[at]
 		notes = append(notes, fmt.Sprintf("too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d",
 			at.tool, n.where, instructions.MaxPerProject, n.left))
+	}
+	if c.unnamed {
+		notes = append(notes, fmt.Sprintf("too-many rule or instruction files were left out to name: only the first %d are named", maxNamedCuts))
 	}
 	c.notes = append(notes, c.notes...)
 }
@@ -707,6 +730,12 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 				c.cutRules = append(c.cutRules, at)
 			}
 			counted.left++
+			if c.named == maxNamedCuts {
+				c.unnamed = true
+				return
+			}
+			c.named++
+			c.skip(shown, instructions.SkipReason)
 			return
 		}
 	}
@@ -834,22 +863,24 @@ func (c *collector) walkerNotes(p place) {
 }
 
 // notesText is notes.txt: what was skipped and why, and the walker's notes.
-// It names paths and reasons only.
+// It names paths and reasons only, each on a line of its own whatever it holds.
 func (c *collector) notesText() []byte {
 	var b strings.Builder
 	b.WriteString("Collected by muster " + version + "\n")
 	for _, s := range c.skipped {
-		b.WriteString("skipped " + s.Path.Raw() + ": " + s.Reason.Raw() + "\n")
+		b.WriteString("skipped " + oneLine(s.Path.Raw()+": "+s.Reason.Raw()) + "\n")
 	}
 	seen := map[string]bool{}
 	for _, n := range c.notes {
 		if !seen[n] {
 			seen[n] = true
-			b.WriteString("note " + n + "\n")
+			b.WriteString("note " + oneLine(n) + "\n")
 		}
 	}
 	return []byte(b.String())
 }
+
+func oneLine(s string) string { return strings.NewReplacer("\n", "?", "\r", "?").Replace(s) }
 
 // cutAtLine keeps at most max bytes, ending at a line break when there is one.
 func cutAtLine(b []byte, max int) []byte {
@@ -862,19 +893,24 @@ func cutAtLine(b []byte, max int) []byte {
 
 // projectsOf lists the project directories named in a .claude.json, in file
 // order, at most maxProjectsPerUser; left counts the ones past that. A name
-// that is not a clean absolute path is ignored.
-func projectsOf(raw []byte, goos string) (out []string, left int) {
+// that is not a clean absolute path is ignored; bad says that one with a line
+// break was refused.
+func projectsOf(raw []byte, goos string) (out []string, left int, bad bool) {
 	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
 	if res.Tree == nil {
-		return nil, 0
+		return nil, 0, false
 	}
 	pm := res.Tree.Root.Get("projects")
 	if pm == nil || pm.Kind != parse.Map {
-		return nil, 0
+		return nil, 0, false
 	}
 	seen := map[string]bool{}
 	for _, e := range pm.Entries {
 		p := e.Key
+		if hasLineBreak(p) {
+			bad = true
+			continue
+		}
 		ok := len(p) < 4096 && !strings.ContainsRune(p, 0)
 		if goos == "windows" {
 			ok = ok && len(p) > 3 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
@@ -891,5 +927,5 @@ func projectsOf(raw []byte, goos string) (out []string, left int) {
 		}
 		out = append(out, filepath.FromSlash(p))
 	}
-	return out, left
+	return out, left, bad
 }

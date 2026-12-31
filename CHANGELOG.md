@@ -6,9 +6,13 @@
 
 - At most 200 rule or instruction files are read per tool and project (the
   user's folder and the system folders count apart), and at most 200 listed
-  projects per user. A note counts what was left out. The collector reads every
-  home and the system files before any project, so projects cannot fill a
-  bundle ahead of them.
+  projects per user. A note counts what was left out, and the bundle names each
+  rule file left out (up to 5000). Copilot agent files and Continue rule blocks
+  can declare servers and are not counted. A census still scans every bundled
+  rule file for hidden text. The collector reads every home and the system
+  files before any project, so projects cannot fill a bundle ahead of them.
+- A project name with a line break is refused with a note, and a line break in
+  any name cannot start a line of `notes.txt`.
 
 ### Added
 
@@ -200,8 +204,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-3f4cba0f0bde9da0170774a642235593e2125d727cedd841aad51275645630c3  collect-unix.sh
-bbb69430347f9718350456fb1dd189f82491b97184728229f300aee6af056314  collect-windows.ps1
+94c35a67e571486a7fcf334b44833c4948c0f45455134e35c8e4927c1a4231a2  collect-unix.sh
+957b9baddb7a53fef29d48c7c17476417eebc8372795bcb34dfc533e2ccdda7b  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

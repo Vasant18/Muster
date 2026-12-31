@@ -371,6 +371,7 @@ $MuMaxMatches = 500
 $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
 $MuMaxRuleFiles = 200
+$MuMaxNamed = 5000
 $MuMaxKeys = 128
 $MuMaxEntries = 5000
 
@@ -1079,7 +1080,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
     $uniq = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $leftOut = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($name in $names) {
-        if ($name.IndexOf([char]10) -ge 0) {
+        if ($name.IndexOfAny([char[]]@(10, 13)) -ge 0) {
             $script:Notes.Add("bad-path: a project name with a line break in $Shown")
             continue
         }
@@ -1111,7 +1112,8 @@ function Add-File($Place, $Rule, [string]$Rel) {
     if (-not $script:Taken.Add($shown)) { return }
     if ($e.Kind -ceq 'link') { Add-Link $e.Path $shown; return }
     if ($Rule[7] -ceq 'metadata') { Add-Credential $Place $Rule $e $shown $Rel; return }
-    # Rule and instruction files are counted by tool and place.
+    # Rule and instruction files are counted by tool and place. A file that can
+    # declare servers is not counted.
     $count = $null
     $tool = Get-RuleTool $Rule[3] $shown
     if ($tool -and $e.Kind -ceq 'file') {
@@ -1126,6 +1128,10 @@ function Add-File($Place, $Rule, [string]$Rel) {
         if ($count.Kept -ge $MuMaxRuleFiles) {
             if (-not $count.Left) { $script:CutRules.Add($count) }
             $count.Left++
+            if ($script:Named -lt $MuMaxNamed) {
+                $script:Named++
+                Add-Skip $shown 'rule-file-limit'
+            } else { $script:Unnamed = $true }
             return
         }
     }
@@ -1174,10 +1180,10 @@ function Add-File($Place, $Rule, [string]$Rel) {
 
 # Get-RuleTool is the tool a rule or instruction file counts for, or ''.
 function Get-RuleTool([string]$Kind, [string]$Shown) {
+    if ($Kind -ceq 'copilot/instructions' -and $Shown.IndexOf('/.github/agents/', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return '' }
     if (@('claude-code/instructions', 'cursor/rules', 'copilot/instructions', 'codex/instructions', 'gemini/instructions',
             'windsurf/rules', 'cline/rules', 'roo/rules', 'continue/rules', 'goose/hints', 'zed/instructions',
-            'jetbrains/rules') -ccontains $Kind -or
-        ($Kind -ceq 'continue/block' -and $Shown.IndexOf('/.continue/rules/', $Ordinal) -ge 0)) {
+            'jetbrains/rules') -ccontains $Kind) {
         return $Kind.Substring(0, $Kind.IndexOf([char]'/'))
     }
     return ''
@@ -1190,6 +1196,9 @@ function Add-RuleNotes {
         $script:Notes.Insert($at, "too-many rule or instruction files of $($c.Tool) under $($c.Where): only the first $MuMaxRuleFiles were read; left out: $($c.Left)")
         $at++
     }
+    if ($script:Unnamed) {
+        $script:Notes.Insert($at, "too-many rule or instruction files were left out to name: only the first $MuMaxNamed are named")
+    }
 }
 
 # Get-FlagProjects is the first distinct --projects, in the order given.
@@ -1198,6 +1207,7 @@ function Get-FlagProjects($Paths) {
     $left = 0
     foreach ($p in $Paths) {
         if (-not $p) { continue }
+        if ($p.IndexOf([char]13) -ge 0) { $script:Notes.Add('bad-path: a project name with a line break in --projects'); continue }
         $name = $p
         if ($script:OS -ceq 'windows') { $name = $p.Replace('\', '/') }
         if (-not $seen.Add((Get-Clean $name))) { continue }
@@ -1641,10 +1651,11 @@ function Get-Manifest([string]$Tenant, [string]$At, [string]$HostName) {
 function Get-NotesText {
     $b = New-Object Text.StringBuilder
     [void]$b.Append("Collected by muster $MuCatalogVersion`n")
-    foreach ($line in $script:SkipText) { [void]$b.Append($line).Append("`n") }
+    # A line break in a name must not start a line of its own.
+    foreach ($line in $script:SkipText) { [void]$b.Append($line.Replace([char]13, [char]63).Replace([char]10, [char]63)).Append("`n") }
     $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($note in $script:Notes) {
-        if ($seen.Add($note)) { [void]$b.Append('note ' + $note + "`n") }
+        if ($seen.Add($note)) { [void]$b.Append('note ' + $note.Replace([char]13, [char]63).Replace([char]10, [char]63) + "`n") }
     }
     return $b.ToString()
 }
@@ -1808,6 +1819,8 @@ function New-Bundle($Arguments) {
     $script:Queued = New-Object 'Collections.Generic.List[object]'
     $script:RuleFiles = New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $script:CutRules = New-Object 'Collections.Generic.List[object]'
+    $script:Named = 0
+    $script:Unnamed = $false
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:SiblingBytes = 0

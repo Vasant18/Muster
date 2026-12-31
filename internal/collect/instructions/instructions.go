@@ -60,18 +60,19 @@ var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instru
 // project, user folder or system folder.
 const MaxPerProject = 200
 
+// SkipReason names, in a bundle, a file left out by MaxPerProject.
+const SkipReason = "rule-file-limit"
+
 // CountedTool is the tool a rule or instruction file counts for, or "" for any
-// other file. The collection scripts count the same files.
+// other file. A file that can declare servers, a Copilot agent file or a
+// Continue block, is not counted: harmless files must not push it out. The
+// collection scripts count the same files.
 func CountedTool(kind, path string) string {
+	if !slices.Contains(kinds, kind) || kind == "copilot/instructions" && isAgentFile(path) {
+		return ""
+	}
 	tool, _, _ := strings.Cut(kind, "/")
-	// Continue's rule blocks share their kind with its other blocks.
-	if kind == "continue/block" && strings.Contains(strings.ReplaceAll(path, `\`, "/"), "/.continue/rules/") {
-		return tool
-	}
-	if slices.Contains(kinds, kind) {
-		return tool
-	}
-	return ""
+	return tool
 }
 
 // ToolOfKind is the tool an instruction kind belongs to, named as its agent is.

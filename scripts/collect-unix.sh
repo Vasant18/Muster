@@ -37,6 +37,7 @@ mu_max_files=5000
 mu_max_matches=500
 mu_max_projects=200
 mu_max_rule_files=200
+mu_max_named=5000
 mu_max_keys=128
 mu_max_entries=5000
 mu_max_sibling_bytes=4194304
@@ -1007,6 +1008,7 @@ function fmt(s, i, c, x) {
 function take(s, i, c) {
 	if (hi) { hi = 0; putu(65533) }
 	if (s == "" || !cap) return
+	if (index(s, "\r")) nl = 1
 	len += length(s)
 	if (len > 4200) return
 	r = r s
@@ -1022,7 +1024,7 @@ function take(s, i, c) {
 function putc(code, c) {
 	if (!cap || ++len > 4200) return
 	if (code == 0) nul = 1
-	if (code == 10) nl = 1
+	if (code == 10 || code == 13) nl = 1
 	c = sprintf("%c", code)
 	if (mode == "projects") f = f sprintf("\\%03o", code)
 	if (code == 34 || code == 92) j = j "\\" c
@@ -1512,22 +1514,29 @@ mb_file() {
 		mb_credential "$1"
 		return
 	fi
-	# Rule and instruction files are counted by tool and place.
+	# Rule and instruction files are counted by tool and place. A file that can
+	# declare servers is not counted.
 	mb_rtool=
 	case $mb_fkind in
 	claude-code/instructions | cursor/rules | copilot/instructions | codex/instructions | gemini/instructions | \
 		windsurf/rules | cline/rules | roo/rules | continue/rules | goose/hints | zed/instructions | jetbrains/rules)
 		mb_rtool=${mb_fkind%/*}
 		;;
-	continue/block)
-		case $mb_shown in */.continue/rules/*) mb_rtool=continue ;; esac
-		;;
 	esac
+	if [ "$mb_fkind" = copilot/instructions ]; then
+		case $mb_shown in */.github/agents/*) mb_rtool= ;; esac
+	fi
 	[ "$mb_kind" = file ] || mb_rtool=
 	if [ -n "$mb_rtool" ]; then
 		mb_rkey=$mb_aroot$mu_tab$mb_rtool$mu_tab$mb_disp
 		if [ "$(grep -c -x -F -e "$mb_rkey" "$mb_w/rkept")" -ge "$mu_max_rule_files" ]; then
 			printf '%s\n' "$mb_rkey" >>"$mb_w/rcut"
+			if [ "$mb_nnamed" -lt "$mu_max_named" ]; then
+				mb_nnamed=$((mb_nnamed + 1))
+				mb_skip "$mb_shown" rule-file-limit
+			else
+				mb_unnamed=1
+			fi
 			return
 		fi
 	fi
@@ -1604,6 +1613,8 @@ mb_rule_notes() {
 				printf "too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d\n", tool, t, max, n[k[i]]
 			}
 		}' "$mb_w/rcut" >"$mb_w/rnotes"
+	[ "$mb_unnamed" = 0 ] ||
+		printf 'too-many rule or instruction files were left out to name: only the first %s are named\n' "$mu_max_named" >>"$mb_w/rnotes"
 	cat "$mb_w/notes" >>"$mb_w/rnotes"
 	cat "$mb_w/rnotes" >"$mb_w/notes"
 }
@@ -2055,8 +2066,15 @@ mb_flag_projects() {
 	mb_nflag=0
 	mb_nleft=0
 	: >"$mb_w/flagged"
+	mb_cr=$(printf '\r')
 	while IFS= read -r mb_pdir <&9; do
 		[ -n "$mb_pdir" ] || continue
+		case $mb_pdir in
+		*"$mb_cr"*)
+			mb_note "bad-path: a project name with a line break in --projects"
+			continue
+			;;
+		esac
 		mb_clean "$mb_pdir"
 		case $mb_fseen in
 		*"$mu_nl$mb_c$mu_nl"*) continue ;;
@@ -2311,6 +2329,8 @@ mb_bundle() {
 	mb_nskip=0
 	mb_ncred=0
 	mb_full=0
+	mb_nnamed=0
+	mb_unnamed=0
 	mb_seen=$mu_nl
 	mb_taken=$mu_nl
 	mb_nested=0
@@ -2345,8 +2365,9 @@ MUSTER_HOMES
 	[ "$(wc -c <"$mb_w/manifest")" -le 16777216 ] || mu_die "the manifest is over the size a bundle may have" 1
 	{
 		printf 'Collected by muster %s\n' "$mu_catalog_version"
-		cat "$mb_w/skiptext"
-		awk '!s[$0]++ { print "note " $0 }' "$mb_w/notes"
+		# A carriage return in a name must not pass for the end of a line.
+		tr '\r' '?' <"$mb_w/skiptext"
+		awk '!s[$0]++ { print "note " $0 }' "$mb_w/notes" | tr '\r' '?'
 	} >"$mb_w/notestext"
 	mb_hpart=$(uname -n | tr ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz |
 		sed 's/[^abcdefghijklmnopqrstuvwxyz0123456789][^abcdefghijklmnopqrstuvwxyz0123456789]*/-/g; s/^-//' | head -c 40)

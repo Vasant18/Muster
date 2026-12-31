@@ -181,9 +181,13 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 		groups[tool] = append(groups[tool], in)
 	}
 	over := r.overLimit(gone)
+	past := map[int]bool{}
+	for _, p := range over {
+		past[p.file] = true
+	}
 	for i, f := range r.m.Files {
-		if f.Kind == procs.Kind || over[i] {
-			continue // processes are read apart; a file past a limit is not read
+		if f.Kind == procs.Kind || past[i] {
+			continue // processes are read apart, as are files past a limit
 		}
 		in := collect.Input{File: collect.File{Path: f.Path, Kind: f.Kind, Scope: f.Scope, User: f.User,
 			Project: f.Project, SHA256: f.SHA256, Size: f.Size, Mode: f.Mode, UID: f.UID, MTime: f.MTime,
@@ -213,7 +217,7 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 	}
 	// Skills are shared before the unproven agents go: a shared folder's skill
 	// is collected under one tool and read by others that may be the only ones there.
-	r.leaveOut(over)
+	r.scanOnly(b, over)
 	r.shareSkills()
 	r.dropUnproven()
 	r.dropLoneContexts()
@@ -408,17 +412,19 @@ func (r *reader) skipped() {
 		}
 	}
 	// Ranked once each: a hostile bundle may list very many.
-	var ranked [3][]bundle.Skipped
+	var ranked [4][]bundle.Skipped
 	for _, s := range list {
 		rank := 2
-		if strings.HasPrefix(s.Reason.Raw(), droppedSkip) {
+		if s.Reason.Raw() == instructions.SkipReason {
+			rank = 3 // there may be very many, and a note counts them
+		} else if strings.HasPrefix(s.Reason.Raw(), droppedSkip) {
 			rank = 0
 		} else if _, ok := r.place(s.Path.Raw(), false); ok {
 			rank = 1
 		}
 		ranked[rank] = append(ranked[rank], s)
 	}
-	list = slices.Concat(ranked[0], ranked[1], ranked[2])
+	list = slices.Concat(ranked[0], ranked[1], ranked[2], ranked[3])
 	for _, s := range list[:min(len(list), MaxNotes)] {
 		reason := "file-not-collected"
 		if strings.HasPrefix(s.Reason.Raw(), droppedSkip) {

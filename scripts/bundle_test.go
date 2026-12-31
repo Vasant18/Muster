@@ -490,6 +490,94 @@ func TestScriptBundleReadsEveryHomeBeforeAnyProject(t *testing.T) {
 	}
 }
 
+// Past the rule file limit a script keeps the files that can declare
+// something and names what it leaves out.
+func TestScriptBundleNamesTheRuleFilesLeftOut(t *testing.T) {
+	w := newWorld(t)
+	root := t.TempDir()
+	home, project := filepath.Join(root, "alice"), filepath.Join(root, "src")
+	put(t, filepath.Join(home, ".claude", "CLAUDE.md"), "x\n")
+	for _, f := range []string{".github/instructions/a.instructions.md", ".github/instructions/b.instructions.md",
+		".github/agents/c.md", ".github/agents/d.md", ".continue/rules/e.yaml", ".continue/rules/f.yaml",
+		".continue/rules/g.md", ".continue/rules/h.md", ".cursor/rules/i.mdc", ".cursor/rules/j.mdc", ".cursor/rules/k.mdc"} {
+		put(t, filepath.Join(project, filepath.FromSlash(f)), "x\n")
+	}
+	base := filepath.ToSlash(project) + "/"
+	for i, tw := range bundleTwins(t) {
+		if i != 0 && !isPowerShell(tw) {
+			continue
+		}
+		b, _, _ := w.collect(t, lowered(t, lowered(t, tw, "mu_max_rule_files", 1), "mu_max_named", 3), "--home", home, "--projects", project)
+		var kept, named []string
+		for _, f := range b.Manifest.Files {
+			if rest, ok := strings.CutPrefix(f.Path.Raw(), base); ok {
+				kept = append(kept, rest)
+			}
+		}
+		for _, s := range b.Manifest.Skipped {
+			if s.Reason.Raw() == "rule-file-limit" {
+				named = append(named, strings.TrimPrefix(s.Path.Raw(), base))
+			}
+		}
+		slices.Sort(kept)
+		slices.Sort(named)
+		want := []string{".continue/rules/e.yaml", ".continue/rules/f.yaml", ".continue/rules/g.md", ".cursor/rules/i.mdc",
+			".github/agents/c.md", ".github/agents/d.md", ".github/instructions/a.instructions.md"}
+		if !slices.Equal(kept, want) {
+			t.Errorf("%s: kept %v", tw.name, kept)
+		}
+		// Four are left out and three of them named.
+		if len(named) != 3 || !strings.Contains(b.Notes.Raw(), "note too-many rule or instruction files were left out to name: only the first 3 are named\n") {
+			t.Errorf("%s: named %v\n%s", tw.name, named, b.Notes.Raw())
+		}
+	}
+}
+
+// A name with a line break forges no line of notes.txt, and both collectors
+// refuse the project that has one.
+func TestTwinsForgeNoNoteFromALineBreak(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file of such a name")
+	}
+	w := newWorld(t)
+	bin := musterBinary(t)
+	root := t.TempDir()
+	home, project := filepath.Join(root, "alice"), filepath.Join(root, "src", "p")
+	listed := []string{filepath.Join(root, "src", "a\nnote forged"), filepath.Join(root, "src", "b\rnote forged"), project}
+	for i, dir := range listed {
+		put(t, filepath.Join(dir, "CLAUDE.md"), "x\n")
+		listed[i] = fmt.Sprintf("%q: {}", dir)
+	}
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(listed, ", ")+"}}\n")
+	if err := os.MkdirAll(filepath.Join(project, ".cursor", "rules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("nowhere", filepath.Join(project, ".cursor", "rules", "l\rnote forged")); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--home", home, "--projects", filepath.Join(root, "src", "b\rnote forged")}
+	out := filepath.Join(t.TempDir(), "out")
+	r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append([]string{bin, "collect", "--out", out}, args...)...)
+	if r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := readBundle(t, out)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			got, _, _ := w.collect(t, tw, args...)
+			sameBundle(t, tw.name, got, want)
+			for _, b := range []*bundle.Bundle{got, want} {
+				notes := b.Notes.Raw()
+				if strings.Contains(notes, "\r") || strings.Contains(notes, "\nnote forged") ||
+					!strings.Contains(notes, "note bad-path: a project name with a line break in ~alice/.claude.json\n") ||
+					!strings.Contains(notes, "note bad-path: a project name with a line break in --projects\n") {
+					t.Errorf("%s: %q", b.Manifest.Collector.Kind, notes)
+				}
+			}
+		})
+	}
+}
+
 // Past the limits on rule files and projects, the script leaves out what the
 // binary leaves out and says it in the same words.
 func TestTwinBundlesAgreePastTheLimits(t *testing.T) {

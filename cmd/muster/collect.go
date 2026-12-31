@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"crypto/rand"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -38,6 +39,13 @@ var (
 	maxNamedCutBytes = 3 << 19 // their paths, quoted as the manifest holds them
 	maxNamedPath     = 1 << 10 // one such path, quoted
 	maxNotesBytes    = 7 << 20 // notes.txt, under a bundle member's limit with room for import
+
+	// What a bundle holds, each under the limit Read sets on it.
+	maxContentBytes   = 400 << 20                             // files in all
+	maxFileEntryBytes = 4 << 20                               // their manifest entries, folder names apart
+	maxSkippedBytes   = 2 << 20                               // skipped and link entries
+	maxMemberBytes    = int(bundle.DefaultLimits().MaxMember) // one file, once redacted
+	maxShownPath      = 4096                                  // one path
 )
 
 const (
@@ -423,6 +431,10 @@ type collector struct {
 	queued       []queuedProject // named by state files, read after every home
 	rules        map[rulePlace]*ruleCount
 	cutRules     []rulePlace   // in the order first cut
+	contentBytes int           // spent on file contents
+	entryBytes   int           // spent on file and credential entries
+	skippedBytes int           // spent on skipped and link entries
+	unlisted     int           // skipped paths that are only counted
 	named        int           // rule files left out that are named
 	namedBytes   int           // spent on their paths
 	namesFull    bool          // no room for another such path
@@ -552,6 +564,9 @@ func (c *collector) ruleNotes() {
 	}
 	if left > c.named {
 		notes = append(notes, fmt.Sprintf("too-many rule or instruction files were left out to name: only %d of them are named", c.named))
+	}
+	if c.unlisted > 0 {
+		notes = append(notes, fmt.Sprintf("too-many skipped paths to list: %d more are counted here and not listed", c.unlisted))
 	}
 	c.notes = append(notes, c.notes...)
 }
@@ -731,9 +746,16 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 		return
 	}
 	c.read[shown] = true
+	if len(shown) > maxShownPath {
+		c.skip(shown, "path-too-long")
+		return
+	}
 	if st.Type == walk.TypeLink {
-		c.links = append(c.links, bundle.Link{Path: model.T(shown), Target: model.T(st.Target)})
-		c.skip(shown, "link: not followed")
+		l := bundle.Link{Path: model.T(shown), Target: model.T(st.Target)}
+		if c.skip(shown, "link: not followed") {
+			c.skippedBytes += entrySize(l)
+			c.links = append(c.links, l)
+		}
 		return
 	}
 	if e.Credential {
@@ -779,6 +801,11 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 	if e.Size == catalog.SizeInstructions && len(text) > catalog.InstructionBytes {
 		text, cut = cutAtLine(text, catalog.InstructionBytes), true
 	}
+	// A placeholder can be longer than the secret it stands for.
+	if len(text) > maxMemberBytes {
+		c.skip(shown, "too-large")
+		return
+	}
 	orig := st.Size
 	f := bundle.File{
 		Path: model.T(shown), Kind: e.Kind, Scope: e.Scope, User: model.T(p.user), Project: model.T(p.project),
@@ -792,11 +819,45 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 	if strings.HasSuffix(e.Kind, "skill") && path.Base(rel) == "SKILL.md" {
 		f.Siblings, f.SiblingsCut = c.skillFolder(p.w, path.Dir(rel))
 	}
+	if !c.room(f, len(text)) {
+		return
+	}
 	c.files = append(c.files, f)
 	c.contents = append(c.contents, text)
 	if counted != nil {
 		counted.kept++
 	}
+}
+
+// room spends the bundle's budgets on a file, and stops the reading when one
+// is spent.
+func (c *collector) room(f bundle.File, size int) bool {
+	// The number, size and digest are filled in when the bundle is written.
+	f.Siblings, f.SHA256 = nil, strings.Repeat("0", 64)
+	f.N, f.Size = maxBundleFiles, int64(size)
+	entry := entrySize(f)
+	what, limit := "", 0
+	switch {
+	case c.contentBytes+size > maxContentBytes:
+		what, limit = "files", maxContentBytes
+	case c.entryBytes+entry > maxFileEntryBytes:
+		what, limit = "file entries", maxFileEntryBytes
+	default:
+		c.contentBytes, c.entryBytes = c.contentBytes+size, c.entryBytes+entry
+		return true
+	}
+	c.full = true
+	c.notes = append(c.notes, fmt.Sprintf("the bundle holds at most %d bytes of %s; the rest were not read", limit, what))
+	return false
+}
+
+// entrySize is what an entry takes in the manifest.
+func entrySize(v any) int {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return 6 * 4096
+	}
+	return len(b) + 1
 }
 
 // skillFolder names the files beside the SKILL.md in dir, level by level.
@@ -865,12 +926,30 @@ func (c *collector) credential(p place, e catalog.AllowEntry, rel, shown string,
 			clear(data)
 		}
 	}
-	c.creds = append(c.creds, cf)
+	if n := entrySize(cf); c.entryBytes+n <= maxFileEntryBytes {
+		c.entryBytes += n
+		c.creds = append(c.creds, cf)
+	} else {
+		c.notes = append(c.notes, fmt.Sprintf("the bundle holds at most %d bytes of file entries; not every credential file is listed", maxFileEntryBytes))
+	}
 	c.skip(shown, "credential-file: metadata only")
 }
 
-func (c *collector) skip(shown, reason string) {
-	c.skipped = append(c.skipped, bundle.Skipped{Path: model.T(shown), Reason: model.T(reason)})
+// skip lists a path that was not read, while there is room for it in the
+// manifest, and says whether it did.
+func (c *collector) skip(shown, reason string) bool {
+	s := bundle.Skipped{Path: model.T(shown), Reason: model.T(reason)}
+	// The rule files left out have a budget of their own.
+	if reason != instructions.SkipReason {
+		n := entrySize(s)
+		if c.unlisted > 0 || c.skippedBytes+n > maxSkippedBytes {
+			c.unlisted++
+			return false
+		}
+		c.skippedBytes += n
+	}
+	c.skipped = append(c.skipped, s)
+	return true
 }
 
 func (c *collector) walkerNotes(p place) {

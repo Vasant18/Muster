@@ -454,3 +454,19 @@ func TestABundleOfAlikePathsCanStillBeRead(t *testing.T) {
 		t.Error("the same input gave different bytes")
 	}
 }
+
+func TestWriteReadableWritesNothingReadWouldRefuse(t *testing.T) {
+	m, notes, files := sample()
+	var buf bytes.Buffer
+	if _, err := WriteReadable(&buf, m, make([]byte, maxFileSchema+1), files); err == nil || buf.Len() != 0 {
+		t.Errorf("notes over the member limit: %v, %d bytes written", err, buf.Len())
+	}
+	if _, err := WriteReadable(&buf, m, notes, [][]byte{make([]byte, maxFileSchema+1), {}}); err == nil || buf.Len() != 0 {
+		t.Errorf("a file over the member limit: %v, %d bytes written", err, buf.Len())
+	}
+	lim := DefaultLimits()
+	lim.MaxTotal = 2048
+	if _, err := writeWithin(&buf, m, notes, files, lim); err == nil || buf.Len() != 0 {
+		t.Errorf("unpacked over the total limit: %v, %d bytes written", err, buf.Len())
+	}
+}

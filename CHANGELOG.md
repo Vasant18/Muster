@@ -11,9 +11,12 @@
   can declare servers and are not counted. A census still scans every bundled
   rule file for hidden text. The collector reads every home and the system
   files before any project, so projects cannot fill a bundle ahead of them.
-- `notes.txt` is cut, with a remark, before it passes what a bundle may hold,
-  and the binary packs a bundle of very alike paths less tightly so that
-  `muster import` does not refuse it for its compression ratio.
+- A collector writes no bundle that `muster import` refuses. `notes.txt`, the
+  file contents, the manifest's file and skipped entries and a single file and
+  path are each held under their limit, with a note; a bundle that would be
+  refused for how well it packs is packed less tightly, by the binary and by
+  both scripts. `muster import` cuts a sender's notes to make room for its own,
+  so that secret findings are kept.
 - A project name with a line break is refused with a note, and a line break in
   any name cannot start a line of `notes.txt`.
 
@@ -207,8 +210,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-2338ee17a64b548eb1ddc72b64d4f97537e789aae75d3a4d71a4ed14a1145125  collect-unix.sh
-79c289f080427e2be1d59d0947edd1e0a2dfa7ef1c067de98330fda48ee4c3c1  collect-windows.ps1
+15a818bbe310ad1409303c4372d3307193bfc0817fae0416ac97d6bea7fac767  collect-unix.sh
+b77983e2abf373b0e14e7e2183751cea743ff0840fa26fb05680a61a21980ef2  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

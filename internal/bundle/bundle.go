@@ -152,10 +152,26 @@ func Write(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error
 	return write(w, m, notes, files, false)
 }
 
-// WriteReadable is Write, packed less tightly when Read would refuse the result
-// for its ratio, as very many alike paths make it.
+// WriteReadable is Write for a bundle that Read is sure to accept: it is packed
+// less tightly when its ratio would be refused, as very many alike paths make
+// it, and nothing is written when a limit is passed.
 func WriteReadable(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error) {
-	return write(w, m, notes, files, true)
+	return writeWithin(w, m, notes, files, DefaultLimits())
+}
+
+func writeWithin(w io.Writer, m Manifest, notes []byte, files [][]byte, lim Limits) (string, error) {
+	var out bytes.Buffer
+	sum, err := write(&out, m, notes, files, true)
+	if err != nil {
+		return "", err
+	}
+	if _, err := Read(bytes.NewReader(out.Bytes()), lim); err != nil {
+		return "", fmt.Errorf("bundle: import would refuse it: %w", err)
+	}
+	if _, err := w.Write(out.Bytes()); err != nil {
+		return "", err
+	}
+	return sum, nil
 }
 
 func write(w io.Writer, m Manifest, notes []byte, files [][]byte, readable bool) (string, error) {

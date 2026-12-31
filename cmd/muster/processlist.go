@@ -73,6 +73,11 @@ func (c *collector) addProcessList(pl *processList) {
 		c.a.say("the process list was not kept: %s", term(out.Drop))
 		return
 	}
+	if len(out.Text) > maxMemberBytes {
+		c.skip(procs.Path, "too-large")
+		c.a.say("the process list was not kept: it is too large once redacted")
+		return
+	}
 	orig := pl.size
 	c.files = append(c.files, bundle.File{
 		Path: model.T(procs.Path), Kind: procs.Kind, OrigSize: &orig, Mode: fmt.Sprintf("%04o", pl.mode),

@@ -375,6 +375,12 @@ $MuMaxNamed = 5000
 $MuMaxNamedBytes = 1572864
 $MuMaxNamedPath = 1024
 $MuMaxNotes = 7340032
+# What a bundle holds, each under the limit import sets on it.
+$MuMaxContent = 419430400
+$MuMaxFileBytes = 4194304
+$MuMaxSkippedBytes = 2097152
+$MuMaxMember = 8388608
+$MuMaxPath = 4096
 $MuMaxKeys = 128
 $MuMaxEntries = 5000
 
@@ -945,7 +951,14 @@ function Read-YamlKeys([string]$Text) {
 }
 
 function Add-Skip([string]$Shown, [string]$Reason) {
-    $script:Skipped.Add('{"path":' + (ConvertTo-Json1 $Shown) + ',"reason":' + (ConvertTo-Json1 $Reason) + '}')
+    $entry = '{"path":' + (ConvertTo-Json1 $Shown) + ',"reason":' + (ConvertTo-Json1 $Reason) + '}'
+    # The rule files left out have a budget of their own.
+    if (-not $Reason.Equals('rule-file-limit', $Ordinal)) {
+        $n = $Loose.GetByteCount($entry) + 1
+        if ($script:Unlisted -or $script:SkippedBytes + $n -gt $MuMaxSkippedBytes) { $script:Unlisted++; return }
+        $script:SkippedBytes += $n
+    }
+    $script:Skipped.Add($entry)
     $line = "skipped ${Shown}: $Reason"
     $script:SkipText.Add($line)
     if (-not $Reason.Equals('credential-file: metadata only', $Ordinal)) { $script:Later.Add($line) }
@@ -1036,8 +1049,11 @@ function Get-LinkTarget([string]$Path) {
 
 function Add-Link([string]$Path, [string]$Shown) {
     $target = Get-LinkTarget $Path
-    $script:Links.Add('{"path":' + (ConvertTo-Json1 $Shown) + ',"target":' + (ConvertTo-Json1 $target) + '}')
+    $entry = '{"path":' + (ConvertTo-Json1 $Shown) + ',"target":' + (ConvertTo-Json1 $target) + '}'
     Add-Skip $Shown 'link: not followed'
+    if ($script:Unlisted) { return }
+    $script:SkippedBytes += $Loose.GetByteCount($entry) + 1
+    $script:Links.Add($entry)
 }
 
 # Add-Credential records a credential file: its metadata and the names of its
@@ -1072,7 +1088,14 @@ function Add-Credential($Place, $Rule, $Entry, [string]$Shown, [string]$Rel) {
             }
         }
     }
-    $script:Creds.Add('{"path":' + (ConvertTo-Json1 $Shown) + ',' + $meta + $jkeys + '}')
+    $entry = '{"path":' + (ConvertTo-Json1 $Shown) + ',' + $meta + $jkeys + '}'
+    $n = $Loose.GetByteCount($entry) + 1
+    if ($script:FileBytes + $n -le $MuMaxFileBytes) {
+        $script:FileBytes += $n
+        $script:Creds.Add($entry)
+    } else {
+        $script:Notes.Add("the bundle holds at most $MuMaxFileBytes bytes of file entries; not every credential file is listed")
+    }
     Add-Skip $Shown 'credential-file: metadata only'
 }
 
@@ -1113,6 +1136,7 @@ function Add-File($Place, $Rule, [string]$Rel) {
     if ($e.Why) { Add-Refusal $shown $e.Why; return }
     # A folder that is a project of its own is reached from the one above too.
     if (-not $script:Taken.Add($shown)) { return }
+    if ($shown.Length -gt $MuMaxPath) { Add-Skip $shown 'path-too-long'; return }
     if ($e.Kind -ceq 'link') { Add-Link $e.Path $shown; return }
     if ($Rule[7] -ceq 'metadata') { Add-Credential $Place $Rule $e $shown $Rel; return }
     # Rule and instruction files are counted by tool and place. A file that can
@@ -1159,6 +1183,8 @@ function Add-File($Place, $Rule, [string]$Rel) {
         $content = $cut
         $truncated = ',"truncated":true'
     }
+    # A placeholder can be longer than the secret it stands for.
+    if ($content.Length -gt $MuMaxMember) { Add-Skip $shown 'too-large'; return }
     $siblings = ''
     if ($Rule[3].EndsWith('skill', $Ordinal) -and ($Rel.Equals('SKILL.md', $Ordinal) -or $Rel.EndsWith('/SKILL.md', $Ordinal))) {
         $dir = ''
@@ -1170,12 +1196,30 @@ function Add-File($Place, $Rule, [string]$Rel) {
     if ($Place.Project) { $who += '"project":' + (ConvertTo-Json1 $Place.Project) + ',' }
     $uid = ''
     if ($r.Stat.Uid -ge 0) { $uid = '"uid":' + $r.Stat.Uid + ',' }
-    $script:Contents.Add($content)
-    $script:Files.Add('{"n":' + $script:Contents.Count + ',"path":' + (ConvertTo-Json1 $shown) +
+    $entry = '{"n":' + ($script:Contents.Count + 1) + ',"path":' + (ConvertTo-Json1 $shown) +
         ',"kind":"' + $Rule[3] + '","scope":"' + $Rule[4] + '",' + $who +
         '"sha256":"' + (Get-Sha256 $content) + '","size":' + $content.Length + ',"orig_size":' + $r.Stat.Size +
-        ',"mode":"' + (Get-Mode $r.Stat.Perm) + '",' + $uid + '"mtime":"' + (Get-MTime $e.Path) + '"' + $truncated + $siblings + '}')
+        ',"mode":"' + (Get-Mode $r.Stat.Perm) + '",' + $uid + '"mtime":"' + (Get-MTime $e.Path) + '"' + $truncated
+    if (-not (Test-Room $content.Length ($Loose.GetByteCount($entry) + 2))) { return }
+    $script:Contents.Add($content)
+    $script:Files.Add($entry + $siblings + '}')
     if ($null -ne $count) { $count.Kept++ }
+}
+
+# Test-Room spends the bundle's budgets on a file and its entry, and stops the
+# reading when one is spent.
+function Test-Room([long]$Size, [long]$Entry) {
+    if ($script:ContentBytes + $Size -gt $MuMaxContent) {
+        $script:Notes.Add("the bundle holds at most $MuMaxContent bytes of files; the rest were not read")
+    } elseif ($script:FileBytes + $Entry -gt $MuMaxFileBytes) {
+        $script:Notes.Add("the bundle holds at most $MuMaxFileBytes bytes of file entries; the rest were not read")
+    } else {
+        $script:ContentBytes += $Size
+        $script:FileBytes += $Entry
+        return $true
+    }
+    $script:Full = $true
+    return $false
 }
 
 # Get-RuleTool is the tool a rule or instruction file counts for, or ''.
@@ -1215,6 +1259,10 @@ function Add-RuleNotes {
     }
     if ($left -gt $script:Named) {
         $script:Notes.Insert($at, "too-many rule or instruction files were left out to name: only $($script:Named) of them are named")
+        $at++
+    }
+    if ($script:Unlisted) {
+        $script:Notes.Insert($at, "too-many skipped paths to list: $($script:Unlisted) more are counted here and not listed")
     }
 }
 
@@ -1733,11 +1781,38 @@ function Get-Archive([string]$Manifest, [string]$Notes, [long]$Epoch) {
         Add-TarMember $tar ('files/{0:d6}' -f ($i + 1)) $script:Contents[$i] $Epoch
     }
     $tar.Write((New-Object byte[] 1024), 0, 1024)
+    $all = $tar.ToArray()
+    $packed = Compress-Bytes $all $all.Length ([IO.Compression.CompressionLevel]::Optimal)
+    # Import refuses a bundle that packs too well: then it is not packed.
+    if (Test-PacksTooWell $all) {
+        $packed = Compress-Bytes $all $all.Length ([IO.Compression.CompressionLevel]::NoCompression)
+        if ($all.Length -gt 4 * $packed.Length) { Stop-Muster 'cannot write the bundle: import would refuse how well it packs' 1 }
+    }
+    return , $packed
+}
+
+# Compress-Bytes is the gzip of the first Count bytes.
+function Compress-Bytes([byte[]]$Bytes, [int]$Count, $Level) {
     $gz = New-Object IO.MemoryStream
-    $z = New-Object IO.Compression.GZipStream($gz, [IO.Compression.CompressionLevel]::Optimal, $true)
-    $tar.WriteTo($z)
+    $z = New-Object IO.Compression.GZipStream($gz, $Level, $true)
+    $z.Write($Bytes, 0, $Count)
     $z.Dispose()
     return , $gz.ToArray()
+}
+
+# Test-PacksTooWell says whether import would refuse the gzip of the bytes: past
+# 1 MiB it takes at most 100 bytes for each byte read, at every point, so
+# growing lengths are tried, with a margin.
+function Test-PacksTooWell([byte[]]$Bytes) {
+    if ($Bytes.Length -le 1048576) { return $false }
+    $at = 1048576
+    while ($true) {
+        $packed = (Compress-Bytes $Bytes $at ([IO.Compression.CompressionLevel]::Optimal)).Length
+        $next = [Math]::Min($Bytes.Length, $at + [int][Math]::Floor($at / 4))
+        if ($next -gt 80 * $packed) { return $true }
+        if ($at -ge $Bytes.Length) { return $false }
+        $at = $next
+    }
 }
 
 # Get-BundleName is tenant, host and time, with the host cut down to a safe name.
@@ -1861,6 +1936,10 @@ function New-Bundle($Arguments) {
     $script:Named = 0
     $script:NamedBytes = 0
     $script:NamesFull = $false
+    $script:ContentBytes = 0
+    $script:FileBytes = 0
+    $script:SkippedBytes = 0
+    $script:Unlisted = 0
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:SiblingBytes = 0

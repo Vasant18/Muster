@@ -234,6 +234,10 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 	dropped := false
 	for i, f := range m.Files {
 		out := scrub.Structural(eng, b.Files[i], formatOf(formats, f.Kind, f.Path.Raw()), k, parse.Limits{MaxBytes: maxCollectFile, Clock: a.clock})
+		// A bundle cannot hold what redaction made too long.
+		if out.Drop == "" && len(out.Text) > maxMemberBytes {
+			out.Drop = "too-large"
+		}
 		if out.Drop != "" {
 			// A secret that cannot be located must not be stored: the
 			// file's content is replaced by nothing and the reason kept.
@@ -258,12 +262,10 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 	}
 	tgz, sum := []byte(nil), b.SHA256
 	if dropped || len(found) > 0 {
-		notes := b.Notes.Raw()
-		notes += "imported from a bundle with sha256 " + b.SHA256 + "\n"
 		for _, n := range found {
-			notes += ingest.SecretLine(n)
 			a.say("%s critical: a secret reached this bundle and is redacted in the stored copy: %s line %d", n.Rule, term(n.Path.Raw()), n.Line)
 		}
+		notes := importedNotes(b.Notes.Raw(), b.SHA256, found)
 		var buf bytes.Buffer
 		if sum, err = bundle.WriteReadable(&buf, man, []byte(notes), files); err != nil {
 			// What the sender put in it decides this, so it is no bug of ours.
@@ -410,4 +412,59 @@ func formatOf(formats map[string]string, kind, name string) string {
 		return "front-matter"
 	}
 	return "text"
+}
+
+// maxImportLines bounds the lines import adds to notes.txt for what it found.
+var maxImportLines = 1 << 20
+
+// importedNotes is the sender's notes and what import adds to them, within what
+// a bundle member may hold: the sender's are cut to make room, never import's.
+func importedNotes(sent, sum string, found []model.Note) string {
+	added := "imported from a bundle with sha256 " + sum + "\n"
+	listed := 0
+	for _, n := range found {
+		line := ingest.SecretLine(n)
+		if len(added)+len(line) > maxImportLines {
+			break
+		}
+		added += line
+		listed++
+	}
+	head := ""
+	if left := len(found) - listed; left > 0 {
+		head = fmt.Sprintf("note too-many secrets to list: %d more files had one redacted\n", left)
+	}
+	if sent != "" && !strings.HasSuffix(sent, "\n") {
+		sent += "\n"
+	}
+	// The remark about the cut needs the room left aside here.
+	room := int(bundle.DefaultLimits().MaxMember) - len(added) - len(head) - 100
+	lines := strings.SplitAfter(sent, "\n")
+	keep := make([]bool, len(lines))
+	left := 0
+	// What the collector remarked comes before its list of skipped files.
+	for _, remarks := range []bool{true, false} {
+		for i, l := range lines {
+			if (strings.HasPrefix(l, "note ") || strings.HasPrefix(l, "MS-903 ")) != remarks || l == "" {
+				continue
+			}
+			if keep[i] = len(l) <= room; keep[i] {
+				room -= len(l)
+			} else {
+				left++
+			}
+		}
+	}
+	var out strings.Builder
+	out.WriteString(head)
+	for i, l := range lines {
+		if keep[i] {
+			out.WriteString(l)
+		}
+	}
+	if left > 0 {
+		fmt.Fprintf(&out, "note too-many lines for notes.txt: %d are not listed\n", left)
+	}
+	out.WriteString(added)
+	return out.String()
 }

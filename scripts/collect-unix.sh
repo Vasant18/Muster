@@ -41,6 +41,12 @@ mu_max_named=5000
 mu_max_named_bytes=1572864
 mu_max_named_path=1024
 mu_max_notes=7340032
+# What a bundle holds, each under the limit import sets on it.
+mu_max_content=419430400
+mu_max_file_bytes=4194304
+mu_max_skipped_bytes=2097152
+mu_max_member=8388608
+mu_max_path=4096
 mu_max_keys=128
 mu_max_entries=5000
 mu_max_sibling_bytes=4194304
@@ -928,12 +934,22 @@ mb_note() {
 	printf '%s\n' "$1" >>"$mb_w/notes"
 }
 
-# mb_skip records that path $1 was not copied, for reason $2.
+# mb_skip records that path $1 was not copied, for reason $2. It fails when the
+# manifest has no room to list it, and only counts it then.
 mb_skip() {
 	mb_json "$1"
 	mb_t=$mb_j
 	mb_json "$2"
-	printf '{"path":%s,"reason":%s}\n' "$mb_t" "$mb_j" >>"$mb_w/skipped"
+	mb_line="{\"path\":$mb_t,\"reason\":$mb_j}"
+	# The rule files left out have a budget of their own.
+	if [ "$2" != rule-file-limit ]; then
+		if [ "$mb_unlisted" -gt 0 ] || [ $((mb_skbytes + ${#mb_line} + 1)) -gt "$mu_max_skipped_bytes" ]; then
+			mb_unlisted=$((mb_unlisted + 1))
+			return 1
+		fi
+		mb_skbytes=$((mb_skbytes + ${#mb_line} + 1))
+	fi
+	printf '%s\n' "$mb_line" >>"$mb_w/skipped"
 	mb_nskip=$((mb_nskip + 1))
 	printf 'skipped %s: %s\n' "$1" "$2" >>"$mb_w/skiptext"
 	[ "$2" = "credential-file: metadata only" ] && return
@@ -1439,8 +1455,10 @@ mb_link() {
 	mb_json "${mb_t%"$mu_nl"}"
 	mb_target=$mb_j
 	mb_json "$1"
-	printf '{"path":%s,"target":%s}\n' "$mb_j" "$mb_target" >>"$mb_w/links"
-	mb_skip "$1" "link: not followed"
+	mb_link_line="{\"path\":$mb_j,\"target\":$mb_target}"
+	mb_skip "$1" "link: not followed" || return 0
+	mb_skbytes=$((mb_skbytes + ${#mb_link_line} + 1))
+	printf '%s\n' "$mb_link_line" >>"$mb_w/links"
 }
 
 # mb_state_projects adds the projects named in the state file $1.
@@ -1509,6 +1527,10 @@ mb_file() {
 	*"$mu_nl$mb_shown$mu_nl"*) return ;;
 	esac
 	mb_taken=$mb_taken$mb_shown$mu_nl
+	if [ ${#mb_shown} -gt "$mu_max_path" ]; then
+		mb_skip "$mb_shown" path-too-long
+		return
+	fi
 	if [ "$mb_kind" = link ]; then
 		mb_link "$mb_shown"
 		return
@@ -1575,6 +1597,14 @@ mb_file() {
 		fi
 		mb_truncated=',"truncated":true'
 	fi
+	# A placeholder can be longer than the secret it stands for.
+	mb_len=$(($(wc -c <"$mb_copy")))
+	if [ "$mb_len" -gt "$mu_max_member" ]; then
+		rm -f "$mb_copy"
+		mb_nfiles=$((mb_nfiles - 1))
+		mb_skip "$mb_shown" too-large
+		return
+	fi
 	mb_stat_meta "$mb_p"
 	mb_user_fields
 	mb_sib=
@@ -1587,9 +1617,15 @@ mb_file() {
 		;;
 	esac
 	mb_json "$mb_shown"
-	printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s%s}\n' \
+	mb_line=$(printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s' \
 		"$mb_nfiles" "$mb_j" "$mb_fkind" "$mb_fscope" "$mb_fields" "$(mu_sha <"$mb_copy")" \
-		"$(($(wc -c <"$mb_copy")))" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated" "$mb_sib" >>"$mb_w/files"
+		"$mb_len" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated")
+	mb_room "$mb_len" $((${#mb_line} + 2)) || {
+		rm -f "$mb_copy"
+		mb_nfiles=$((mb_nfiles - 1))
+		return
+	}
+	printf '%s%s}\n' "$mb_line" "$mb_sib" >>"$mb_w/files"
 	[ -z "$mb_rtool" ] || printf '%s\n' "$mb_rkey" >>"$mb_w/rkept"
 }
 
@@ -1643,9 +1679,8 @@ mb_notes_text() {
 		}' "$mb_w/nskip" "$mb_w/nnote" >>"$mb_w/notestext"
 }
 
-# mb_rule_notes counts the rule files left out, ahead of the other notes.
+# mb_rule_notes counts what was left out, ahead of the other notes.
 mb_rule_notes() {
-	[ -s "$mb_w/rcut" ] || return 0
 	awk -v max="$mu_max_rule_files" '
 		!($0 in n) { k[++c] = $0 }
 		{ n[$0]++ }
@@ -1663,8 +1698,26 @@ mb_rule_notes() {
 		}' "$mb_w/rcut" >"$mb_w/rnotes"
 	[ "$(($(wc -l <"$mb_w/rcut")))" -le "$mb_nnamed" ] ||
 		printf 'too-many rule or instruction files were left out to name: only %s of them are named\n' "$mb_nnamed" >>"$mb_w/rnotes"
+	[ "$mb_unlisted" -eq 0 ] ||
+		printf 'too-many skipped paths to list: %s more are counted here and not listed\n' "$mb_unlisted" >>"$mb_w/rnotes"
 	cat "$mb_w/notes" >>"$mb_w/rnotes"
 	cat "$mb_w/rnotes" >"$mb_w/notes"
+}
+
+# mb_room spends the bundle's budgets on a file of $1 bytes and an entry of $2,
+# and stops the reading when one is spent.
+mb_room() {
+	if [ $((mb_cbytes + $1)) -gt "$mu_max_content" ]; then
+		mb_note "the bundle holds at most $mu_max_content bytes of files; the rest were not read"
+	elif [ $((mb_fbytes + $2)) -gt "$mu_max_file_bytes" ]; then
+		mb_note "the bundle holds at most $mu_max_file_bytes bytes of file entries; the rest were not read"
+	else
+		mb_cbytes=$((mb_cbytes + $1))
+		mb_fbytes=$((mb_fbytes + $2))
+		return 0
+	fi
+	mb_full=1
+	return 1
 }
 
 # mb_skill sets mb_sib to the manifest members that name the files beside the
@@ -1789,8 +1842,14 @@ mb_credential() {
 		;;
 	esac
 	mb_json "$mb_shown"
-	printf '{"path":%s,%s%s}\n' "$mb_j" "$mb_cmeta" "$mb_jkeys" >>"$mb_w/creds"
-	mb_ncred=$((mb_ncred + 1))
+	mb_line="{\"path\":$mb_j,$mb_cmeta$mb_jkeys}"
+	if [ $((mb_fbytes + ${#mb_line} + 1)) -le "$mu_max_file_bytes" ]; then
+		mb_fbytes=$((mb_fbytes + ${#mb_line} + 1))
+		printf '%s\n' "$mb_line" >>"$mb_w/creds"
+		mb_ncred=$((mb_ncred + 1))
+	else
+		mb_note "the bundle holds at most $mu_max_file_bytes bytes of file entries; not every credential file is listed"
+	fi
 	mb_skip "$mb_shown" "credential-file: metadata only"
 }
 
@@ -2276,6 +2335,47 @@ mb_tar() {
 }
 
 # mb_save writes the archive and its digest, and never over another file.
+# mb_packs_too_well succeeds if import would refuse the gzip of file $1: past
+# 1 MiB it takes at most 100 bytes for each byte read, at every point of the
+# file, so growing lengths of it are tried, with a margin.
+mb_packs_too_well() {
+	mb_zs=$(($(wc -c <"$1")))
+	[ "$mb_zs" -gt 1048576 ] || return 1
+	mb_zp=1048576
+	while :; do
+		mb_zc=$(($(head -c "$mb_zp" "$1" | gzip -n -9 -c | wc -c)))
+		mb_zn=$((mb_zp + mb_zp / 4))
+		[ "$mb_zn" -le "$mb_zs" ] || mb_zn=$mb_zs
+		[ "$mb_zn" -le $((mb_zc * 80)) ] || return 0
+		[ "$mb_zp" -lt "$mb_zs" ] || return 1
+		mb_zp=$mb_zn
+	done
+}
+
+# mb_store writes file $1 as a gzip stream that does not compress it: stored
+# blocks, then the checksum and length that gzip gives the same bytes.
+mb_store() {
+	mb_zl=$(($(wc -c <"$1")))
+	mb_zk=0
+	printf '\037\213\010\000\000\000\000\000\000\003'
+	while :; do
+		mb_zn=65535
+		mb_zf=0
+		if [ "$mb_zl" -le 65535 ]; then
+			mb_zn=$mb_zl
+			mb_zf=1
+		fi
+		# shellcheck disable=SC2059
+		printf "$(printf '\\%03o\\%03o\\%03o\\%03o\\%03o' "$mb_zf" $((mb_zn % 256)) $((mb_zn / 256)) \
+			$((255 - mb_zn % 256)) $((255 - mb_zn / 256)))"
+		dd if="$1" bs=65535 skip="$mb_zk" count=1 2>/dev/null
+		[ "$mb_zf" = 0 ] || break
+		mb_zl=$((mb_zl - mb_zn))
+		mb_zk=$((mb_zk + 1))
+	done
+	gzip -n -1 -c <"$1" | tail -c 8
+}
+
 mb_save() {
 	: >"$mb_w/lengths"
 	mb_tar >"$mb_w/tar"
@@ -2287,9 +2387,16 @@ mb_save() {
 			mu_die "cannot write $mb_name: the file exists" 1
 		fi
 	done
+	gzip -n -9 -c <"$mb_w/tar" >"$mb_w/gz" || mu_die "cannot write $mb_name" 1
+	# Import refuses a bundle that packs too well: then it is not packed.
+	if mb_packs_too_well "$mb_w/tar"; then
+		mb_store "$mb_w/tar" >"$mb_w/gz" || mu_die "cannot write $mb_name" 1
+		[ "$(($(wc -c <"$mb_w/gz")))" -gt "$(($(wc -c <"$mb_w/tar")))" ] ||
+			mu_die "cannot write the bundle: import would refuse how well it packs" 1
+	fi
 	(
 		set -C
-		gzip -n -9 -c <"$mb_w/tar" >"$mb_dest"
+		cat "$mb_w/gz" >"$mb_dest"
 	) || mu_die "cannot write $mb_name" 1
 	mb_sum=$(mu_sha <"$mb_dest")
 	(
@@ -2380,6 +2487,10 @@ mb_bundle() {
 	mb_nnamed=0
 	mb_nbytes=0
 	mb_namesfull=0
+	mb_cbytes=0
+	mb_fbytes=0
+	mb_skbytes=0
+	mb_unlisted=0
 	mb_seen=$mu_nl
 	mb_taken=$mu_nl
 	mb_nested=0

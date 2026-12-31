@@ -1,0 +1,5 @@
+{
+  "devin.marketplaceExtensionGalleryServiceURL": "https://extensions.fixture.example/api",
+  "cascade.fixtureSetting": true,
+  "editor.fontSize": 14
+}

@@ -37,8 +37,13 @@ type Sink struct {
 // root ("user" for the person's own agent, or what tells two agents of one
 // tool apart, such as a unit file).
 func New(in collect.Input, tool, name string, kind model.AgentKind, root string) *Sink {
+	return NewFor(in, in.File.User.Raw(), tool, name, kind, root)
+}
+
+// NewFor is New for an OS user other than the file's: a system file applies to
+// every user.
+func NewFor(in collect.Input, user, tool, name string, kind model.AgentKind, root string) *Sink {
 	src := collect.SourceID(in)
-	user := in.File.User.Raw()
 	id := model.AgentID(in.Tenant, in.Host, tool, user, root)
 	a := &model.Agent{Name: model.T(name), AgentKind: kind, Tool: tool, Host: in.Host, OSUser: model.T(user),
 		Modes: map[string]model.Text{}}
@@ -102,7 +107,7 @@ func (s *Sink) Context(project string) *model.Context {
 // project and local files, the user context otherwise.
 func (s *Sink) FileContext() *model.Context {
 	if sc := s.Scope(); sc == model.ScopeProject || sc == model.ScopeLocal {
-		return s.Context(collect.FileProject(s.In.File, s.In.File.User.Raw()))
+		return s.Context(collect.FileProject(s.In.File, s.Agent.OSUser.Raw()))
 	}
 	return s.Context("")
 }

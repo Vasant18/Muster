@@ -1,0 +1,8 @@
+[
+  {"file": "user-mcp.json", "path": "/Users/fixture/.codeium/windsurf/mcp_config.json", "kind": "windsurf/mcp", "scope": "user", "user": "fixture"},
+  {"file": "next-mcp.json", "path": "/Users/fixture/.codeium/windsurf-next/mcp_config.json", "kind": "windsurf/mcp", "scope": "user", "user": "fixture"},
+  {"file": "user-hooks.json", "path": "/Users/fixture/.codeium/windsurf/hooks.json", "kind": "windsurf/hooks", "scope": "user", "user": "fixture"},
+  {"file": "project-hooks.json", "path": "/Users/fixture/shop/.windsurf/hooks.json", "kind": "windsurf/hooks", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "settings.json", "path": "/Users/fixture/Library/Application Support/Windsurf/User/settings.json", "kind": "windsurf/settings", "scope": "user", "user": "fixture"},
+  {"file": "global-rules.md", "path": "/Users/fixture/.codeium/windsurf/memories/global_rules.md", "kind": "windsurf/rules", "scope": "user", "user": "fixture"}
+]

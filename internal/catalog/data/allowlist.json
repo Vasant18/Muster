@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.3",
+  "version": "2026.12.4",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -1478,6 +1478,730 @@
       "path": "compose*.yaml",
       "scope": "project",
       "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/devin/mcp_config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/devin/mcp_config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codeium/windsurf/mcp_config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codeium/windsurf-next/mcp_config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/mcp_config.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/mcp_config.local.json",
+      "scope": "local",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/config",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/devin/config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/config",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/devin/config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/config.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/config.local.json",
+      "scope": "local",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/hooks.v1.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".windsurf/hooks.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codeium/windsurf/hooks.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/rules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".windsurf/rules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/global_rules.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".windsurf/global_rules.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "AGENTS.local.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".devin/rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".devin/global_rules.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/devin/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/devin/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".codeium/windsurf/memories/global_rules.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".devin/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".windsurf/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/devin/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Devin/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Devin/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Devin/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Devin/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Devin/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Windsurf/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Windsurf/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Windsurf/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Windsurf/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "darwin"
+      ],
+      "root": "fixed",
+      "path": "/Library/Application Support/Windsurf/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/devin/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/devin/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/devin/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/devin/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/devin/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/windsurf/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/windsurf/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/windsurf/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/windsurf/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "linux"
+      ],
+      "root": "fixed",
+      "path": "/etc/windsurf/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Devin/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Devin/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Devin/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Devin/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Devin/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/policy",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Windsurf/system.json",
+      "scope": "managed",
+      "format": "json",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Windsurf/rules/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Windsurf/workflows/*.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/skill",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Windsurf/skills/*/SKILL.md",
+      "scope": "managed",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/hooks",
+      "os": [
+        "windows"
+      ],
+      "root": "fixed",
+      "path": "C:/ProgramData/Windsurf/hooks.json",
+      "scope": "managed",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Windsurf/User/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/Devin/User/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Windsurf/User/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/Devin/User/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Windsurf/User/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "windsurf/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Devin/User/settings.json",
+      "scope": "user",
+      "format": "json5",
       "size": "config"
     }
   ]

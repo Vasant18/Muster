@@ -1,0 +1,57 @@
+{
+  "files": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-filesystem@2025.8.21",
+      "/Users/fixture/notes"
+    ]
+  },
+  "tracker": {
+    "url": "https://tracker.fixture.example/mcp",
+    "headers": {
+      "Authorization": "Bearer MUSTER-REDACTED-l32-0a1b2c3d4e5f"
+    }
+  },
+  "events": {
+    "serverUrl": "https://events.fixture.example/sse",
+    "transport": "sse"
+  },
+  "sso": {
+    "url": "https://sso.fixture.example/mcp",
+    "oauthClientId": "fixture-client",
+    "oauthClientSecret": "MUSTER-REDACTED-l32-1a2b3c4d5e6f",
+    "oauthResource": "https://sso.fixture.example",
+    "oauthScopes": [
+      "read",
+      "write"
+    ]
+  },
+  "off": {
+    "command": "uvx",
+    "args": [
+      "mcp-server-fetch"
+    ],
+    "disabled": true
+  },
+  "tools": {
+    "command": "/usr/local/bin/fixture-tools",
+    "args": [
+      "--token",
+      "${env:FIXTURE_TOKEN}"
+    ],
+    "env": {
+      "API_TOKEN": "${env:API_TOKEN}",
+      "TEAM_API_KEY": "MUSTER-REDACTED-l16-2a3b4c5d6e7f",
+      "SIGNING_KEY": "${file:/Users/fixture/.secrets/signing}"
+    },
+    "disabledTools": [
+      "delete_repo",
+      "force_push"
+    ]
+  },
+  "both": {
+    "url": "https://one.fixture.example/mcp",
+    "serverUrl": "http://two.fixture.example/mcp"
+  }
+}

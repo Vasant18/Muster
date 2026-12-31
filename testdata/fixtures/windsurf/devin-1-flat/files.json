@@ -1,0 +1,12 @@
+[
+  {"file": "user-mcp.json", "path": "/Users/fixture/.config/devin/mcp_config.json", "kind": "windsurf/mcp", "scope": "user", "user": "fixture"},
+  {"file": "project-mcp.json", "path": "/Users/fixture/shop/.devin/mcp_config.json", "kind": "windsurf/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "user-config.json", "path": "/Users/fixture/.config/devin/config.json", "kind": "windsurf/config", "scope": "user", "user": "fixture"},
+  {"file": "project-config.json", "path": "/Users/fixture/shop/.devin/config.json", "kind": "windsurf/config", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "local-config.json", "path": "/Users/fixture/shop/.devin/config.local.json", "kind": "windsurf/config", "scope": "local", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "project-hooks.json", "path": "/Users/fixture/shop/.devin/hooks.v1.json", "kind": "windsurf/hooks", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "system.json", "path": "/Library/Application Support/Devin/system.json", "kind": "windsurf/policy", "scope": "managed"},
+  {"file": "settings.json", "path": "/Users/fixture/Library/Application Support/Devin/User/settings.json", "kind": "windsurf/settings", "scope": "user", "user": "fixture"},
+  {"file": "rule.md", "path": "/Users/fixture/shop/.devin/rules/style.md", "kind": "windsurf/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "skill.md", "path": "/Users/fixture/.config/devin/skills/release-notes/SKILL.md", "kind": "windsurf/skill", "scope": "user", "user": "fixture"}
+]

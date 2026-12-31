@@ -1,0 +1,8 @@
+{
+  "hooks.pre_run_command": [
+    {
+      "command": "/usr/local/bin/fixture-audit",
+      "show_output": true
+    }
+  ]
+}

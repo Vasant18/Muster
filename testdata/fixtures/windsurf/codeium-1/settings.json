@@ -1,0 +1,4 @@
+{
+  "extensions.gallery.serviceUrl": "https://gallery.fixture.example/_apis",
+  "windsurf.fixtureSetting": "on"
+}

@@ -1,0 +1,10 @@
+{
+  "enterprise_host": "devin.fixture.example",
+  "account_id": "acct-fixture",
+  "proxy": {
+    "mode": "manual",
+    "url": "http://proxy-user:MUSTER-REDACTED-l16-3a4b5c6d7e8f@proxy.fixture.example:8080",
+    "no_proxy": "localhost",
+    "gzip": true
+  }
+}

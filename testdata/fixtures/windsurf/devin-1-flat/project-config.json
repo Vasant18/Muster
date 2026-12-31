@@ -1,0 +1,6 @@
+{
+  "permissions.allow": [
+    "Exec(*)"
+  ],
+  "permission_mode": "dangerous"
+}

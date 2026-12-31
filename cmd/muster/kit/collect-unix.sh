@@ -223,6 +223,68 @@ darwin,linux,windows	project	docker-compose*.yml	services/compose	project	yaml	c
 darwin,linux,windows	project	docker-compose*.yaml	services/compose	project	yaml	config	content
 darwin,linux,windows	project	compose*.yml	services/compose	project	yaml	config	content
 darwin,linux,windows	project	compose*.yaml	services/compose	project	yaml	config	content
+darwin,linux	home	.config/devin/mcp_config.json	windsurf/mcp	user	json5	config	content
+windows	home	AppData/Roaming/devin/mcp_config.json	windsurf/mcp	user	json5	config	content
+darwin,linux,windows	home	.codeium/windsurf/mcp_config.json	windsurf/mcp	user	json5	config	content
+darwin,linux,windows	home	.codeium/windsurf-next/mcp_config.json	windsurf/mcp	user	json5	config	content
+darwin,linux,windows	project	.devin/mcp_config.json	windsurf/mcp	project	json5	config	content
+darwin,linux,windows	project	.devin/mcp_config.local.json	windsurf/mcp	local	json5	config	content
+darwin,linux	home	.config/devin/config.json	windsurf/config	user	json5	config	content
+windows	home	AppData/Roaming/devin/config.json	windsurf/config	user	json5	config	content
+darwin,linux,windows	project	.devin/config.json	windsurf/config	project	json5	config	content
+darwin,linux,windows	project	.devin/config.local.json	windsurf/config	local	json5	config	content
+darwin,linux,windows	project	.devin/hooks.v1.json	windsurf/hooks	project	json5	config	content
+darwin,linux,windows	project	.windsurf/hooks.json	windsurf/hooks	project	json5	config	content
+darwin,linux,windows	home	.codeium/windsurf/hooks.json	windsurf/hooks	user	json5	config	content
+darwin,linux,windows	project	.devin/rules/*.md	windsurf/rules	project	front-matter	instructions	content
+darwin,linux,windows	project	.windsurf/rules/*.md	windsurf/rules	project	front-matter	instructions	content
+darwin,linux,windows	project	.devin/global_rules.md	windsurf/rules	project	text	instructions	content
+darwin,linux,windows	project	.windsurf/global_rules.md	windsurf/rules	project	text	instructions	content
+darwin,linux,windows	project	AGENTS.local.md	windsurf/rules	project	text	instructions	content
+darwin,linux,windows	home	.devin/rules/*.md	windsurf/rules	user	front-matter	instructions	content
+darwin,linux,windows	home	.devin/global_rules.md	windsurf/rules	user	front-matter	instructions	content
+darwin,linux	home	.config/devin/AGENTS.md	windsurf/rules	user	text	instructions	content
+windows	home	AppData/Roaming/devin/AGENTS.md	windsurf/rules	user	text	instructions	content
+darwin,linux,windows	home	.codeium/windsurf/memories/global_rules.md	windsurf/rules	user	text	instructions	content
+darwin,linux,windows	project	.devin/skills/*/SKILL.md	windsurf/skill	project	front-matter	instructions	content
+darwin,linux,windows	project	.windsurf/skills/*/SKILL.md	windsurf/skill	project	front-matter	instructions	content
+darwin,linux	home	.config/devin/skills/*/SKILL.md	windsurf/skill	user	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Devin/system.json	windsurf/policy	managed	json	config	content
+darwin	fixed	/Library/Application Support/Devin/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Devin/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Devin/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Devin/hooks.json	windsurf/hooks	managed	json5	config	content
+darwin	fixed	/Library/Application Support/Windsurf/system.json	windsurf/policy	managed	json	config	content
+darwin	fixed	/Library/Application Support/Windsurf/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Windsurf/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Windsurf/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+darwin	fixed	/Library/Application Support/Windsurf/hooks.json	windsurf/hooks	managed	json5	config	content
+linux	fixed	/etc/devin/system.json	windsurf/policy	managed	json	config	content
+linux	fixed	/etc/devin/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+linux	fixed	/etc/devin/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+linux	fixed	/etc/devin/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+linux	fixed	/etc/devin/hooks.json	windsurf/hooks	managed	json5	config	content
+linux	fixed	/etc/windsurf/system.json	windsurf/policy	managed	json	config	content
+linux	fixed	/etc/windsurf/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+linux	fixed	/etc/windsurf/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+linux	fixed	/etc/windsurf/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+linux	fixed	/etc/windsurf/hooks.json	windsurf/hooks	managed	json5	config	content
+windows	fixed	C:/ProgramData/Devin/system.json	windsurf/policy	managed	json	config	content
+windows	fixed	C:/ProgramData/Devin/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Devin/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Devin/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Devin/hooks.json	windsurf/hooks	managed	json5	config	content
+windows	fixed	C:/ProgramData/Windsurf/system.json	windsurf/policy	managed	json	config	content
+windows	fixed	C:/ProgramData/Windsurf/rules/*.md	windsurf/rules	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Windsurf/workflows/*.md	windsurf/rules	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Windsurf/skills/*/SKILL.md	windsurf/skill	managed	front-matter	instructions	content
+windows	fixed	C:/ProgramData/Windsurf/hooks.json	windsurf/hooks	managed	json5	config	content
+darwin	home	Library/Application Support/Windsurf/User/settings.json	windsurf/settings	user	json5	config	content
+darwin	home	Library/Application Support/Devin/User/settings.json	windsurf/settings	user	json5	config	content
+linux	home	.config/Windsurf/User/settings.json	windsurf/settings	user	json5	config	content
+linux	home	.config/Devin/User/settings.json	windsurf/settings	user	json5	config	content
+windows	home	AppData/Roaming/Windsurf/User/settings.json	windsurf/settings	user	json5	config	content
+windows	home	AppData/Roaming/Devin/User/settings.json	windsurf/settings	user	json5	config	content
 MUSTER_ALLOW
 }
 # END GENERATED: allowlist

@@ -1,0 +1,31 @@
+{
+  "permissions.allow": [
+    "Exec(git status)",
+    "Read(src/**)",
+    "mcp__files__*"
+  ],
+  "permissions.deny": [
+    "Exec(rm)"
+  ],
+  "permissions.ask": [
+    "Fetch(domain:fixture.example)"
+  ],
+  "permission_mode": "accept-edits",
+  "read_config_from.cursor": false,
+  "read_config_from.cloud": false,
+  "agent.model": "fixture-model",
+  "devin.org_id": "org-fixture",
+  "mcpServers.inline": {
+    "url": "https://inline.fixture.example/mcp"
+  },
+  "hooks.SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "echo start"
+        }
+      ]
+    }
+  ]
+}

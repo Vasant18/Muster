@@ -68,7 +68,7 @@ const (
 	ModeExtensionGallery      = "extension_gallery"       // "<setting name> <host>" per extension gallery URL set (MS-064); the key's scope decides whether it counts
 	ModeModelEndpoints        = "model_endpoints"         // hosts of language-model endpoints, one per line (evidence)
 	ModeDataDestinations      = "data_destinations"       // hosts and paths of development-data destinations, one per line (evidence)
-	ModeEditorSandbox         = "editor_sandbox"          // Zed agent.sandbox_permissions: on, off or unknown (evidence)
+	ModeEditorSandbox         = "editor_sandbox"          // Zed agent.sandbox_permissions, Devin sandbox: on, off or unknown (evidence)
 	ModeEditorSandboxOpening  = "editor_sandbox_openings" // one line per opening of an editor's sandbox (evidence)
 	ModeTrustAllWorktrees     = "trust_all_worktrees"     // Zed session.trust_all_worktrees (evidence)
 	ModeApprovalState         = "approval_state"          // not-in-files: the approval toggles live in app state, so autonomy is unknown

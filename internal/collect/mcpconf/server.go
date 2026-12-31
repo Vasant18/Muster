@@ -19,6 +19,12 @@ type Ctx struct {
 	Source  model.ID
 	Path    model.Text
 	Catalog *catalog.Catalog
+
+	// BothURLs reads serverUrl even beside url, for a tool whose order of
+	// preference is not known.
+	BothURLs bool
+	// Adjust, when set, reads the members of an entry that only one tool has.
+	Adjust func(n *parse.Node, e *Entry)
 }
 
 // Ev is the evidence for a node of the file.
@@ -41,6 +47,9 @@ type Entry struct {
 	// Capped is true when the entry had more readings than maxVariants and
 	// the rest were not kept; Read reports it.
 	Capped bool
+
+	// Disabled is true when the file switches the entry off.
+	Disabled bool
 }
 
 // maxVariants bounds the records one hostile entry can make.
@@ -106,6 +115,11 @@ func Servers(c Ctx, m *parse.Node, base string) []Entry {
 // it, so that a limit cannot be forgotten.
 func ReadOne(c Ctx, name string, n *parse.Node, ptr string, line int) ([]Entry, []model.Note) {
 	es := server(c, name, n, ptr, line)
+	if c.Adjust != nil {
+		for i := range es {
+			c.Adjust(n, &es[i])
+		}
+	}
 	notes := entryShapeNotes(c, n, ptr)
 	if len(es) > 0 && es[0].Capped {
 		if n != nil && n.Line > 0 {
@@ -176,8 +190,8 @@ func server(c Ctx, name string, n *parse.Node, ptr string, line int) []Entry {
 	}
 	cmds := strs(n.All("command"))
 	urls := strs(n.All("url"))
-	if len(urls) == 0 {
-		urls = strs(n.All("serverUrl")) // some tools write serverUrl
+	if len(urls) == 0 || c.BothURLs {
+		urls = append(urls, strs(n.All("serverUrl"))...) // some tools write serverUrl
 	}
 	urls = append(urls, strs(n.All("httpUrl"))...) // Gemini CLI's streamable HTTP endpoint
 	argSets := [][]string{}

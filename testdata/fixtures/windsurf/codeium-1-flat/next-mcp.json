@@ -1,0 +1,18 @@
+{
+  "tools": {
+    "command": "/usr/local/bin/fixture-tools",
+    "args": [
+      "--token",
+      "${env:FIXTURE_TOKEN}"
+    ],
+    "env": {
+      "API_TOKEN": "${env:API_TOKEN}",
+      "TEAM_API_KEY": "MUSTER-REDACTED-l16-2a3b4c5d6e7f",
+      "SIGNING_KEY": "${file:/Users/fixture/.secrets/signing}"
+    },
+    "disabledTools": [
+      "delete_repo",
+      "force_push"
+    ]
+  }
+}

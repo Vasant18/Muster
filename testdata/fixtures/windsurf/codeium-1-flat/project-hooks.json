@@ -1,0 +1,7 @@
+{
+  "hooks.post_write_code": [
+    {
+      "command": "./scripts/format.sh"
+    }
+  ]
+}

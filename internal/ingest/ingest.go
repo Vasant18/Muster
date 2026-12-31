@@ -28,6 +28,7 @@ import (
 	"github.com/Vasant18/muster/internal/collect/openclaw"
 	"github.com/Vasant18/muster/internal/collect/services"
 	"github.com/Vasant18/muster/internal/collect/vscode"
+	"github.com/Vasant18/muster/internal/collect/windsurf"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/procs"
 	"github.com/Vasant18/muster/internal/redact/scrub"
@@ -52,7 +53,7 @@ type Options struct {
 var collectors = []collect.Collector{
 	claudecode.Collector{}, claudedesktop.Collector{}, instructions.Collector{},
 	cursor.Collector{}, codex.Collector{}, vscode.Collector{}, vscode.CopilotCollector{},
-	gemini.Collector{}, openclaw.Collector{}, services.Collector{},
+	gemini.Collector{}, openclaw.Collector{}, services.Collector{}, windsurf.Collector{},
 }
 
 // CollectorVersions names each collector of this build and its version.
@@ -89,6 +90,7 @@ type reader struct {
 	m       bundle.Manifest
 	out     census.Bundle
 	sources map[string]model.ID // the stand-in source of each file not read
+	weak    map[*model.Agent]bool
 }
 
 // Bundle reads one host bundle; host is the machine import filed it under.
@@ -199,6 +201,7 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 			r.run(in)
 		}
 	}
+	r.dropUnproven()
 	r.shareSkills()
 	r.dropLoneContexts()
 }
@@ -250,7 +253,17 @@ func (r *reader) run(in collect.Input) {
 			r.out.FilesUnparsed++
 		}
 	}
+	r.weaken(res)
 	r.out.Records = append(r.out.Records, res.Records...)
+	if in.File.Kind == windsurf.KindRules {
+		more := windsurf.RuleRecords(in)
+		if len(more.Records) > 0 {
+			c := windsurf.Collector{}
+			r.out.Collectors[c.Name()] = c.Version()
+		}
+		r.out.Records = append(r.out.Records, more.Records...)
+		res.Notes = append(res.Notes, more.Notes...)
+	}
 	if c := claimer(in.File); c != nil && c.Name() == "instructions" {
 		r.out.Records = append(r.out.Records, r.shareInstructionFile(in, collect.SourceID(in))...)
 	}

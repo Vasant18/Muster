@@ -1,0 +1,9 @@
+{
+  "db": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "fixture-db-server"
+    ]
+  }
+}

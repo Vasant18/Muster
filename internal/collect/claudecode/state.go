@@ -32,7 +32,10 @@ func (b *builder) state() {
 		return
 	}
 	newer := newerThanKnown(str(root.Get("lastReleaseNotesSeen")))
+	cut := 0
 	for _, t := range b.targets {
+		read, left := collect.CapProjects(b.in, t.user, listedProjects(root, t.user))
+		cut = max(cut, left)
 		if v := str(root.Get("lastReleaseNotesSeen")); v != "" {
 			t.agent.ToolVersion = model.T(v)
 		}
@@ -55,10 +58,37 @@ func (b *builder) state() {
 				continue
 			}
 			for _, pe := range projects.Entries {
-				b.stateProject(t, projects, pe, newer)
+				if read[collect.ProjectKey(pe.Key, t.user)] {
+					b.stateProject(t, projects, pe, newer)
+				}
 			}
 		}
 	}
+	if cut > 0 {
+		b.res.Notes = append(b.res.Notes, collect.ProjectsLeftOut(b.in, cut))
+	}
+}
+
+// listedProjects are the state file's projects, and whether each has a server
+// or an approval.
+func listedProjects(root *parse.Node, user string) []collect.Listed {
+	var out []collect.Listed
+	for _, projects := range root.All("projects") {
+		if projects.Kind != parse.Map {
+			continue
+		}
+		for _, pe := range projects.Entries {
+			telling := false
+			for _, k := range []string{"mcpServers", "allowedTools", "enabledMcpjsonServers"} {
+				for _, n := range pe.Value.All(k) {
+					empty := n.Kind == parse.Null || n.Kind == parse.Map && len(n.Entries) == 0 || n.Kind == parse.List && len(n.Items) == 0
+					telling = telling || !empty
+				}
+			}
+			out = append(out, collect.Listed{Key: collect.ProjectKey(pe.Key, user), Telling: telling})
+		}
+	}
+	return out
 }
 
 func (b *builder) stateProject(t *target, projects *parse.Node, pe parse.Entry, newer bool) {

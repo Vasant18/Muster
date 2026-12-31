@@ -126,14 +126,19 @@ func (r reader) user(root *parse.Node) {
 func (r reader) projects(root *parse.Node, user settings) {
 	s := r.s
 	trusted := map[model.ID]bool{}
-	for _, e := range entries(r.table(root.Get("projects"), "/projects")) {
+	table := entries(r.table(root.Get("projects"), "/projects"))
+	read, cut := collect.CapProjects(s.In, s.In.File.User.Raw(), listedProjects(table, s.In.File.User.Raw()))
+	if cut > 0 {
+		s.Note(collect.ProjectsLeftOut(s.In, cut))
+	}
+	for _, e := range table {
 		ptr := "/projects/" + parse.EscapePointer(e.Key)
 		if e.Value == nil || e.Value.Kind != parse.Map {
 			s.Shape(e.Value, ptr, "map")
 			continue
 		}
 		key := collect.ProjectKey(e.Key, s.In.File.User.Raw())
-		if key == "" {
+		if key == "" || !read[key] {
 			continue
 		}
 		if strings.HasPrefix(key, "profile:") {
@@ -159,6 +164,20 @@ func (r reader) projects(root *parse.Node, user settings) {
 		}
 		c.Sandbox = eff.level()
 	}
+}
+
+// listedProjects are the config's projects, the trusted ones first to be read.
+func listedProjects(table []parse.Entry, user string) []collect.Listed {
+	var out []collect.Listed
+	for _, e := range table {
+		key := collect.ProjectKey(e.Key, user)
+		if e.Value == nil || e.Value.Kind != parse.Map || key == "" {
+			continue
+		}
+		level, _ := e.Value.Get("trust_level").Str()
+		out = append(out, collect.Listed{Key: key, Telling: level == "trusted"})
+	}
+	return out
 }
 
 // projectFile is what a project's own config file beside this one changes,

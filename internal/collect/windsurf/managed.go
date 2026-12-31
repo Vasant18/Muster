@@ -54,7 +54,7 @@ func host(raw string) string {
 	} else if strings.ContainsRune(rest, '@') {
 		return ""
 	}
-	return short(mcpconf.SplitURL(scheme + "://" + authority).Host)
+	return mcpconf.Short(mcpconf.SplitURL(scheme + "://" + authority).Host)
 }
 
 // proxyCredential records the user information a proxy URL carries. The URL is
@@ -116,7 +116,7 @@ func readSettings(s *scaffold.Sink) {
 		}
 		lines = append(lines, e.Key+" "+h)
 	}
-	unknown(s, root, "", other)
+	s.UnknownNames(root, "", other)
 	if len(lines) == 0 {
 		return
 	}

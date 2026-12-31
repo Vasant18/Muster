@@ -31,6 +31,7 @@ type Sink struct {
 	res   collect.Result
 	ctxs  map[model.ID]*model.Context
 	order []model.ID
+	rules map[model.ID]bool
 }
 
 // New starts a sink for the agent identified by tool, the file's OS user and

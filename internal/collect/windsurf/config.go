@@ -1,13 +1,12 @@
 package windsurf
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/collect/scaffold"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -16,7 +15,6 @@ import (
 const (
 	maxRules   = 1000
 	maxTools   = 100
-	maxString  = 255
 	maxPattern = 4096
 	maxModes   = 16
 	maxMembers = 32
@@ -48,10 +46,7 @@ func readConfig(s *scaffold.Sink) {
 	readConfigFrom(s, c, root)
 	sandbox(s, c, root)
 	configHooks(s, c, root)
-	for _, v := range values(root, "mcpServers") {
-		servers(s, c, v.n, v.ptr)
-	}
-	dottedServers(s, c, root)
+	s.ReadServers(c, root, serverFile(s))
 	markKnown(s, c)
 	configUnknown(s, root)
 }
@@ -73,22 +68,12 @@ func configUnknown(s *scaffold.Sink, root *parse.Node) {
 			other = append(other, k)
 		}
 	}
-	unknown(s, root, "", other)
+	s.UnknownNames(root, "", other)
 	for _, v := range root.All("permissions") {
 		if isPermissionMap(v) {
 			s.Unknown(v, "/permissions", []string{"allow", "deny", "ask"}, "")
 		}
 	}
-}
-
-// short keeps a long string out of a record: its length and a hash say which
-// it was.
-func short(v string) string {
-	if len(v) <= maxString {
-		return v
-	}
-	sum := sha256.Sum256([]byte(v))
-	return fmt.Sprintf("<%d bytes sha256:%s>", len(v), hex.EncodeToString(sum[:6]))
 }
 
 type rule struct {
@@ -185,19 +170,6 @@ func permissions(s *scaffold.Sink, c *model.Context, root *parse.Node) {
 		}
 	}
 
-	scope := s.Scope()
-	rank := map[model.Scope]int{model.ScopeManaged: 4, model.ScopeUser: 3, model.ScopeLocal: 2, model.ScopeProject: 1}[scope]
-	seen := map[model.ID]bool{}
-	record := func(d model.Decision, text, pattern, ptr string, line int) {
-		id := model.PermissionID(s.In.Tenant, c.ID, string(scope), d, text)
-		if seen[id] {
-			return
-		}
-		seen[id] = true
-		p := &model.Permission{Context: c.ID, Scope: scope, Decision: d, Rule: model.T(text), ToolPattern: model.T(pattern), Rank: rank}
-		p.Common = s.Ctx.Common(id, model.KindPermission, s.Ctx.Ev(line, ptr))
-		s.Add(p)
-	}
 	read, unread := 0, 0
 	var unreadAllow []rule
 	for _, x := range lists {
@@ -214,7 +186,7 @@ func permissions(s *scaffold.Sink, c *model.Context, root *parse.Node) {
 			}
 			read++
 			text, pattern := entry(r.text)
-			record(x.d, text, pattern, r.ptr, r.line)
+			s.Permission(c, x.d, text, pattern, r.line, r.ptr)
 		}
 	}
 	if unread == 0 {
@@ -227,7 +199,7 @@ func permissions(s *scaffold.Sink, c *model.Context, root *parse.Node) {
 		if strings.HasPrefix(t, "mcp__") {
 			text = t
 		}
-		record(model.DecisionAllow, text, t, "/permissions/allow", 0)
+		s.Permission(c, model.DecisionAllow, text, t, 0, "/permissions/allow")
 	}
 }
 
@@ -236,14 +208,14 @@ func entry(text string) (string, string) {
 	name, spec, has := strings.Cut(text, "(")
 	name = strings.TrimSpace(name)
 	switch {
-	case len(name) > maxString:
-		return short(text), short(name)
+	case len(name) > mcpconf.MaxString:
+		return mcpconf.Short(text), mcpconf.Short(name)
 	case len(text) > maxPattern && has:
 		return name + "(*)", name
-	case len(text) > maxString && has:
-		return name + "(" + short(strings.TrimSuffix(spec, ")")) + ")", name
+	case len(text) > mcpconf.MaxString && has:
+		return name + "(" + mcpconf.Short(strings.TrimSuffix(spec, ")")) + ")", name
 	}
-	return short(text), name
+	return mcpconf.Short(text), name
 }
 
 // everything is the tools an unread part of an allow list is read as allowing
@@ -261,7 +233,7 @@ func everything(unread []rule) []string {
 		if name == "" || seen[name] {
 			continue
 		}
-		if len(out) >= maxTools || len(name) > maxString {
+		if len(out) >= maxTools || len(name) > mcpconf.MaxString {
 			return builtinTools
 		}
 		seen[name] = true
@@ -298,7 +270,7 @@ func permissionMode(s *scaffold.Sink, c *model.Context, root *parse.Node) {
 		switch {
 		case n.Kind == parse.String:
 			if v := strings.TrimSpace(n.Value); v != "" {
-				all = append(all, short(v))
+				all = append(all, mcpconf.Short(v))
 			}
 		case n.Kind == parse.Null:
 		case n.Kind == parse.List && len(n.Items) > 0:
@@ -390,7 +362,7 @@ func sandbox(s *scaffold.Sink, c *model.Context, root *parse.Node) {
 		if v.Kind == parse.Bool {
 			k += "=" + v.Value
 		}
-		out = append(out, short(k))
+		out = append(out, mcpconf.Short(k))
 	}
 	for _, v := range root.All("sandbox") {
 		switch v.Kind {

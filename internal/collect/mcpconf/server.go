@@ -25,6 +25,8 @@ type Ctx struct {
 	BothURLs bool
 	// Adjust, when set, reads the members of an entry that only one tool has.
 	Adjust func(n *parse.Node, e *Entry)
+	// Twin, when set, gives a second reading of an entry the file leaves open.
+	Twin func(n *parse.Node, e Entry) (Entry, bool)
 }
 
 // Ev is the evidence for a node of the file.
@@ -118,6 +120,13 @@ func ReadOne(c Ctx, name string, n *parse.Node, ptr string, line int) ([]Entry, 
 	if c.Adjust != nil {
 		for i := range es {
 			c.Adjust(n, &es[i])
+		}
+	}
+	if c.Twin != nil {
+		for i, k := 0, len(es); i < k; i++ {
+			if t, ok := c.Twin(n, es[i]); ok {
+				es = append(es, t)
+			}
 		}
 	}
 	notes := entryShapeNotes(c, n, ptr)

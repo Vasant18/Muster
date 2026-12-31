@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/collect/scaffold"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -164,7 +165,7 @@ func (h *hookReader) matcher(g *parse.Node, ptr string) string {
 			h.s.Shape(v, ptr, "string")
 			return ""
 		}
-		if len(v.Value) > maxString {
+		if len(v.Value) > mcpconf.MaxString {
 			h.s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: h.s.Src, Path: h.s.In.File.Path, Line: v.Line,
 				Pointer: model.T(ptr), Message: model.T("a matcher is too long to keep; the hook is read as matching every tool")})
 			return ""
@@ -184,7 +185,7 @@ func (h *hookReader) handler(event, matcher string, n *parse.Node, ptr string) {
 	}
 	add := func(kind model.Handler, text string, line int, ambiguous bool) {
 		h.count++
-		h.s.Hook(h.c, h.s.Scope(), short(event), matcher, kind, text, line, ptr, ambiguous)
+		h.s.Hook(h.c, h.s.Scope(), mcpconf.Short(event), matcher, kind, text, line, ptr, ambiguous)
 	}
 	amb := n.Ambiguous("type") || n.Ambiguous("command") || n.Ambiguous("prompt")
 	typ := strings.ToLower(strings.TrimSpace(scaffold.Str(n.Get("type"))))

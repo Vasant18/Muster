@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- At most 200 rule or instruction files are read per tool and project (the
+  user's folder and the system folders count apart), and at most 200 listed
+  projects per user. A note counts what was left out. The collector reads every
+  home and the system files before any project, so projects cannot fill a
+  bundle ahead of them.
+
 ### Added
 
 - Windsurf and Devin desktop setups are read: MCP servers, permissions and
@@ -192,8 +200,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-87178bf16e7752bd9b381519657876ce1b3939e64ee14b759d41bb20a2ec0800  collect-unix.sh
-a3ec6f44ede05b995e3a56b49c5849501ed7664173914ecd5d2c0f7eeed2001a  collect-windows.ps1
+3f4cba0f0bde9da0170774a642235593e2125d727cedd841aad51275645630c3  collect-unix.sh
+bbb69430347f9718350456fb1dd189f82491b97184728229f300aee6af056314  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

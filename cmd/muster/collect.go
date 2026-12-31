@@ -21,6 +21,8 @@ import (
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
+	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
 	"github.com/Vasant18/muster/internal/redact"
@@ -29,9 +31,11 @@ import (
 	"github.com/Vasant18/muster/internal/walk"
 )
 
+// maxBundleFiles is a variable so that a test can fill a small bundle.
+var maxBundleFiles = 5000
+
 const (
-	maxProjectsPerUser = 200
-	maxBundleFiles     = 5000
+	maxProjectsPerUser = collect.MaxProjects
 	maxGlobMatches     = 500
 	maxKeyNames        = 128
 	keyFileName        = "collect.key"
@@ -175,11 +179,24 @@ func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, k
 	if err != nil {
 		return collected{}, a.internal(err)
 	}
-	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}, read: map[string]bool{}, known: a.knownHomes(homes)}
+	c := &collector{a: a, al: al, eng: eng, key: key, at: a.clock.Now().UTC().Truncate(time.Second), seen: map[string]bool{}, read: map[string]bool{},
+		known: a.knownHomes(homes), rules: map[rulePlace]*ruleCount{}}
+	// Every user's and the system's own files come before any project's, so
+	// that no number of projects can fill the bundle ahead of them.
 	for _, h := range homes {
 		c.home(h)
 	}
-	for _, p := range projects {
+	if root {
+		c.fixed()
+	}
+	for _, q := range c.queued {
+		c.project(q.dir, q.as)
+	}
+	flagged, left := distinctProjects(projects)
+	if left > 0 {
+		c.notes = append(c.notes, fmt.Sprintf("too-many projects in --projects: only the first %d were read; left out: %d", maxProjectsPerUser, left))
+	}
+	for _, p := range flagged {
 		uid := a.euid
 		if root {
 			uid = -1
@@ -189,12 +206,10 @@ func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, k
 	for _, n := range c.later {
 		c.nested(n.dir, n.as)
 	}
-	if root {
-		c.fixed()
-	}
 	if pl != nil {
 		c.addProcessList(pl)
 	}
+	c.ruleNotes()
 	host, _ := a.hostname()
 	cat, _ := catalog.Builtin()
 	red, _ := catalog.RedactionRules()
@@ -396,8 +411,24 @@ type collector struct {
 	seen         map[string]bool // projects already read
 	read         map[string]bool // files already read, by the path shown
 	later        []nestedSearch
+	queued       []queuedProject // named by state files, read after every home
+	rules        map[rulePlace]*ruleCount
+	cutRules     []rulePlace   // in the order first cut
 	known        []fs.FileInfo // every user home
 	full         bool
+}
+
+type queuedProject struct {
+	dir string
+	as  account
+}
+
+// rulePlace is what the rule file limit counts within.
+type rulePlace struct{ tool, root, user, project string }
+
+type ruleCount struct {
+	kept, left int
+	where      string
 }
 
 // account is whose files a project must hold, and the home whose state file
@@ -437,16 +468,47 @@ func (c *collector) home(dir string) {
 	var projects []string
 	c.entries(p, func(e catalog.AllowEntry, rel string, raw []byte) {
 		if e.Kind == "claude-code/state" && rel == ".claude.json" {
-			var more bool
-			if projects, more = projectsOf(raw, c.a.goos); more {
-				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read", p.display(rel), maxProjectsPerUser))
+			var left int
+			if projects, left = projectsOf(raw, c.a.goos); left > 0 {
+				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read; left out: %d", p.display(rel), maxProjectsPerUser, left))
 			}
 		}
 	})
 	c.walkerNotes(p)
 	for _, pr := range projects {
-		c.project(pr, account{user: user, home: dir, uid: uid, owners: w.Owners})
+		c.queued = append(c.queued, queuedProject{pr, account{user: user, home: dir, uid: uid, owners: w.Owners}})
 	}
+}
+
+// distinctProjects is the first maxProjectsPerUser different directories of
+// those given, and how many more there were.
+func distinctProjects(dirs []string) (keep []string, left int) {
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		k := filepath.Clean(d)
+		if d == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		if len(keep) == maxProjectsPerUser {
+			left++
+			continue
+		}
+		keep = append(keep, d)
+	}
+	return keep, left
+}
+
+// ruleNotes counts the rule files left out, ahead of the other notes so that a
+// census that lists only so many notes keeps these.
+func (c *collector) ruleNotes() {
+	var notes []string
+	for _, at := range c.cutRules {
+		n := c.rules[at]
+		notes = append(notes, fmt.Sprintf("too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d",
+			at.tool, n.where, instructions.MaxPerProject, n.left))
+	}
+	c.notes = append(notes, c.notes...)
 }
 
 // isHome says that dir is some user's home, however it is spelled.
@@ -633,6 +695,21 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 		c.credential(p, e, rel, shown, st)
 		return
 	}
+	var counted *ruleCount
+	if tool := instructions.CountedTool(e.Kind, shown); tool != "" && st.Type == walk.TypeRegular {
+		at := rulePlace{tool, p.root, p.user, p.project}
+		if counted = c.rules[at]; counted == nil {
+			counted = &ruleCount{where: cmp.Or(strings.TrimSuffix(p.display(""), "/"), "/")}
+			c.rules[at] = counted
+		}
+		if counted.kept == instructions.MaxPerProject {
+			if counted.left == 0 {
+				c.cutRules = append(c.cutRules, at)
+			}
+			counted.left++
+			return
+		}
+	}
 	if len(c.files) >= maxBundleFiles {
 		c.full = true
 		c.notes = append(c.notes, fmt.Sprintf("the bundle holds at most %d files; the rest were not read", maxBundleFiles))
@@ -671,6 +748,9 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 	}
 	c.files = append(c.files, f)
 	c.contents = append(c.contents, text)
+	if counted != nil {
+		counted.kept++
+	}
 }
 
 // skillFolder names the files beside the SKILL.md in dir, level by level.
@@ -781,17 +861,18 @@ func cutAtLine(b []byte, max int) []byte {
 }
 
 // projectsOf lists the project directories named in a .claude.json, in file
-// order, at most maxProjectsPerUser; more says one was left out. A name that is
-// not a clean absolute path is ignored.
-func projectsOf(raw []byte, goos string) (out []string, more bool) {
+// order, at most maxProjectsPerUser; left counts the ones past that. A name
+// that is not a clean absolute path is ignored.
+func projectsOf(raw []byte, goos string) (out []string, left int) {
 	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
 	if res.Tree == nil {
-		return nil, false
+		return nil, 0
 	}
 	pm := res.Tree.Root.Get("projects")
 	if pm == nil || pm.Kind != parse.Map {
-		return nil, false
+		return nil, 0
 	}
+	seen := map[string]bool{}
 	for _, e := range pm.Entries {
 		p := e.Key
 		ok := len(p) < 4096 && !strings.ContainsRune(p, 0)
@@ -800,13 +881,15 @@ func projectsOf(raw []byte, goos string) (out []string, more bool) {
 		} else {
 			ok = ok && strings.HasPrefix(p, "/") && path.Clean(p) == p
 		}
-		if !ok || slices.Contains(out, filepath.FromSlash(p)) {
+		if !ok || seen[filepath.FromSlash(p)] {
 			continue
 		}
+		seen[filepath.FromSlash(p)] = true
 		if len(out) == maxProjectsPerUser {
-			return out, true
+			left++
+			continue
 		}
 		out = append(out, filepath.FromSlash(p))
 	}
-	return out, false
+	return out, left
 }

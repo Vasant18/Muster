@@ -466,6 +466,76 @@ func TestTwinBundlesAgree(t *testing.T) {
 	}
 }
 
+// A full bundle leaves out project files, not the next user's own.
+func TestScriptBundleReadsEveryHomeBeforeAnyProject(t *testing.T) {
+	w := newWorld(t)
+	root := t.TempDir()
+	alice, bob, project := filepath.Join(root, "alice"), filepath.Join(root, "bob"), filepath.Join(root, "src")
+	put(t, filepath.Join(alice, ".claude.json"), fmt.Sprintf(`{"projects": {%q: {}}}`, filepath.ToSlash(project)))
+	put(t, filepath.Join(project, "CLAUDE.md"), "x\n")
+	put(t, filepath.Join(project, "AGENTS.md"), "x\n")
+	put(t, filepath.Join(bob, ".claude", "CLAUDE.md"), "x\n")
+	for i, tw := range bundleTwins(t) {
+		if i != 0 && !isPowerShell(tw) {
+			continue
+		}
+		b, _, _ := w.collect(t, lowered(t, tw, "mu_max_files", 2), "--home", alice, "--home", bob)
+		var got []string
+		for _, f := range b.Manifest.Files {
+			got = append(got, f.Path.Raw())
+		}
+		if want := []string{"~alice/.claude.json", "~bob/.claude/CLAUDE.md"}; !slices.Equal(got, want) {
+			t.Errorf("%s: %v", tw.name, got)
+		}
+	}
+}
+
+// Past the limits on rule files and projects, the script leaves out what the
+// binary leaves out and says it in the same words.
+func TestTwinBundlesAgreePastTheLimits(t *testing.T) {
+	if testing.Short() {
+		t.Skip("a script takes minutes over this many files")
+	}
+	w := newWorld(t)
+	bin := musterBinary(t)
+	args := []string{"--home", w.home}
+	for i := range 203 {
+		put(t, filepath.Join(w.project, ".cursor", "rules", fmt.Sprintf("r%03d.mdc", i)), "rule\n")
+		// Nothing is there: a named folder counts all the same, and costs no time.
+		args = append(args, "--projects", filepath.Join(w.root, "none", fmt.Sprintf("p%03d", i)))
+	}
+	put(t, filepath.Join(w.project, "sub", ".cursor", "rules", "nested.mdc"), "rule\n")
+	listed := []string{fmt.Sprintf("%q: {}", filepath.ToSlash(w.project))}
+	for i := range 203 {
+		listed = append(listed, fmt.Sprintf(`"%s/nowhere/p%03d": {}`, filepath.ToSlash(w.root), i))
+	}
+	// A name given twice is one project.
+	listed = append(listed, listed[1], listed[203])
+	put(t, filepath.Join(w.home, ".claude.json"), `{"projects": {`+strings.Join(listed, ", ")+"}}\n")
+
+	out := filepath.Join(t.TempDir(), "out")
+	r := runIn(t, w.env("MUSTER_COLLECT_KEY="+w.key), append([]string{bin, "collect", "--out", out}, args...)...)
+	if r.code != 0 {
+		t.Fatalf("binary: exit %d: %s", r.code, r.stderr)
+	}
+	want := readBundle(t, out)
+	for _, note := range []string{
+		"note too-many rule or instruction files of cursor under " + filepath.ToSlash(w.project) + ": only the first 200 were read; left out: 5\n",
+		"note too-many projects in ~alice/.claude.json: only the first 200 were read; left out: 4\n",
+		"note too-many projects in --projects: only the first 200 were read; left out: 3\n",
+	} {
+		if !strings.Contains(want.Notes.Raw(), note) {
+			t.Fatalf("the binary's notes lack %q:\n%s", note, want.Notes.Raw())
+		}
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			got, _, _ := w.collect(t, tw, args...)
+			sameBundle(t, tw.name, got, want)
+		})
+	}
+}
+
 func noSecrets(t testing.TB, w *world, b *bundle.Bundle, path string, r result) {
 	t.Helper()
 	f, err := os.Open(path)
@@ -773,6 +843,32 @@ func everyLimit(t *testing.T, w *world, tw twin) {
 	t.Run("projects", func(t *testing.T) {
 		if _, n := notes(t, "mu_max_projects", 1); !strings.Contains(n, "note too-many projects in ~alice/.claude.json: ") {
 			t.Error(n)
+		}
+	})
+	t.Run("project flags", func(t *testing.T) {
+		b, _, _ := w.collect(t, lowered(t, tw, "mu_max_projects", 1), "--home", w.home, "--projects", w.project, "--projects", w.project+"/", "--projects", w.home+"/.claude")
+		if want := "note too-many projects in --projects: only the first 1 were read; left out: 1\n"; !strings.Contains(b.Notes.Raw(), want) {
+			t.Errorf("no %q\n%s", want, b.Notes.Raw())
+		}
+	})
+	t.Run("rule files", func(t *testing.T) {
+		b, n := notes(t, "mu_max_rule_files", 1)
+		if !strings.Contains(n, "note too-many rule or instruction files of jetbrains under ") {
+			t.Error(n)
+		}
+		kept := map[string]int{}
+		for _, f := range b.Manifest.Files {
+			if strings.HasSuffix(f.Kind, "/rules") {
+				kept[f.Kind+" "+f.User.Raw()+" "+f.Project.Raw()]++
+			}
+		}
+		for place, count := range kept {
+			if count > 1 {
+				t.Errorf("%s: %d rule files", place, count)
+			}
+		}
+		if len(kept) == 0 {
+			t.Error("the fixture holds no rule file")
 		}
 	})
 	t.Run("keys", func(t *testing.T) {

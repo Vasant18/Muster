@@ -36,6 +36,7 @@ mu_max_file=8388608
 mu_max_files=5000
 mu_max_matches=500
 mu_max_projects=200
+mu_max_rule_files=200
 mu_max_keys=128
 mu_max_entries=5000
 mu_max_sibling_bytes=4194304
@@ -1442,6 +1443,7 @@ mb_state_projects() {
 	mb_scan_json "$mb_w/raw" projects
 	mb_np=0
 	mb_uniq=$mu_nl
+	: >"$mb_w/leftout"
 	while IFS= read -r mb_pl <&6; do
 		if [ "$mb_pl" = "!newline" ]; then
 			mb_note "bad-path: a project name with a line break in $1"
@@ -1459,13 +1461,17 @@ mb_state_projects() {
 		*"$mu_nl$mb_pp$mu_nl"*) continue ;;
 		esac
 		if [ "$mb_np" -ge "$mu_max_projects" ]; then
-			mb_note "too-many projects in $1: only the first $mu_max_projects were read"
-			break
+			printf '%s\n' "$mb_pp" >>"$mb_w/leftout"
+			continue
 		fi
 		mb_uniq=$mb_uniq$mb_pp$mu_nl
 		mb_np=$((mb_np + 1))
 		printf '%s\n' "$mb_pp" >>"$mb_w/projects"
 	done 6<"$mb_w/scan"
+	if [ -s "$mb_w/leftout" ]; then
+		mb_t=$(($(sort -u "$mb_w/leftout" | wc -l)))
+		mb_note "too-many projects in $1: only the first $mu_max_projects were read; left out: $mb_t"
+	fi
 }
 
 # mb_user_fields sets mb_t to the user and project members of a file entry.
@@ -1505,6 +1511,25 @@ mb_file() {
 	if [ "$mb_fread" = metadata ]; then
 		mb_credential "$1"
 		return
+	fi
+	# Rule and instruction files are counted by tool and place.
+	mb_rtool=
+	case $mb_fkind in
+	claude-code/instructions | cursor/rules | copilot/instructions | codex/instructions | gemini/instructions | \
+		windsurf/rules | cline/rules | roo/rules | continue/rules | goose/hints | zed/instructions | jetbrains/rules)
+		mb_rtool=${mb_fkind%/*}
+		;;
+	continue/block)
+		case $mb_shown in */.continue/rules/*) mb_rtool=continue ;; esac
+		;;
+	esac
+	[ "$mb_kind" = file ] || mb_rtool=
+	if [ -n "$mb_rtool" ]; then
+		mb_rkey=$mb_aroot$mu_tab$mb_rtool$mu_tab$mb_disp
+		if [ "$(grep -c -x -F -e "$mb_rkey" "$mb_w/rkept")" -ge "$mu_max_rule_files" ]; then
+			printf '%s\n' "$mb_rkey" >>"$mb_w/rcut"
+			return
+		fi
 	fi
 	if [ "$mb_nfiles" -ge "$mu_max_files" ]; then
 		mb_full=1
@@ -1558,6 +1583,29 @@ mb_file() {
 	printf '{"n":%s,"path":%s,"kind":"%s","scope":"%s",%s"sha256":"%s","size":%s,"orig_size":%s,"mode":"%s","uid":%s,"mtime":"%s"%s%s}\n' \
 		"$mb_nfiles" "$mb_j" "$mb_fkind" "$mb_fscope" "$mb_fields" "$(mu_sha <"$mb_copy")" \
 		"$(($(wc -c <"$mb_copy")))" "$mb_ssize" "$mb_mode" "$mb_suid" "$mb_mtime" "$mb_truncated" "$mb_sib" >>"$mb_w/files"
+	[ -z "$mb_rtool" ] || printf '%s\n' "$mb_rkey" >>"$mb_w/rkept"
+}
+
+# mb_rule_notes counts the rule files left out, ahead of the other notes.
+mb_rule_notes() {
+	[ -s "$mb_w/rcut" ] || return 0
+	awk -v max="$mu_max_rule_files" '
+		!($0 in n) { k[++c] = $0 }
+		{ n[$0]++ }
+		END {
+			for (i = 1; i <= c; i++) {
+				t = k[i]
+				sub(/^[^\t]*\t/, "", t)
+				tool = t
+				sub(/\t.*/, "", tool)
+				sub(/^[^\t]*\t/, "", t)
+				sub(/\/$/, "", t)
+				if (t == "") t = "/"
+				printf "too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d\n", tool, t, max, n[k[i]]
+			}
+		}' "$mb_w/rcut" >"$mb_w/rnotes"
+	cat "$mb_w/notes" >>"$mb_w/rnotes"
+	cat "$mb_w/rnotes" >"$mb_w/notes"
 }
 
 # mb_skill sets mb_sib to the manifest members that name the files beside the
@@ -1960,7 +2008,7 @@ mb_nested_place() {
 	mb_flush_notes
 }
 
-# mb_home reads the home at $1 and the projects its state file names.
+# mb_home reads the home at $1 and queues the projects its state file names.
 mb_home() {
 	mb_h=$1
 	while :; do
@@ -1996,12 +2044,34 @@ mb_home() {
 	: >"$mb_w/projects"
 	mb_place home
 	mb_flush_notes
-	mb_huser=$mb_user
-	mb_huid=$mb_uid
-	mb_hown=$mb_hp
 	while IFS= read -r mb_pdir <&8; do
-		mb_project_place "$mb_pdir" "$mb_huser" "$mb_huid" "$mb_hown"
+		printf '%s\n%s\n%s\n%s\n' "$mb_uid" "$mb_user" "$mb_hp" "$mb_pdir" >>"$mb_w/queued"
 	done 8<"$mb_w/projects"
+}
+
+# mb_flag_projects writes the first distinct --projects to the flagged list.
+mb_flag_projects() {
+	mb_fseen=$mu_nl
+	mb_nflag=0
+	mb_nleft=0
+	: >"$mb_w/flagged"
+	while IFS= read -r mb_pdir <&9; do
+		[ -n "$mb_pdir" ] || continue
+		mb_clean "$mb_pdir"
+		case $mb_fseen in
+		*"$mu_nl$mb_c$mu_nl"*) continue ;;
+		esac
+		mb_fseen=$mb_fseen$mb_c$mu_nl
+		if [ "$mb_nflag" -ge "$mu_max_projects" ]; then
+			mb_nleft=$((mb_nleft + 1))
+			continue
+		fi
+		mb_nflag=$((mb_nflag + 1))
+		printf '%s\n' "$mb_pdir" >>"$mb_w/flagged"
+	done 9<<MUSTER_PROJECTS
+$mb_projects
+MUSTER_PROJECTS
+	[ "$mb_nleft" -eq 0 ] || mb_note "too-many projects in --projects: only the first $mu_max_projects were read; left out: $mb_nleft"
 }
 
 # mb_fixed reads the fixed paths: managed settings and system services.
@@ -2230,7 +2300,7 @@ mb_bundle() {
 	trap 'rm -rf "$mb_w"' EXIT
 	trap 'exit 1' HUP INT TERM
 	mkdir "$mb_w/content" || mu_die "cannot make a work directory under --out" 1
-	for mb_t in files links skipped skiptext later creds notes pnotes users projects; do
+	for mb_t in files links skipped skiptext later creds notes pnotes users projects queued rkept rcut; do
 		: >"$mb_w/$mb_t"
 	done
 	mb_known=$mb_homes$(mu_homes_known)$mu_nl
@@ -2253,19 +2323,23 @@ MUSTER_NOW
 	done 9<<MUSTER_HOMES
 $mb_homes
 MUSTER_HOMES
+	# Every user's and the system's own files come before any project's.
+	[ "$mb_root" = 1 ] && mb_fixed
+	while IFS= read -r mb_quid <&9 && IFS= read -r mb_quser <&9 && IFS= read -r mb_qown <&9 && IFS= read -r mb_pdir <&9; do
+		mb_project_place "$mb_pdir" "$mb_quser" "$mb_quid" "$mb_qown"
+	done 9<"$mb_w/queued"
+	mb_flag_projects
 	while IFS= read -r mb_pdir <&9; do
 		mb_uid=$mb_myuid
 		[ "$mb_root" = 1 ] && mb_uid=-1
 		mb_project_place "$mb_pdir" "" "$mb_uid"
-	done 9<<MUSTER_PROJECTS
-$mb_projects
-MUSTER_PROJECTS
+	done 9<"$mb_w/flagged"
 	mb_nested=1
 	while IFS= read -r mb_nuid <&9 && IFS= read -r mb_nuser <&9 && IFS= read -r mb_pdir <&9; do
 		mb_nested_place "$mb_pdir" "$mb_nuser" "$mb_nuid"
 	done 9<"$mb_w/nested"
 	mb_nested=0
-	[ "$mb_root" = 1 ] && mb_fixed
+	mb_rule_notes
 
 	mb_manifest >"$mb_w/manifest"
 	[ "$(wc -c <"$mb_w/manifest")" -le 16777216 ] || mu_die "the manifest is over the size a bundle may have" 1

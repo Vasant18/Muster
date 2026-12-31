@@ -452,7 +452,7 @@ func TestCollectReportsEveryCountLimit(t *testing.T) {
 		}
 		for _, want := range []string{
 			"note too-many matches of .claude/skills/*/SKILL.md: only the first 500 under ~alice were read\n",
-			"note too-many projects in ~alice/.claude.json: only the first 200 were read\n",
+			"note too-many projects in ~alice/.claude.json: only the first 200 were read; left out: 1\n",
 			"note too-many keys in ~alice/.codex/auth.json: only the first 128 are listed\n",
 		} {
 			if got := strings.Contains(b.Notes.Raw(), want); got != (over == 1) {

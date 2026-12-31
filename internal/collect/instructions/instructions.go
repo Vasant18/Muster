@@ -56,6 +56,24 @@ func (Collector) Version() string { return version }
 var kinds = []string{"claude-code/instructions", "cursor/rules", "copilot/instructions", "codex/instructions", "gemini/instructions",
 	"windsurf/rules", "cline/rules", "roo/rules", "continue/rules", "goose/hints", "zed/instructions", "jetbrains/rules"}
 
+// MaxPerProject is the most rule and instruction files of one tool read in one
+// project, user folder or system folder.
+const MaxPerProject = 200
+
+// CountedTool is the tool a rule or instruction file counts for, or "" for any
+// other file. The collection scripts count the same files.
+func CountedTool(kind, path string) string {
+	tool, _, _ := strings.Cut(kind, "/")
+	// Continue's rule blocks share their kind with its other blocks.
+	if kind == "continue/block" && strings.Contains(strings.ReplaceAll(path, `\`, "/"), "/.continue/rules/") {
+		return tool
+	}
+	if slices.Contains(kinds, kind) {
+		return tool
+	}
+	return ""
+}
+
 // ToolOfKind is the tool an instruction kind belongs to, named as its agent is.
 func ToolOfKind(kind string) string {
 	tool, _, _ := strings.Cut(kind, "/")

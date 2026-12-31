@@ -6,6 +6,7 @@
 package collect
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -231,6 +232,50 @@ func ProjectRoot(f File) string {
 
 // FileProject is ProjectRoot written the way context IDs use it.
 func FileProject(f File, user string) string { return ProjectKey(ProjectRoot(f), user) }
+
+// MaxProjects is the most projects of one user read from a file that lists them.
+const MaxProjects = 200
+
+// Listed is one project a user's file lists. Telling says its entry gives the
+// agent something: a server, an approval, trust.
+type Listed struct {
+	Key     string
+	Telling bool
+}
+
+// CapProjects picks at most MaxProjects of a user's listed projects: those the
+// bundle holds files of, then the telling ones, then the rest, each in the
+// order listed. A project with collected files is never left out. cut counts
+// the distinct projects not picked.
+func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cut int) {
+	held := map[string]bool{}
+	for _, f := range in.Related {
+		if s := f.File.Scope; (s == string(model.ScopeProject) || s == string(model.ScopeLocal)) && !f.File.Metadata {
+			held[FileProject(f.File, user)] = true
+		}
+	}
+	telling := map[string]bool{} // by every distinct key listed
+	for _, l := range list {
+		telling[l.Key] = telling[l.Key] || l.Telling
+	}
+	read = map[string]bool{}
+	for rank := range 3 {
+		for _, l := range list {
+			switch {
+			case read[l.Key], rank == 0 && !held[l.Key], rank == 1 && !telling[l.Key]:
+			case rank == 0 || len(read) < MaxProjects:
+				read[l.Key] = true
+			}
+		}
+	}
+	return read, len(telling) - len(read)
+}
+
+// ProjectsLeftOut is the note for projects a file lists and CapProjects did not pick.
+func ProjectsLeftOut(in Input, cut int) model.Note {
+	return model.Note{Rule: "MS-900", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path,
+		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are", cut, MaxProjects))}
+}
 
 // Trees keeps what parsing made of each file, so that files which read each
 // other do not parse one another again and again.

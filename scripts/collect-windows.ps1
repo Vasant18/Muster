@@ -370,6 +370,7 @@ $MuMaxFiles = 5000
 $MuMaxMatches = 500
 $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
+$MuMaxRuleFiles = 200
 $MuMaxKeys = 128
 $MuMaxEntries = 5000
 
@@ -1076,6 +1077,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
     $names = Read-Json5 $Text 'projects'
     if ($null -eq $names) { return }
     $uniq = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $leftOut = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($name in $names) {
         if ($name.IndexOf([char]10) -ge 0) {
             $script:Notes.Add("bad-path: a project name with a line break in $Shown")
@@ -1088,11 +1090,14 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
         } elseif (-not $name.StartsWith('/', $Ordinal) -or -not (Get-Clean $name).Equals($name, $Ordinal)) { continue }
         if ($uniq.Contains($name)) { continue }
         if ($uniq.Count -ge $MuMaxProjects) {
-            $script:Notes.Add("too-many projects in ${Shown}: only the first $MuMaxProjects were read")
-            break
+            [void]$leftOut.Add($name)
+            continue
         }
         [void]$uniq.Add($name)
         $script:Projects.Add($name)
+    }
+    if ($leftOut.Count) {
+        $script:Notes.Add("too-many projects in ${Shown}: only the first $MuMaxProjects were read; left out: $($leftOut.Count)")
     }
 }
 
@@ -1106,6 +1111,24 @@ function Add-File($Place, $Rule, [string]$Rel) {
     if (-not $script:Taken.Add($shown)) { return }
     if ($e.Kind -ceq 'link') { Add-Link $e.Path $shown; return }
     if ($Rule[7] -ceq 'metadata') { Add-Credential $Place $Rule $e $shown $Rel; return }
+    # Rule and instruction files are counted by tool and place.
+    $count = $null
+    $tool = Get-RuleTool $Rule[3] $shown
+    if ($tool -and $e.Kind -ceq 'file') {
+        $key = $Rule[1] + "`t" + $tool + "`t" + $Place.Disp
+        if (-not $script:RuleFiles.TryGetValue($key, [ref]$count)) {
+            $where = $Place.Disp
+            if ($where.EndsWith('/', $Ordinal)) { $where = $where.Substring(0, $where.Length - 1) }
+            if (-not $where) { $where = '/' }
+            $count = @{ Tool = $tool; Where = $where; Kept = 0; Left = 0 }
+            $script:RuleFiles.Add($key, $count)
+        }
+        if ($count.Kept -ge $MuMaxRuleFiles) {
+            if (-not $count.Left) { $script:CutRules.Add($count) }
+            $count.Left++
+            return
+        }
+    }
     if ($script:Files.Count -ge $MuMaxFiles) {
         $script:Full = $true
         $script:Notes.Add("the bundle holds at most $MuMaxFiles files; the rest were not read")
@@ -1146,6 +1169,41 @@ function Add-File($Place, $Rule, [string]$Rel) {
         ',"kind":"' + $Rule[3] + '","scope":"' + $Rule[4] + '",' + $who +
         '"sha256":"' + (Get-Sha256 $content) + '","size":' + $content.Length + ',"orig_size":' + $r.Stat.Size +
         ',"mode":"' + (Get-Mode $r.Stat.Perm) + '",' + $uid + '"mtime":"' + (Get-MTime $e.Path) + '"' + $truncated + $siblings + '}')
+    if ($null -ne $count) { $count.Kept++ }
+}
+
+# Get-RuleTool is the tool a rule or instruction file counts for, or ''.
+function Get-RuleTool([string]$Kind, [string]$Shown) {
+    if (@('claude-code/instructions', 'cursor/rules', 'copilot/instructions', 'codex/instructions', 'gemini/instructions',
+            'windsurf/rules', 'cline/rules', 'roo/rules', 'continue/rules', 'goose/hints', 'zed/instructions',
+            'jetbrains/rules') -ccontains $Kind -or
+        ($Kind -ceq 'continue/block' -and $Shown.IndexOf('/.continue/rules/', $Ordinal) -ge 0)) {
+        return $Kind.Substring(0, $Kind.IndexOf([char]'/'))
+    }
+    return ''
+}
+
+# Add-RuleNotes counts the rule files left out, ahead of the other notes.
+function Add-RuleNotes {
+    $at = 0
+    foreach ($c in $script:CutRules) {
+        $script:Notes.Insert($at, "too-many rule or instruction files of $($c.Tool) under $($c.Where): only the first $MuMaxRuleFiles were read; left out: $($c.Left)")
+        $at++
+    }
+}
+
+# Get-FlagProjects is the first distinct --projects, in the order given.
+function Get-FlagProjects($Paths) {
+    $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $left = 0
+    foreach ($p in $Paths) {
+        if (-not $p) { continue }
+        $name = $p
+        if ($script:OS -ceq 'windows') { $name = $p.Replace('\', '/') }
+        if (-not $seen.Add((Get-Clean $name))) { continue }
+        if ($seen.Count -gt $MuMaxProjects) { $left++ } else { $p }
+    }
+    if ($left) { $script:Notes.Add("too-many projects in --projects: only the first $MuMaxProjects were read; left out: $left") }
 }
 
 # Get-SkillNames gives the manifest members that name the files beside a
@@ -1472,7 +1530,7 @@ function Add-Project([string]$Path, [string]$User, [long]$Uid, $Owners, [string]
     if (-not (Test-Home $full)) { $script:Nested.Add($place) }
 }
 
-# Add-Home reads a home and the projects its state file names.
+# Add-Home reads a home and queues the projects its state file names.
 function Add-Home([string]$Path) {
     if ($script:OS -ceq 'windows') { $Path = $Path.Replace('\', '/') }
     $h = $Path
@@ -1501,7 +1559,9 @@ function Add-Home([string]$Path) {
     $script:Projects.Clear()
     Read-Place @{ Base = (Get-Base $full); Disp = "~$user/"; User = $user; Project = ''; Uid = $uid; Owners = $owners } 'home'
     Save-Notes
-    foreach ($p in @($script:Projects.ToArray())) { Add-Project $p $user $uid $owners $full }
+    foreach ($p in @($script:Projects.ToArray())) {
+        $script:Queued.Add(@{ Path = $p; User = $user; Uid = $uid; Owners = $owners; Own = $full })
+    }
 }
 
 # Folders beside the user homes that belong to no one user.
@@ -1745,6 +1805,9 @@ function New-Bundle($Arguments) {
         Set-Variable -Scope Script -Name $list -Value (New-Object 'Collections.Generic.List[string]')
     }
     $script:Contents = New-Object 'Collections.Generic.List[byte[]]'
+    $script:Queued = New-Object 'Collections.Generic.List[object]'
+    $script:RuleFiles = New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
+    $script:CutRules = New-Object 'Collections.Generic.List[object]'
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:SiblingBytes = 0
@@ -1767,9 +1830,17 @@ function New-Bundle($Arguments) {
     $now = $now.AddTicks(-($now.Ticks % [TimeSpan]::TicksPerSecond))
     $culture = [Globalization.CultureInfo]::InvariantCulture
     foreach ($h in $homeList) { if ($h) { Add-Home $h } }
+    # Every user's and the system's own files come before any project's.
+    if ($script:Privileged) {
+        $root = '/'
+        if ($script:OS -ceq 'windows') { $root = 'C:/' }
+        $script:PNotes.Clear()
+        Read-Place @{ Base = $root; Disp = $root; User = ''; Project = ''; Uid = -1; Owners = $null } 'fixed'
+    }
+    foreach ($q in $script:Queued) { Add-Project $q.Path $q.User $q.Uid $q.Owners $q.Own }
     $uid = $script:MyUid
     if ($script:Privileged) { $uid = -1 }
-    foreach ($p in $projectList) { Add-Project $p '' $uid }
+    foreach ($p in @(Get-FlagProjects $projectList)) { Add-Project $p '' $uid }
     # Every project has had its own files read, so a sub-project keeps its rules.
     $script:InNested = $true
     foreach ($place in $script:Nested) {
@@ -1779,12 +1850,7 @@ function New-Bundle($Arguments) {
         Save-Notes
     }
     $script:InNested = $false
-    if ($script:Privileged) {
-        $root = '/'
-        if ($script:OS -ceq 'windows') { $root = 'C:/' }
-        $script:PNotes.Clear()
-        Read-Place @{ Base = $root; Disp = $root; User = ''; Project = ''; Uid = -1; Owners = $null } 'fixed'
-    }
+    Add-RuleNotes
 
     $hostName = [Net.Dns]::GetHostName()
     $manifest = Get-Manifest $tenant $now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", $culture) $hostName

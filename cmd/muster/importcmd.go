@@ -265,7 +265,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 			a.say("%s critical: a secret reached this bundle and is redacted in the stored copy: %s line %d", n.Rule, term(n.Path.Raw()), n.Line)
 		}
 		var buf bytes.Buffer
-		if sum, err = bundle.Write(&buf, man, []byte(notes), files); err != nil {
+		if sum, err = bundle.WriteReadable(&buf, man, []byte(notes), files); err != nil {
 			// What the sender put in it decides this, so it is no bug of ours.
 			return a.fail(name, refuse("cannot-store-redacted"))
 		}

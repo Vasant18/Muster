@@ -33,8 +33,11 @@ import (
 
 // Variables so that a test can reach them with few files.
 var (
-	maxBundleFiles = 5000
-	maxNamedCuts   = 5000 // rule files left out that are named one by one
+	maxBundleFiles   = 5000
+	maxNamedCuts     = 5000    // rule files left out that are named one by one
+	maxNamedCutBytes = 3 << 19 // their paths, quoted as the manifest holds them
+	maxNamedPath     = 1 << 10 // one such path, quoted
+	maxNotesBytes    = 7 << 20 // notes.txt, under a bundle member's limit with room for import
 )
 
 const (
@@ -236,7 +239,7 @@ func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, k
 		m.Host.MachineID, m.Host.MachineIDPresent = model.T(id), true
 	}
 	var buf bytes.Buffer
-	sum, err := bundle.Write(&buf, m, c.notesText(), c.contents)
+	sum, err := bundle.WriteReadable(&buf, m, c.notesText(), c.contents)
 	if err != nil {
 		return collected{}, a.internal(err)
 	}
@@ -421,7 +424,8 @@ type collector struct {
 	rules        map[rulePlace]*ruleCount
 	cutRules     []rulePlace   // in the order first cut
 	named        int           // rule files left out that are named
-	unnamed      bool          // some rule file left out is only counted
+	namedBytes   int           // spent on their paths
+	namesFull    bool          // no room for another such path
 	known        []fs.FileInfo // every user home
 	full         bool
 }
@@ -493,6 +497,22 @@ func (c *collector) home(dir string) {
 	}
 }
 
+// nameCut names a rule file left out while there is room; after that the rest
+// are only counted, as is a path too long to repeat.
+func (c *collector) nameCut(shown string) {
+	quoted, _ := jsontext.AppendQuote(nil, shown)
+	if c.namesFull || len(quoted) > maxNamedPath {
+		return
+	}
+	if c.named == maxNamedCuts || c.namedBytes+len(quoted)+1 > maxNamedCutBytes {
+		c.namesFull = true
+		return
+	}
+	c.named++
+	c.namedBytes += len(quoted) + 1
+	c.skip(shown, instructions.SkipReason)
+}
+
 // distinctProjects is the first maxProjectsPerUser different directories of
 // those given, and how many more there were; bad says that one with a line
 // break was refused.
@@ -523,13 +543,15 @@ func hasLineBreak(s string) bool { return strings.ContainsAny(s, "\n\r") }
 // census that lists only so many notes keeps these.
 func (c *collector) ruleNotes() {
 	var notes []string
+	left := 0
 	for _, at := range c.cutRules {
 		n := c.rules[at]
+		left += n.left
 		notes = append(notes, fmt.Sprintf("too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d",
 			at.tool, n.where, instructions.MaxPerProject, n.left))
 	}
-	if c.unnamed {
-		notes = append(notes, fmt.Sprintf("too-many rule or instruction files were left out to name: only the first %d are named", maxNamedCuts))
+	if left > c.named {
+		notes = append(notes, fmt.Sprintf("too-many rule or instruction files were left out to name: only %d of them are named", c.named))
 	}
 	c.notes = append(notes, c.notes...)
 }
@@ -730,12 +752,7 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 				c.cutRules = append(c.cutRules, at)
 			}
 			counted.left++
-			if c.named == maxNamedCuts {
-				c.unnamed = true
-				return
-			}
-			c.named++
-			c.skip(shown, instructions.SkipReason)
+			c.nameCut(shown)
 			return
 		}
 	}
@@ -864,20 +881,45 @@ func (c *collector) walkerNotes(p place) {
 
 // notesText is notes.txt: what was skipped and why, and the walker's notes.
 // It names paths and reasons only, each on a line of its own whatever it holds.
+// Too long for a bundle, the list of skipped files is cut before the notes.
 func (c *collector) notesText() []byte {
-	var b strings.Builder
-	b.WriteString("Collected by muster " + version + "\n")
+	head := "Collected by muster " + version + "\n"
+	var skipped, notes []string
 	for _, s := range c.skipped {
-		b.WriteString("skipped " + oneLine(s.Path.Raw()+": "+s.Reason.Raw()) + "\n")
+		skipped = append(skipped, "skipped "+oneLine(s.Path.Raw()+": "+s.Reason.Raw())+"\n")
 	}
 	seen := map[string]bool{}
 	for _, n := range c.notes {
 		if !seen[n] {
 			seen[n] = true
-			b.WriteString("note " + oneLine(n) + "\n")
+			notes = append(notes, "note "+oneLine(n)+"\n")
 		}
 	}
-	return []byte(b.String())
+	size := len(head)
+	for _, l := range slices.Concat(skipped, notes) {
+		size += len(l)
+	}
+	left := 0
+	if size > maxNotesBytes {
+		room := maxNotesBytes - len(head) - 100 // the remark below
+		fit := func(lines []string) []string {
+			for i, l := range lines {
+				if len(l) > room {
+					left += len(lines) - i
+					return lines[:i]
+				}
+				room -= len(l)
+			}
+			return lines
+		}
+		notes = fit(notes)
+		skipped = fit(skipped)
+	}
+	out := head + strings.Join(skipped, "") + strings.Join(notes, "")
+	if left > 0 {
+		out += fmt.Sprintf("note too-many lines for notes.txt: %d are not listed\n", left)
+	}
+	return []byte(out)
 }
 
 func oneLine(s string) string { return strings.NewReplacer("\n", "?", "\r", "?").Replace(s) }

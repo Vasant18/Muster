@@ -372,6 +372,9 @@ $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
 $MuMaxRuleFiles = 200
 $MuMaxNamed = 5000
+$MuMaxNamedBytes = 1572864
+$MuMaxNamedPath = 1024
+$MuMaxNotes = 7340032
 $MuMaxKeys = 128
 $MuMaxEntries = 5000
 
@@ -1128,10 +1131,7 @@ function Add-File($Place, $Rule, [string]$Rel) {
         if ($count.Kept -ge $MuMaxRuleFiles) {
             if (-not $count.Left) { $script:CutRules.Add($count) }
             $count.Left++
-            if ($script:Named -lt $MuMaxNamed) {
-                $script:Named++
-                Add-Skip $shown 'rule-file-limit'
-            } else { $script:Unnamed = $true }
+            Add-CutName $shown
             return
         }
     }
@@ -1189,15 +1189,32 @@ function Get-RuleTool([string]$Kind, [string]$Shown) {
     return ''
 }
 
+# Add-CutName names a rule file left out while there is room; after that the
+# rest are only counted, as is a path too long to repeat.
+function Add-CutName([string]$Shown) {
+    if ($script:NamesFull) { return }
+    $bytes = $Loose.GetByteCount((ConvertTo-Json1 $Shown))
+    if ($bytes -gt $MuMaxNamedPath) { return }
+    if ($script:Named -ge $MuMaxNamed -or $script:NamedBytes + $bytes + 1 -gt $MuMaxNamedBytes) {
+        $script:NamesFull = $true
+        return
+    }
+    $script:Named++
+    $script:NamedBytes += $bytes + 1
+    Add-Skip $Shown 'rule-file-limit'
+}
+
 # Add-RuleNotes counts the rule files left out, ahead of the other notes.
 function Add-RuleNotes {
     $at = 0
+    $left = 0
     foreach ($c in $script:CutRules) {
+        $left += $c.Left
         $script:Notes.Insert($at, "too-many rule or instruction files of $($c.Tool) under $($c.Where): only the first $MuMaxRuleFiles were read; left out: $($c.Left)")
         $at++
     }
-    if ($script:Unnamed) {
-        $script:Notes.Insert($at, "too-many rule or instruction files were left out to name: only the first $MuMaxNamed are named")
+    if ($left -gt $script:Named) {
+        $script:Notes.Insert($at, "too-many rule or instruction files were left out to name: only $($script:Named) of them are named")
     }
 }
 
@@ -1648,16 +1665,38 @@ function Get-Manifest([string]$Tenant, [string]$At, [string]$HostName) {
     return $m.ToString()
 }
 
-function Get-NotesText {
-    $b = New-Object Text.StringBuilder
-    [void]$b.Append("Collected by muster $MuCatalogVersion`n")
-    # A line break in a name must not start a line of its own.
-    foreach ($line in $script:SkipText) { [void]$b.Append($line.Replace([char]13, [char]63).Replace([char]10, [char]63)).Append("`n") }
-    $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
-    foreach ($note in $script:Notes) {
-        if ($seen.Add($note)) { [void]$b.Append('note ' + $note.Replace([char]13, [char]63).Replace([char]10, [char]63) + "`n") }
+# Select-Lines keeps the lines, in order, until one does not fit in the room
+# left for notes.txt.
+function Select-Lines($Lines) {
+    $full = $false
+    foreach ($line in $Lines) {
+        $n = $Loose.GetByteCount($line)
+        if (-not $full -and $n -le $script:Room) { $script:Room -= $n; $line }
+        else { $full = $true; $script:Dropped++ }
     }
-    return $b.ToString()
+}
+
+# Get-NotesText is notes.txt: what was skipped, then the notes, each on a line
+# of its own. Too long for a bundle, the list of skipped files is cut first.
+function Get-NotesText {
+    $head = "Collected by muster $MuCatalogVersion`n"
+    # A line break in a name must not start a line of its own.
+    $skipped = @(foreach ($line in $script:SkipText) { $line.Replace([char]13, [char]63).Replace([char]10, [char]63) + "`n" })
+    $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $notes = @(foreach ($note in $script:Notes) {
+            if ($seen.Add($note)) { 'note ' + $note.Replace([char]13, [char]63).Replace([char]10, [char]63) + "`n" }
+        })
+    $size = $Loose.GetByteCount($head)
+    foreach ($line in $skipped + $notes) { $size += $Loose.GetByteCount($line) }
+    $script:Dropped = 0
+    if ($size -gt $MuMaxNotes) {
+        $script:Room = $MuMaxNotes - $Loose.GetByteCount($head) - 100
+        $notes = @(Select-Lines $notes)
+        $skipped = @(Select-Lines $skipped)
+    }
+    $out = $head + [string]::Join('', [string[]]$skipped) + [string]::Join('', [string[]]$notes)
+    if ($script:Dropped) { $out += "note too-many lines for notes.txt: $($script:Dropped) are not listed`n" }
+    return $out
 }
 
 function Set-Ascii([byte[]]$Header, [int]$At, [string]$Text) {
@@ -1820,7 +1859,8 @@ function New-Bundle($Arguments) {
     $script:RuleFiles = New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $script:CutRules = New-Object 'Collections.Generic.List[object]'
     $script:Named = 0
-    $script:Unnamed = $false
+    $script:NamedBytes = 0
+    $script:NamesFull = $false
     $script:Seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:Taken = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $script:SiblingBytes = 0

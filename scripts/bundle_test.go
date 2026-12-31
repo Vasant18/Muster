@@ -527,8 +527,51 @@ func TestScriptBundleNamesTheRuleFilesLeftOut(t *testing.T) {
 			t.Errorf("%s: kept %v", tw.name, kept)
 		}
 		// Four are left out and three of them named.
-		if len(named) != 3 || !strings.Contains(b.Notes.Raw(), "note too-many rule or instruction files were left out to name: only the first 3 are named\n") {
+		if len(named) != 3 || !strings.Contains(b.Notes.Raw(), "note too-many rule or instruction files were left out to name: only 3 of them are named\n") {
 			t.Errorf("%s: named %v\n%s", tw.name, named, b.Notes.Raw())
+		}
+	}
+}
+
+// The names of the files left out are bounded in bytes, and notes.txt in the
+// size a bundle may hold, so that the bundle can still be imported.
+func TestScriptBundleBoundsWhatItWritesAboutACut(t *testing.T) {
+	w := newWorld(t)
+	root := t.TempDir()
+	home, project := filepath.Join(root, "alice"), filepath.Join(root, "src")
+	put(t, filepath.Join(home, ".claude", "CLAUDE.md"), "x\n")
+	for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
+		put(t, filepath.Join(project, ".cursor", "rules", name+".mdc"), "x\n")
+	}
+	// Room for one quoted path, not for two.
+	room := len(filepath.ToSlash(project)) + len("/.cursor/rules/b.mdc") + 10
+	for i, tw := range bundleTwins(t) {
+		if i != 0 && !isPowerShell(tw) {
+			continue
+		}
+		one := lowered(t, tw, "mu_max_rule_files", 1)
+		for _, c := range []struct {
+			limit string
+			value int
+			named int
+		}{{"mu_max_named_bytes", room, 1}, {"mu_max_named_path", 10, 0}} {
+			b, _, _ := w.collect(t, lowered(t, one, c.limit, c.value), "--home", home, "--projects", project)
+			named := 0
+			for _, s := range b.Manifest.Skipped {
+				if s.Reason.Raw() == "rule-file-limit" {
+					named++
+				}
+			}
+			want := fmt.Sprintf("note too-many rule or instruction files were left out to name: only %d of them are named\n", c.named)
+			if named != c.named || !strings.Contains(b.Notes.Raw(), want) {
+				t.Errorf("%s %s: %d named\n%s", tw.name, c.limit, named, b.Notes.Raw())
+			}
+		}
+		b, _, _ := w.collect(t, lowered(t, one, "mu_max_notes", 600), "--home", home, "--projects", project)
+		notes := b.Notes.Raw()
+		if len(notes) > 600 || !strings.HasSuffix(notes, " are not listed\n") || !strings.Contains(notes, "\nnote too-many lines for notes.txt: ") ||
+			!strings.Contains(notes, "\nnote too-many rule or instruction files of cursor under ") {
+			t.Errorf("%s: %d bytes\n%s", tw.name, len(notes), notes)
 		}
 	}
 }

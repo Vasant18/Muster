@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -421,5 +422,35 @@ func TestWriteRefusesAManifestOverTheReadLimit(t *testing.T) {
 	var buf bytes.Buffer
 	if _, err := Write(&buf, m, notes, files); err == nil || buf.Len() != 0 {
 		t.Errorf("err %v, %d bytes written", err, buf.Len())
+	}
+}
+
+// Very many alike paths pack past the ratio Read allows, which would leave the
+// host out of the census; such a bundle is packed less tightly.
+func TestABundleOfAlikePathsCanStillBeRead(t *testing.T) {
+	m, _, files := sample()
+	var notes strings.Builder
+	for i := range 700 {
+		p := "/src/" + strings.Repeat("a/", 1500) + strconv.Itoa(i)
+		m.Skipped = append(m.Skipped, Skipped{Path: model.T(p), Reason: model.T("rule-file-limit")})
+		notes.WriteString("skipped " + p + ": rule-file-limit\n")
+	}
+	write := func() []byte {
+		var buf bytes.Buffer
+		if _, err := WriteReadable(&buf, m, []byte(notes.String()), files); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	tgz := write()
+	b, err := Read(bytes.NewReader(tgz), Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Manifest.Skipped) != 701 || b.Notes.Raw() != notes.String() {
+		t.Errorf("%d skipped", len(b.Manifest.Skipped))
+	}
+	if !bytes.Equal(tgz, write()) {
+		t.Error("the same input gave different bytes")
 	}
 }

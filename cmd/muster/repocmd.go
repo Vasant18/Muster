@@ -228,7 +228,7 @@ func (a *app) writeRepoBundle(t *tenant.Tenant, m bundle.Manifest, c *checkout, 
 	m.Repo.Authors = manifestAuthors(commits, m.Files)
 
 	var buf bytes.Buffer
-	sum, err := bundle.Write(&buf, m, nil, files)
+	sum, err := bundle.WriteReadable(&buf, m, nil, files)
 	if err != nil {
 		return "", "", err
 	}

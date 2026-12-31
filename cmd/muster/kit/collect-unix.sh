@@ -38,6 +38,9 @@ mu_max_matches=500
 mu_max_projects=200
 mu_max_rule_files=200
 mu_max_named=5000
+mu_max_named_bytes=1572864
+mu_max_named_path=1024
+mu_max_notes=7340032
 mu_max_keys=128
 mu_max_entries=5000
 mu_max_sibling_bytes=4194304
@@ -1531,12 +1534,7 @@ mb_file() {
 		mb_rkey=$mb_aroot$mu_tab$mb_rtool$mu_tab$mb_disp
 		if [ "$(grep -c -x -F -e "$mb_rkey" "$mb_w/rkept")" -ge "$mu_max_rule_files" ]; then
 			printf '%s\n' "$mb_rkey" >>"$mb_w/rcut"
-			if [ "$mb_nnamed" -lt "$mu_max_named" ]; then
-				mb_nnamed=$((mb_nnamed + 1))
-				mb_skip "$mb_shown" rule-file-limit
-			else
-				mb_unnamed=1
-			fi
+			mb_name_cut
 			return
 		fi
 	fi
@@ -1595,6 +1593,56 @@ mb_file() {
 	[ -z "$mb_rtool" ] || printf '%s\n' "$mb_rkey" >>"$mb_w/rkept"
 }
 
+# mb_name_cut names the rule file left out while there is room; after that the
+# rest are only counted, as is a path too long to repeat.
+mb_name_cut() {
+	[ "$mb_namesfull" = 0 ] || return 0
+	mb_json "$mb_shown"
+	[ ${#mb_j} -le "$mu_max_named_path" ] || return 0
+	if [ "$mb_nnamed" -ge "$mu_max_named" ] || [ $((mb_nbytes + ${#mb_j} + 1)) -gt "$mu_max_named_bytes" ]; then
+		mb_namesfull=1
+		return 0
+	fi
+	mb_nnamed=$((mb_nnamed + 1))
+	mb_nbytes=$((mb_nbytes + ${#mb_j} + 1))
+	mb_skip "$mb_shown" rule-file-limit
+}
+
+# mb_notes_text writes notes.txt: what was skipped, then the notes, each on a
+# line of its own. Too long for a bundle, the list of skipped files is cut first.
+mb_notes_text() {
+	printf 'Collected by muster %s\n' "$mu_catalog_version" >"$mb_w/notestext"
+	# A carriage return in a name must not pass for the end of a line.
+	tr '\r' '?' <"$mb_w/skiptext" >"$mb_w/nskip"
+	awk '!s[$0]++ { print "note " $0 }' "$mb_w/notes" | tr '\r' '?' >"$mb_w/nnote"
+	awk -v max="$mu_max_notes" -v head=$(($(wc -c <"$mb_w/notestext"))) '
+		function fit(l, n, i) {
+			for (i = 1; i <= n; i++) {
+				if (length(l[i]) + 1 > room) {
+					left += n - i + 1
+					return i - 1
+				}
+				room -= length(l[i]) + 1
+			}
+			return n
+		}
+		{ size += length($0) + 1 }
+		FILENAME == ARGV[1] { sk[++ns] = $0; next }
+		{ no[++nn] = $0 }
+		END {
+			ks = ns
+			kn = nn
+			if (head + size > max) {
+				room = max - head - 100
+				kn = fit(no, nn)
+				ks = fit(sk, ns)
+			}
+			for (i = 1; i <= ks; i++) print sk[i]
+			for (i = 1; i <= kn; i++) print no[i]
+			if (left) printf "note too-many lines for notes.txt: %d are not listed\n", left
+		}' "$mb_w/nskip" "$mb_w/nnote" >>"$mb_w/notestext"
+}
+
 # mb_rule_notes counts the rule files left out, ahead of the other notes.
 mb_rule_notes() {
 	[ -s "$mb_w/rcut" ] || return 0
@@ -1613,8 +1661,8 @@ mb_rule_notes() {
 				printf "too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d\n", tool, t, max, n[k[i]]
 			}
 		}' "$mb_w/rcut" >"$mb_w/rnotes"
-	[ "$mb_unnamed" = 0 ] ||
-		printf 'too-many rule or instruction files were left out to name: only the first %s are named\n' "$mu_max_named" >>"$mb_w/rnotes"
+	[ "$(($(wc -l <"$mb_w/rcut")))" -le "$mb_nnamed" ] ||
+		printf 'too-many rule or instruction files were left out to name: only %s of them are named\n' "$mb_nnamed" >>"$mb_w/rnotes"
 	cat "$mb_w/notes" >>"$mb_w/rnotes"
 	cat "$mb_w/rnotes" >"$mb_w/notes"
 }
@@ -2330,7 +2378,8 @@ mb_bundle() {
 	mb_ncred=0
 	mb_full=0
 	mb_nnamed=0
-	mb_unnamed=0
+	mb_nbytes=0
+	mb_namesfull=0
 	mb_seen=$mu_nl
 	mb_taken=$mu_nl
 	mb_nested=0
@@ -2363,12 +2412,7 @@ MUSTER_HOMES
 
 	mb_manifest >"$mb_w/manifest"
 	[ "$(wc -c <"$mb_w/manifest")" -le 16777216 ] || mu_die "the manifest is over the size a bundle may have" 1
-	{
-		printf 'Collected by muster %s\n' "$mu_catalog_version"
-		# A carriage return in a name must not pass for the end of a line.
-		tr '\r' '?' <"$mb_w/skiptext"
-		awk '!s[$0]++ { print "note " $0 }' "$mb_w/notes" | tr '\r' '?'
-	} >"$mb_w/notestext"
+	mb_notes_text
 	mb_hpart=$(uname -n | tr ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz |
 		sed 's/[^abcdefghijklmnopqrstuvwxyz0123456789][^abcdefghijklmnopqrstuvwxyz0123456789]*/-/g; s/^-//' | head -c 40)
 	mb_hpart=${mb_hpart%-}

@@ -149,6 +149,16 @@ func memberName(i int) string {
 // It fills in each file's N, SHA256 and Size from files, which holds the
 // redacted contents in manifest order. The same input gives the same bytes.
 func Write(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error) {
+	return write(w, m, notes, files, false)
+}
+
+// WriteReadable is Write, packed less tightly when Read would refuse the result
+// for its ratio, as very many alike paths make it.
+func WriteReadable(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error) {
+	return write(w, m, notes, files, true)
+}
+
+func write(w io.Writer, m Manifest, notes []byte, files [][]byte, readable bool) (string, error) {
 	if len(files) != len(m.Files) {
 		return "", errors.New("bundle: files and manifest entries differ in number")
 	}
@@ -180,13 +190,29 @@ func Write(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error
 	if int64(len(mj))+1 > DefaultLimits().MaxManifest {
 		return "", errors.New("bundle: the manifest is over the size a bundle may have")
 	}
-	h := sha256.New()
-	gz, err := gzip.NewWriterLevel(io.MultiWriter(w, h), gzip.BestCompression)
+	members := append([][]byte{append(mj, '\n'), notes}, files...)
+	out, err := packMembers(members, at, gzip.BestCompression)
+	if err == nil && readable && packsTooWell(out) {
+		out, err = packMembers(members, at, gzip.HuffmanOnly)
+	}
 	if err != nil {
 		return "", err
 	}
+	if _, err := w.Write(out); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(out)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// packMembers writes the members, in order, as a gzipped tar.
+func packMembers(members [][]byte, at time.Time, level int) ([]byte, error) {
+	var out bytes.Buffer
+	gz, err := gzip.NewWriterLevel(&out, level)
+	if err != nil {
+		return nil, err
+	}
 	tw := tar.NewWriter(gz)
-	members := append([][]byte{append(mj, '\n'), notes}, files...)
 	for i, b := range members {
 		hdr := &tar.Header{
 			Typeflag: tar.TypeReg,
@@ -197,19 +223,31 @@ func Write(w io.Writer, m Manifest, notes []byte, files [][]byte) (string, error
 			Format:   tar.FormatUSTAR,
 		}
 		if err := tw.WriteHeader(hdr); err != nil {
-			return "", err
+			return nil, err
 		}
 		if _, err := tw.Write(b); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 	if err := tw.Close(); err != nil {
-		return "", err
+		return nil, err
 	}
 	if err := gz.Close(); err != nil {
-		return "", err
+		return nil, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return out.Bytes(), nil
+}
+
+// packsTooWell says that Read would refuse the bundle for its ratio.
+func packsTooWell(tgz []byte) bool {
+	in := &countingHash{r: bytes.NewReader(tgz), h: sha256.New()}
+	gz, err := gzip.NewReader(bufio.NewReader(in))
+	if err != nil {
+		return false
+	}
+	g := &guard{r: gz, in: in, lim: DefaultLimits()}
+	_, err = io.CopyBuffer(struct{ io.Writer }{io.Discard}, g, make([]byte, 512))
+	return err != nil
 }
 
 // Bundle is a bundle that passed every check.

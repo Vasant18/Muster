@@ -1,16 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/collect/instructions"
+	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/tenant"
+	"github.com/Vasant18/muster/internal/testkit/tokens"
 )
 
 // skippedFor lists the paths the bundle names as skipped for a reason.
@@ -70,7 +76,7 @@ func TestOnlySoManyFilesLeftOutAreNamed(t *testing.T) {
 	}
 	for _, want := range []string{
 		ruleCut("cursor", filepath.ToSlash(p), 3),
-		"note too-many rule or instruction files were left out to name: only the first 2 are named\n",
+		"note too-many rule or instruction files were left out to name: only 2 of them are named\n",
 	} {
 		if !strings.Contains(b.Notes.Raw(), want) {
 			t.Errorf("no %q\n%s", want, b.Notes.Raw())
@@ -128,5 +134,166 @@ func TestALineBreakInANameDoesNotForgeANote(t *testing.T) {
 		if strings.Contains(f.Path.Raw(), "CLAUDE.md") {
 			t.Errorf("a project with a line break was read: %q", f.Path.Raw())
 		}
+	}
+}
+
+// longProjects makes projects with very long and very alike paths, each with
+// rule files past the limit.
+func longProjects(t *testing.T, root string, projects, files int) []string {
+	t.Helper()
+	deep := filepath.Join(root, strings.Repeat("a", 200), strings.Repeat("a", 200), strings.Repeat("a", 200))
+	var args []string
+	for i := range projects {
+		p := filepath.Join(deep, fmt.Sprintf("p%02d", i))
+		writeRules(t, filepath.Join(p, ".cursor", "rules"), strings.Repeat("a", 100)+"%03d.mdc", files)
+		args = append(args, "--projects", p)
+	}
+	return args
+}
+
+func TestThousandsOfLongPathsStillCollectAndImport(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	home := filepath.Join(ta.dir, "home", "alice")
+	write(t, filepath.Join(home, ".claude", "CLAUDE.md"), "x\n")
+	const projects, files = 12, 500
+	args := longProjects(t, filepath.Join(ta.dir, "src"), projects, files)
+	out := filepath.Join(ta.dir, "bundles")
+	if c := ta.do(append([]string{"collect", "--tenant", "acme", "--out", out, "--home", home}, args...)...); c != exitOK {
+		t.Fatalf("collect: exit %d: %s", c, ta.err.String()[max(0, ta.err.Len()-300):])
+	}
+	b, _, err := bundle.ReadFile(onlyBundle(t, out), bundle.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	named, quoted := skippedFor(b, "rule-file-limit"), 0
+	for _, p := range named {
+		quoted += len(p) + 3
+	}
+	if len(named) == 0 || quoted > maxNamedCutBytes || quoted < maxNamedCutBytes-2000 {
+		t.Errorf("%d files named in %d bytes", len(named), quoted)
+	}
+	want := fmt.Sprintf("note too-many rule or instruction files were left out to name: only %d of them are named\n", len(named))
+	if !strings.Contains(b.Notes.Raw(), want) {
+		t.Errorf("no %q", want)
+	}
+	ta.err.Reset()
+	if c := ta.do("import", "--tenant", "acme", onlyBundle(t, out)); c != exitOK {
+		t.Fatalf("import: exit %d: %s", c, ta.err.String())
+	}
+	if c := ta.do("census", "--tenant", "acme"); c != exitOK && c != exitFindings {
+		t.Fatalf("census: exit %d: %s", c, ta.err.String())
+	}
+}
+
+func TestNotesTooLongForABundleAreCutAndSaySo(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	p := filepath.Join(ta.dir, "p")
+	writeRules(t, filepath.Join(p, ".cursor", "rules"), "r%03d.mdc", instructions.MaxPerProject+100)
+	defer func(n int) { maxNotesBytes = n }(maxNotesBytes)
+	maxNotesBytes = 2000
+	b := collectAs(t, ta, "--home", filepath.Join(ta.dir, "home", "alice"), "--projects", p)
+	notes := b.Notes.Raw()
+	if len(notes) > maxNotesBytes || !strings.HasSuffix(notes, " are not listed\n") {
+		t.Errorf("%d bytes: %s", len(notes), notes[max(0, len(notes)-300):])
+	}
+	// The counts stay: it is the list of skipped files that is cut.
+	for _, want := range []string{ruleCut("cursor", filepath.ToSlash(p), 100), "\nnote too-many lines for notes.txt: "} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("no %q\n%s", want, notes)
+		}
+	}
+}
+
+// A name too long to repeat is counted, and the others are still named.
+func TestAVeryLongPathLeftOutIsOnlyCounted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file of such a name")
+	}
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	p := filepath.Join(ta.dir, "p")
+	writeRules(t, filepath.Join(p, ".cursor", "rules"), "r%03d.mdc", instructions.MaxPerProject)
+	// Each of these bytes takes six in the manifest.
+	long := strings.Repeat("\x01", 200) + ".mdc"
+	write(t, filepath.Join(p, ".cursor", "rules", "s"+long), "x\n")
+	write(t, filepath.Join(p, ".cursor", "rules", "t.mdc"), "x\n")
+	b := collectAs(t, ta, "--home", filepath.Join(ta.dir, "home", "alice"), "--projects", p)
+	got := skippedFor(b, "rule-file-limit")
+	if len(got) != 1 || !strings.HasSuffix(got[0], "/t.mdc") {
+		t.Errorf("named: %q", got)
+	}
+	for _, want := range []string{
+		ruleCut("cursor", filepath.ToSlash(p), 2),
+		"note too-many rule or instruction files were left out to name: only 1 of them are named\n",
+	} {
+		if !strings.Contains(b.Notes.Raw(), want) {
+			t.Errorf("no %q\n%s", want, b.Notes.Raw())
+		}
+	}
+}
+
+// Import writes its own copy when it redacts something, and the census has to
+// be able to read that one.
+func TestImportKeepsABundleOfAlikePathsReadable(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	h, _ := ta.home()
+	tn, _ := h.Open("acme")
+	key, _ := tn.Key()
+	tn.Close()
+	h.Close()
+	m := bundle.Manifest{Tenant: "acme", BundleKind: "host", Collector: bundle.Collector{Kind: "script-sh", Version: model.T("1"), Catalog: model.T("1"), Redaction: model.T("textual/1")},
+		CollectionKeyID: tenant.KeyID(key), CollectedAt: t0.Format(time.RFC3339),
+		Host:   bundle.Host{Hostname: model.T("bob-laptop"), OS: "linux"},
+		Limits: bundle.ManifestLimits{MaxFile: 1 << 20, MaxFiles: 10, MaxDepth: 4},
+		Files:  []bundle.File{{Path: model.T("~bob/.cursor/mcp.json"), Kind: "cursor/mcp", Scope: "user", Mode: "0600"}}}
+	secret := `{"mcpServers": {"x": {"command": "x", "env": {"GITLAB_TOKEN": "` + tokens.Shapes["gitlab"].Good(1) + `"}}}}`
+	for i := range 700 {
+		m.Skipped = append(m.Skipped, bundle.Skipped{Path: model.T("/src/" + strings.Repeat("a/", 1500) + strconv.Itoa(i)), Reason: model.T("too-large")})
+	}
+	var buf bytes.Buffer
+	sum, err := bundle.WriteReadable(&buf, m, []byte("script\n"), [][]byte{[]byte(secret)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	name := bundle.Name("acme", "bob-laptop", t0)
+	if err := bundle.Save(dir, name, buf.Bytes(), sum); err != nil {
+		t.Fatal(err)
+	}
+	if c := ta.do("import", "--tenant", "acme", filepath.Join(dir, name)); c != exitOK {
+		t.Fatalf("import: exit %d: %s", c, ta.err.String())
+	}
+	if c := ta.do("census", "--tenant", "acme"); c != exitOK && c != exitFindings {
+		t.Fatalf("census: exit %d: %s", c, ta.err.String())
+	}
+}
+
+// Control characters in a name take six bytes each in the manifest, all alike,
+// and a link has no digest of its own to tell it from the next.
+func TestACollectionOfAlikePathsStillImports(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file of such a name")
+	}
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	odd := strings.Repeat("\x01", 250)
+	p := filepath.Join(ta.dir, odd, odd, "p")
+	if err := os.MkdirAll(filepath.Join(p, ".cursor", "rules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 300 {
+		if err := os.Symlink("nowhere", filepath.Join(p, ".cursor", "rules", fmt.Sprintf("l%03d.mdc", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(ta.dir, "bundles")
+	if c := ta.do("collect", "--tenant", "acme", "--out", out, "--home", filepath.Join(ta.dir, "home", "alice"), "--projects", p); c != exitOK {
+		t.Fatalf("collect: exit %d", c)
+	}
+	if c := ta.do("import", "--tenant", "acme", onlyBundle(t, out)); c != exitOK {
+		t.Fatalf("import: exit %d: %s", c, ta.err.String()[max(0, ta.err.Len()-300):])
 	}
 }

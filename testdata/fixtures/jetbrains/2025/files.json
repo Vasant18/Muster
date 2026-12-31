@@ -1,0 +1,8 @@
+[
+  {"file": "acp.json", "path": "/Users/fixture/.jetbrains/acp.json", "kind": "jetbrains/acp", "scope": "user", "user": "fixture"},
+  {"file": "", "path": "/Users/fixture/Library/Application Support/JetBrains/IntelliJIdea2025.3/options/llm.mcpServers.xml", "kind": "jetbrains/product", "scope": "user", "user": "fixture", "metadata": true, "mode": "0600"},
+  {"file": "", "path": "/Users/fixture/Library/Application Support/JetBrains/IntelliJIdea2025.3/plugins/ml-llm/lib/ml-llm.jar", "kind": "jetbrains/product", "scope": "user", "user": "fixture", "metadata": true, "mode": "0644"},
+  {"file": "", "path": "/Users/fixture/Library/Application Support/JetBrains/PyCharm2025.2/plugins/ml-llm/lib/ml-llm.jar", "kind": "jetbrains/product", "scope": "user", "user": "fixture", "metadata": true, "mode": "0644"},
+  {"file": "rule.md", "path": "/Users/fixture/shop/.aiassistant/rules/tests.md", "kind": "jetbrains/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "guidelines.md", "path": "/Users/fixture/shop/.junie/guidelines.md", "kind": "jetbrains/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"}
+]

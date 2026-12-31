@@ -375,6 +375,24 @@ darwin,linux,windows	home	.agents/plugins/*/hooks/hooks.json	goose/plugin	user	j
 darwin,linux,windows	project	.agents/skills/*/SKILL.md	goose/skill	project	front-matter	instructions	content
 darwin,linux,windows	project	.agents/plugins/*/plugin.json	goose/plugin	project	json5	config	content
 darwin,linux,windows	project	.agents/plugins/*/hooks/hooks.json	goose/plugin	project	json5	config	content
+darwin,linux	home	.config/zed/settings.json	zed/settings	user	json5	config	content
+windows	home	AppData/Roaming/Zed/settings.json	zed/settings	user	json5	config	content
+darwin,linux,windows	project	.zed/settings.json	zed/settings	project	json5	config	content
+darwin,linux,windows	project	*/.zed/settings.json	zed/settings	project	json5	config	content
+darwin,linux,windows	project	*/*/.zed/settings.json	zed/settings	project	json5	config	content
+darwin,linux	home	.config/zed/AGENTS.md	zed/instructions	user	text	instructions	content
+windows	home	AppData/Roaming/Zed/AGENTS.md	zed/instructions	user	text	instructions	content
+darwin,linux,windows	project	.rules	zed/instructions	project	text	instructions	content
+darwin,linux,windows	home	.jetbrains/acp.json	jetbrains/acp	user	json5	config	content
+darwin,linux,windows	project	.aiassistant/rules/*.md	jetbrains/rules	project	front-matter	instructions	content
+darwin,linux,windows	project	.aiassistant/rules/*/*.md	jetbrains/rules	project	front-matter	instructions	content
+darwin,linux,windows	project	.junie/guidelines.md	jetbrains/rules	project	text	instructions	content
+darwin	home	Library/Application Support/JetBrains/*/options/llm.mcpServers.xml	jetbrains/product	user	text	config	metadata
+darwin	home	Library/Application Support/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar	jetbrains/product	user	text	config	metadata
+linux	home	.config/JetBrains/*/options/llm.mcpServers.xml	jetbrains/product	user	text	config	metadata
+linux	home	.local/share/JetBrains/*/ml-llm/lib/ml-llm.jar	jetbrains/product	user	text	config	metadata
+windows	home	AppData/Roaming/JetBrains/*/options/llm.mcpServers.xml	jetbrains/product	user	text	config	metadata
+windows	home	AppData/Roaming/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar	jetbrains/product	user	text	config	metadata
 MUSTER_ALLOW
 }
 # END GENERATED: allowlist

@@ -192,7 +192,8 @@ and caches are never read.
 | Findings for a SIEM (JSON lines, CEF) and a CSV that ticket systems import, one ticket per finding with its fix | ready |
 | `sh` and PowerShell scripts that write a bundle | early |
 | Windsurf, Cline, Roo Code, Continue and Goose setups, read from their documented file layouts | early |
-| Zed and JetBrains AI Assistant | planned ([architecture](docs/architecture/editors.md)) |
+| Zed setups, and the outside agents Zed and JetBrains start, read from their documented file layouts | early |
+| JetBrains AI Assistant rules; its own MCP servers are reported as not read | early |
 | Importing SaaS grant exports | planned |
 | Importing Zeek, proxy and VEIL network logs, and `MS-040` for AI traffic nobody explains | early |
 | One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |

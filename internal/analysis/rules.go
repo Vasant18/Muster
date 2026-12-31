@@ -192,6 +192,7 @@ func ipLiteral(h string) bool {
 
 // MS-020 to MS-024.
 func (w *world) serverRules() {
+	w.outsideAgentRules()
 	for _, s := range w.servers {
 		name := s.Name.Raw()
 		stdio := !s.Transport.Remote()

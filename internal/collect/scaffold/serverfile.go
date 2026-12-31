@@ -177,6 +177,12 @@ func (s *Sink) SwitchShapes(n *parse.Node, ptr string) {
 
 // Permission records a rule of the context once. Its rank is the file's scope.
 func (s *Sink) Permission(c *model.Context, d model.Decision, text, pattern string, line int, ptr string) {
+	rank := map[model.Scope]int{model.ScopeManaged: 4, model.ScopeUser: 3, model.ScopeLocal: 2, model.ScopeProject: 1}[s.Scope()]
+	s.PermissionRanked(c, d, text, pattern, rank, line, ptr)
+}
+
+// PermissionRanked is Permission for a tool that ranks its rules otherwise.
+func (s *Sink) PermissionRanked(c *model.Context, d model.Decision, text, pattern string, rank, line int, ptr string) {
 	scope := s.Scope()
 	id := model.PermissionID(s.In.Tenant, c.ID, string(scope), d, text)
 	if s.rules[id] {
@@ -186,7 +192,6 @@ func (s *Sink) Permission(c *model.Context, d model.Decision, text, pattern stri
 		s.rules = map[model.ID]bool{}
 	}
 	s.rules[id] = true
-	rank := map[model.Scope]int{model.ScopeManaged: 4, model.ScopeUser: 3, model.ScopeLocal: 2, model.ScopeProject: 1}[scope]
 	p := &model.Permission{Context: c.ID, Scope: scope, Decision: d, Rule: model.T(text), ToolPattern: model.T(pattern), Rank: rank}
 	p.Common = s.Ctx.Common(id, model.KindPermission, s.Ctx.Ev(line, ptr))
 	s.Add(p)

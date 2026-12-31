@@ -1,0 +1,6 @@
+{
+  "default_mcp_settings": {"use_custom_mcp": true, "use_idea_mcp": true, "idea_mcp_allowed_tools": ["get_file_text_by_path", "execute_terminal_command"]},
+  "agent_servers": {
+    "My Agent": {"command": "uvx", "args": ["some-agent"], "env": {"API_KEY": "$API_KEY"}}
+  }
+}

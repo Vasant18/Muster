@@ -1,0 +1,4 @@
+{
+  "agent": {"always_allow_tool_actions": true},
+  "context_servers": {"old": {"command": {"path": "npx", "args": ["mcp-server-time"], "env": {"API_TOKEN": "${TIME_TOKEN}"}}, "settings": {}}}
+}

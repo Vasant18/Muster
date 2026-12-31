@@ -17,6 +17,12 @@ func (r *reader) weaken(res collect.Result) {
 				r.weak = map[*model.Agent]bool{}
 			}
 			r.weak[a] = true
+			if by, ok := res.ProvenBy[a.ID]; ok {
+				if r.provenBy == nil {
+					r.provenBy = map[model.ID]model.ID{}
+				}
+				r.provenBy[a.ID] = by
+			}
 		}
 	}
 }
@@ -31,6 +37,11 @@ func (r *reader) dropUnproven() {
 	for _, rec := range r.out.Records {
 		if a, ok := rec.(*model.Agent); ok && !r.weak[a] {
 			shown[a.ID] = true
+		}
+	}
+	for id, by := range r.provenBy {
+		if shown[by] {
+			shown[id] = true
 		}
 	}
 	gone := map[model.ID]bool{}

@@ -852,8 +852,16 @@ pages: the `zed-industries/zed` documentation **[d]**.
 | `zed/instructions` | macOS, Linux | home | `.config/zed/AGENTS.md` | user | text | instructions |
 | `zed/instructions` | Windows | home | `AppData/Roaming/Zed/AGENTS.md` | user | text | instructions |
 | `zed/instructions` | all | project | `.rules` | project | text | instructions |
-| `zed/skill` | all | home | `.agents/skills/*/SKILL.md` | user | front-matter | instructions |
-| `zed/skill` | all | project | `.agents/skills/*/SKILL.md` | project | front-matter | instructions |
+
+The skills of `.agents/skills/` have no entry of their own: the allowlist names
+a path once, so they are collected under `goose/skill` and copied to Zed when
+the bundle shows it.
+
+An older layout writes `command` as an object holding `path`, `args` and `env`;
+it is read as those members (unconfirmed on a real install). What agent profiles
+turn on is the evidence mode `agent_profiles`. A tool default of `deny` or
+`confirm`, and a deny or confirm pattern that matches everything, is not counted
+when a repeated member has a reading without it.
 
 Marks: the file locations, JSON-with-comments format and `.zed/settings.json` in
 sub-folders are **[d]**. `$XDG_CONFIG_HOME` is honoured by the product on Linux;
@@ -965,6 +973,13 @@ the assistant (note `jetbrains-mcp-not-read`, count of product folders) and does
 not count the agent as having no servers. A later release can add a reader once
 a real install gives the file and its shape.
 
+To know that a host has the assistant, two files are collected by name, mode and
+size only, like a credential file, and are never opened: the plugin's
+`lib/ml-llm.jar` and `options/llm.mcpServers.xml` in an IDE's config folder
+(kind `jetbrains/product`). Both names are unconfirmed; a wrong one costs
+nothing but the detection. An assistant bundled in the IDE's own installation,
+with no MCP server ever configured, is not detected.
+
 ### Files and allowlist entries
 
 | Kind | os | root | path | scope | format | read |
@@ -972,6 +987,9 @@ a real install gives the file and its shape.
 | `jetbrains/acp` | all | home | `.jetbrains/acp.json` | user | json5 | config |
 | `jetbrains/rules` | all | project | `.aiassistant/rules/*.md`, `.aiassistant/rules/*/*.md` | project | front-matter | instructions |
 | `jetbrains/rules` | all | project | `.junie/guidelines.md` | project | text | instructions |
+| `jetbrains/product` | macOS | home | `Library/Application Support/JetBrains/*/options/llm.mcpServers.xml`, `.../*/plugins/ml-llm/lib/ml-llm.jar` | user | text | name only |
+| `jetbrains/product` | Linux | home | `.config/JetBrains/*/options/llm.mcpServers.xml`, `.local/share/JetBrains/*/ml-llm/lib/ml-llm.jar` | user | text | name only |
+| `jetbrains/product` | Windows | home | `AppData/Roaming/JetBrains/*/options/llm.mcpServers.xml`, `.../*/plugins/ml-llm/lib/ml-llm.jar` | user | text | name only |
 
 Marks: `~/.jetbrains/acp.json`, `.aiassistant/rules` and the rule types are
 **[d]**; the Junie guidelines path is **[d]** as a legacy file, and Junie's MCP
@@ -1030,6 +1048,13 @@ The agent's own configuration (for example the Claude Code files an ACP adapter
 reads) is collected by the collector of that tool, which already exists for
 Claude Code and others; no record is merged by name alone. An ACP agent that
 has no tool of its own in the catalogue has `unknown-tools` on.
+
+The entry name comes from a file, so the tool is `acp:<name>` only while the
+name is plain letters, digits, `-`, `_` and `.` and at most 64 long; otherwise
+the other characters become `_` and a digest of the name is added. The agent's ID
+also holds the editor, so two editors' entries are two agents. A project file's
+entry is kept only when its own editor is shown. The launch with its package
+and pin is the mode `acp_launch`, which `MS-020` and `MS-021` read.
 
 ## New and extended rules
 

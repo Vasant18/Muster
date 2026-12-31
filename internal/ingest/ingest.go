@@ -28,10 +28,12 @@ import (
 	"github.com/Vasant18/muster/internal/collect/gemini"
 	"github.com/Vasant18/muster/internal/collect/goose"
 	"github.com/Vasant18/muster/internal/collect/instructions"
+	"github.com/Vasant18/muster/internal/collect/jetbrains"
 	"github.com/Vasant18/muster/internal/collect/openclaw"
 	"github.com/Vasant18/muster/internal/collect/services"
 	"github.com/Vasant18/muster/internal/collect/vscode"
 	"github.com/Vasant18/muster/internal/collect/windsurf"
+	"github.com/Vasant18/muster/internal/collect/zed"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/procs"
 	"github.com/Vasant18/muster/internal/redact/scrub"
@@ -58,6 +60,7 @@ var collectors = []collect.Collector{
 	cursor.Collector{}, codex.Collector{}, vscode.Collector{}, vscode.CopilotCollector{},
 	gemini.Collector{}, openclaw.Collector{}, services.Collector{}, windsurf.Collector{},
 	cline.Collector{}, cline.RooCollector{}, continuedev.Collector{}, goose.Collector{},
+	zed.Collector{}, jetbrains.Collector{},
 }
 
 // CollectorVersions names each collector of this build and its version.
@@ -95,6 +98,8 @@ type reader struct {
 	out     census.Bundle
 	sources map[string]model.ID // the stand-in source of each file not read
 	weak    map[*model.Agent]bool
+	// provenBy is, for a weak agent, the agent whose presence shows it.
+	provenBy map[model.ID]model.ID
 }
 
 // Bundle reads one host bundle; host is the machine import filed it under.
@@ -288,6 +293,8 @@ func ruleRecords(kind string) (func(collect.Input) collect.Result, collect.Colle
 		return continuedev.RuleRecords, continuedev.Collector{}
 	case goose.KindHints:
 		return goose.RuleRecords, goose.Collector{}
+	case zed.KindInstructions:
+		return zed.RuleRecords, zed.Collector{}
 	}
 	return nil, nil
 }

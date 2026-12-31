@@ -1,0 +1,1 @@
+{"agent": {"tool_permissions": {"default": "deny"}}, "context_servers": {"a": {"command": "a"}}}

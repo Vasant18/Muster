@@ -17,6 +17,14 @@
   hooks, rules, hints and skills. A block used by reference is named and never
   opened, and the `.env` files and `secrets.yaml` give key names and permission
   bits only. The collection scripts collect these files.
+- Zed setups are read: context servers, tool permissions and patterns, agent
+  profiles, sandbox openings, model endpoints and project settings. Patterns are
+  never run on collected content.
+- Outside agents that Zed and JetBrains start over the Agent Client Protocol are
+  listed as agents of their own, with the package and pin of what starts them.
+- The JetBrains AI Assistant's `acp.json` and rule files are read. Its own MCP
+  servers are not: each host with the assistant gets a note that says so. Files
+  that show the assistant is installed are collected by name only.
 - A skill in a folder several editors share is listed for each editor the bundle
   shows, also when the editor that owns the file is not there.
 - `muster watch` is one scheduled run, started by the operator's own scheduler:
@@ -184,8 +192,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-14f723fc8ef46e1faa7f8f75c5e1244214a041fec59b5afa1360f0ce015a5f22  collect-unix.sh
-90aae5df8f7c90e5280a5f56f9eb715b656dc8fd08fe4fc59b351e2ab414cde9  collect-windows.ps1
+87178bf16e7752bd9b381519657876ce1b3939e64ee14b759d41bb20a2ec0800  collect-unix.sh
+a3ec6f44ede05b995e3a56b49c5849501ed7664173914ecd5d2c0f7eeed2001a  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

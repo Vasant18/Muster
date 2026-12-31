@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"github.com/Vasant18/muster/internal/collect"
 	"strings"
 	"unicode"
 )
@@ -23,13 +24,14 @@ func parseRule(s string) rule {
 	}
 	i := strings.IndexByte(s, '(')
 	if i < 0 {
-		if strings.ContainsAny(s, ") \t") {
+		// A server name in Zed's mcp:<server>:<tool> may hold spaces.
+		if strings.ContainsAny(s, ") \t") && !strings.HasPrefix(s, "mcp:") {
 			return rule{}
 		}
 		return rule{tool: zedMCP(s), ok: true}
 	}
 	tool := s[:i]
-	if tool == "" || !strings.HasSuffix(s, ")") || strings.ContainsAny(tool, ") \t") {
+	if tool == "" || !strings.HasSuffix(s, ")") || strings.ContainsAny(tool, ") \t") && !strings.HasPrefix(tool, "mcp:") {
 		return rule{}
 	}
 	return rule{tool: zedMCP(tool), spec: strings.TrimSpace(s[i+1 : len(s)-1]), hasSpec: true, ok: true}
@@ -94,13 +96,6 @@ func (r rule) matches(names []string, loose bool) bool {
 	return false
 }
 
-// riskyCommands are interpreters and network tools: a prefix allow rule for
-// one of them allows anything.
-var riskyCommands = map[string]bool{"curl": true, "wget": true, "python": true, "node": true, "bash": true, "sh": true,
-	"zsh": true, "ssh": true, "nc": true, "ncat": true, "netcat": true, "socat": true, "perl": true, "ruby": true,
-	"deno": true, "bun": true, "env": true, "eval": true, "sudo": true, "scp": true, "rsync": true, "ftp": true,
-	"telnet": true, "powershell": true, "pwsh": true, "php": true, "osascript": true, "xargs": true, "npx": true}
-
 // broadAllow reports whether an allow rule matches every command or tool
 // (MS-031): Bash, Bash(*), *, mcp__*, or a prefix rule for an interpreter or
 // network tool.
@@ -123,7 +118,7 @@ func broadAllow(text string) bool {
 	if r.whole() {
 		return true
 	}
-	return riskyCommands[commandWord(r.spec)]
+	return collect.RiskyCommand(commandWord(r.spec))
 }
 
 // commandWord is the program a Bash specifier starts with: the base name,

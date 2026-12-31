@@ -395,7 +395,11 @@ func (w *world) capabilities(ca *ctxAnalysis) {
 	} else if a != nil && !(isCloud(a) && (a.AgentKind == model.CloudAgent || cloudDisabled(a))) {
 		web, _ := mode(a, ca.c, model.ModeWebSearch)
 		narrowed := w.readNarrowing(ca)
-		for _, t := range w.cat.ToolsOf(a.Tool) {
+		tools := w.cat.ToolsOf(a.Tool)
+		if len(tools) == 0 && outsideAgent(a) {
+			tools = []catalog.Tool{{Tool: a.Tool, Name: "built-in", Classes: []model.Class{model.UnknownTools}}}
+		}
+		for _, t := range tools {
 			if a.Tool == "codex" && t.Name == "web_search" && !truthy(web.val) {
 				continue
 			}

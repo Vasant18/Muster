@@ -68,6 +68,9 @@ type Result struct {
 	// Unproven are agents in Records that this file alone does not show: a
 	// project's file says nothing about what is installed.
 	Unproven []model.ID
+	// ProvenBy names, for an unproven agent, another that shows it: an outside
+	// agent of a project file is kept when the editor that starts it is shown.
+	ProvenBy map[model.ID]model.ID
 }
 
 // Collector turns the files it claims into records.
@@ -202,13 +205,13 @@ func ProjectKey(p, user string) string {
 
 // ToolDirs are the per-tool directories a project keeps its settings in: a file
 // under one of them belongs to the directory that holds it.
-var ToolDirs = []string{".claude", ".cursor", ".vscode", ".codex", ".gemini", ".github", ".devin", ".windsurf", ".cline", ".clinerules", ".roo", ".continue", ".agents"}
+var ToolDirs = []string{".claude", ".cursor", ".vscode", ".codex", ".gemini", ".github", ".devin", ".windsurf", ".cline", ".clinerules", ".roo", ".continue", ".agents", ".zed", ".aiassistant", ".junie"}
 
 // ProjectRoot is the project a project or local file belongs to: the root
 // the bundle gave, else worked out from the path the same way for every kind
 // of file. Files under a tool directory (".claude", ".cursor", ".vscode",
 // ".codex", ".gemini", ".github", ".devin", ".windsurf", ".cline", ".clinerules",
-// ".roo", ".continue", ".agents": settings, skills, rules, subagents) belong to the directory that holds it; any other file (.mcp.json, CLAUDE.md, AGENTS.md)
+// ".roo", ".continue", ".agents", ".zed", ".aiassistant", ".junie": settings, skills, rules, subagents) belong to the directory that holds it; any other file (.mcp.json, CLAUDE.md, AGENTS.md)
 // belongs to its own directory.
 func ProjectRoot(f File) string {
 	if p := f.Project.Raw(); p != "" {

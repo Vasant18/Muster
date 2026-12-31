@@ -78,6 +78,9 @@ const (
 	ModeACPCustomMCP          = "acp_custom_mcp"          // JetBrains default_mcp_settings.use_custom_mcp (evidence)
 	ModeACPIdeaMCP            = "acp_idea_mcp"            // JetBrains use_idea_mcp: the IDE's own MCP server is handed to outside agents (evidence)
 	ModeACPCommand            = "acp_command"             // the command line of an outside agent an editor starts, one "<agent> <command>" per line (evidence)
+	ModeACPLaunch             = "acp_launch"              // the same command lines with their package and pin, one JSON object per line
+	ModeACPType               = "acp_type"                // "<agent> <type>" of an outside agent, one per line (evidence)
+	ModeAgentProfiles         = "agent_profiles"          // Zed agent.profiles: what each turns on, one line per profile and server (evidence)
 	ModeToolPolicyState       = "tool_policy_state"       // not-in-files: Continue's tool policies
 	ModeApprovalKeys          = "approval_keys"           // names of Cline's approval settings, one per line, values unread (evidence)
 	ModeCustomModes           = "custom_modes"            // Roo: "<slug> (<name>): <capabilities>" per custom mode (evidence)

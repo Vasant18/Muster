@@ -1,0 +1,31 @@
+// Zed user settings
+{
+  "theme": "One Dark",
+  "agent": {
+    "default_model": {"provider": "openai", "model": "x"},
+    "tool_permissions": {
+      "default": "confirm",
+      "tools": {
+        "terminal": {
+          "default": "confirm",
+          "always_allow": [{"pattern": "^cargo\\s"}, {"pattern": "^bash\\b"}],
+          "always_deny": [{"pattern": "rm\\s+-rf", "case_sensitive": true}],
+          "always_confirm": [{"pattern": "sudo"}]
+        },
+        "fetch": {"default": "allow"},
+        "mcp:db:run_query": {"default": "allow"},
+      },
+    },
+    "profiles": {"write": {"name": "Write", "tools": {"terminal": true, "edit_file": true, "fetch": false}, "enable_all_context_servers": true}},
+    "sandbox_permissions": {"network_hosts": ["example.com"], "write_paths": ["/opt/out"]},
+  },
+  "context_servers": {
+    "db": {"command": "npx", "args": ["-y", "mcp-server-sqlite@1.0.0"], "env": {"DB_PASSWORD": "$DB_PASSWORD"}},
+    "remote": {"url": "https://mcp.example.com/sse"},
+    "from-extension": {"source": "extension", "enabled": true, "settings": {}}
+  },
+  "agent_servers": {"my-agent": {"type": "custom", "command": "npx", "args": ["some-acp-adapter"], "env": {"ANTHROPIC_API_KEY": "$ANTHROPIC_API_KEY"}}},
+  "language_models": {"openai_compatible": {"local": {"api_url": "http://127.0.0.1:11434/v1"}}},
+  "session": {"trust_all_worktrees": true},
+  "auto_install_extensions": {"html": true, "dockerfile": true, "old": false}
+}

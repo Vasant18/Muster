@@ -291,6 +291,7 @@ var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandbo
 	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true, model.ModePermissionReadings: true,
 	model.ModeExtensionGallery: true, model.ModeReadConfigFrom: true, model.ModeModelEndpoints: true, model.ModeDataDestinations: true,
 	model.ModeEditorSandboxOpening: true, model.ModeExtensions: true, model.ModeACPCommand: true,
+	model.ModeACPLaunch: true, model.ModeACPType: true, model.ModeAgentProfiles: true,
 	model.ModeMergeBehavior: true, model.ModeModelProvider: true, model.ModeRecipeRepository: true}
 
 func union(a, b string) string {

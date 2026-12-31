@@ -1,0 +1,4 @@
+---
+apply: always
+---
+Write tests.

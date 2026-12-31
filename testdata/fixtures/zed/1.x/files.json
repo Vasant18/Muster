@@ -1,0 +1,7 @@
+[
+  {"file": "settings.json", "path": "/Users/fixture/.config/zed/settings.json", "kind": "zed/settings", "scope": "user", "user": "fixture"},
+  {"file": "project.json", "path": "/Users/fixture/shop/.zed/settings.json", "kind": "zed/settings", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "AGENTS.md", "path": "/Users/fixture/.config/zed/AGENTS.md", "kind": "zed/instructions", "scope": "user", "user": "fixture"},
+  {"file": "rules", "path": "/Users/fixture/shop/.rules", "kind": "zed/instructions", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "skill.md", "path": "/Users/fixture/.agents/skills/review/SKILL.md", "kind": "goose/skill", "scope": "user", "user": "fixture"}
+]

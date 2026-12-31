@@ -90,6 +90,7 @@ func newWorld(t testing.TB) *world {
 		tokens.Begin("")+"\n"+pem1+"=\n"+pem2+"=abc\n\\\" still=inside\n"+tokens.End("")+"\"\nSINGLE='x=y'\nbad line\n1BAD=x\nAFTER = yes\nOPEN=\"never closed\nLAST=1\n")
 	put(t, filepath.Join(project, ".gemini", ".env"), "A.B-c=1\r\nexport   D=2\r\n")
 	editorFiles(t, home, project, tok)
+	zedAndJetBrainsFiles(t, home, project, tok)
 	put(t, filepath.Join(home, ".claude", ".credentials.json"), "not json {")
 	put(t, filepath.Join(home, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: ships it\n---\nRun the deploy.\n")
 	skills := []string{"a b", "é", "[x]", "-dash", ".dot", "Upper"}
@@ -155,6 +156,27 @@ func editorFiles(t testing.TB, home, project string, tok func(string, int) strin
 	put(t, filepath.Join(home, ".agents", "skills", "lint", "SKILL.md"), "---\nname: lint\n---\n")
 	put(t, filepath.Join(home, ".agents", "plugins", "c", "plugin.json"), `{"name":"c"}`)
 	put(t, filepath.Join(project, ".agents", "plugins", "c", "hooks", "hooks.json"), `{"hooks":{"Stop":[{"hooks":[{"command":"x"}]}]}}`)
+}
+
+// zedAndJetBrainsFiles are the files of Zed and the JetBrains AI Assistant.
+// The assistant's plugin jar and XML settings are collected by name only.
+func zedAndJetBrainsFiles(t testing.TB, home, project string, tok func(string, int) string) {
+	t.Helper()
+	put(t, filepath.Join(home, ".config", "zed", "settings.json"), "// mine\n{\"context_servers\": {\"a\": {\"command\": \"a\", \"env\": {\"API_KEY\": \""+tok("gitlab", 40)+"\"}}},}\n")
+	put(t, filepath.Join(home, ".config", "zed", "AGENTS.md"), "Be brief.\n")
+	put(t, filepath.Join(project, ".rules"), "Be brief.\n")
+	put(t, filepath.Join(project, ".zed", "settings.json"), `{"agent_servers":{"a":{"command":"a","args":["--token","`+tok("gitlab", 41)+`"]}}}`)
+	put(t, filepath.Join(home, ".jetbrains", "acp.json"), `{"agent_servers":{"a":{"command":"a","env":{"API_KEY":"`+tok("gitlab", 42)+`"}}}}`)
+	put(t, filepath.Join(project, ".aiassistant", "rules", "a.md"), "Be brief.\n")
+	put(t, filepath.Join(project, ".aiassistant", "rules", "go", "b.md"), "Be brief.\n")
+	put(t, filepath.Join(project, ".junie", "guidelines.md"), "Be brief.\n")
+	for _, base := range [][]string{{"Library", "Application Support"}, {".config"}, {".local", "share"}} {
+		dir := filepath.Join(append(append([]string{home}, base...), "JetBrains", "IntelliJIdea2025.3")...)
+		put(t, filepath.Join(dir, "options", "llm.mcpServers.xml"), "<x key=\""+tok("gitlab", 43)+"\"/>\n")
+		// A jar is larger than any config file the bundle would read.
+		put(t, filepath.Join(dir, "plugins", "ml-llm", "lib", "ml-llm.jar"), "PK"+strings.Repeat("\x00j", 3<<20))
+		put(t, filepath.Join(dir, "ml-llm", "lib", "ml-llm.jar"), "PK\x00")
+	}
 }
 
 // skillFolders gives skills the folder contents whose names a bundle lists.

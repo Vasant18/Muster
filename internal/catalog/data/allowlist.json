@@ -3343,6 +3343,228 @@
       "scope": "project",
       "format": "json5",
       "size": "config"
+    },
+    {
+      "kind": "zed/settings",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/zed/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "zed/settings",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Zed/settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "zed/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".zed/settings.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "zed/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "*/.zed/settings.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "zed/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": "*/*/.zed/settings.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "zed/instructions",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/zed/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "zed/instructions",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Zed/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "zed/instructions",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".rules",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "jetbrains/acp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".jetbrains/acp.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "jetbrains/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".aiassistant/rules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "jetbrains/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".aiassistant/rules/*/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "jetbrains/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".junie/guidelines.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/JetBrains/*/options/llm.mcpServers.xml",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/JetBrains/*/options/llm.mcpServers.xml",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".local/share/JetBrains/*/ml-llm/lib/ml-llm.jar",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/JetBrains/*/options/llm.mcpServers.xml",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "jetbrains/product",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar",
+      "scope": "user",
+      "format": "text",
+      "size": "config",
+      "credential": true
     }
   ]
 }

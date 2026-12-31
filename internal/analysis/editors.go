@@ -88,6 +88,8 @@ type agentServers struct {
 func (w *world) serversOfAgent(a *model.Agent) *agentServers {
 	out := &agentServers{byName: map[string][]*model.McpServer{}, live: map[string]bool{}}
 	seen := map[*model.McpServer]bool{}
+	spelt := map[string][]*model.McpServer{}
+	on := map[string]bool{}
 	for _, c := range w.ctxOf[a.ID] {
 		state, _ := mode(a, c, model.ModeMcpState)
 		known := norm(state.val) == "known"
@@ -98,12 +100,24 @@ func (w *world) serversOfAgent(a *model.Agent) *agentServers {
 				if !seen[s] {
 					seen[s] = true
 					out.byName[name] = append(out.byName[name], s)
+					// A rule may spell the name without what it cannot hold.
+					if alias := model.RuleName(name); alias != name {
+						spelt[alias] = append(spelt[alias], s)
+					}
 					out.longest = max(out.longest, min(len(s.Name.Raw()), maxServerName))
 				}
 				if !known || active[id] {
 					out.live[name] = true
 				}
+				if alias := model.RuleName(name); alias != name && out.live[name] {
+					on[alias] = true
+				}
 			}
+		}
+	}
+	for alias, servers := range spelt {
+		if out.byName[alias] == nil {
+			out.byName[alias], out.live[alias] = servers, on[alias]
 		}
 	}
 	return out
@@ -182,10 +196,14 @@ func (w *world) preApproved(k approvalKey, declared *agentServers, ps []approval
 	}
 	var classes []model.Class
 	perTool := map[string][]model.Class{}
-	known, remote := false, false
+	// every: no server of this name is outside the catalogue, so a known one
+	// does not vouch for an unknown one.
+	known, every, remote := false, true, false
 	for _, s := range servers {
 		remote = remote || s.Transport.Remote()
-		for _, e := range w.serverEntries(s) {
+		entries := w.serverEntries(s)
+		every = every && len(entries) > 0
+		for _, e := range entries {
 			known = true
 			classes = append(classes, e.Classes...)
 			for t, cs := range e.PerTool {
@@ -193,7 +211,7 @@ func (w *world) preApproved(k approvalKey, declared *agentServers, ps []approval
 			}
 		}
 	}
-	if known && readOnlyClasses(classes) {
+	if known && every && readOnlyClasses(classes) {
 		return
 	}
 	slices.SortFunc(ps, func(x, y approval) int { return cmp.Compare(x.perm.ID, y.perm.ID) })
@@ -212,7 +230,7 @@ func (w *world) preApproved(k approvalKey, declared *agentServers, ps []approval
 			tools = append(tools, p.tool)
 		}
 	}
-	if allRead {
+	if allRead && every {
 		return
 	}
 	slices.Sort(tools)

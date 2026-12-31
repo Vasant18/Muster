@@ -74,6 +74,7 @@ type toolRef struct {
 	readOnly bool
 	write    bool
 	trust    bool
+	spelt    []string // other spellings a rule may use, for allow rules only
 }
 
 func (w *world) analyseContexts() {
@@ -261,7 +262,7 @@ func (ca *ctxAnalysis) autonomy(t toolRef) model.Autonomy {
 		return model.Ask
 	}
 	for _, p := range ca.perms {
-		if p.Decision == model.DecisionAllow && parseRule(ruleText(p)).matches(t.names, true) {
+		if p.Decision == model.DecisionAllow && parseRule(ruleText(p)).allows(t) {
 			return model.Autonomous
 		}
 	}
@@ -302,7 +303,7 @@ func (ca *ctxAnalysis) topLayer(t toolRef) model.Decision {
 				continue
 			}
 		case model.DecisionAllow:
-			if !r.matches(t.names, true) {
+			if !r.allows(t) {
 				continue
 			}
 		default:
@@ -543,7 +544,16 @@ func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 	trust := s.Trust || slices.ContainsFunc(modes(ca.a, ca.c, model.ModeUnattendedServers), func(e modeEntry) bool {
 		return slices.Contains(strings.Split(e.val, "\n"), string(s.ID))
 	})
-	generic := toolRef{names: []string{"mcp__" + name, name}, trust: trust}
+	// How a rule spells the name, when that is not the name itself. Another
+	// server can carry that spelling, so it counts for an allow rule only.
+	written := model.RuleName(name)
+	alias := func(suffix string) []string {
+		if written == name {
+			return nil
+		}
+		return []string{"mcp__" + written + suffix}
+	}
+	generic := toolRef{names: []string{"mcp__" + name, name}, spelt: alias(""), trust: trust}
 	entries := w.serverEntries(s)
 	evidence := w.ownEvidence(ca.a, s.Evidence)
 	var cs []cand
@@ -574,7 +584,7 @@ func (w *world) serverCaps(ca *ctxAnalysis, u serverUse) []cand {
 			aut := model.Deny
 			if tools := toolsOfClass(e.PerTool, cl, allow); len(tools) > 0 {
 				for _, t := range tools {
-					x := ca.autonomy(toolRef{names: []string{"mcp__" + name + "__" + t, t}, trust: trust,
+					x := ca.autonomy(toolRef{names: []string{"mcp__" + name + "__" + t, t}, spelt: alias("__" + t), trust: trust,
 						readOnly: false, write: cl == model.WriteData})
 					if x.Looser(aut) {
 						aut = x

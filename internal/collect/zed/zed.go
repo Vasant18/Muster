@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/acp"
@@ -124,7 +123,7 @@ func (r reader) list(c *model.Context, mode string, values []string) {
 // oneLine is a value from a file made safe to put in a line of a list.
 func oneLine(s string) string {
 	return strings.TrimSpace(strings.Map(func(c rune) rune {
-		if unicode.IsControl(c) || c == 0x2028 || c == 0x2029 {
+		if model.Unreadable(c) {
 			return ' '
 		}
 		return c

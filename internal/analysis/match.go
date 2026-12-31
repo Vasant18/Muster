@@ -2,8 +2,8 @@ package analysis
 
 import (
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/model"
 	"strings"
-	"unicode"
 )
 
 // rule is a parsed permission rule: Tool, Tool(specifier), mcp__server,
@@ -13,15 +13,22 @@ type rule struct {
 	spec    string
 	hasSpec bool
 	ok      bool
+	lossy   bool // a character could not be shown: allows, but never refuses
 }
 
 func parseRule(s string) rule {
 	s = strings.TrimSpace(s)
-	if s == "" || len(s) > 4096 || strings.IndexFunc(s, func(r rune) bool {
-		return unicode.IsControl(r) || r == unicode.ReplacementChar || unicode.Is(unicode.Cf, r)
-	}) >= 0 {
+	if s == "" || len(s) > 4096 {
 		return rule{}
 	}
+	clean := model.RuleText(s)
+	r := parseShown(clean)
+	r.lossy = strings.ContainsRune(clean, model.Hidden)
+	return r
+}
+
+// parseShown parses a rule whose text holds only readable characters.
+func parseShown(s string) rule {
 	i := strings.IndexByte(s, '(')
 	if i < 0 {
 		// A server name in Zed's mcp:<server>:<tool> may hold spaces.
@@ -64,7 +71,7 @@ func (r rule) whole() bool {
 // loose is used for allow rules: case is ignored, and a rule for one tool of
 // a server whose tools are not known counts for the whole server.
 func (r rule) matches(names []string, loose bool) bool {
-	if !r.ok {
+	if !r.ok || r.lossy && !loose {
 		return false
 	}
 	eq := func(a, b string) bool {
@@ -94,6 +101,11 @@ func (r rule) matches(names []string, loose bool) bool {
 		}
 	}
 	return false
+}
+
+// allows says whether an allow rule names the tool, however it spells it.
+func (r rule) allows(t toolRef) bool {
+	return r.matches(t.names, true) || len(t.spelt) > 0 && r.matches(t.spelt, true)
 }
 
 // broadAllow reports whether an allow rule matches every command or tool

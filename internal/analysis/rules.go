@@ -540,7 +540,7 @@ func (w *world) indexBlockers() *blockers {
 	b := &blockers{byContext: map[model.ID][]*model.Permission{}, byAgent: map[model.ID][]*model.Permission{},
 		highest: map[blockerKey]*model.Permission{}}
 	for _, q := range w.perms {
-		if q.Rank <= 0 || (q.Decision != model.DecisionDeny && q.Decision != model.DecisionAsk) || !parseRule(ruleText(q)).whole() {
+		if r := parseRule(ruleText(q)); q.Rank <= 0 || (q.Decision != model.DecisionDeny && q.Decision != model.DecisionAsk) || r.lossy || !r.whole() {
 			continue
 		}
 		c, ok := w.ctxBy[q.Context]

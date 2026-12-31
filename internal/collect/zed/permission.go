@@ -141,11 +141,11 @@ func (p *permissions) toolPermissions(n *parse.Node) {
 func toolName(key string) string {
 	mcp := strings.HasPrefix(key, "mcp:")
 	s := strings.Map(func(c rune) rune {
-		if c == '(' || c == ')' || unicode.IsControl(c) || c == 0x2028 || c == 0x2029 || (!mcp && unicode.IsSpace(c)) {
+		if !mcp && unicode.IsSpace(c) {
 			return '_'
 		}
 		return c
-	}, mcpconf.Short(key))
+	}, model.RuleName(mcpconf.Short(key)))
 	if s == "" {
 		return "unnamed"
 	}
@@ -305,7 +305,7 @@ func (p *permissions) item(t *toolState, it *parse.Node, list, ptr string, d mod
 
 func (p *permissions) pattern(t *toolState, pattern string, sensitive bool, list string, d model.Decision, rank, line int, ptr string) {
 	name := t.name
-	if d != model.DecisionAllow && slices.Contains(anyShapes, pattern) {
+	if d != model.DecisionAllow && slices.Contains(everyShapes, pattern) {
 		if !slices.ContainsFunc(t.refusals, func(r refusal) bool { return r.list == list }) {
 			t.refusals = append(t.refusals, refusal{d: d, rank: rank, line: line, list: list, ptr: ptr})
 		}

@@ -283,7 +283,7 @@ func TestMatchAllPatternShapes(t *testing.T) {
 			t.Errorf("a deny pattern %q that is not certainly every command reads as %q", p, got)
 		}
 	}
-	for _, p := range []string{"", ".*", "^.*$"} {
+	for _, p := range []string{"", ".*", "(?s).*"} {
 		want(t, "deny "+p, rules(tool(t, "terminal", `{"always_deny":[{"pattern":`+quote(p)+`}]}`)), []string{"deny terminal(*)"})
 		want(t, "confirm "+p, rules(tool(t, "terminal", `{"always_confirm":[{"pattern":`+quote(p)+`}]}`)), []string{"ask terminal(*)"})
 	}

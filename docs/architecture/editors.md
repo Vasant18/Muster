@@ -894,7 +894,11 @@ A tool pattern is a regular expression of the Rust `regex` syntax with a
 content. A pattern is classified as match-all by shape (`.*`, `^.*$`, `.+`,
 `(?s).*`, an empty pattern with a flag set) and by two probe strings checked
 with the Go `regexp` package (RE2, linear time), at most 4 KiB per pattern.
-A pattern that does not compile is read as match-all. Only an allow pattern for
+A pattern that does not compile is read as match-all. A deny or confirm pattern
+takes a tool away only when its shape matches every input, lines and the empty
+one included: an empty pattern, `.*`, `^.*`, `.*$` or `(?s).*`. A rule shows a
+character it cannot hold, such as a hidden one or a bracket in a name, as
+U+FFFD; a rule with that mark can allow and never refuses. Only an allow pattern for
 a command interpreter or a network tool, or a match-all allow, is `MS-031`.
 Precedence inside a tool: built-in hard rules, then `always_deny`, then
 `always_confirm`, then `always_allow`, then the tool's `default`, then the

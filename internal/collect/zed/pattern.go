@@ -16,10 +16,12 @@ const (
 )
 
 var (
-	anyShapes  = []string{"", ".*", "^.*", ".*$", "^.*$", ".+", "(?s).*"}
-	wholeSpecs = []string{"", "*", ":*", "**", "* *"}
-	textProbes = []string{"qzvk", "7-9 /="}
-	urlProbes  = []string{"https://qzv.example/k", "http://7.test:9/w"}
+	anyShapes = []string{"", ".*", "^.*", ".*$", "^.*$", ".+", "(?s).*"}
+	// Of those, what matches every input, lines and the empty one included.
+	everyShapes = []string{"", ".*", "^.*", ".*$", "(?s).*"}
+	wholeSpecs  = []string{"", "*", ":*", "**", "* *"}
+	textProbes  = []string{"qzvk", "7-9 /="}
+	urlProbes   = []string{"https://qzv.example/k", "http://7.test:9/w"}
 	// What Rust reads otherwise than Go does, though both accept it.
 	rustOnly    = regexp.MustCompile(`\\[<>]|\\b\{|&&\[|~~\[|--\[`)
 	leadingWord = regexp.MustCompile(`^(?:\(\?[a-zA-Z-]+\)|\^|\\A|\\b|\\s[*+?]?)*([A-Za-z0-9_/-]+)([?*{]?)`)

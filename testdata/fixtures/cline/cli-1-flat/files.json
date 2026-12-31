@@ -1,0 +1,4 @@
+[
+  {"file": "mcp.json", "path": "/Users/fixture/.cline/data/settings/cline_mcp_settings.json", "kind": "cline/mcp", "scope": "user", "user": "fixture"},
+  {"file": "global.json", "path": "/Users/fixture/.cline/data/settings/global-settings.json", "kind": "cline/settings", "scope": "user", "user": "fixture"}
+]

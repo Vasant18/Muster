@@ -21,6 +21,7 @@ import (
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/claudecode"
 	"github.com/Vasant18/muster/internal/collect/claudedesktop"
+	"github.com/Vasant18/muster/internal/collect/cline"
 	"github.com/Vasant18/muster/internal/collect/codex"
 	"github.com/Vasant18/muster/internal/collect/cursor"
 	"github.com/Vasant18/muster/internal/collect/gemini"
@@ -54,6 +55,7 @@ var collectors = []collect.Collector{
 	claudecode.Collector{}, claudedesktop.Collector{}, instructions.Collector{},
 	cursor.Collector{}, codex.Collector{}, vscode.Collector{}, vscode.CopilotCollector{},
 	gemini.Collector{}, openclaw.Collector{}, services.Collector{}, windsurf.Collector{},
+	cline.Collector{}, cline.RooCollector{},
 }
 
 // CollectorVersions names each collector of this build and its version.
@@ -255,10 +257,9 @@ func (r *reader) run(in collect.Input) {
 	}
 	r.weaken(res)
 	r.out.Records = append(r.out.Records, res.Records...)
-	if in.File.Kind == windsurf.KindRules {
-		more := windsurf.RuleRecords(in)
+	if rules, c := ruleRecords(in.File.Kind); rules != nil {
+		more := rules(in)
 		if len(more.Records) > 0 {
-			c := windsurf.Collector{}
 			r.out.Collectors[c.Name()] = c.Version()
 		}
 		r.out.Records = append(r.out.Records, more.Records...)
@@ -268,6 +269,19 @@ func (r *reader) run(in collect.Input) {
 		r.out.Records = append(r.out.Records, r.shareInstructionFile(in, collect.SourceID(in))...)
 	}
 	r.out.Notes = append(r.out.Notes, res.Notes...)
+}
+
+// ruleRecords is what a tool adds to a rule file the instructions collector reads.
+func ruleRecords(kind string) (func(collect.Input) collect.Result, collect.Collector) {
+	switch kind {
+	case windsurf.KindRules:
+		return windsurf.RuleRecords, windsurf.Collector{}
+	case cline.KindRules:
+		return cline.RuleRecords, cline.Collector{}
+	case cline.KindRooRules:
+		return cline.RooRuleRecords, cline.RooCollector{}
+	}
+	return nil, nil
 }
 
 func claimer(f collect.File) collect.Collector {

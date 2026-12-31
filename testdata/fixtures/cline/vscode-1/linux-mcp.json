@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "remote": {
+      "type": "streamableHttp",
+      "url": "https://remote.example.com/mcp",
+      "autoApprove": []
+    }
+  }
+}

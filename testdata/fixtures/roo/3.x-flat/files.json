@@ -1,0 +1,5 @@
+[
+  {"file": "mcp.json", "path": "/Users/fixture/shop/.roo/mcp.json", "kind": "roo/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "roomodes", "path": "/Users/fixture/shop/.roomodes", "kind": "roo/modes", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "vscode.json", "path": "/Users/fixture/Library/Application Support/Code/User/settings.json", "kind": "vscode/settings", "scope": "user", "user": "fixture"}
+]

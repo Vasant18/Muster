@@ -1,0 +1,9 @@
+customModes:
+  - slug: docs
+    name: Docs writer
+    roleDefinition: You write documents.
+    groups:
+      - read
+      - - edit
+        - fileRegex: "\\.md$"
+          description: Markdown only

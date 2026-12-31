@@ -1,0 +1,12 @@
+{
+  "roo-cline.allowedCommands": [
+    "git status",
+    "node"
+  ],
+  "roo-cline.deniedCommands": [
+    "rm -rf"
+  ],
+  "roo-cline.commandExecutionTimeout": 30,
+  "roo-cline.autoImportSettingsPath": "~/team/roo-settings.json",
+  "editor.tabSize": 2
+}

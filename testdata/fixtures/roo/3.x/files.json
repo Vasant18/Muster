@@ -1,0 +1,13 @@
+[
+  {"file": "global-mcp.json", "path": "/Users/fixture/Library/Application Support/Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json", "kind": "roo/mcp", "scope": "user", "user": "fixture"},
+  {"file": "project-mcp.json", "path": "/Users/fixture/shop/.roo/mcp.json", "kind": "roo/mcp", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "custom_modes.yaml", "path": "/Users/fixture/Library/Application Support/Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.yaml", "kind": "roo/modes", "scope": "user", "user": "fixture"},
+  {"file": "roomodes.yaml", "path": "/Users/fixture/shop/.roomodes", "kind": "roo/modes", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "roomodes.json", "path": "/Users/fixture/api/.roomodes", "kind": "roo/modes", "scope": "project", "user": "fixture", "project": "/Users/fixture/api"},
+  {"file": "rule.md", "path": "/Users/fixture/shop/.roo/rules/style.md", "kind": "roo/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "mode-rule.md", "path": "/Users/fixture/shop/.roo/rules-code/go.md", "kind": "roo/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "roorules", "path": "/Users/fixture/api/.roorules", "kind": "roo/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/api"},
+  {"file": "roorules-architect", "path": "/Users/fixture/api/.roorules-architect", "kind": "roo/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/api"},
+  {"file": "user-rule.md", "path": "/Users/fixture/.roo/rules/me.md", "kind": "roo/rules", "scope": "user", "user": "fixture"},
+  {"file": "vscode.json", "path": "/Users/fixture/Library/Application Support/Code/User/settings.json", "kind": "vscode/settings", "scope": "user", "user": "fixture"}
+]

@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -2203,6 +2203,672 @@
       "scope": "user",
       "format": "json5",
       "size": "config"
+    },
+    {
+      "kind": "cline/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/data/settings/cline_mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "cline/mcp",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "cline/mcp",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "cline/mcp",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "cline/providers",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/data/settings/providers.json",
+      "scope": "user",
+      "format": "json",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "cline/settings",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/data/settings/global-settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/rules/*.txt",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Documents/Cline/Rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Documents/Cline/Rules/*.txt",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Cline/Rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".agents/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/rules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/rules/*.txt",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules/*.txt",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/workflows/*.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules/workflows/*.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/hook",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/hooks/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/hook",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".clinerules/hooks/*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/hook",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/hooks/*",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/hook",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Documents/Cline/Hooks/*",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/plugins/*.js",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/plugins/*.js",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Documents/Cline/Plugins/*.js",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".cline/plugins/*.ts",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".cline/plugins/*.ts",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": "Documents/Cline/Plugins/*.ts",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/mcp",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "darwin"
+      ],
+      "root": "home",
+      "path": "Library/Application Support/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.json",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/mcp",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.json",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/mcp",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.json",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/mcp",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roo/mcp.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "roo/modes",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roomodes",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roo/rules/*.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roo/rules/*.txt",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roo/rules-*/*.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roo/rules-*/*.txt",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roorules",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roorules-*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".roo/rules/*.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".roo/rules/*.txt",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".roo/rules-*/*.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".roo/rules-*/*.txt",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
     }
   ]
 }

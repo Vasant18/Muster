@@ -1,0 +1,16 @@
+{
+  "files": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "pkg"
+    ],
+    "alwaysAllow": [
+      "read_file"
+    ]
+  },
+  "mcpServers.web": {
+    "type": "sse",
+    "url": "https://web.example.com/sse"
+  }
+}

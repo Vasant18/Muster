@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "node",
+      "args": [
+        "files.js"
+      ],
+      "cwd": "tools",
+      "watchPaths": [
+        "build"
+      ],
+      "env": {
+        "API_TOKEN": "MUSTER-REDACTED-l36-aaaaaaa5e03f"
+      },
+      "alwaysAllow": [
+        "write_file"
+      ]
+    }
+  }
+}

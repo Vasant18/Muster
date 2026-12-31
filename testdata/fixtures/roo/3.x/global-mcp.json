@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${env:HOME}"
+      ],
+      "alwaysAllow": [
+        "read_file"
+      ]
+    },
+    "events": {
+      "type": "sse",
+      "url": "https://events.example.com/sse",
+      "headers": {
+        "X-Api-Key": "MUSTER-REDACTED-l32-aaaaaaa56483"
+      }
+    },
+    "api": {
+      "type": "streamable-http",
+      "url": "https://api.example.com/mcp",
+      "disabledTools": [
+        "delete"
+      ],
+      "timeout": 60
+    },
+    "untyped": {
+      "url": "https://untyped.example.com/x"
+    },
+    "off": {
+      "command": "node",
+      "args": [
+        "off.js"
+      ],
+      "disabled": true
+    }
+  }
+}

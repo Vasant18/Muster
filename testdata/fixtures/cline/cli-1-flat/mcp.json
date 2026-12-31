@@ -1,0 +1,16 @@
+{
+  "files": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-filesystem",
+      "/Users/fixture/shop"
+    ],
+    "autoApprove": [
+      "read_file"
+    ]
+  },
+  "mcpServers.web": {
+    "url": "https://web.example.com/mcp"
+  }
+}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/cline"
 	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/collect/scaffold"
 	"github.com/Vasant18/muster/internal/model"
@@ -58,7 +59,11 @@ func (Collector) Collect(in collect.Input) collect.Result {
 			settings(s, c, root)
 		}
 	}
-	return s.Result()
+	res := s.Result()
+	if in.File.Kind == KindSettings {
+		cline.AddRooSettings(&res, in, root)
+	}
+	return res
 }
 
 // CopilotCollector reads GitHub Copilot's files.

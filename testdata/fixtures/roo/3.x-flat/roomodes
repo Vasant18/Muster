@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "ops",
+    "name": "Operator",
+    "groups": [
+      "command"
+    ]
+  }
+]

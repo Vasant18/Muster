@@ -1,0 +1,13 @@
+{
+  "customModes": [
+    {
+      "slug": "surf",
+      "name": "Surfer",
+      "roleDefinition": "You browse.",
+      "groups": [
+        "read",
+        "browser"
+      ]
+    }
+  ]
+}

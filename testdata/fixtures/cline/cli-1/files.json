@@ -1,0 +1,13 @@
+[
+  {"file": "mcp.json", "path": "/Users/fixture/.cline/data/settings/cline_mcp_settings.json", "kind": "cline/mcp", "scope": "user", "user": "fixture"},
+  {"file": "providers", "path": "/Users/fixture/.cline/data/settings/providers.json", "kind": "cline/providers", "scope": "user", "user": "fixture", "mode": "0600", "metadata": true, "json_keys": ["version", "lastUsedProvider", "modes", "providers"]},
+  {"file": "global.json", "path": "/Users/fixture/.cline/data/settings/global-settings.json", "kind": "cline/settings", "scope": "user", "user": "fixture"},
+  {"file": "user-rule.md", "path": "/Users/fixture/.cline/rules/style.md", "kind": "cline/rules", "scope": "user", "user": "fixture"},
+  {"file": "agents.md", "path": "/Users/fixture/.agents/AGENTS.md", "kind": "cline/rules", "scope": "user", "user": "fixture"},
+  {"file": "project-rule.md", "path": "/Users/fixture/shop/.cline/rules/go.md", "kind": "cline/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "workflow.md", "path": "/Users/fixture/shop/.clinerules/workflows/release.md", "kind": "cline/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "skill.md", "path": "/Users/fixture/shop/.cline/skills/review/SKILL.md", "kind": "cline/skill", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "hook-pre", "path": "/Users/fixture/.cline/hooks/PreToolUse", "kind": "cline/hook", "scope": "user", "user": "fixture"},
+  {"file": "hook-post.ps1", "path": "/Users/fixture/shop/.clinerules/hooks/PostToolUse.ps1", "kind": "cline/hook", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "plugin.ts", "path": "/Users/fixture/.cline/plugins/notify.ts", "kind": "cline/plugin", "scope": "user", "user": "fixture"}
+]

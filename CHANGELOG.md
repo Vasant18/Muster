@@ -7,6 +7,11 @@
 - Windsurf and Devin desktop setups are read: MCP servers, permissions and
   permission modes, hooks, the system policy file, gallery settings, rules and
   skills. The collection scripts collect these files.
+- Cline and Roo Code setups are read: MCP servers and the tools they run
+  without asking, Cline's provider file (its credentials are counted, no value
+  is stored), hooks, plugins, rules and skills, Roo's custom modes and the
+  Roo settings an editor's settings file holds. The collection scripts collect
+  these files.
 - `muster watch` is one scheduled run, started by the operator's own scheduler:
   it imports what it is given (`--collect`, `--inbox`, bundle arguments), takes
   a census and writes what changed since the census before to a folder, once,
@@ -172,8 +177,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-9d650ab49728e08fdf89eb703cb448cd9ba774c7f98d68788c8e3d9f9c4eb906  collect-unix.sh
-c38304ee2efe6026f7d1a6066d4174ff6d17638d704628c7983b53e54ba59ac7  collect-windows.ps1
+84ed97cf8f044a3bcaee5dcb255cdfcf3a4b1af68740c7a2a615f3e83d7760d8  collect-unix.sh
+0d49e7d97650cc9a376c33c8df042a63f9f1ffe3f0e9f19f8050a25dd096ed3b  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

@@ -1,0 +1,6 @@
+customModes:
+  - slug: ops
+    name: Operator
+    roleDefinition: You run the service.
+    groups: [read, command, mcp]
+    customInstructions: Restart the service when asked.

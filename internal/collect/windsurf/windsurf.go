@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/cline"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/collect/mcpconf"
 	"github.com/Vasant18/muster/internal/collect/scaffold"
@@ -33,10 +34,7 @@ const (
 	KindRules    = "windsurf/rules"
 )
 
-const (
-	maxUsers       = 200
-	maxCredentials = 5000
-)
+const maxUsers = 200
 
 const limitsNote = "team settings and Restricted Mode are not in any file; a config folder moved with XDG_CONFIG_HOME is not read"
 
@@ -129,26 +127,14 @@ func read(in collect.Input, user string) collect.Result {
 	noteBothSystemFolders(s)
 	s.Limits(limitsNote)
 	res := s.Result()
-	capCredentials(s, &res)
+	s.CapCredentials(&res)
+	if in.File.Kind == KindSettings && s.Tree != nil {
+		cline.AddRooSettings(&res, in, s.Tree.Root)
+	}
 	if sc := s.Scope(); sc == model.ScopeProject || sc == model.ScopeLocal {
 		res.Unproven = []model.ID{s.Agent.ID}
 	}
 	return res
-}
-
-func capCredentials(s *scaffold.Sink, res *collect.Result) {
-	n := 0
-	res.Records = slices.DeleteFunc(res.Records, func(r model.Record) bool {
-		if _, ok := r.(*model.Credential); !ok {
-			return false
-		}
-		n++
-		return n > maxCredentials
-	})
-	if n > maxCredentials {
-		res.Notes = append(res.Notes, model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: s.Src, Path: s.In.File.Path,
-			Message: model.T(fmt.Sprintf("%d credentials of this file were not recorded", n-maxCredentials))})
-	}
 }
 
 // vendorFolder names the system folder a managed file came from.

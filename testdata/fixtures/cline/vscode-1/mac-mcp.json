@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "shared": {
+      "command": "uvx",
+      "args": [
+        "shared-mcp==1.2.3"
+      ],
+      "alwaysAllow": [
+        "query"
+      ]
+    }
+  }
+}

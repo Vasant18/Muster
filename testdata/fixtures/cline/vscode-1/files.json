@@ -1,0 +1,8 @@
+[
+  {"file": "mac-mcp.json", "path": "/Users/fixture/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json", "kind": "cline/mcp", "scope": "user", "user": "fixture"},
+  {"file": "linux-mcp.json", "path": "/Users/fixture/.config/Cursor/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json", "kind": "cline/mcp", "scope": "user", "user": "fixture"},
+  {"file": "team.md", "path": "/Users/fixture/Documents/Cline/Rules/team.md", "kind": "cline/rules", "scope": "user", "user": "fixture"},
+  {"file": "clinerules", "path": "/Users/fixture/shop/.clinerules", "kind": "cline/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "hook", "path": "/Users/fixture/Documents/Cline/Hooks/TaskStart", "kind": "cline/hook", "scope": "user", "user": "fixture"},
+  {"file": "plugin.js", "path": "/Users/fixture/Documents/Cline/Plugins/audit.js", "kind": "cline/plugin", "scope": "user", "user": "fixture"}
+]

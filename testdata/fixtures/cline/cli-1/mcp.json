@@ -1,0 +1,47 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/Users/fixture/shop"
+      ],
+      "autoApprove": [
+        "read_file",
+        "list_directory"
+      ]
+    },
+    "tracker": {
+      "type": "streamableHttp",
+      "url": "https://tracker.example.com/api",
+      "headers": {
+        "Authorization": "Bearer MUSTER-REDACTED-l40-aaaaaaa65bfb"
+      }
+    },
+    "events": {
+      "url": "https://events.example.com/sse"
+    },
+    "inline": {
+      "url": "https://inline.example.com/mcp/"
+    },
+    "socket": {
+      "type": "sse",
+      "url": "https://socket.example.com/stream"
+    },
+    "off": {
+      "command": "node",
+      "args": [
+        "off.js"
+      ],
+      "disabled": true
+    },
+    "db": {
+      "command": "db-mcp",
+      "env": {
+        "DATABASE_PASSWORD": "MUSTER-REDACTED-l24-aaaaaaa46d0b"
+      },
+      "timeout": 60
+    }
+  }
+}

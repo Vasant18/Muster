@@ -1,0 +1,8 @@
+{
+  "telemetryOptOut": true,
+  "autoUpdateEnabled": false,
+  "yoloModeToggled": true,
+  "autoApproval": {
+    "enabled": true
+  }
+}

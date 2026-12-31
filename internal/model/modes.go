@@ -79,6 +79,9 @@ const (
 	ModeACPIdeaMCP            = "acp_idea_mcp"            // JetBrains use_idea_mcp: the IDE's own MCP server is handed to outside agents (evidence)
 	ModeACPCommand            = "acp_command"             // the command line of an outside agent an editor starts, one "<agent> <command>" per line (evidence)
 	ModeToolPolicyState       = "tool_policy_state"       // not-in-files: Continue's tool policies
+	ModeApprovalKeys          = "approval_keys"           // names of Cline's approval settings, one per line, values unread (evidence)
+	ModeCustomModes           = "custom_modes"            // Roo: "<slug> (<name>): <capabilities>" per custom mode (evidence)
+	ModeModeCapabilities      = "mode_capabilities"       // what Roo's custom modes can do, one per line
 )
 
 // Agent.Modes keys of a SaaS agent (agent_kind saas-agent), set by the importers.

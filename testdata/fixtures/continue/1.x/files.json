@@ -1,0 +1,6 @@
+[
+  {"file": "config.yaml", "path": "/Users/fixture/.continue/config.yaml", "kind": "continue/config", "scope": "user", "user": "fixture"},
+  {"file": "config.ts", "path": "/Users/fixture/.continue/config.ts", "kind": "continue/script", "scope": "user", "user": "fixture"},
+  {"file": "env", "path": "/Users/fixture/.continue/.env", "kind": "continue/credentials", "scope": "user", "user": "fixture", "mode": "0600", "metadata": true, "json_keys": ["OPENAI_API_KEY", "TRACKER_TOKEN"]},
+  {"file": "rule.md", "path": "/Users/fixture/.continue/rules/style.md", "kind": "continue/rules", "scope": "user", "user": "fixture"}
+]

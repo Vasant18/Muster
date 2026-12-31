@@ -89,6 +89,7 @@ func newWorld(t testing.TB) *world {
 	put(t, filepath.Join(home, ".gemini", ".env"), "# comment\n\n  export GEMINI_API_KEY="+tok("google-api", 8)+"\nPEM=\""+
 		tokens.Begin("")+"\n"+pem1+"=\n"+pem2+"=abc\n\\\" still=inside\n"+tokens.End("")+"\"\nSINGLE='x=y'\nbad line\n1BAD=x\nAFTER = yes\nOPEN=\"never closed\nLAST=1\n")
 	put(t, filepath.Join(project, ".gemini", ".env"), "A.B-c=1\r\nexport   D=2\r\n")
+	editorFiles(t, home, project, tok)
 	put(t, filepath.Join(home, ".claude", ".credentials.json"), "not json {")
 	put(t, filepath.Join(home, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: ships it\n---\nRun the deploy.\n")
 	skills := []string{"a b", "é", "[x]", "-dash", ".dot", "Upper"}
@@ -129,6 +130,31 @@ func newWorld(t testing.TB) *world {
 	os.Chmod(filepath.Join(home, ".gemini", "GEMINI.md"), 0)
 	put(t, filepath.Join(home, ".ssh", "id_ed25519"), "not on the allowlist "+secret(tokens.Fill(30, tokens.Alpha, 9))+"\n")
 	return w
+}
+
+// editorFiles are the files of Continue and Goose. secrets.yaml is written to
+// try the reading of its names: values that run over lines, look like names or
+// are secrets written as names.
+func editorFiles(t testing.TB, home, project string, tok func(string, int) string) {
+	t.Helper()
+	put(t, filepath.Join(home, ".continue", "config.yaml"), "models:\n  - name: a\n    apiKey: "+tok("gitlab", 30)+"\n")
+	put(t, filepath.Join(home, ".continue", "config.ts"), "export const key = \""+tok("gitlab", 31)+"\"\n")
+	put(t, filepath.Join(home, ".continue", ".env"), "TRACKER_TOKEN="+tok("gitlab", 32)+"\n")
+	put(t, filepath.Join(project, ".env"), "A=1\nB="+tok("gitlab", 33)+"\n")
+	put(t, filepath.Join(project, ".continue", "mcpServers", "a.yaml"), "mcpServers: [{name: a, command: a}]\n")
+	goose := filepath.Join(home, ".config", "goose")
+	put(t, filepath.Join(goose, "config.yaml"), "GOOSE_MODE: approve\nextensions: {a: {cmd: a, envs: {API_KEY: "+tok("gitlab", 34)+"}}}\n")
+	put(t, filepath.Join(goose, "permission.yaml"), "user: {always_allow: [developer__shell]}\n")
+	put(t, filepath.Join(goose, "secrets.yaml"), "\ufeff# a comment: here\r\nOPENAI_API_KEY: "+tok("openai-legacy", 35)+"\r\n"+
+		"ANTHROPIC_API_KEY: \""+tok("gitlab", 36)+"\"\n\"QUOTED_KEY\": 'it''s: no key'\n'SINGLE': 1\nAFTER : yes\n"+
+		"MULTI: \"first \\\" still\n  second: line\"\nPLAIN: a\n  continued\nBLOCK: |\n  inside: block\n  "+tok("gitlab", 37)+"\n"+
+		"LIST:\n- a\n- b: 2\nNESTED:\n  deeper: 1\nFLOW: {a: 1,\n  b: [2,\n  3]} # c: {\nTAGGED: !!str 'one\n  two: three'\n"+
+		"EMPTY:\n"+tok("github-classic", 38)+": 1\nOVER: \"first\nleak_a: x\"\nOVER2: 'first\nleak_b: x'\nOVER3: {a: 1,\nleak_c: 2}\nOVER4: [1,\nleak_d]\nLAST: 1\n")
+	put(t, filepath.Join(goose, ".goosehints"), "Be brief.\n")
+	put(t, filepath.Join(project, ".goosehints"), "Be brief.\n")
+	put(t, filepath.Join(home, ".agents", "skills", "lint", "SKILL.md"), "---\nname: lint\n---\n")
+	put(t, filepath.Join(home, ".agents", "plugins", "c", "plugin.json"), `{"name":"c"}`)
+	put(t, filepath.Join(project, ".agents", "plugins", "c", "hooks", "hooks.json"), `{"hooks":{"Stop":[{"hooks":[{"command":"x"}]}]}}`)
 }
 
 // skillFolders gives skills the folder contents whose names a bundle lists.

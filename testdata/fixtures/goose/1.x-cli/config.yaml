@@ -1,0 +1,9 @@
+GOOSE_PROVIDER: anthropic
+GOOSE_MODE: auto
+SECURITY_PROMPT_ENABLED: false
+extensions:
+  memory:
+    type: builtin
+    name: memory
+    bundled: true
+    enabled: true

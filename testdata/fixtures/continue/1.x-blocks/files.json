@@ -1,0 +1,11 @@
+[
+  {"file": "config.yaml", "path": "/Users/fixture/.continue/config.yaml", "kind": "continue/config", "scope": "user", "user": "fixture"},
+  {"file": "server.yaml", "path": "/Users/fixture/shop/.continue/mcpServers/browser.yaml", "kind": "continue/block", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "server.json", "path": "/Users/fixture/shop/.continue/mcpServers/issues.json", "kind": "continue/block", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "models.yaml", "path": "/Users/fixture/shop/.continue/models/local.yaml", "kind": "continue/block", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "agent.yaml", "path": "/Users/fixture/shop/.continue/agents/review.yaml", "kind": "continue/block", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "rules.yaml", "path": "/Users/fixture/shop/.continue/rules/go.yaml", "kind": "continue/block", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "rule.md", "path": "/Users/fixture/shop/.continue/rules/style.md", "kind": "continue/rules", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"},
+  {"file": "env", "path": "/Users/fixture/shop/.env", "kind": "continue/credentials", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop", "mode": "0600", "metadata": true, "json_keys": ["DATABASE_URL", "ANTHROPIC_API_KEY"]},
+  {"file": "cenv", "path": "/Users/fixture/shop/.continue/.env", "kind": "continue/credentials", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop", "mode": "0600", "metadata": true, "json_keys": ["TRACKER_TOKEN"]}
+]

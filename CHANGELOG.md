@@ -12,6 +12,13 @@
   is stored), hooks, plugins, rules and skills, Roo's custom modes and the
   Roo settings an editor's settings file holds. The collection scripts collect
   these files.
+- Continue and Goose setups are read: MCP servers and extensions, Continue's
+  blocks and config script, Goose's permission mode, permission rules and plugin
+  hooks, rules, hints and skills. A block used by reference is named and never
+  opened, and the `.env` files and `secrets.yaml` give key names and permission
+  bits only. The collection scripts collect these files.
+- A skill in a folder several editors share is listed for each editor the bundle
+  shows, also when the editor that owns the file is not there.
 - `muster watch` is one scheduled run, started by the operator's own scheduler:
   it imports what it is given (`--collect`, `--inbox`, bundle arguments), takes
   a census and writes what changed since the census before to a folder, once,
@@ -177,8 +184,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-84ed97cf8f044a3bcaee5dcb255cdfcf3a4b1af68740c7a2a615f3e83d7760d8  collect-unix.sh
-0d49e7d97650cc9a376c33c8df042a63f9f1ffe3f0e9f19f8050a25dd096ed3b  collect-windows.ps1
+14f723fc8ef46e1faa7f8f75c5e1244214a041fec59b5afa1360f0ce015a5f22  collect-unix.sh
+90aae5df8f7c90e5280a5f56f9eb715b656dc8fd08fe4fc59b351e2ab414cde9  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

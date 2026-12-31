@@ -1,0 +1,8 @@
+[
+  {"file": "config.yaml", "path": "/Users/fixture/.config/goose/config.yaml", "kind": "goose/config", "scope": "user", "user": "fixture"},
+  {"file": "permission.yaml", "path": "/Users/fixture/.config/goose/permission.yaml", "kind": "goose/permission", "scope": "user", "user": "fixture"},
+  {"file": "hints.md", "path": "/Users/fixture/.config/goose/.goosehints", "kind": "goose/hints", "scope": "user", "user": "fixture"},
+  {"file": "plugin.json", "path": "/Users/fixture/.agents/plugins/checks/plugin.json", "kind": "goose/plugin", "scope": "user", "user": "fixture"},
+  {"file": "hooks.json", "path": "/Users/fixture/.agents/plugins/checks/hooks/hooks.json", "kind": "goose/plugin", "scope": "user", "user": "fixture"},
+  {"file": "skill.md", "path": "/Users/fixture/.agents/skills/review/SKILL.md", "kind": "goose/skill", "scope": "user", "user": "fixture"}
+]

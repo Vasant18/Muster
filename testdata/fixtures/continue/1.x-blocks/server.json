@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "issues": {"type": "sse", "url": "http://issues.example.com/sse"}
+  }
+}

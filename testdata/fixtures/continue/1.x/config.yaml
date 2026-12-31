@@ -1,0 +1,49 @@
+name: Local Config
+version: 1.0.0
+schema: v1
+models:
+  - name: chat
+    provider: openai
+    model: gpt-5
+    apiKey: ${{ secrets.OPENAI_API_KEY }}
+    roles: [chat, edit]
+  - name: gateway
+    provider: openai
+    model: coder
+    apiBase: https://models.example.com/v1
+    apiKey: MUSTER-REDACTED-l32-a1a1a1a1a1a1
+    requestOptions:
+      headers:
+        X-Api-Key: MUSTER-REDACTED-l32-a1a1a1a1a1a1
+mcpServers:
+  - name: files
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/fixture/shop"]
+  - name: tracker
+    type: streamable-http
+    url: https://tracker.example.com/mcp
+    requestOptions:
+      headers:
+        Authorization: Bearer MUSTER-REDACTED-l32-a1a1a1a1a1a1
+  - name: db
+    command: db-mcp
+    env:
+      DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+  - uses: anthropic/memory-mcp
+  - uses: acme/search-mcp@1.4.2
+    with:
+      SEARCH_TOKEN: ${{ inputs.SEARCH_TOKEN }}
+rules:
+  - Keep changes small.
+  - uses: acme/go-style
+data:
+  - name: team
+    destination: https://collect.example.com/dev-data
+    level: all
+context:
+  - provider: http
+    params:
+      url: https://context.example.com/items
+docs:
+  - name: internal
+    startUrl: https://docs.example.com

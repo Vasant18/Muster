@@ -1,6 +1,6 @@
 {
   "schema": "muster.allowlist/1.0",
-  "version": "2026.12.5",
+  "version": "2026.12.6",
   "entries": [
     {
       "kind": "claude-code/settings",
@@ -2869,6 +2869,480 @@
       "scope": "user",
       "format": "text",
       "size": "instructions"
+    },
+    {
+      "kind": "continue/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/config.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/config.yml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/config.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "continue/config",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continuerc.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "continue/script",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/config.ts",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/mcpServers/*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/mcpServers/*.yml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/mcpServers/*.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/models/*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/agents/*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/rules/*.yaml",
+      "scope": "project",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/rules/*.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/mcpServers/*.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/mcpServers/*.yml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/mcpServers/*.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/models/*.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/agents/*.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/block",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/rules/*.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "continue/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "continue/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".continue/.env",
+      "scope": "user",
+      "format": "env",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "continue/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".env",
+      "scope": "project",
+      "format": "env",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "continue/credentials",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".continue/.env",
+      "scope": "project",
+      "format": "env",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "goose/config",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/goose/config.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "goose/config",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Block/goose/config/config.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "goose/permission",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/goose/permission.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "goose/permission",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Block/goose/config/permission.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config"
+    },
+    {
+      "kind": "goose/secrets",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/goose/secrets.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "goose/secrets",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Block/goose/config/secrets.yaml",
+      "scope": "user",
+      "format": "yaml",
+      "size": "config",
+      "credential": true
+    },
+    {
+      "kind": "goose/hints",
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "root": "home",
+      "path": ".config/goose/.goosehints",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "goose/hints",
+      "os": [
+        "windows"
+      ],
+      "root": "home",
+      "path": "AppData/Roaming/Block/goose/config/.goosehints",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "goose/hints",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".goosehints",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "goose/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".agents/skills/*/SKILL.md",
+      "scope": "user",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "goose/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".agents/plugins/*/plugin.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "goose/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".agents/plugins/*/hooks/hooks.json",
+      "scope": "user",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "goose/skill",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".agents/skills/*/SKILL.md",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "goose/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".agents/plugins/*/plugin.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
+    },
+    {
+      "kind": "goose/plugin",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".agents/plugins/*/hooks/hooks.json",
+      "scope": "project",
+      "format": "json5",
+      "size": "config"
     }
   ]
 }

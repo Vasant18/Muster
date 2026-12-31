@@ -1,0 +1,14 @@
+{
+  // the older format
+  "models": [{"title": "chat", "provider": "anthropic", "model": "claude", "apiKey": "MUSTER-REDACTED-l32-a1a1a1a1a1a1"}],
+  "tabAutocompleteModel": {"title": "tab", "provider": "mistral", "model": "codestral", "apiBase": "https://tab.example.com"},
+  "embeddingsProvider": {"provider": "openai", "apiKey": "MUSTER-REDACTED-l32-a1a1a1a1a1a1"},
+  "reranker": {"name": "voyage", "params": {"apiKey": "MUSTER-REDACTED-l32-a1a1a1a1a1a1"}},
+  "contextProviders": [{"name": "mcp", "params": {"command": "uvx", "args": ["notes-mcp"]}}],
+  "experimental": {
+    "modelContextProtocolServers": [
+      {"transport": {"type": "stdio", "command": "npx", "args": ["-y", "old-mcp"], "env": {"OLD_TOKEN": "MUSTER-REDACTED-l32-a1a1a1a1a1a1"}}}
+    ]
+  },
+  "systemMessage": "Be brief."
+}

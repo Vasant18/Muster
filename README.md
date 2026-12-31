@@ -191,7 +191,8 @@ and caches are never read.
 | Plan file that registers agents in AgentShield, for a person to review and run | early |
 | Findings for a SIEM (JSON lines, CEF) and a CSV that ticket systems import, one ticket per finding with its fix | ready |
 | `sh` and PowerShell scripts that write a bundle | early |
-| Windsurf, Cline, Roo Code, Continue, Goose, Zed and JetBrains AI Assistant | planned ([architecture](docs/architecture/editors.md)) |
+| Windsurf, Cline, Roo Code, Continue and Goose setups, read from their documented file layouts | early |
+| Zed and JetBrains AI Assistant | planned ([architecture](docs/architecture/editors.md)) |
 | Importing SaaS grant exports | planned |
 | Importing Zeek, proxy and VEIL network logs, and `MS-040` for AI traffic nobody explains | early |
 | One summary per customer for an MSP (`muster msp`): counts and scores, no names unless a customer allows it | ready |

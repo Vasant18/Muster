@@ -1,0 +1,7 @@
+name: Browser
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: browser
+    command: npx
+    args: ["@playwright/mcp@latest"]

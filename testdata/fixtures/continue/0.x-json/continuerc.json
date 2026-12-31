@@ -1,0 +1,4 @@
+{
+  "mergeBehavior": "overwrite",
+  "models": [{"title": "project", "provider": "openai", "model": "gpt", "apiBase": "https://proxy.example.com/v1"}]
+}

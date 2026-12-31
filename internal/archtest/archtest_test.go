@@ -157,7 +157,7 @@ func TestPlantedViolationsAreCaught(t *testing.T) {
 func TestLayerTable(t *testing.T) {
 	cases := map[string]layer{
 		"cmd/muster": cmdLayer, "internal/model": baseLayer, "internal/catalog": baseLayer,
-		"internal/collect/codex": coreLayer, "internal/collect/cline": coreLayer, "internal/seal": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/collect/windsurf": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
+		"internal/collect/codex": coreLayer, "internal/collect/cline": coreLayer, "internal/collect/continuedev": coreLayer, "internal/collect/goose": coreLayer, "internal/seal": coreLayer, "internal/collect/gemini": coreLayer, "internal/procs": coreLayer, "internal/collect/openclaw": coreLayer, "internal/collect/windsurf": coreLayer, "internal/report": coreLayer, "internal/store": edgeLayer,
 		"internal/testkit/schemacheck": testOnly, "internal/watch": edgeLayer, "internal/watch/x": unknownLayer, "scripts": toolLayer, "internal/model/sub": unknownLayer,
 		"internal/walk/x": unknownLayer, "internal/other": unknownLayer, "cmd/other": unknownLayer,
 	}

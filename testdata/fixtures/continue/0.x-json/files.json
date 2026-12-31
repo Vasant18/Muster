@@ -1,0 +1,4 @@
+[
+  {"file": "config.json", "path": "/Users/fixture/.continue/config.json", "kind": "continue/config", "scope": "user", "user": "fixture"},
+  {"file": "continuerc.json", "path": "/Users/fixture/shop/.continuerc.json", "kind": "continue/config", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"}
+]

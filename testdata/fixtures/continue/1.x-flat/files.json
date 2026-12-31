@@ -1,0 +1,4 @@
+[
+  {"file": "config.yaml", "path": "/Users/fixture/.continue/config.yaml", "kind": "continue/config", "scope": "user", "user": "fixture"},
+  {"file": "server.json", "path": "/Users/fixture/.continue/mcpServers/all.json", "kind": "continue/block", "scope": "user", "user": "fixture"}
+]

@@ -290,7 +290,8 @@ var listModes = map[string]bool{model.ModeAdditionalDirs: true, model.ModeSandbo
 	model.ModeEditsAutoApprove: true, model.ModeURLsAutoApprove: true, model.ModeTrustedFolders: true, model.ModeCITriggers: true,
 	model.ModeCISecrets: true, model.ModeCIUses: true, model.ModeUnattendedServers: true, model.ModePermissionReadings: true,
 	model.ModeExtensionGallery: true, model.ModeReadConfigFrom: true, model.ModeModelEndpoints: true, model.ModeDataDestinations: true,
-	model.ModeEditorSandboxOpening: true, model.ModeExtensions: true, model.ModeACPCommand: true}
+	model.ModeEditorSandboxOpening: true, model.ModeExtensions: true, model.ModeACPCommand: true,
+	model.ModeMergeBehavior: true, model.ModeModelProvider: true, model.ModeRecipeRepository: true}
 
 func union(a, b string) string {
 	l := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)

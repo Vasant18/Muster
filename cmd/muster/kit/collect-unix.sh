@@ -338,6 +338,43 @@ darwin,linux,windows	home	.roo/rules/*.md	roo/rules	user	text	instructions	conte
 darwin,linux,windows	home	.roo/rules/*.txt	roo/rules	user	text	instructions	content
 darwin,linux,windows	home	.roo/rules-*/*.md	roo/rules	user	text	instructions	content
 darwin,linux,windows	home	.roo/rules-*/*.txt	roo/rules	user	text	instructions	content
+darwin,linux,windows	home	.continue/config.yaml	continue/config	user	yaml	config	content
+darwin,linux,windows	home	.continue/config.yml	continue/config	user	yaml	config	content
+darwin,linux,windows	home	.continue/config.json	continue/config	user	json5	config	content
+darwin,linux,windows	project	.continuerc.json	continue/config	project	json5	config	content
+darwin,linux,windows	home	.continue/config.ts	continue/script	user	text	instructions	content
+darwin,linux,windows	project	.continue/mcpServers/*.yaml	continue/block	project	yaml	config	content
+darwin,linux,windows	project	.continue/mcpServers/*.yml	continue/block	project	yaml	config	content
+darwin,linux,windows	project	.continue/mcpServers/*.json	continue/block	project	json5	config	content
+darwin,linux,windows	project	.continue/models/*.yaml	continue/block	project	yaml	config	content
+darwin,linux,windows	project	.continue/agents/*.yaml	continue/block	project	yaml	config	content
+darwin,linux,windows	project	.continue/rules/*.yaml	continue/block	project	yaml	config	content
+darwin,linux,windows	project	.continue/rules/*.md	continue/rules	project	front-matter	instructions	content
+darwin,linux,windows	home	.continue/mcpServers/*.yaml	continue/block	user	yaml	config	content
+darwin,linux,windows	home	.continue/mcpServers/*.yml	continue/block	user	yaml	config	content
+darwin,linux,windows	home	.continue/mcpServers/*.json	continue/block	user	json5	config	content
+darwin,linux,windows	home	.continue/models/*.yaml	continue/block	user	yaml	config	content
+darwin,linux,windows	home	.continue/agents/*.yaml	continue/block	user	yaml	config	content
+darwin,linux,windows	home	.continue/rules/*.yaml	continue/block	user	yaml	config	content
+darwin,linux,windows	home	.continue/rules/*.md	continue/rules	user	front-matter	instructions	content
+darwin,linux,windows	home	.continue/.env	continue/credentials	user	env	config	metadata
+darwin,linux,windows	project	.env	continue/credentials	project	env	config	metadata
+darwin,linux,windows	project	.continue/.env	continue/credentials	project	env	config	metadata
+darwin,linux	home	.config/goose/config.yaml	goose/config	user	yaml	config	content
+windows	home	AppData/Roaming/Block/goose/config/config.yaml	goose/config	user	yaml	config	content
+darwin,linux	home	.config/goose/permission.yaml	goose/permission	user	yaml	config	content
+windows	home	AppData/Roaming/Block/goose/config/permission.yaml	goose/permission	user	yaml	config	content
+darwin,linux	home	.config/goose/secrets.yaml	goose/secrets	user	yaml	config	metadata
+windows	home	AppData/Roaming/Block/goose/config/secrets.yaml	goose/secrets	user	yaml	config	metadata
+darwin,linux	home	.config/goose/.goosehints	goose/hints	user	text	instructions	content
+windows	home	AppData/Roaming/Block/goose/config/.goosehints	goose/hints	user	text	instructions	content
+darwin,linux,windows	project	.goosehints	goose/hints	project	text	instructions	content
+darwin,linux,windows	home	.agents/skills/*/SKILL.md	goose/skill	user	front-matter	instructions	content
+darwin,linux,windows	home	.agents/plugins/*/plugin.json	goose/plugin	user	json5	config	content
+darwin,linux,windows	home	.agents/plugins/*/hooks/hooks.json	goose/plugin	user	json5	config	content
+darwin,linux,windows	project	.agents/skills/*/SKILL.md	goose/skill	project	front-matter	instructions	content
+darwin,linux,windows	project	.agents/plugins/*/plugin.json	goose/plugin	project	json5	config	content
+darwin,linux,windows	project	.agents/plugins/*/hooks/hooks.json	goose/plugin	project	json5	config	content
 MUSTER_ALLOW
 }
 # END GENERATED: allowlist
@@ -1191,6 +1228,62 @@ mb_scan_env() {
 	MB_OUT=$mb_w/scan MB_RAW=$mb_w/scan.raw MB_BOM=$mu_bom awk "$mb_awk_env" <"$1"
 }
 
+# mb_awk_yaml lists the top-level names of a YAML map, such as a secrets file.
+# A value that runs over several lines is passed over.
+mb_awk_yaml='
+function depth(s,    t, o) {
+	t = s
+	gsub(/"([^"\\]|\\.)*"/, "", t); gsub(/\047[^\047]*\047/, "", t); sub(/(^|[ \t])#.*$/, "", t)
+	o = gsub(/[[{]/, "", t)
+	return o - gsub(/[]}]/, "", t)
+}
+function unquoted(s, q) {
+	if (q == "\"") gsub(/\\./, "", s)
+	else gsub(/\047\047/, "", s)
+	return s
+}
+{ L[NR] = $0 }
+END {
+	bom = ENVIRON["MB_BOM"]; out = ENVIRON["MB_OUT"]; raw = ENVIRON["MB_RAW"]
+	for (n = 1; n <= NR; n++) {
+		s = L[n]; sub(/\r$/, "", s)
+		if (n == 1 && substr(s, 1, length(bom)) == bom) s = substr(s, length(bom) + 1)
+		q = substr(s, 1, 1)
+		if (q == "\"" || q == "\047") {
+			e = index(substr(s, 2), q)
+			if (!e) continue
+			k = substr(s, 2, e - 1); rest = substr(s, e + 2)
+		} else {
+			e = index(s, ":")
+			if (e < 2) continue
+			k = substr(s, 1, e - 1); rest = substr(s, e)
+			sub(/[ \t]+$/, "", k)
+		}
+		if (k !~ /^[A-Za-z_][A-Za-z0-9_.-]*$/) continue
+		sub(/^[ \t]+/, "", rest)
+		if (substr(rest, 1, 1) != ":") continue
+		v = substr(rest, 2)
+		if (v != "" && v !~ /^[ \t]/) continue
+		sub(/^[ \t]+/, "", v)
+		while (v ~ /^[!&]/) sub(/^[^ \t]*[ \t]*/, "", v)
+		c = substr(v, 1, 1)
+		if (c == "\"" || c == "\047") {
+			t = unquoted(substr(v, 2), c)
+			while (!index(t, c) && n < NR) t = unquoted(L[++n], c)
+		} else if (c == "[" || c == "{") {
+			d = depth(v)
+			while (d > 0 && n < NR) d += depth(L[++n])
+		}
+		if (length(k) <= 128) { print "\"" k "\"" > out; print k > raw }
+	}
+}'
+
+mb_scan_yaml() {
+	: >"$mb_w/scan"
+	: >"$mb_w/scan.raw"
+	MB_OUT=$mb_w/scan MB_RAW=$mb_w/scan.raw MB_BOM=$mu_bom awk "$mb_awk_yaml" <"$1"
+}
+
 # A place is a home, a project or the file system root: mb_base opens it,
 # mb_disp names it, mb_phys is its physical path and mb_uid, unless -1, must
 # own what is read.
@@ -1554,17 +1647,17 @@ mb_credential() {
 	mb_cmeta="\"mode\":\"$mb_mode\",\"uid\":$mb_suid,\"size\":$mb_ssize,\"mtime\":\"$mb_mtime\""
 	mb_jkeys=
 	case $mb_ffmt in
-	json | json5 | env)
+	json | json5 | env | yaml)
 		mb_cmax=1048576
 		[ "$mu_max_file" -lt $mb_cmax ] && mb_cmax=$mu_max_file
 		if ! mb_load "$1" "$mb_w/raw" $mb_cmax; then
 			mb_walknote "$mb_why: $mb_shown"
 		elif mu_text_ok "$mb_w/raw"; then
-			if [ "$mb_ffmt" = env ]; then
-				mb_scan_env "$mb_w/raw"
-			else
-				mb_scan_json "$mb_w/raw" keys
-			fi
+			case $mb_ffmt in
+			env) mb_scan_env "$mb_w/raw" ;;
+			yaml) mb_scan_yaml "$mb_w/raw" ;;
+			*) mb_scan_json "$mb_w/raw" keys ;;
+			esac
 			mb_keys
 		fi
 		: >"$mb_w/raw"

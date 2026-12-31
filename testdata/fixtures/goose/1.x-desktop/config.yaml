@@ -1,0 +1,31 @@
+GOOSE_PROVIDER: openai
+GOOSE_MODEL: example-model
+GOOSE_MODE: smart_approve
+extensions:
+  developer:
+    type: builtin
+    name: developer
+    bundled: true
+    enabled: true
+    timeout: 300
+  files:
+    type: stdio
+    name: files
+    cmd: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/fixture/shop"]
+    envs:
+      FILES_TOKEN: MUSTER-REDACTED-l32-abababababab
+    env_keys: []
+    enabled: true
+  tracker:
+    type: streamable_http
+    name: tracker
+    uri: https://tracker.example.com/mcp
+    headers:
+      Authorization: MUSTER-REDACTED-l40-cdcdcdcdcdcd
+    env_keys: [TRACKER_API_KEY]
+    enabled: true
+  off:
+    type: stdio
+    cmd: off-mcp
+    enabled: false

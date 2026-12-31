@@ -1,0 +1,4 @@
+{
+  "search": {"command": "uvx", "args": ["search-mcp"]},
+  "remote": {"url": "https://remote.example.com/mcp"}
+}

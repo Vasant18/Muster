@@ -622,6 +622,7 @@ agent (`cn`). Product pages: the `continuedev/continue` documentation **[d]**.
 | `continue/block` | all | home | the same folder names under `.continue/` | user | yaml | config |
 | `continue/rules` | all | project | `.continue/rules/*.md` | project | front-matter | instructions |
 | `continue/rules` | all | home | `.continue/rules/*.md` | user | front-matter | instructions |
+| `continue/script` | all | home | `.continue/config.ts` | user | text | instructions |
 | `continue/credentials` | all | home | `.continue/.env` | user | env | config, credential |
 | `continue/credentials` | all | project | `.env`, `.continue/.env` | project | env | config, credential |
 
@@ -809,6 +810,11 @@ the `developer` extension gives execute-code and write-data, the
 **unconfirmed**), `MS-010` to `MS-012`, `MS-020` to `MS-023`, `MS-030`
 (`auto`), `MS-031`, `MS-050`, `MS-051`, `MS-060` to `MS-062`. There is no
 operating-system sandbox in the product **[d]**; the sandbox reading is `none`.
+
+The `.agents` folders are shared with other editors, so a skill or plugin file
+there does not show that Goose is installed; a skill is still listed for the
+other editors that read it. The collection scripts take the names of
+`secrets.yaml` from the top-level lines of the map.
 
 ### Refusals and hazards
 

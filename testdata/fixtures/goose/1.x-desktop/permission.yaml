@@ -1,0 +1,7 @@
+user:
+  always_allow:
+    - developer__shell
+  ask_before:
+    - developer__text_editor
+  never_allow:
+    - computercontroller__web_scrape

@@ -295,6 +295,43 @@ $MuAllow = @(
     ,@('darwin,linux,windows', 'home', '.roo/rules/*.txt', 'roo/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.roo/rules-*/*.md', 'roo/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.roo/rules-*/*.txt', 'roo/rules', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/config.yaml', 'continue/config', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/config.yml', 'continue/config', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/config.json', 'continue/config', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continuerc.json', 'continue/config', 'project', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/config.ts', 'continue/script', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/mcpServers/*.yaml', 'continue/block', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/mcpServers/*.yml', 'continue/block', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/mcpServers/*.json', 'continue/block', 'project', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/models/*.yaml', 'continue/block', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/agents/*.yaml', 'continue/block', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/rules/*.yaml', 'continue/block', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.continue/rules/*.md', 'continue/rules', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/mcpServers/*.yaml', 'continue/block', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/mcpServers/*.yml', 'continue/block', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/mcpServers/*.json', 'continue/block', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/models/*.yaml', 'continue/block', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/agents/*.yaml', 'continue/block', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/rules/*.yaml', 'continue/block', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/rules/*.md', 'continue/rules', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.continue/.env', 'continue/credentials', 'user', 'env', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'project', '.env', 'continue/credentials', 'project', 'env', 'config', 'metadata')
+    ,@('darwin,linux,windows', 'project', '.continue/.env', 'continue/credentials', 'project', 'env', 'config', 'metadata')
+    ,@('darwin,linux', 'home', '.config/goose/config.yaml', 'goose/config', 'user', 'yaml', 'config', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Block/goose/config/config.yaml', 'goose/config', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux', 'home', '.config/goose/permission.yaml', 'goose/permission', 'user', 'yaml', 'config', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Block/goose/config/permission.yaml', 'goose/permission', 'user', 'yaml', 'config', 'content')
+    ,@('darwin,linux', 'home', '.config/goose/secrets.yaml', 'goose/secrets', 'user', 'yaml', 'config', 'metadata')
+    ,@('windows', 'home', 'AppData/Roaming/Block/goose/config/secrets.yaml', 'goose/secrets', 'user', 'yaml', 'config', 'metadata')
+    ,@('darwin,linux', 'home', '.config/goose/.goosehints', 'goose/hints', 'user', 'text', 'instructions', 'content')
+    ,@('windows', 'home', 'AppData/Roaming/Block/goose/config/.goosehints', 'goose/hints', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.goosehints', 'goose/hints', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.agents/skills/*/SKILL.md', 'goose/skill', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.agents/plugins/*/plugin.json', 'goose/plugin', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.agents/plugins/*/hooks/hooks.json', 'goose/plugin', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.agents/skills/*/SKILL.md', 'goose/skill', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.agents/plugins/*/plugin.json', 'goose/plugin', 'project', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.agents/plugins/*/hooks/hooks.json', 'goose/plugin', 'project', 'json5', 'config', 'content')
 )
 # END GENERATED: allowlist
 
@@ -831,6 +868,59 @@ function Read-DotEnv([string]$Text) {
     return , $keys
 }
 
+# Read-YamlKeys lists the top-level names of a YAML map, such as a secrets file.
+# A value that runs over several lines is passed over.
+function Get-YamlDepth([string]$Line) {
+    $t = $Line -replace '"([^"\\]|\\.)*"', '' -replace "'[^']*'", '' -replace '(^|[ \t])#.*\z', ''
+    return ($t -replace '[^\[{]', '').Length - ($t -replace '[^\]}]', '').Length
+}
+
+function Get-YamlUnquoted([string]$Text, [char]$Quote) {
+    if ([int]$Quote -eq 34) { return $Text -replace '\\.', '' }
+    return $Text.Replace("''", '')
+}
+
+function Read-YamlKeys([string]$Text) {
+    $keys = New-Object 'Collections.Generic.List[string]'
+    $blank = [char[]]" `t"
+    $lines = $Text.Split([char]"`n")
+    for ($n = 0; $n -lt $lines.Length; $n++) {
+        $s = $lines[$n]
+        if ($s.EndsWith("`r", $Ordinal)) { $s = $s.Substring(0, $s.Length - 1) }
+        if ($n -eq 0 -and $s.Length -and [int]$s[0] -eq 0xFEFF) { $s = $s.Substring(1) }
+        if (-not $s.Length) { continue }
+        $q = [int]$s[0]
+        if ($q -eq 34 -or $q -eq 39) {
+            $e = $s.IndexOf($s[0], 1)
+            if ($e -lt 0) { continue }
+            $k = $s.Substring(1, $e - 1)
+            $rest = $s.Substring($e + 1)
+        } else {
+            $e = $s.IndexOf([char]':')
+            if ($e -lt 1) { continue }
+            $k = $s.Substring(0, $e).TrimEnd($blank)
+            $rest = $s.Substring($e)
+        }
+        if ($k -cnotmatch '^[A-Za-z_][A-Za-z0-9_.-]*\z') { continue }
+        $rest = $rest.TrimStart($blank)
+        if (-not $rest.Length -or [int]$rest[0] -ne 58) { continue }
+        $v = $rest.Substring(1)
+        if ($v.Length -and [int]$v[0] -ne 32 -and [int]$v[0] -ne 9) { continue }
+        $v = $v.TrimStart($blank)
+        while ($v.Length -and ([int]$v[0] -eq 33 -or [int]$v[0] -eq 38)) { $v = $v -replace '^[^ \t]*[ \t]*', '' }
+        if ($v.Length -and ([int]$v[0] -eq 34 -or [int]$v[0] -eq 39)) {
+            $c = $v[0]
+            $t = Get-YamlUnquoted $v.Substring(1) $c
+            while ($t.IndexOf($c) -lt 0 -and $n -lt $lines.Length - 1) { $t = Get-YamlUnquoted $lines[++$n] $c }
+        } elseif ($v.Length -and ([int]$v[0] -eq 91 -or [int]$v[0] -eq 123)) {
+            $d = Get-YamlDepth $v
+            while ($d -gt 0 -and $n -lt $lines.Length - 1) { $d += Get-YamlDepth $lines[++$n] }
+        }
+        if ($k.Length -le 128) { $keys.Add($k) }
+    }
+    return , $keys
+}
+
 function Add-Skip([string]$Shown, [string]$Reason) {
     $script:Skipped.Add('{"path":' + (ConvertTo-Json1 $Shown) + ',"reason":' + (ConvertTo-Json1 $Reason) + '}')
     $line = "skipped ${Shown}: $Reason"
@@ -937,12 +1027,14 @@ function Add-Credential($Place, $Rule, $Entry, [string]$Shown, [string]$Rel) {
     $meta += '"size":' + $st.Size + ',"mtime":"' + (Get-MTime $Entry.Path) + '"'
     $jkeys = ''
     $format = $Rule[5]
-    if ($format -ceq 'json' -or $format -ceq 'json5' -or $format -ceq 'env') {
+    if ($format -ceq 'json' -or $format -ceq 'json5' -or $format -ceq 'env' -or $format -ceq 'yaml') {
         $r = Read-Checked $Place $Entry.Path $Rel ([Math]::Min(1048576, $MuMaxFile))
         if ($r.Why) { Add-WalkNote "$($r.Why): $Shown" }
         elseif (Test-Utf8 $r.Bytes) {
             $text = $Utf8.GetString($r.Bytes)
-            if ($format -ceq 'env') { $names = Read-DotEnv $text } else { $names = Read-Json5 $text 'keys' }
+            if ($format -ceq 'env') { $names = Read-DotEnv $text }
+            elseif ($format -ceq 'yaml') { $names = Read-YamlKeys $text }
+            else { $names = Read-Json5 $text 'keys' }
             if ($null -ne $names) {
                 $listed = New-Object 'Collections.Generic.List[string]'
                 foreach ($name in $names) {

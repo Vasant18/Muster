@@ -23,8 +23,10 @@ import (
 	"github.com/Vasant18/muster/internal/collect/claudedesktop"
 	"github.com/Vasant18/muster/internal/collect/cline"
 	"github.com/Vasant18/muster/internal/collect/codex"
+	"github.com/Vasant18/muster/internal/collect/continuedev"
 	"github.com/Vasant18/muster/internal/collect/cursor"
 	"github.com/Vasant18/muster/internal/collect/gemini"
+	"github.com/Vasant18/muster/internal/collect/goose"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/collect/openclaw"
 	"github.com/Vasant18/muster/internal/collect/services"
@@ -55,7 +57,7 @@ var collectors = []collect.Collector{
 	claudecode.Collector{}, claudedesktop.Collector{}, instructions.Collector{},
 	cursor.Collector{}, codex.Collector{}, vscode.Collector{}, vscode.CopilotCollector{},
 	gemini.Collector{}, openclaw.Collector{}, services.Collector{}, windsurf.Collector{},
-	cline.Collector{}, cline.RooCollector{},
+	cline.Collector{}, cline.RooCollector{}, continuedev.Collector{}, goose.Collector{},
 }
 
 // CollectorVersions names each collector of this build and its version.
@@ -203,8 +205,10 @@ func (r *reader) collect(b *bundle.Bundle, gone map[string]bool) {
 			r.run(in)
 		}
 	}
-	r.dropUnproven()
+	// Skills are shared before the unproven agents go: a shared folder's skill
+	// is collected under one tool and read by others that may be the only ones there.
 	r.shareSkills()
+	r.dropUnproven()
 	r.dropLoneContexts()
 }
 
@@ -280,6 +284,10 @@ func ruleRecords(kind string) (func(collect.Input) collect.Result, collect.Colle
 		return cline.RuleRecords, cline.Collector{}
 	case cline.KindRooRules:
 		return cline.RooRuleRecords, cline.RooCollector{}
+	case continuedev.KindRules:
+		return continuedev.RuleRecords, continuedev.Collector{}
+	case goose.KindHints:
+		return goose.RuleRecords, goose.Collector{}
 	}
 	return nil, nil
 }

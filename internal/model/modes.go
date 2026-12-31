@@ -82,6 +82,10 @@ const (
 	ModeApprovalKeys          = "approval_keys"           // names of Cline's approval settings, one per line, values unread (evidence)
 	ModeCustomModes           = "custom_modes"            // Roo: "<slug> (<name>): <capabilities>" per custom mode (evidence)
 	ModeModeCapabilities      = "mode_capabilities"       // what Roo's custom modes can do, one per line
+	ModeMergeBehavior         = "merge_behavior"          // Continue .continuerc.json mergeBehavior, one per line (evidence)
+	ModeModelProvider         = "model_provider"          // Goose GOOSE_PROVIDER and GOOSE_MODEL, one per line (evidence)
+	ModeRecipeRepository      = "recipe_repository"       // host of the repository Goose takes recipes from (evidence)
+	ModeSecurityPrompt        = "security_prompt"         // "off" when Goose's prompt injection check is switched off (evidence)
 )
 
 // Agent.Modes keys of a SaaS agent (agent_kind saas-agent), set by the importers.

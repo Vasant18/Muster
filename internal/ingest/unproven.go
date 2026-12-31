@@ -106,7 +106,7 @@ func (r *reader) dropUnproven() {
 			n = *c
 		}
 		r.out.Notes = append(r.out.Notes, model.Note{Rule: "MS-900", Reason: "context-without-agent", Source: e.Source, Path: e.Path,
-			Message: model.T(fmt.Sprintf("%s is not shown by this bundle; not listed from this project file: %d servers, %d permission rules, %d hooks, %d skills, %d credentials",
+			Message: model.T(fmt.Sprintf("%s is not shown by this bundle; not listed from this file: %d servers, %d permission rules, %d hooks, %d skills, %d credentials",
 				a.Name.Raw(), n.servers, n.rules, n.hooks, n.skills, n.credentials))})
 	}
 }

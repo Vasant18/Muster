@@ -1,0 +1,5 @@
+[
+  {"file": "config.yaml", "path": "/Users/fixture/.config/goose/config.yaml", "kind": "goose/config", "scope": "user", "user": "fixture"},
+  {"file": "secrets", "path": "/Users/fixture/.config/goose/secrets.yaml", "kind": "goose/secrets", "scope": "user", "user": "fixture", "mode": "0644", "metadata": true, "json_keys": ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"]},
+  {"file": "hints", "path": "/Users/fixture/shop/.goosehints", "kind": "goose/hints", "scope": "project", "user": "fixture", "project": "/Users/fixture/shop"}
+]

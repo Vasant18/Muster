@@ -1,0 +1,7 @@
+extensions:
+  - name: files
+    cmd: npx
+    args: ["-y", "files-mcp"]
+  - name: remote
+    type: streamable_http
+    uri: https://remote.example.com/mcp

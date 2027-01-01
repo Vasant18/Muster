@@ -281,7 +281,8 @@ Anything else can read
 `tickets-csv` write the open findings of the latest census, each with a stable
 ID, so the same finding is never opened as a ticket twice. `--include
 accepted,closed` adds the accepted findings and the ones the census closed
-since the one before, so a ticket can be closed. Text from files is made safe
+since the one before, so a ticket can be closed. A finding in a file that was
+not fully read this time is not written as closed. Text from files is made safe
 for each format.
 
 ## Inside

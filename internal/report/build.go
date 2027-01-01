@@ -47,6 +47,9 @@ func (v *view) document(d *Diff) []block {
 			para{wf("From %s to %s: %d agents added, %d removed, %d records changed, %d findings new, %d closed. Details are in diff.md.",
 				stamp(d.From), stamp(d.To), added(d), countKind(d.Removed, model.KindAgent), len(d.Changed),
 				len(d.FindingsNew), len(d.FindingsClosed))})
+		if n := len(d.FindingsUnread); n > 0 {
+			doc = append(doc, para{wf("%d earlier findings were not checked, because the place they were found in was not fully read. They are not closed.", n)})
+		}
 	}
 	doc = append(doc, v.saasSection()...)
 	doc = append(doc, v.lowcodeSection()...)

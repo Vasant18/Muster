@@ -53,6 +53,7 @@ type Result struct {
 	Foreign   int    // records or findings of another tenant, left out
 	Malformed int    // findings left out: no valid ID or rule, a repeated ID, or no valid tenant
 	Truncated int    // findings with a value cut short
+	Unread    int    // earlier findings not written as closed: their place was not fully read
 }
 
 // Notes say in words what the export left out; the caller prints them.
@@ -69,6 +70,9 @@ func (r Result) Notes() []string {
 	}
 	if r.Truncated > 0 {
 		out = append(out, fmt.Sprintf("%d findings have a value cut short; the value says by how much", r.Truncated))
+	}
+	if r.Unread > 0 {
+		out = append(out, fmt.Sprintf("%d findings of the last census are not written, as open or as closed: the place they were found in was not fully read this time", r.Unread))
 	}
 	return out
 }
@@ -204,8 +208,15 @@ func collect(s report.Snapshot, d *report.Diff, cat *catalog.Catalog, o Options)
 	}
 	if o.Closed && d != nil {
 		if d.Tenant != s.Tenant {
-			st.res.Foreign += len(d.FindingsClosed)
+			st.res.Foreign += len(d.FindingsClosed) + len(d.FindingsUnread)
 		} else {
+			for _, f := range d.FindingsUnread {
+				if f.Tenant != s.Tenant {
+					st.res.Foreign++
+				} else {
+					st.res.Unread++
+				}
+			}
 			for i := range d.FindingsClosed {
 				c := &d.FindingsClosed[i]
 				switch {

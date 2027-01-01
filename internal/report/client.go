@@ -216,7 +216,18 @@ func (v *view) trend(d *Diff, state trendState) []block {
 	var items [][]seg
 	if d.OpenBefore != nil {
 		nowUrgent, wasUrgent := v.count(model.Critical)+v.count(model.High), d.OpenBefore[model.Critical]+d.OpenBefore[model.High]
-		out = append(out, para{trendSentence(wasUrgent, nowUrgent)})
+		unread := 0
+		for _, f := range d.FindingsUnread {
+			if f.Severity >= model.High {
+				unread++
+			}
+		}
+		if unread > 0 {
+			out = append(out, para{wf("%d urgent and important problems found before could not be checked again, because the place they were in was not fully read. "+
+				"They are not closed, so a lower number below may not be an improvement.", unread)})
+		} else {
+			out = append(out, para{trendSentence(wasUrgent, nowUrgent)})
+		}
 		items = append(items,
 			[]seg{wf("Urgent problems: %d before, %d now.", d.OpenBefore[model.Critical], v.count(model.Critical))},
 			[]seg{wf("Important problems: %d before, %d now.", d.OpenBefore[model.High], v.count(model.High))})
@@ -227,6 +238,12 @@ func (v *view) trend(d *Diff, state trendState) []block {
 	items = append(items,
 		[]seg{wf("AI assistants and agents: %d new, %d no longer found.", added(d), gone)},
 		[]seg{wf("Problems: %d new, %d closed.", len(d.FindingsNew), len(d.FindingsClosed))})
+	if n := len(d.FindingsUnread); n > 0 {
+		items = append(items, []seg{wf("Problems that could not be checked again: %d.", n)})
+	}
+	if n := countKind(d.Unread, model.KindAgent); n > 0 {
+		items = append(items, []seg{wf("AI assistants and agents that could not be checked again: %d.", n)})
+	}
 	out = append(out, list{items: items})
 	if f, t := d.CoverageFrom.HostsCollected, d.CoverageTo.HostsCollected; f != t {
 		out = append(out, para{wf("This check covered %d %s and the previous one %d. A change in what was covered can change the numbers.",
@@ -275,6 +292,13 @@ func (v *view) clientChanges(d *Diff) []block {
 		closed = append(closed, []seg{b(severityWord(c.Finding.Severity)), w(": " + v.meaning(c.Finding.Rule) + " (" + closedWords(c.Reason) + ")")})
 	}
 	out = append(out, clientSection(closed, "Problems closed")...)
+	var unread [][]seg
+	held := slices.Clone(d.FindingsUnread)
+	slices.SortFunc(held, compareFindings)
+	for _, f := range held {
+		unread = append(unread, []seg{b(severityWord(f.Severity)), w(": " + v.meaning(f.Rule))})
+	}
+	out = append(out, clientSection(unread, "Problems that could not be checked again")...)
 	if len(out) == 0 {
 		return []block{para{w("Nothing changed since the last check.")}}
 	}

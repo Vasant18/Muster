@@ -520,6 +520,46 @@ func betaStrings() reportworld.Strings {
 	return o
 }
 
+// What a limit hid this time is listed on its own in each output, and never
+// among what was removed or closed.
+func TestWhatWasNotCheckedIsNotCalledClosed(t *testing.T) {
+	s, d := reportworld.SmallOffice(reportworld.Plain)
+	f, r := d.FindingsClosed[0].Finding, d.Removed[0]
+	f.Severity = model.High
+	d.FindingsUnread, d.Unread = []model.Finding{f}, []model.Record{r}
+	d.FindingsClosed, d.Removed = nil, nil
+	heading := func(doc, name string) string {
+		_, part, _ := strings.Cut(doc, "\n## "+name+"\n")
+		part, _, _ = strings.Cut(part, "\n## ")
+		return part
+	}
+	md := string(report.DiffMarkdown(s.Tenant, s.Org, d))
+	if !strings.Contains(heading(md, "Findings not checked"), string(f.ID)) || !strings.Contains(heading(md, "Records not checked"), string(r.RecordID())) {
+		t.Errorf("diff.md does not list them:\n%s", md)
+	}
+	for _, name := range []string{"Closed findings", "Removed agents"} {
+		if got := strings.TrimSpace(heading(md, name)); got != "None." {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	for name, out := range map[string][]byte{"report.md": report.Markdown(s, &d, nil), "report.html": report.HTML(s, &d, nil)} {
+		if !bytes.Contains(out, []byte("1 earlier findings were not checked")) {
+			t.Errorf("%s does not say so", name)
+		}
+	}
+	d.OpenBefore = map[model.Severity]int{model.Critical: 6, model.High: 1}
+	client := string(report.ClientMarkdown(s, &d, nil, report.Branding{}))
+	for _, want := range []string{"1 urgent and important problems found before could not be checked again", "Problems that could not be checked again: 1.",
+		"AI assistants and agents that could not be checked again: 1.", "Problems that could not be checked again:"} {
+		if !strings.Contains(client, want) {
+			t.Errorf("client-report.md misses %q", want)
+		}
+	}
+	if strings.Contains(client, "things have improved") {
+		t.Error("the client report calls it an improvement")
+	}
+}
+
 // TestDiffHasOneTenant: every kind of entry in a diff (added, removed,
 // changed, new and closed findings) that belongs to another tenant is left
 // out and counted, and the entries of the diff's own tenant are not.
@@ -532,7 +572,9 @@ func TestDiffHasOneTenant(t *testing.T) {
 	mixed.Changed = append(slices.Clone(da.Changed), db.Changed...)
 	mixed.FindingsNew = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
 	mixed.FindingsClosed = append(slices.Clone(da.FindingsClosed), db.FindingsClosed...)
-	extra := len(db.Added) + len(db.Removed) + len(db.Changed) + len(db.FindingsNew) + len(db.FindingsClosed)
+	mixed.Unread = append(slices.Clone(da.Removed), db.Removed...)
+	mixed.FindingsUnread = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
+	extra := len(db.Added) + 2*len(db.Removed) + len(db.Changed) + 2*len(db.FindingsNew) + len(db.FindingsClosed)
 
 	var foreign []string
 	for _, r := range slices.Concat(db.Added, db.Removed) {

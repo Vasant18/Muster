@@ -503,6 +503,8 @@ func TestClientReportHasOneTenant(t *testing.T) {
 	md.Removed = append(slices.Clone(da.Removed), db.Removed...)
 	md.FindingsNew = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
 	md.FindingsClosed = append(slices.Clone(da.FindingsClosed), db.FindingsClosed...)
+	md.Unread = append(slices.Clone(da.Removed), db.Removed...)
+	md.FindingsUnread = append(slices.Clone(da.FindingsNew), db.FindingsNew...)
 
 	for name, out := range map[string][]byte{
 		"html": report.ClientHTML(mixed, &md, nil, branded(t)),

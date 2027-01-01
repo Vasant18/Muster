@@ -126,10 +126,12 @@ same directory name are one repository to the census.
 census.Compare(old, new) -> Diff, error:     # an error when the tenants differ
 
   added    = ids(new) - ids(old)
-  removed  = ids(old) - ids(new)               # a stale host's records count as removed
+  removed  = ids(old) - ids(new) - unread      # a stale host's records count as removed
   changed  = { id : field_changes(old[id], new[id]) for id in both if hash differs }
   findings_new    = finding ids in new.open - old.open
-  findings_closed = finding ids in old.open - new.open (with reason: fixed | accepted | subject removed)
+  findings_closed = finding ids in old.open - new.open - findings_unread (with reason: fixed | accepted | subject removed)
+  unread          = ids(old) - ids(new) whose place the new census did not fully read
+  findings_unread = finding ids in old.open - new.open whose place the new census did not fully read
   return sorted Diff
 ```
 
@@ -137,9 +139,27 @@ census.Compare(old, new) -> Diff, error:     # an error when the tenants differ
 `{path, old, new}` for every leaf that differs, with list items matched by
 their ID (or by value for lists of strings). Paths are JSON Pointer.
 
+**Not checked is not closed.** A file a limit cut, or one that could not be
+read, says nothing about what was in it. A record or an open finding of the old
+census that the new one does not have is therefore looked up by its evidence in
+what the new census says it did not read: the files and folders listed as
+skipped, the notes of each limit (rule and instruction files of a tool under a
+place, matches of a pattern, projects of a user, files of a bundle, servers or
+keys of a file) and the files that could not be parsed. When its place is among
+them it goes to `unread` or `findings_unread`, never to `removed` or
+`findings_closed`. A limit note Muster does not know counts for everything that
+bundle did not show as read. A file that was read and no longer holds the
+finding closes it, and so does a file that is gone from a place that was fully
+read. The import of an account or a network refuses a file past a limit, so only
+records it was refused hold a finding of it.
+
+The new census does not hold an unread finding, so it is listed once. When a
+later census reads the place, a finding that still holds is listed as new, with
+the same ID, and one that was fixed in between is not listed as closed.
+
 Weekly diff order: new agents, removed agents, changed servers (command, pin,
-URL), mode and permission changes, new findings, closed findings, skill and
-instruction digests changed, coverage change.
+URL), mode and permission changes, new findings, closed findings, findings and
+records not checked, skill and instruction digests changed, coverage change.
 
 A leaf the diff never reports: `hash`, the time fields, `evidence` (where a
 fact was read, not the fact), and the fields the analysis derives from the
@@ -150,7 +170,9 @@ Tests: identical input gives an empty diff (`TestDiffIdentity`); the same
 files collected a week later, with every time field and evidence source
 different, give an empty diff (`TestDiffIgnoresVolatileFields`); the planted
 weekly changes are all reported and nothing else (`TestDiffPlantedChanges`);
-swapping old and new swaps added and removed (`TestDiffSymmetry`).
+swapping old and new swaps added and removed (`TestDiffSymmetry`); a finding in
+a file that a limit cut is not reported closed by `diff`, `watch`,
+`siem-jsonl` or `tickets-csv` (`TestAFindingOfACutFileIsNotReportedClosed`).
 
 ## Drift
 

@@ -131,12 +131,18 @@ type Summary struct {
 	Changed        int            `json:"changed"`
 	FindingsNew    map[string]int `json:"findings_new"`
 	FindingsClosed int            `json:"findings_closed"`
+	Unread         int            `json:"unread,omitempty"`
+	FindingsUnread int            `json:"findings_unread,omitempty"`
 }
 
 // SummaryMarkdown is the body of a file that holds counts only.
 func SummaryMarkdown(s Summary) []byte {
-	return fmt.Appendf(nil, "# Counts of the changes since the last census\n\n- Records added: %d\n- Records removed: %d\n- Records changed: %d\n- New findings: %s\n- Closed findings: %d\n",
+	out := fmt.Appendf(nil, "# Counts of the changes since the last census\n\n- Records added: %d\n- Records removed: %d\n- Records changed: %d\n- New findings: %s\n- Closed findings: %d\n",
 		s.Added, s.Removed, s.Changed, bySeverity(s.FindingsNew), s.FindingsClosed)
+	if s.Unread+s.FindingsUnread > 0 {
+		out = fmt.Appendf(out, "- Not checked, because their place was not fully read: %d records and %d findings\n", s.Unread, s.FindingsUnread)
+	}
+	return out
 }
 
 // bySeverity is a total, and its parts from the most severe down.

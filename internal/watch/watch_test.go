@@ -128,6 +128,16 @@ func TestHeaderListsNotes(t *testing.T) {
 	}
 }
 
+func TestTheCountsSayWhatWasNotChecked(t *testing.T) {
+	const line = "- Not checked, because their place was not fully read: 2 records and 3 findings\n"
+	if md := string(SummaryMarkdown(Summary{Unread: 2, FindingsUnread: 3})); !strings.Contains(md, line) {
+		t.Errorf("no %q in\n%s", line, md)
+	}
+	if md := string(SummaryMarkdown(Summary{})); strings.Contains(md, "Not checked") {
+		t.Errorf("a line about nothing in\n%s", md)
+	}
+}
+
 func TestDocumentJSONStates(t *testing.T) {
 	d := run(t1.Add(-72*time.Hour), 25*time.Hour).Document("diff")
 	if d.Schema != Schema || d.Tenant != "acme" || !d.Missed || *d.GapSeconds != 72*3600 || *d.ExpectedSeconds != 25*3600 || d.Previous == nil {

@@ -20,6 +20,20 @@
 - A project name with a line break is refused with a note, and a line break in
   any name cannot start a line of `notes.txt`.
 
+- What a census did not fully read is not reported as gone. A finding or a
+  record in a file that a limit cut, or that could not be read, is listed as not
+  checked in `diff`, `watch` and the reports, and `siem-jsonl`, `siem-cef` and
+  `tickets-csv` do not write it as closed.
+- A project entry of a tool's state file that grants something, such as an MCP
+  server or an allow rule, is read however many projects are listed before it.
+- A tool's single rule files, such as `.cursorrules`, are read before the files
+  of its rule folders, so a full folder cannot push one out.
+- The search for rule files past a limit stops after 5000 were left out, and the
+  note says that it did.
+- The Windows script measures a path in bytes, as `muster import` does.
+- `muster import` gives every file with a secret its own finding, however long
+  the paths are.
+
 ### Added
 
 - Windsurf and Devin desktop setups are read: MCP servers, permissions and
@@ -210,8 +224,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-15a818bbe310ad1409303c4372d3307193bfc0817fae0416ac97d6bea7fac767  collect-unix.sh
-b77983e2abf373b0e14e7e2183751cea743ff0840fa26fb05680a61a21980ef2  collect-windows.ps1
+4d089a22ef3e0444d2839f81b2cd80062465ab53e89a21680e3889ceef9eb45e  collect-unix.sh
+9214b67c647bd6f7e7c938763db2c4b82cf5748c593cf3066e36d17b377b0b7b  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

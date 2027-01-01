@@ -105,6 +105,10 @@ type Diff struct {
 	Changed        []Change
 	FindingsNew    []model.Finding
 	FindingsClosed []Closed
+	// Unread and FindingsUnread are of the earlier census only, and neither
+	// removed nor closed: their place was not fully read this time.
+	Unread         []model.Record
+	FindingsUnread []model.Finding
 	CoverageFrom   Coverage
 	CoverageTo     Coverage
 	Repos          map[model.ID]model.Text // agent to repository, in either census

@@ -19,6 +19,8 @@ type Diff struct {
 	Changed        []Change        `json:"changed"`
 	FindingsNew    []Ref           `json:"findings_new"`
 	FindingsClosed []Closed        `json:"findings_closed"`
+	Unread         []Ref           `json:"unread,omitempty"`          // gone, but their place was not fully read
+	FindingsUnread []Unread        `json:"findings_unread,omitempty"` // not closed, for the same reason
 	Coverage       *CoverageChange `json:"coverage,omitempty"`
 }
 
@@ -51,6 +53,14 @@ type Closed struct {
 	Reason  string   `json:"reason"` // fixed, accepted or subject removed
 }
 
+// Unread is a finding open in the old snapshot that the new one does not have
+// because the place it was found in was not fully read.
+type Unread struct {
+	ID      model.ID `json:"id"`
+	Rule    string   `json:"rule"`
+	Subject model.ID `json:"subject"`
+}
+
 // Reasons a finding closed.
 const (
 	ClosedFixed          = "fixed"
@@ -66,7 +76,7 @@ type CoverageChange struct {
 
 // Empty reports whether nothing changed.
 func (d *Diff) Empty() bool {
-	return len(d.Added)+len(d.Removed)+len(d.Changed)+len(d.FindingsNew)+len(d.FindingsClosed) == 0 && d.Coverage == nil
+	return len(d.Added)+len(d.Removed)+len(d.Changed)+len(d.FindingsNew)+len(d.FindingsClosed)+len(d.Unread)+len(d.FindingsUnread) == 0 && d.Coverage == nil
 }
 
 // ignored are fields a diff never reports: the volatile ones, the hash, the
@@ -93,7 +103,8 @@ func refOrder(a, b Ref) int {
 }
 
 // Compare lists what changed from old to new. A host carried forward is not
-// a change; a stale host's records are removed. It refuses snapshots of two
+// a change; a stale host's records are removed. What a limit kept from being
+// read is neither removed nor closed. It refuses snapshots of two
 // tenants, so a caller that mixes them up gets an error and not a diff of one
 // customer against another.
 func Compare(old, new *Snapshot) (Diff, error) {
@@ -106,6 +117,7 @@ func Compare(old, new *Snapshot) (Diff, error) {
 func compare(old, new *Snapshot) Diff {
 	d := Diff{Added: []Ref{}, Removed: []Ref{}, Changed: []Change{}, FindingsNew: []Ref{}, FindingsClosed: []Closed{}}
 	oi, ni := old.index(), new.index()
+	places := newUnseen(old, new, oi, ni)
 	for id, r := range ni {
 		if _, ok := oi[id]; !ok {
 			d.Added = append(d.Added, Ref{id, r.RecordKind()})
@@ -114,7 +126,11 @@ func compare(old, new *Snapshot) Diff {
 	for id, r := range oi {
 		n, ok := ni[id]
 		if !ok {
-			d.Removed = append(d.Removed, Ref{id, r.RecordKind()})
+			if places.record(r) {
+				d.Unread = append(d.Unread, Ref{id, r.RecordKind()})
+			} else {
+				d.Removed = append(d.Removed, Ref{id, r.RecordKind()})
+			}
 			continue
 		}
 		if fs := FieldChanges(r, n); len(fs) > 0 {
@@ -123,6 +139,7 @@ func compare(old, new *Snapshot) Diff {
 	}
 	slices.SortFunc(d.Added, refOrder)
 	slices.SortFunc(d.Removed, refOrder)
+	slices.SortFunc(d.Unread, refOrder)
 	slices.SortFunc(d.Changed, func(a, b Change) int { return refOrder(Ref{a.ID, a.Kind}, Ref{b.ID, b.Kind}) })
 
 	open := func(s *Snapshot) map[model.ID]model.Finding {
@@ -160,9 +177,14 @@ func compare(old, new *Snapshot) Diff {
 		case ni[f.Subject] == nil && (oi[f.Subject] != nil || !f.Subject.Valid()):
 			reason = ClosedSubjectRemoved
 		}
+		if _, ok := newAll[f.ID]; !ok && places.finding(f, ni[f.Subject] == nil) {
+			d.FindingsUnread = append(d.FindingsUnread, Unread{ID: f.ID, Rule: f.Rule, Subject: f.Subject})
+			continue
+		}
 		d.FindingsClosed = append(d.FindingsClosed, Closed{ID: f.ID, Rule: f.Rule, Subject: f.Subject, Reason: reason})
 	}
 	slices.SortFunc(d.FindingsNew, refOrder)
+	slices.SortFunc(d.FindingsUnread, func(a, b Unread) int { return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.ID, b.ID)) })
 	slices.SortFunc(d.FindingsClosed, func(a, b Closed) int { return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.ID, b.ID)) })
 
 	if !equalCoverage(old.Coverage, new.Coverage) {

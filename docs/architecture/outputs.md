@@ -15,7 +15,7 @@ The renderers take their own small value types, so they do not import
 | Type | Carries |
 |---|---|
 | `report.Snapshot` | tenant slug, display name, time taken, Muster and catalogue versions, collector versions, the bundles read (a repository's name and agents with its bundle), coverage counts, every record except findings, the findings, the scores (`analysis.Score`), and the registry comparison or nil |
-| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, both coverages, and the repository of each repository agent |
+| `report.Diff` | tenant slug, both times, added and removed records, changed records as JSON Pointer field changes, new findings, closed findings with a reason, the records and findings whose place was not fully read this time, both coverages, and the repository of each repository agent |
 
 The renderers read one tenant. Anything that does not belong to the
 snapshot's tenant is left out of every output and counted, and the report,
@@ -128,7 +128,7 @@ words "trifecta", "MCP" or "registry" in the report's own sentences;
 | Section | Says |
 |---|---|
 | Where you stand | one rating sentence and a table of counts. "Needs attention now" when a critical finding is open, "Needs attention soon" for high, "Mostly in good shape" when only smaller ones are open. With no open finding it says "No problems found in what we could see" and "This does not prove that everything is safe". When the check was incomplete (a machine missing or stale, a file not read) it adds that there may be problems it did not see |
-| Since the last check | the trend against the previous snapshot: the earlier and the present count of urgent and important problems, a sentence saying improved, got worse or unchanged, the new and missing assistants, the new and closed problems, and a line when the number of machines checked differs. Without a previous snapshot it says "This is the first check for your company" and shows no numbers. When the previous check cannot be compared (its diff names another tenant) it says so and shows no trend |
+| Since the last check | the trend against the previous snapshot: the earlier and the present count of urgent and important problems, a sentence saying improved, got worse or unchanged, the new and missing assistants, the new and closed problems, the number of earlier problems that could not be checked this time, and a line when the number of machines checked differs. Without a previous snapshot it says "This is the first check for your company" and shows no numbers. When the previous check cannot be compared (its diff names another tenant) it says so and shows no trend |
 | What changed | up to 5 each of new assistants, assistants no longer found, new problems and closed problems, each cut with "and N more"; only with a comparison |
 | Fix these first | at most 5 items, one per kind of problem (rule), ordered by severity, then the highest score among the agents affected, then rule. Each gives the severity as a word (Urgent, Important, Worth fixing, Minor, For your information), what the problem means, up to 3 affected names ("and N more" after them) and what to do. The meaning is the catalogue's `plain.json` sentence and the fix is the one `fixes.json` sentence every export uses, never text from the customer's files. The fix sentences are the technical wording of `fixes.json` and may use its terms. More than 5 kinds give a line with the count left out. Nothing open gives "Nothing needs fixing right now" |
 | How complete this check is | machines checked of expected, machines not seen recently, repositories, company cloud accounts, automation-tool accounts, network log sources and cloud platform accounts (each with the ones not seen recently), files not read in full or skipped, the foreign-record count when there is one, the logo note when there is one, and what the check cannot see |
@@ -281,7 +281,9 @@ file and no network.
 Order: open, accepted, closed; inside each by severity (highest first), rule
 and ID. A finding is written once, as the latest census has it: when the
 snapshot holds it as open or accepted, the diff's closed entry for the same ID
-is dropped. A closed row is how a ticket system learns to close a ticket, so
+is dropped. A finding whose place was not fully read this time is not written
+as closed ([census.md](census.md#diff)); the command says on stderr how many
+there are. A closed row is how a ticket system learns to close a ticket, so
 run the export after every census: a finding is reported closed by the census
 that closes it, once. The first census has no earlier one, and the command says
 that no finding can be closed.

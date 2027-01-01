@@ -479,6 +479,27 @@ func TestSelection(t *testing.T) {
 	}
 }
 
+func TestAFindingThatWasNotCheckedIsNotWrittenAsClosed(t *testing.T) {
+	s, d := reportworld.SmallOffice(reportworld.Plain)
+	_, other := reportworld.SmallOfficeIn("beta", reportworld.Plain)
+	held := d.FindingsClosed[0].Finding
+	d.FindingsClosed = nil
+	d.FindingsUnread = []model.Finding{held, other.FindingsClosed[0].Finding}
+	for name, w := range writers {
+		res := w(s, &d, nil, allStates)
+		if res.Unread != 1 || res.Foreign != 1 || bytes.Contains(res.Data, []byte(held.ID)) {
+			t.Errorf("%s: %d not checked, %d foreign", name, res.Unread, res.Foreign)
+		}
+		if notes := strings.Join(res.Notes(), "\n"); !strings.Contains(notes, "1 findings of the last census are not written, as open or as closed") {
+			t.Errorf("%s: notes: %s", name, notes)
+		}
+	}
+	d.Tenant = "beta"
+	if res := export.SIEMJSONL(s, &d, nil, allStates); res.Unread != 0 || res.Foreign != 2 {
+		t.Errorf("a diff of another tenant: %d not checked, %d foreign", res.Unread, res.Foreign)
+	}
+}
+
 func TestAFindingIsListedOnce(t *testing.T) {
 	s, d := reportworld.SmallOffice(reportworld.Plain)
 	accepted := s.Findings[len(s.Findings)-1]

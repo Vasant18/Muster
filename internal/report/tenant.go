@@ -136,7 +136,7 @@ func (s Snapshot) Foreign() int {
 // other than tenant, is left out whole.
 func (d Diff) OwnOnly(tenant string) (Diff, int) {
 	if d.Tenant != tenant || tenant == "" {
-		n := len(d.Added) + len(d.Removed) + len(d.Changed) + len(d.FindingsNew) + len(d.FindingsClosed)
+		n := len(d.Added) + len(d.Removed) + len(d.Changed) + len(d.FindingsNew) + len(d.FindingsClosed) + len(d.Unread) + len(d.FindingsUnread)
 		return Diff{Tenant: tenant}, max(n, 1)
 	}
 	out, dropped := d, 0
@@ -151,7 +151,7 @@ func (d Diff) OwnOnly(tenant string) (Diff, int) {
 		}
 		return o
 	}
-	out.Added, out.Removed = keep(d.Added), keep(d.Removed)
+	out.Added, out.Removed, out.Unread = keep(d.Added), keep(d.Removed), keep(d.Unread)
 	out.Changed = nil
 	for _, c := range d.Changed {
 		if c.Tenant == tenant {
@@ -160,14 +160,19 @@ func (d Diff) OwnOnly(tenant string) (Diff, int) {
 			dropped++
 		}
 	}
-	out.FindingsNew, out.FindingsClosed = nil, nil
-	for _, f := range d.FindingsNew {
-		if f.Tenant == tenant {
-			out.FindingsNew = append(out.FindingsNew, f)
-		} else {
-			dropped++
+	keepFindings := func(fs []model.Finding) []model.Finding {
+		var o []model.Finding
+		for _, f := range fs {
+			if f.Tenant == tenant {
+				o = append(o, f)
+			} else {
+				dropped++
+			}
 		}
+		return o
 	}
+	out.FindingsNew, out.FindingsUnread = keepFindings(d.FindingsNew), keepFindings(d.FindingsUnread)
+	out.FindingsClosed = nil
 	for _, c := range d.FindingsClosed {
 		if c.Finding.Tenant == tenant {
 			out.FindingsClosed = append(out.FindingsClosed, c)

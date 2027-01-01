@@ -24,6 +24,8 @@
         "changed": {"type": "array", "items": {"type": "object", "required": ["id", "kind", "fields"]}},
         "findings_new": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
         "findings_closed": {"type": "array", "items": {"type": "object", "required": ["id", "rule", "subject", "reason"]}},
+        "unread": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "findings_unread": {"type": "array", "items": {"type": "object", "required": ["id", "rule", "subject"]}},
         "coverage": {"type": "object", "required": ["old", "new"]}
       }
     },
@@ -37,7 +39,9 @@
         "removed": {"type": "integer", "minimum": 0},
         "changed": {"type": "integer", "minimum": 0},
         "findings_new": {"$ref": "#/$defs/by_severity"},
-        "findings_closed": {"type": "integer", "minimum": 0}
+        "findings_closed": {"type": "integer", "minimum": 0},
+        "unread": {"type": "integer", "minimum": 0},
+        "findings_unread": {"type": "integer", "minimum": 0}
       }
     },
     "baseline": {

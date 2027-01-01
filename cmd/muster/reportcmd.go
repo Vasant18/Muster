@@ -530,7 +530,7 @@ func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 		}
 		return list
 	}
-	out.Added, out.Removed = records(new, d.Added), records(old, d.Removed)
+	out.Added, out.Removed, out.Unread = records(new, d.Added), records(old, d.Removed), records(old, d.Unread)
 	for _, c := range d.Changed {
 		change := report.Change{Tenant: new.Tenant, ID: c.ID, Kind: c.Kind}
 		for _, f := range c.Fields {
@@ -552,6 +552,9 @@ func reportDiff(old, new *census.Snapshot, d census.Diff) report.Diff {
 	}
 	for _, c := range d.FindingsClosed {
 		out.FindingsClosed = append(out.FindingsClosed, report.Closed{Finding: before[c.ID], Reason: c.Reason})
+	}
+	for _, f := range d.FindingsUnread {
+		out.FindingsUnread = append(out.FindingsUnread, before[f.ID])
 	}
 	return out
 }

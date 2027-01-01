@@ -305,7 +305,8 @@ func (a *app) watchFiles(t *tenant.Tenant, run watch.Run, previous, snap *census
 
 func summaryOf(d census.Diff, s *census.Snapshot) watch.Summary {
 	sum := watch.Summary{Added: len(d.Added), Removed: len(d.Removed), Changed: len(d.Changed),
-		FindingsNew: map[string]int{}, FindingsClosed: len(d.FindingsClosed)}
+		FindingsNew: map[string]int{}, FindingsClosed: len(d.FindingsClosed),
+		Unread: len(d.Unread), FindingsUnread: len(d.FindingsUnread)}
 	severity := make(map[model.ID]model.Severity, len(s.Findings))
 	for _, f := range s.Findings {
 		severity[f.ID] = f.Severity

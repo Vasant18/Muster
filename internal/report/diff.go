@@ -50,6 +50,16 @@ func DiffMarkdown(tenant string, org model.Text, d Diff) []byte {
 		closed[i], reasons[i] = c.Finding, c.Reason
 	}
 	doc = append(doc, section("Closed findings", findings(closed, reasons))...)
+	if len(d.FindingsUnread) > 0 {
+		doc = append(doc, heading{2, []seg{w("Findings not checked")}},
+			para{w("Open in the last census, and not closed: the place each was found in was not fully read this time.")},
+			list{items: findings(d.FindingsUnread, nil)})
+	}
+	if len(d.Unread) > 0 {
+		doc = append(doc, heading{2, []seg{w("Records not checked")}},
+			para{w("In the last census, and not removed: the place each was read from was not fully read this time.")},
+			list{items: records(sortedRecords(d.Unread), d.places())})
+	}
 	doc = append(doc, section("Skills and instruction files changed", changes(groups["skills"]))...)
 	other := changes(groups["other"])
 	for _, r := range otherAdded {

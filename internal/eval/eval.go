@@ -291,7 +291,7 @@ func Score(truth sim.Truth, obs []Observation) Metrics {
 	}
 	for _, o := range obs {
 		if d := o.Repeat; d != nil {
-			n := len(d.Added) + len(d.Removed) + len(d.Changed) + len(d.FindingsNew) + len(d.FindingsClosed)
+			n := len(d.Added) + len(d.Removed) + len(d.Changed) + len(d.FindingsNew) + len(d.FindingsClosed) + len(d.Unread) + len(d.FindingsUnread)
 			if n > 0 {
 				m.Spurious += n
 				m.miss("spurious", when{o.Tenant, o.Week}, "%d changes", n)

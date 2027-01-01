@@ -66,6 +66,16 @@ func TestAFindingOfACutFileIsNotReportedClosed(t *testing.T) {
 			func(t *testing.T, root string) {
 				writeRules(t, filepath.Join(root, "app", ".windsurf", "rules"), "a%03d.md", files+1)
 			}, "open", false},
+		{"a setting removed beside one that points elsewhere", "MS-033", "app/.vscode/settings.json",
+			`{"roo-cline.customStoragePath": "/elsewhere", "chat.tools.autoApprove": true}`,
+			func(t *testing.T, root string) {
+				write(t, filepath.Join(root, "app", ".vscode", "settings.json"), `{"roo-cline.customStoragePath": "/elsewhere"}`)
+			}, "closed", false},
+		{"a setting removed beside a file that is imported", "MS-033", "app/.vscode/settings.json",
+			`{"roo-cline.autoImportSettingsPath": "/elsewhere.json", "chat.tools.autoApprove": true}`,
+			func(t *testing.T, root string) {
+				write(t, filepath.Join(root, "app", ".vscode", "settings.json"), `{"roo-cline.autoImportSettingsPath": "/elsewhere.json"}`)
+			}, "closed", false},
 		{"a grant taken from a listed project past which others are left out", "MS-031", "../home/alice/.claude.json", listedState(0, `"Bash(*)"`),
 			func(t *testing.T, root string) {
 				write(t, filepath.Join(root, "..", "home", "alice", ".claude.json"), listedState(0, ""))

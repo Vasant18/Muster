@@ -551,7 +551,7 @@ func (r *reader) summarise(c *model.Context) {
 		r.Limits("context providers send requests to " + strings.Join(hosts, ", ") + more)
 	}
 	if r.used > 0 {
-		r.note("MS-900", collect.ReasonLimits, "", 0,
+		r.note("MS-900", collect.ReasonElsewhere, "", 0,
 			fmt.Sprintf("%d blocks are used by reference: what they add is defined on the hub or in another file and is not read", r.used))
 	}
 }

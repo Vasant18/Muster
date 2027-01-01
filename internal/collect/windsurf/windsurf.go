@@ -157,7 +157,7 @@ func noteBothSystemFolders(s *scaffold.Sink) {
 	for _, r := range s.In.Related {
 		v := vendorFolder(r.File.Path.Raw())
 		if r.File.Scope == string(model.ScopeManaged) && own != "" && v != "" && v != own {
-			s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: s.Src, Path: s.In.File.Path,
+			s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonElsewhere, Source: s.Src, Path: s.In.File.Path,
 				Message: model.T("both the Devin and the Windsurf system folders are present; both are read")})
 			return
 		}

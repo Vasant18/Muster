@@ -93,6 +93,7 @@ const (
 	ReasonShape        = "unexpected-shape"  // a key the collector reads holds the wrong kind of value
 	ReasonInternal     = "internal"          // a collector failed on this file; see Run
 	ReasonProjectsCut  = "projects-left-out" // listed projects that grant nothing were not read
+	ReasonElsewhere    = "about-elsewhere"   // a remark on something outside the file, which was read
 )
 
 // ShapeNote makes the MS-901 note for a key whose value is not the kind the

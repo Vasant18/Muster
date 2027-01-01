@@ -184,7 +184,7 @@ func agentServers(in collect.Input) (records []model.Record, notes []model.Note,
 		}
 	}
 	if names > 0 {
-		s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: s.Src, Path: in.File.Path,
+		s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonElsewhere, Source: s.Src, Path: in.File.Path,
 			Message: model.T(fmt.Sprintf("%d MCP server name(s) listed without a definition", names))})
 	}
 	if len(ids) == 0 {

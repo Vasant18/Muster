@@ -40,7 +40,7 @@ func readConfig(s *scaffold.Sink) {
 	}
 	if sc := s.Scope(); (sc == model.ScopeProject || sc == model.ScopeLocal) &&
 		(root.Has("permission_mode") || root.Has("local_tools_bypass_permissions")) {
-		s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonLimits, Source: s.Src, Path: s.In.File.Path,
+		s.Note(model.Note{Rule: "MS-900", Reason: collect.ReasonElsewhere, Source: s.Src, Path: s.In.File.Path,
 			Message: model.T("permission_mode and local_tools_bypass_permissions are read by the product from the user layer only")})
 	}
 	readConfigFrom(s, c, root)

@@ -54,7 +54,7 @@ func AddRooSettings(res *collect.Result, in collect.Input, root *parse.Node) {
 	r.importPath(c, set["autoImportSettingsPath"])
 	for _, v := range set["customStoragePath"] {
 		if v.n.Kind != parse.Null && !(v.n.Kind == parse.String && strings.TrimSpace(v.n.Value) == "") {
-			r.note("MS-900", collect.ReasonLimits, "roo-cline.customStoragePath: Roo Code keeps its files in another folder, which is not read")
+			r.note("MS-900", collect.ReasonElsewhere, "roo-cline.customStoragePath: Roo Code keeps its files in another folder, which is not read")
 			break
 		}
 	}
@@ -147,7 +147,7 @@ func (r *reader) importPath(c *model.Context, vs []setting) {
 			r.Mode(c, r.Scope(), model.ModeAutoImportSettings, oneLine(s))
 		}
 		r.Add(mcpconf.Cred(r.Ctx, model.PlaceReference, v.ptr, rooSection+".autoImportSettingsPath", mcpconf.Placeholder{}, v.n.Line))
-		r.note("MS-900", collect.ReasonLimits, "roo-cline.autoImportSettingsPath: Roo Code imports settings from a file that is not read")
+		r.note("MS-900", collect.ReasonElsewhere, "roo-cline.autoImportSettingsPath: Roo Code imports settings from a file that is not read")
 		return
 	}
 }

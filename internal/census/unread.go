@@ -17,7 +17,8 @@ type gaps struct {
 	all      bool                // anything that no record shows was read
 	projects bool                // any project
 	refused  bool                // records of a place that was read
-	rules    bool                // rule and instruction files, read or not
+	rules    bool                // rule and instruction files that were not read
+	scanned  bool                // rule and instruction files, even those scanned for hidden text
 	under    set                 // folders, and files that were not collected
 	places   map[ruleSet]*places // rule files past a limit
 	matches  map[string][]string // folder to the patterns with too many matches
@@ -119,7 +120,7 @@ func newUnseen(old, now *Snapshot, oldIdx, nowIdx map[model.ID]model.Record) *un
 }
 
 func (g *gaps) any() bool {
-	return g.all || g.projects || g.refused || g.rules || len(g.under)+len(g.places)+len(g.matches)+len(g.parts)+len(g.listed) > 0
+	return g.all || g.projects || g.refused || g.rules || g.scanned || len(g.under)+len(g.places)+len(g.matches)+len(g.parts)+len(g.listed) > 0
 }
 
 // add takes in what one input says it did not read.
@@ -139,9 +140,12 @@ func (g *gaps) add(in Input) {
 			g.all = g.all || strings.HasPrefix(text, "too-many")
 			g.skipped(p)
 		case n.Rule == "MS-902" && strings.HasSuffix(text, " are not listed"):
-			if strings.Contains(text, " more rule files ") {
+			switch {
+			case strings.Contains(text, " more rule files past a limit "):
+				g.scanned = true
+			case strings.Contains(text, " more rule files "):
 				g.rules = true
-			} else {
+			default:
 				g.all = true
 			}
 			g.part(p, pointer)
@@ -319,7 +323,7 @@ func (g *gaps) holds(e model.Evidence) bool {
 	if p == "manifest.json" || p == "notes.txt" {
 		return false
 	}
-	if g.rules && !g.instructions[exact] && named(anyRule(), p) {
+	if (g.scanned || g.rules && !g.instructions[exact]) && named(anyRule(), p) {
 		return true
 	}
 	if !g.instructions[exact] {

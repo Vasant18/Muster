@@ -243,10 +243,9 @@ type Listed struct {
 	Telling bool
 }
 
-// CapProjects picks at most MaxProjects of a user's listed projects: those the
-// bundle holds files of, then the telling ones, then the rest, each in the
-// order listed. A project with collected files is never left out. cut counts
-// the distinct projects not picked.
+// CapProjects picks a user's listed projects: all those the bundle holds files
+// of, all the telling ones, then the rest in the order listed while fewer than
+// MaxProjects are picked. cut counts the distinct projects not picked.
 func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cut int) {
 	held := map[string]bool{}
 	for _, f := range in.Related {
@@ -263,7 +262,7 @@ func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cu
 		for _, l := range list {
 			switch {
 			case read[l.Key], rank == 0 && !held[l.Key], rank == 1 && !telling[l.Key]:
-			case rank == 0 || len(read) < MaxProjects:
+			case rank < 2 || len(read) < MaxProjects:
 				read[l.Key] = true
 			}
 		}
@@ -273,8 +272,8 @@ func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cu
 
 // ProjectsLeftOut is the note for projects a file lists and CapProjects did not pick.
 func ProjectsLeftOut(in Input, cut int) model.Note {
-	return model.Note{Rule: "MS-902", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path,
-		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are", cut, MaxProjects))}
+	return model.Note{Rule: "MS-902", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path, Pointer: model.T("/projects"),
+		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are, and any more that grant something", cut, MaxProjects))}
 }
 
 // Trees keeps what parsing made of each file, so that files which read each

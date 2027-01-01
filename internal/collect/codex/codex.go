@@ -166,7 +166,7 @@ func (r reader) projects(root *parse.Node, user settings) {
 	}
 }
 
-// listedProjects are the config's projects, the trusted ones first to be read.
+// listedProjects are the config's projects; one that is or may be trusted is always read.
 func listedProjects(table []parse.Entry, user string) []collect.Listed {
 	var out []collect.Listed
 	for _, e := range table {
@@ -174,8 +174,8 @@ func listedProjects(table []parse.Entry, user string) []collect.Listed {
 		if e.Value == nil || e.Value.Kind != parse.Map || key == "" {
 			continue
 		}
-		level, _ := e.Value.Get("trust_level").Str()
-		out = append(out, collect.Listed{Key: key, Telling: level == "trusted"})
+		level := entryTrust(e.Value)
+		out = append(out, collect.Listed{Key: key, Telling: level == trustYes || level == trustUnknown})
 	}
 	return out
 }

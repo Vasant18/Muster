@@ -64,7 +64,7 @@ func TestAFileThatDeclaresServersIsReadPastTheRuleLimit(t *testing.T) {
 
 func TestAProjectCutIsMoreThanInformation(t *testing.T) {
 	m := newBundle()
-	m.file("~alice/.claude.json", "claude-code/state", "user", listed(201, allowed))
+	m.file("~alice/.claude.json", "claude-code/state", "user", listed(201, silent))
 	s := take(t, m.read(t, model.HostID(tenant, "host-a")))
 	var got []model.Severity
 	for _, f := range s.Findings {
@@ -86,5 +86,32 @@ func TestRuleFilesLeftOutAreListedAfterOtherSkips(t *testing.T) {
 	cb := m.read(t, model.HostID(tenant, "host-a"))
 	if !slices.Contains(pathsOf(notesOf(cb, "MS-902", "file-not-collected")), "~alice/.claude/settings.local.json") {
 		t.Error("the rule files pushed the settings file out of the list")
+	}
+}
+
+func TestTheCountOfUnlistedSkipsSaysWhenOnlyRuleFilesAreMissing(t *testing.T) {
+	for _, c := range []struct {
+		rules, others int
+		want          string
+	}{
+		{1100, 1, "101 more rule files left out are not listed"},
+		{10, 1000, "10 more rule files left out are not listed"},
+		{10, 1001, "11 more skipped entries are not listed"},
+	} {
+		m := newBundle()
+		for i := range c.rules {
+			m.skip(fmt.Sprintf("/Users/alice/p/.cursor/rules/r%04d.mdc", i), "rule-file-limit")
+		}
+		for i := range c.others {
+			m.skip(fmt.Sprintf("/Users/alice/p%04d/.mcp.json", i), "too-large")
+		}
+		cb := m.read(t, model.HostID(tenant, "host-a"))
+		var got []string
+		for _, n := range notesOf(cb, "MS-902", collect.ReasonLimits) {
+			got = append(got, n.Message.Raw())
+		}
+		if !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%d rule files and %d others: %q", c.rules, c.others, got)
+		}
 	}
 }

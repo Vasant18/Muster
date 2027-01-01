@@ -84,14 +84,15 @@ type Collector interface {
 
 // Note reasons a collector adds besides the parser's.
 const (
-	ReasonUnknownKeys  = "unknown-keys"     // keys the collector does not know; names in Keys
-	ReasonLimits       = "limits"           // something the tool decides that no file shows
-	ReasonVariants     = "variants"         // an entry had more readings than the collector keeps
-	ReasonServers      = "servers"          // a file listed more servers than the collector keeps
-	ReasonUsers        = "users"            // a system file was attributed to more users than the collector keeps
-	ReasonUnknownValue = "unknown-value"    // a setting holds a value the collector does not know
-	ReasonShape        = "unexpected-shape" // a key the collector reads holds the wrong kind of value
-	ReasonInternal     = "internal"         // a collector failed on this file; see Run
+	ReasonUnknownKeys  = "unknown-keys"      // keys the collector does not know; names in Keys
+	ReasonLimits       = "limits"            // something the tool decides that no file shows
+	ReasonVariants     = "variants"          // an entry had more readings than the collector keeps
+	ReasonServers      = "servers"           // a file listed more servers than the collector keeps
+	ReasonUsers        = "users"             // a system file was attributed to more users than the collector keeps
+	ReasonUnknownValue = "unknown-value"     // a setting holds a value the collector does not know
+	ReasonShape        = "unexpected-shape"  // a key the collector reads holds the wrong kind of value
+	ReasonInternal     = "internal"          // a collector failed on this file; see Run
+	ReasonProjectsCut  = "projects-left-out" // listed projects that grant nothing were not read
 )
 
 // ShapeNote makes the MS-901 note for a key whose value is not the kind the
@@ -272,7 +273,7 @@ func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cu
 
 // ProjectsLeftOut is the note for projects a file lists and CapProjects did not pick.
 func ProjectsLeftOut(in Input, cut int) model.Note {
-	return model.Note{Rule: "MS-902", Reason: ReasonLimits, Source: SourceID(in), Path: in.File.Path, Pointer: model.T("/projects"),
+	return model.Note{Rule: "MS-902", Reason: ReasonProjectsCut, Source: SourceID(in), Path: in.File.Path, Pointer: model.T("/projects"),
 		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are, and any more that grant something", cut, MaxProjects))}
 }
 

@@ -150,7 +150,9 @@ them it goes to `unread` or `findings_unread`, never to `removed` or
 `findings_closed`. A limit note Muster does not know counts for everything that
 bundle did not show as read. A file that was read and no longer holds the
 finding closes it, and so does a file that is gone from a place that was fully
-read. The import of an account or a network refuses a file past a limit, so only
+read. Listed projects left unread by their limit are ones that grant nothing,
+so a server or an approval that a project entry held, and no census shows, is
+closed; only what is known by the whole file is not checked. The import of an account or a network refuses a file past a limit, so only
 records it was refused hold a finding of it.
 
 The new census does not hold an unread finding, so it is listed once. When a

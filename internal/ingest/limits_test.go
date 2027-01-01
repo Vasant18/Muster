@@ -27,7 +27,7 @@ func pathsOf(notes []model.Note) []string {
 
 func leftOut(cb census.Bundle) []string {
 	var out []string
-	for _, n := range notesOf(cb, "MS-902", collect.ReasonLimits) {
+	for _, n := range notesOf(cb, "MS-902", collect.ReasonProjectsCut) {
 		if strings.Contains(n.Message.Raw(), "listed projects were not read") {
 			out = append(out, n.Message.Raw())
 		}
@@ -268,7 +268,7 @@ func TestTheNoteOfAProjectCutPointsAtTheProjects(t *testing.T) {
 	m := newBundle()
 	m.file("~alice/.claude.json", "claude-code/state", "user", listed(203, silent))
 	cb := m.read(t, model.HostID(tenant, "host-a"))
-	for _, n := range notesOf(cb, "MS-902", collect.ReasonLimits) {
+	for _, n := range notesOf(cb, "MS-902", collect.ReasonProjectsCut) {
 		if strings.Contains(n.Message.Raw(), "listed projects were not read") && n.Pointer.Raw() != "/projects" {
 			t.Errorf("pointer %q", n.Pointer.Raw())
 		}

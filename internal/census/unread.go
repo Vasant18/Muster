@@ -22,6 +22,7 @@ type gaps struct {
 	places   map[ruleSet]*places // rule files past a limit
 	matches  map[string][]string // folder to the patterns with too many matches
 	parts    map[string]set      // file to the pointers not read; "" is all of it
+	listed   set                 // files that list projects, some of which were left out
 
 	read         set // every path a record shows was read
 	instructions set // every rule and instruction file read
@@ -42,7 +43,8 @@ type places struct {
 // what the notes say is looked up by folder.
 func newGaps() *gaps {
 	return &gaps{under: set{}, places: map[ruleSet]*places{}, matches: map[string][]string{}, parts: map[string]set{},
-		read: set{}, instructions: set{}}
+		listed: set{},
+		read:   set{}, instructions: set{}}
 }
 
 // aside are the notes at a file's path that are not about reading that file.
@@ -114,7 +116,7 @@ func newUnseen(old, now *Snapshot, oldIdx, nowIdx map[model.ID]model.Record) *un
 }
 
 func (g *gaps) any() bool {
-	return g.all || g.projects || g.refused || g.rules || len(g.under)+len(g.places)+len(g.matches)+len(g.parts) > 0
+	return g.all || g.projects || g.refused || g.rules || len(g.under)+len(g.places)+len(g.matches)+len(g.parts)+len(g.listed) > 0
 }
 
 // add takes in what one input says it did not read.
@@ -141,6 +143,8 @@ func (g *gaps) add(in Input) {
 			}
 			g.part(p, pointer)
 		case slices.Contains(aside, n.Reason):
+		case n.Rule == "MS-902" && n.Reason == "projects-left-out":
+			g.listed[p] = true
 		case n.Rule == "MS-900", n.Rule == "MS-902", n.Rule == "MS-901" && pointer != "":
 			g.all = g.all || n.Rule == "MS-902" && strings.HasPrefix(text, "more than ")
 			g.part(p, pointer)
@@ -246,7 +250,7 @@ func (u *unseen) record(r model.Record) bool {
 	if len(u.gaps) == 0 {
 		return false
 	}
-	return u.missed(u.owners[r.RecordID()], r.Rec().Evidence)
+	return u.missed(u.owners[r.RecordID()], r.Rec().Evidence, false)
 }
 
 // finding reports whether a finding the new census does not have may still hold.
@@ -263,10 +267,13 @@ func (u *unseen) finding(f model.Finding, subjectGone bool) bool {
 			}
 		}
 	}
-	return u.missed(u.owners[f.Subject], ev)
+	// Every project entry that grants something was read, so a grant that
+	// one held and no census shows is gone.
+	grant := slices.ContainsFunc(f.Evidence, func(e model.Evidence) bool { return strings.HasPrefix(e.Pointer.Raw(), "/projects/") })
+	return u.missed(u.owners[f.Subject], ev, grant)
 }
 
-func (u *unseen) missed(hosts []model.ID, ev []model.Evidence) bool {
+func (u *unseen) missed(hosts []model.ID, ev []model.Evidence, grant bool) bool {
 	hosts = slices.Clone(hosts)
 	for _, e := range ev {
 		hosts = append(hosts, u.owners[e.Source]...)
@@ -281,12 +288,18 @@ func (u *unseen) missed(hosts []model.ID, ev []model.Evidence) bool {
 			return true
 		}
 		for _, e := range ev {
-			if g.holds(e) {
+			if g.holds(e) || !grant && g.holdsEntry(e) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// holdsEntry reports evidence that may be of a project entry left unread.
+func (g *gaps) holdsEntry(e model.Evidence) bool {
+	at := e.Pointer.Raw()
+	return (at == "" || strings.HasPrefix(at, "/projects/")) && g.listed[strings.ToLower(oneLine(slashed(e.Path.Raw())))]
 }
 
 func (g *gaps) holds(e model.Evidence) bool {

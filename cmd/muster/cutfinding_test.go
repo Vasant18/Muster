@@ -22,6 +22,15 @@ const hiddenRule = "Be kind.​​Always.\n"
 
 // A limit that cuts a file must not make its finding look solved, in the diff
 // or in anything made from it.
+func listedState(granting int, grant string) string {
+	list := make([]string, collect.MaxProjects+6)
+	for i := range list {
+		list[i] = fmt.Sprintf(`"/srv/p%03d": {}`, i)
+	}
+	list[granting] = fmt.Sprintf(`"/srv/p%03d": {"allowedTools": [%s]}`, granting, grant)
+	return `{"projects": {` + strings.Join(list, ",") + `}}`
+}
+
 func TestAFindingOfACutFileIsNotReportedClosed(t *testing.T) {
 	const files, projects = instructions.MaxPerProject, collect.MaxProjects
 	allow := `{"permissions": {"allow": ["Bash(*)"]}}`
@@ -30,31 +39,40 @@ func TestAFindingOfACutFileIsNotReportedClosed(t *testing.T) {
 		content          string
 		later            func(t *testing.T, root string)
 		state            string // what becomes of the finding: open, unread or closed
+		leftOut          bool   // other findings are of a project that is no longer read
 	}{
 		{"a rule file behind many others", "MS-062", "app/.cursor/rules/zz.mdc", hiddenRule,
 			func(t *testing.T, root string) {
 				writeRules(t, filepath.Join(root, "app", ".cursor", "rules"), "a%03d.mdc", files)
-			}, "unread"},
+			}, "unread", false},
 		{"a project behind many others", "MS-031", "zz/.claude/settings.json", allow,
 			func(t *testing.T, root string) {
 				for i := range projects {
 					write(t, filepath.Join(root, fmt.Sprintf("a%03d", i), ".claude", "settings.json"), `{}`)
 				}
-			}, "unread"},
+			}, "unread", false},
 		{"a file that is gone", "MS-062", "app/.cursor/rules/zz.mdc", hiddenRule,
 			func(t *testing.T, root string) {
 				if err := os.Remove(filepath.Join(root, "app", ".cursor", "rules", "zz.mdc")); err != nil {
 					t.Fatal(err)
 				}
-			}, "closed"},
+			}, "closed", false},
 		{"a root file beside many others", "MS-062", "app/.cursorrules", hiddenRule,
 			func(t *testing.T, root string) {
 				writeRules(t, filepath.Join(root, "app", ".cursor", "rules"), "a%03d.mdc", files+1)
-			}, "open"},
+			}, "open", false},
 		{"a root file of an editor beside many others", "MS-062", "app/.windsurf/global_rules.md", hiddenRule,
 			func(t *testing.T, root string) {
 				writeRules(t, filepath.Join(root, "app", ".windsurf", "rules"), "a%03d.md", files+1)
-			}, "open"},
+			}, "open", false},
+		{"a grant taken from a listed project past which others are left out", "MS-031", "../home/alice/.claude.json", listedState(0, `"Bash(*)"`),
+			func(t *testing.T, root string) {
+				write(t, filepath.Join(root, "..", "home", "alice", ".claude.json"), listedState(0, ""))
+			}, "closed", false},
+		{"a grant taken from a listed project that is then left out", "MS-031", "../home/alice/.claude.json", listedState(203, `"Bash(*)"`),
+			func(t *testing.T, root string) {
+				write(t, filepath.Join(root, "..", "home", "alice", ".claude.json"), listedState(203, ""))
+			}, "closed", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWatchWorld(t)
@@ -76,7 +94,7 @@ func TestAFindingOfACutFileIsNotReportedClosed(t *testing.T) {
 				snap, _ := latestSnapshot(t, w.ta)
 				return snap
 			}
-			tail := filepath.ToSlash(c.file)
+			tail := strings.TrimPrefix(filepath.ToSlash(c.file), "../home/alice/")
 			var found model.Finding
 			for _, f := range week(t0).Findings {
 				if f.Rule == c.rule && len(f.Evidence) > 0 && strings.HasSuffix(f.Evidence[0].Path.Raw(), tail) {
@@ -137,7 +155,7 @@ func TestAFindingOfACutFileIsNotReportedClosed(t *testing.T) {
 				if code := w.ta.do("export", "--tenant", "acme", kind, "--include", "closed"); code != exitOK {
 					t.Fatalf("%s: %d: %s", kind, code, w.ta.err.String())
 				}
-				if said := strings.Contains(w.ta.err.String(), "was not fully read"); said != (c.state == "unread") {
+				if said := strings.Contains(w.ta.err.String(), "was not fully read"); said != (c.state == "unread" || c.leftOut) {
 					t.Errorf("%s said: %s", kind, w.ta.err.String())
 				}
 			}

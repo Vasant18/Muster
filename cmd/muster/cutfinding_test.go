@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -179,5 +180,75 @@ func TestTheCountsOfAWatchHoldWhatWasNotChecked(t *testing.T) {
 	d := census.Diff{Unread: make([]census.Ref, 2), FindingsUnread: make([]census.Unread, 3)}
 	if sum := summaryOf(d, &census.Snapshot{}); sum.Unread != 2 || sum.FindingsUnread != 3 || sum.Removed+sum.FindingsClosed != 0 {
 		t.Errorf("%+v", sum)
+	}
+}
+
+// Two machines with the same file share one record of it, and the limit one of
+// them met says nothing about what the other read.
+func TestOneMachinesLimitDoesNotHoldAnothersFinding(t *testing.T) {
+	const allow, none = `{"permissions": {"allow": ["Bash(*)"]}}`, `{}`
+	for name, fixed := range map[string][]string{"one machine fixes it": {"alice"}, "both fix it": {"alice", "bob"}} {
+		t.Run(name, func(t *testing.T) {
+			w := newWatchWorld(t)
+			settings := func(user string) string {
+				return filepath.Join(w.ta.dir, "src-"+user, "app", ".claude", "settings.json")
+			}
+			for _, user := range []string{"alice", "bob"} {
+				write(t, filepath.Join(w.ta.dir, "home", user, ".claude", "settings.json"), `{}`)
+				write(t, settings(user), allow)
+			}
+			for i := range collect.MaxProjects {
+				write(t, filepath.Join(w.ta.dir, "src-bob", fmt.Sprintf("p%03d", i), ".claude", "settings.json"), `{}`)
+			}
+			week := func(at time.Time) *census.Snapshot {
+				inbox := t.TempDir()
+				for _, user := range []string{"alice", "bob"} {
+					w.ta.clock = clock.Fixed{T: at.Add(-time.Hour)}
+					w.ta.hostname = func() (string, error) { return user + "-pc", nil }
+					root := filepath.Join(w.ta.dir, "src-"+user)
+					out := t.TempDir()
+					args := []string{"collect", "--tenant", "acme", "--home", filepath.Join(w.ta.dir, "home", user), "--out", out,
+						"--projects", filepath.Join(root, "app")}
+					dirs, _ := os.ReadDir(root)
+					for _, d := range dirs {
+						if d.Name() != "app" {
+							args = append(args, "--projects", filepath.Join(root, d.Name()))
+						}
+					}
+					if code := w.ta.do(args...); code != exitOK {
+						t.Fatalf("collect: %d: %s", code, w.ta.err.String())
+					}
+					toInbox(t, inbox, onlyBundle(t, out))
+				}
+				w.mustRun(t, at, "--inbox", inbox, "--format", "json")
+				snap, _ := latestSnapshot(t, w.ta)
+				return snap
+			}
+			had := map[string]model.ID{}
+			for _, f := range week(t0).Findings {
+				for _, user := range []string{"alice", "bob"} {
+					if f.Rule == "MS-031" && strings.Contains(f.Evidence[0].Path.Raw(), "src-"+user+"/app/") {
+						had[user] = f.ID
+					}
+				}
+			}
+			if len(had) != 2 {
+				t.Fatalf("findings to begin with: %v", had)
+			}
+			for _, user := range fixed {
+				write(t, settings(user), none)
+			}
+			week(t0.Add(7 * 24 * time.Hour))
+			_, data := w.file(t, "acme-diff-*.json")
+			var doc watch.Document
+			if err := json.Unmarshal(data, &doc); err != nil || doc.Diff == nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			for _, user := range fixed {
+				if !slices.ContainsFunc(doc.Diff.FindingsClosed, func(c census.Closed) bool { return c.ID == had[user] }) {
+					t.Errorf("%s: the fix is not reported closed; not checked: %+v", user, doc.Diff.FindingsUnread)
+				}
+			}
+		})
 	}
 }

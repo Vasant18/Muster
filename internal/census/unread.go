@@ -95,6 +95,9 @@ func newUnseen(old, now *Snapshot, oldIdx, nowIdx map[model.ID]model.Record) *un
 			sources[id] = in.Host
 		}
 		if g := u.gaps[in.Host]; g != nil {
+			for _, f := range in.ReadFiles {
+				g.read[slashed(f.Raw())] = true
+			}
 			for _, f := range in.Instructions {
 				g.instructions[slashed(f.Path.Raw())] = true
 				g.read[slashed(f.Path.Raw())] = true
@@ -275,8 +278,11 @@ func (u *unseen) finding(f model.Finding, subjectGone bool) bool {
 
 func (u *unseen) missed(hosts []model.ID, ev []model.Evidence, grant bool) bool {
 	hosts = slices.Clone(hosts)
-	for _, e := range ev {
-		hosts = append(hosts, u.owners[e.Source]...)
+	// Identical files share one source, so its owners may be other machines.
+	if len(hosts) == 0 {
+		for _, e := range ev {
+			hosts = append(hosts, u.owners[e.Source]...)
+		}
 	}
 	slices.Sort(hosts)
 	for _, h := range slices.Compact(hosts) {
@@ -449,4 +455,22 @@ func named(list []catalog.AllowEntry, p string) bool {
 // projectPath reports an absolute path that is not one of the system's.
 func projectPath(p string) bool {
 	return (strings.HasPrefix(p, "/") || len(p) > 2 && p[1] == ':') && !named(fixed(), p)
+}
+
+// readFiles lists what an input that left something unread did read: a merged
+// record cannot say which machine a shared file's path was read on.
+func readFiles(in Input, own []model.Record) []model.Text {
+	g := newGaps()
+	g.add(in)
+	if !g.any() {
+		return nil
+	}
+	var out []model.Text
+	for _, r := range own {
+		if s, ok := r.(*model.Source); ok && s.SHA256 != "" {
+			out = append(out, s.Path)
+		}
+	}
+	slices.SortFunc(out, func(a, b model.Text) int { return strings.Compare(a.Raw(), b.Raw()) })
+	return out
 }

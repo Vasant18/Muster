@@ -120,7 +120,7 @@ func TestCloudScopeIsNotAHost(t *testing.T) {
 	if snap.Coverage.CloudAccounts != 1 || snap.Coverage.HostsCollected != 0 {
 		t.Errorf("coverage %+v", snap.Coverage)
 	}
-	if snap.Schema != "muster.snapshot/1.5" {
+	if snap.Schema != "muster.snapshot/1.6" {
 		t.Errorf("schema %s", snap.Schema)
 	}
 	if n := refusedIn(snap); n != 0 {

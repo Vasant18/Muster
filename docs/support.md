@@ -93,7 +93,7 @@ here differs from the code.
 | Schema | Written now | Read by Muster | Older minor | Newer minor | Newer major |
 |---|---|---|---|---|---|
 | `muster.bundle` | 1.1 | yes | read (1.0) | read; unknown fields counted (note 1) | refused |
-| `muster.snapshot` | 1.5 | yes | read (1.0 to 1.4) | read, unless a record has an unknown field (note 2) | refused |
+| `muster.snapshot` | 1.6 | yes | read (1.0 to 1.5) | read, unless a record has an unknown field (note 2) | refused |
 | `muster.census` | 1.0 | no, written for other tools | none | none | none |
 | `muster.tenant` | 1.3 | yes | read (1.0 to 1.2) | read; unknown keys ignored with no note (note 3) | refused |
 | `muster.sealed` | 1.0 | yes, sealed bundles (note 8) | none older exists | read; extension bytes counted, not read | refused |

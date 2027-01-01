@@ -60,7 +60,7 @@ func TestSaasScopeIsNotAHost(t *testing.T) {
 	if in.SaaS != "microsoft:"+dirID || in.Host != SaaSScope(tn, "microsoft", dirID) || in.Repo != "" {
 		t.Errorf("input %+v", in)
 	}
-	if snap.Schema != "muster.snapshot/1.5" {
+	if snap.Schema != "muster.snapshot/1.6" {
 		t.Errorf("schema %s", snap.Schema)
 	}
 	found := false

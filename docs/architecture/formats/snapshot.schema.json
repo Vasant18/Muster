@@ -132,6 +132,11 @@
             },
             "description": "IDs of the records this bundle gave, so a later run can carry them forward."
           },
+          "read_files": {
+            "type": "array",
+            "description": "Added in 1.6: the files an input read, set when it left others unread.",
+            "items": {"type": "string"}
+          },
           "instruction_files": {
             "type": "array",
             "description": "Added in 1.1: the instruction files the bundle held, by path, for MS-061.",

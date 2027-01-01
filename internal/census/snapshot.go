@@ -17,7 +17,7 @@ import (
 const (
 	SchemaKind  = "snapshot"
 	SchemaMajor = 1
-	Schema      = "muster.snapshot/1.5"
+	Schema      = "muster.snapshot/1.6"
 )
 
 // Snapshot is one census: every record, finding and score at one time.
@@ -68,6 +68,8 @@ type Input struct {
 	// records keep one path for all files of the same content. Added in 1.1.
 	Instructions []analysis.InstructionFile `json:"instruction_files,omitempty"`
 	Notes        []model.Note               `json:"notes,omitempty"`
+	// ReadFiles are the files read by an input that left others unread. Added in 1.6.
+	ReadFiles []model.Text `json:"read_files,omitempty"`
 }
 
 // Coverage says how much of the fleet the snapshot saw.

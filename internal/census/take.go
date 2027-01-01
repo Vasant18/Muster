@@ -191,6 +191,7 @@ func Take(opt Options, bundles []Bundle, previous *Snapshot) (*Snapshot, error) 
 			}
 		}
 		in.Instructions = analysis.InstructionFiles(own)
+		in.ReadFiles = readFiles(in, own)
 		snap.Inputs = append(snap.Inputs, in)
 		inputs = append(inputs, len(snap.Inputs)-1)
 		for k, v := range b.Collectors {
@@ -462,7 +463,7 @@ func carryForward(prev *Snapshot, prevIdx map[model.ID]model.Record, runHosts ma
 		in.Carried = true
 		in.Instructions = held[in.Host]
 		if in.Stale || tooOld(in.CollectedAt, now, staleDays) {
-			in.Stale, in.Records, in.Notes = true, nil, nil
+			in.Stale, in.Records, in.Notes, in.ReadFiles = true, nil, nil, nil
 			out = append(out, in)
 			continue
 		}

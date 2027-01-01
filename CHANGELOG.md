@@ -17,6 +17,8 @@
   refused for how well it packs is packed less tightly, by the binary and by
   both scripts. `muster import` cuts a sender's notes to make room for its own,
   so that secret findings are kept.
+- A census of thousands of projects no longer slows down with the square of
+  their number, and at most 2000 listed projects that grant something are read.
 - A project name with a line break is refused with a note, and a line break in
   any name cannot start a line of `notes.txt`.
 

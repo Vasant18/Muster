@@ -235,8 +235,12 @@ func ProjectRoot(f File) string {
 // FileProject is ProjectRoot written the way context IDs use it.
 func FileProject(f File, user string) string { return ProjectKey(ProjectRoot(f), user) }
 
-// MaxProjects is the most projects of one user read from a file that lists them.
-const MaxProjects = 200
+// MaxProjects is the most projects of one user read from a file that lists
+// them, and MaxGranting the most when their entries grant something.
+const (
+	MaxProjects = 200
+	MaxGranting = 2000
+)
 
 // Listed is one project a user's file lists. Telling says its entry gives the
 // agent something: a server, an approval, trust.
@@ -246,9 +250,10 @@ type Listed struct {
 }
 
 // CapProjects picks a user's listed projects: all those the bundle holds files
-// of, all the telling ones, then the rest in the order listed while fewer than
-// MaxProjects are picked. cut counts the distinct projects not picked.
-func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cut int) {
+// of, the telling ones up to MaxGranting, then the rest in the order listed
+// while fewer than MaxProjects are picked. cut counts the distinct projects not
+// picked, and over the telling ones among them.
+func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cut, over int) {
 	held := map[string]bool{}
 	for _, f := range in.Related {
 		if s := f.File.Scope; (s == string(model.ScopeProject) || s == string(model.ScopeLocal)) && !f.File.Metadata {
@@ -264,18 +269,29 @@ func CapProjects(in Input, user string, list []Listed) (read map[string]bool, cu
 		for _, l := range list {
 			switch {
 			case read[l.Key], rank == 0 && !held[l.Key], rank == 1 && !telling[l.Key]:
-			case rank < 2 || len(read) < MaxProjects:
+			case rank == 0, rank == 1 && len(read) < MaxGranting, len(read) < MaxProjects:
 				read[l.Key] = true
 			}
 		}
 	}
-	return read, len(telling) - len(read)
+	for key, t := range telling {
+		if t && !read[key] {
+			over++
+		}
+	}
+	return read, len(telling) - len(read), over
 }
 
-// ProjectsLeftOut is the note for projects a file lists and CapProjects did not pick.
-func ProjectsLeftOut(in Input, cut int) model.Note {
-	return model.Note{Rule: "MS-902", Reason: ReasonProjectsCut, Source: SourceID(in), Path: in.File.Path, Pointer: model.T("/projects"),
+// ProjectsLeftOut is the note for projects a file lists and CapProjects did not
+// pick. When some of them grant something, nothing found in one can be closed.
+func ProjectsLeftOut(in Input, cut, over int) model.Note {
+	n := model.Note{Rule: "MS-902", Reason: ReasonProjectsCut, Source: SourceID(in), Path: in.File.Path, Pointer: model.T("/projects"),
 		Message: model.T(fmt.Sprintf("%d listed projects were not read: at most %d per user are, and any more that grant something", cut, MaxProjects))}
+	if over > 0 {
+		n.Reason = ReasonLimits
+		n.Message = model.T(fmt.Sprintf("%d listed projects were not read, %d of them with a grant: at most %d that grant something are", cut, over, MaxGranting))
+	}
+	return n
 }
 
 // Trees keeps what parsing made of each file, so that files which read each

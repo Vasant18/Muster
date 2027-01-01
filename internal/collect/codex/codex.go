@@ -127,9 +127,9 @@ func (r reader) projects(root *parse.Node, user settings) {
 	s := r.s
 	trusted := map[model.ID]bool{}
 	table := entries(r.table(root.Get("projects"), "/projects"))
-	read, cut := collect.CapProjects(s.In, s.In.File.User.Raw(), listedProjects(table, s.In.File.User.Raw()))
+	read, cut, over := collect.CapProjects(s.In, s.In.File.User.Raw(), listedProjects(table, s.In.File.User.Raw()))
 	if cut > 0 {
-		s.Note(collect.ProjectsLeftOut(s.In, cut))
+		s.Note(collect.ProjectsLeftOut(s.In, cut, over))
 	}
 	for _, e := range table {
 		ptr := "/projects/" + parse.EscapePointer(e.Key)

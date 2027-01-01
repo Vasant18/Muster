@@ -32,10 +32,10 @@ func (b *builder) state() {
 		return
 	}
 	newer := newerThanKnown(str(root.Get("lastReleaseNotesSeen")))
-	cut := 0
+	cut, over := 0, 0
 	for _, t := range b.targets {
-		read, left := collect.CapProjects(b.in, t.user, listedProjects(root, t.user))
-		cut = max(cut, left)
+		read, left, granting := collect.CapProjects(b.in, t.user, listedProjects(root, t.user))
+		cut, over = max(cut, left), max(over, granting)
 		if v := str(root.Get("lastReleaseNotesSeen")); v != "" {
 			t.agent.ToolVersion = model.T(v)
 		}
@@ -65,7 +65,7 @@ func (b *builder) state() {
 		}
 	}
 	if cut > 0 {
-		b.res.Notes = append(b.res.Notes, collect.ProjectsLeftOut(b.in, cut))
+		b.res.Notes = append(b.res.Notes, collect.ProjectsLeftOut(b.in, cut, over))
 	}
 }
 

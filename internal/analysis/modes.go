@@ -46,6 +46,8 @@ func scopeRank(s model.Scope) int {
 	return 0
 }
 
+var scopePrefixes = []string{"", "managed.", "flag.", "local.", "project.", "user."}
+
 // modes lists the agent's entries with the given name that apply to the
 // context (c may be nil for agent-wide settings).
 func modes(a *model.Agent, c *model.Context, name string) []modeEntry {
@@ -53,12 +55,21 @@ func modes(a *model.Agent, c *model.Context, name string) []modeEntry {
 		return nil
 	}
 	var out []modeEntry
-	for k, v := range a.Modes {
-		s, n, ctx := parseModeKey(k)
-		if n != name || (ctx != "" && (c == nil || ctx != c.ID)) {
-			continue
+	// Looked up, not searched: an agent has settings for each of its projects.
+	add := func(k string) {
+		v, ok := a.Modes[k]
+		if !ok {
+			return
 		}
-		out = append(out, modeEntry{key: k, scope: s, name: n, ctx: ctx, val: strings.TrimSpace(v.Raw())})
+		if s, n, ctx := parseModeKey(k); n == name {
+			out = append(out, modeEntry{key: k, scope: s, name: n, ctx: ctx, val: strings.TrimSpace(v.Raw())})
+		}
+	}
+	for _, prefix := range scopePrefixes {
+		add(prefix + name)
+		if c != nil {
+			add(prefix + name + "@" + string(c.ID))
+		}
 	}
 	return out
 }

@@ -78,6 +78,10 @@ type toolRef struct {
 }
 
 func (w *world) analyseContexts() {
+	listed := map[model.ID]bool{}
+	for _, c := range w.caps {
+		listed[c.ID] = true
+	}
 	for _, c := range w.contexts {
 		ca := &ctxAnalysis{c: c, a: w.agentOf(c)}
 		if ca.a != nil {
@@ -90,7 +94,8 @@ func (w *world) analyseContexts() {
 		c.Legs = model.Legs{P: ca.legs[0].leg(), U: ca.legs[1].leg(), X: ca.legs[2].leg()}
 		c.Verdict = ca.verdict
 		for _, ci := range ca.caps {
-			if !slices.ContainsFunc(w.caps, func(x model.Capability) bool { return x.ID == ci.ID }) {
+			if !listed[ci.ID] {
+				listed[ci.ID] = true
 				w.caps = append(w.caps, ci.Capability)
 			}
 		}

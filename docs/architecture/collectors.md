@@ -42,8 +42,8 @@ optional and reports the file version it saw. See
   workspace lists) and from `--project DIR` flags, and then collects the
   allowlisted project files under each (bounded: at most 200 projects per user,
   most recently used first). An entry of a state file that grants something,
-  such as an MCP server or an allow rule, is always read: the 200 bound only
-  the entries that grant nothing. Nested Cursor rules are looked for at fixed
+  such as an MCP server or an allow rule, is read up to 2000 of them: the 200
+  bound only the entries that grant nothing. Nested Cursor rules are looked for at fixed
   depths, not by crawling: `node_modules` and home folders are passed over,
   links are not followed, a project that is a home folder is not searched, and a
   file reached from two projects is collected once.

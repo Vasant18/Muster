@@ -319,7 +319,7 @@ func (g *gaps) holds(e model.Evidence) bool {
 	if p == "manifest.json" || p == "notes.txt" {
 		return false
 	}
-	if g.rules && named(anyRule(), p) {
+	if g.rules && !g.instructions[exact] && named(anyRule(), p) {
 		return true
 	}
 	if !g.instructions[exact] {

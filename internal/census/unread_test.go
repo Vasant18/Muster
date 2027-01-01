@@ -129,8 +129,10 @@ func TestAFindingWhosePlaceWasNotReadIsNotClosed(t *testing.T) {
 		{"a limit this build does not know", gapWorld{path: serveAt, notes: []model.Note{remark("too-many things: 3")}}, true},
 		{"remarks that are not listed", gapWorld{path: serveAt, notes: []model.Note{atPath("MS-902", "limits", "notes.txt", "", "9 more collection notes are not listed")}}, true},
 		{"skipped entries that are not listed", gapWorld{path: serveAt, notes: []model.Note{atPath("MS-902", "limits", "manifest.json", "", "9 more skipped entries are not listed")}}, true},
-		{"rule files left out that are not listed", gapWorld{path: ruleAt, instructions: []string{ruleAt},
+		{"rule files left out that are not listed", gapWorld{path: ruleAt,
 			notes: []model.Note{atPath("MS-902", "limits", "manifest.json", "", "9 more rule files left out are not listed")}}, true},
+		{"rule files left out that are not listed, and one that was read", gapWorld{path: ruleAt, instructions: []string{ruleAt},
+			notes: []model.Note{atPath("MS-902", "limits", "manifest.json", "", "9 more rule files left out are not listed")}}, false},
 		{"rule files left out that are not listed, and another file", gapWorld{path: serveAt,
 			notes: []model.Note{atPath("MS-902", "limits", "manifest.json", "", "9 more rule files left out are not listed")}}, false},
 

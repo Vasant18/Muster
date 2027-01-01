@@ -80,11 +80,21 @@ const (
 var (
 	archName   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 	secretLine = regexp.MustCompile(`^` + scrub.RuleSecretInBundle + ` (.+) line (\d{1,9})(?:: .*)?$`)
+	fileNumber = regexp.MustCompile(`^file (\d{1,9})$`)
 )
 
 // SecretLine writes the line of notes.txt that records a secret import found.
 func SecretLine(n model.Note) string {
 	return fmt.Sprintf("%s %s line %d: %s\n", n.Rule, oneLine(n.Path.Raw()), n.Line, n.Message.Raw())
+}
+
+// MaxNumberedLine is the longest line NumberedSecretLine writes.
+const MaxNumberedLine = 40
+
+// NumberedSecretLine is the line of a secret in the file with this number in
+// the manifest, for when its path does not fit.
+func NumberedSecretLine(file, line int) string {
+	return fmt.Sprintf("%s file %d line %d\n", scrub.RuleSecretInBundle, file, min(line, 999_999_999))
 }
 
 func oneLine(s string) string {
@@ -433,7 +443,11 @@ func (r *reader) skipped() {
 		r.out.Notes = append(r.out.Notes, model.Note{Rule: "MS-902", Reason: reason,
 			Source: r.standIn(s.Path.Raw()), Path: s.Path, Message: s.Reason})
 	}
-	r.more("manifest", len(list)-MaxNotes, "skipped entries")
+	what := "skipped entries"
+	if len(list)-len(ranked[3]) <= MaxNotes {
+		what = "rule files left out"
+	}
+	r.more("manifest", len(list)-MaxNotes, what)
 }
 
 func (r *reader) more(file string, n int, what string) {
@@ -448,11 +462,11 @@ func (r *reader) more(file string, n int, what string) {
 // notes reads notes.txt: what the collector remarked, and the secrets import
 // found. The manifest, not this file, says what was skipped.
 func (r *reader) notes(text string, gone map[string]bool) {
-	files := map[string][]bundle.File{}
+	files := map[string][]int{}
 	var secrets []model.Note
-	for _, f := range r.m.Files {
+	for i, f := range r.m.Files {
 		if p := f.Path.Raw(); !gone[p] {
-			files[oneLine(p)] = append(files[oneLine(p)], f)
+			files[oneLine(p)] = append(files[oneLine(p)], i)
 		}
 	}
 	for _, s := range r.m.Skipped {
@@ -465,7 +479,7 @@ func (r *reader) notes(text string, gone map[string]bool) {
 	}
 	id, common := r.manifestEvidence("notes")
 	listed, rest := 0, 0
-	found := map[string]bool{}
+	found, told := map[string]bool{}, map[int]bool{}
 	sourced := false
 	for i, line := range strings.Split(text, "\n") {
 		if remark, ok := strings.CutPrefix(line, "note "); ok {
@@ -492,7 +506,18 @@ func (r *reader) notes(text string, gone map[string]bool) {
 			continue
 		}
 		found[m[1]] = true
-		for _, f := range files[m[1]] {
+		named := files[m[1]]
+		if num := fileNumber.FindStringSubmatch(m[1]); num != nil {
+			if n, _ := strconv.Atoi(num[1]); n > 0 && n <= len(r.m.Files) && !gone[r.m.Files[n-1].Path.Raw()] {
+				named = append(slices.Clone(named), n-1)
+			}
+		}
+		for _, i := range named {
+			if told[i] {
+				continue
+			}
+			told[i] = true
+			f := r.m.Files[i]
 			n := scrub.SecretNote(f.Path.Raw(), at, 1)
 			n.Source, n.Message = model.SourceID(r.opt.Tenant, f.SHA256), model.Text{}
 			secrets = append(secrets, n)

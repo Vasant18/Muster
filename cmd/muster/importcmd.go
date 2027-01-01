@@ -230,7 +230,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 	files := make([][]byte, len(b.Files))
 	man := m
 	man.Files = append([]bundle.File(nil), m.Files...)
-	var found []model.Note
+	var found []secretAt
 	dropped := false
 	for i, f := range m.Files {
 		out := scrub.Structural(eng, b.Files[i], formatOf(formats, f.Kind, f.Path.Raw()), k, parse.Limits{MaxBytes: maxCollectFile, Clock: a.clock})
@@ -245,7 +245,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 			man.Skipped = append(man.Skipped, bundle.Skipped{Path: f.Path, Reason: model.T("dropped at import: " + out.Drop)})
 			dropped = true
 			if out.Drop != scrub.DropUnparsed {
-				found = append(found, scrub.SecretNote(f.Path.Raw(), 0, 0))
+				found = append(found, secretAt{i + 1, scrub.SecretNote(f.Path.Raw(), 0, 0)})
 			}
 			continue
 		}
@@ -257,7 +257,7 @@ func (a *app) importOne(t *tenant.Tenant, eng *redact.Engine, formats map[string
 			}
 			r.Structural += out.Structural
 			man.Files[i].Redactions = &r
-			found = append(found, scrub.SecretNote(f.Path.Raw(), scrub.FirstChangedLine(b.Files[i], out.Text), out.Structural))
+			found = append(found, secretAt{i + 1, scrub.SecretNote(f.Path.Raw(), scrub.FirstChangedLine(b.Files[i], out.Text), out.Structural)})
 		}
 	}
 	tgz, sum := []byte(nil), b.SHA256
@@ -415,36 +415,39 @@ func formatOf(formats map[string]string, kind, name string) string {
 }
 
 // maxImportLines bounds the lines import adds to notes.txt for what it found.
-var maxImportLines = 1 << 20
+// Past it a file is named by its number: the most files a bundle may hold fit.
+var maxImportLines = 4 << 20
+
+// secretAt is a secret in the file of a bundle with this number.
+type secretAt struct {
+	file int
+	model.Note
+}
 
 // importedNotes is the sender's notes and what import adds to them, within what
 // a bundle member may hold: the sender's are cut to make room, never import's.
-func importedNotes(sent, sum string, found []model.Note) string {
-	added := "imported from a bundle with sha256 " + sum + "\n"
-	listed := 0
-	for _, n := range found {
-		line := ingest.SecretLine(n)
-		if len(added)+len(line) > maxImportLines {
-			break
+func importedNotes(sent, sum string, found []secretAt) string {
+	var lines strings.Builder
+	lines.WriteString("imported from a bundle with sha256 " + sum + "\n")
+	for i, n := range found {
+		line := ingest.SecretLine(n.Note)
+		if lines.Len()+len(line)+ingest.MaxNumberedLine*(len(found)-i-1) > maxImportLines {
+			line = ingest.NumberedSecretLine(n.file, n.Line)
 		}
-		added += line
-		listed++
+		lines.WriteString(line)
 	}
-	head := ""
-	if left := len(found) - listed; left > 0 {
-		head = fmt.Sprintf("note too-many secrets to list: %d more files had one redacted\n", left)
-	}
+	added := lines.String()
 	if sent != "" && !strings.HasSuffix(sent, "\n") {
 		sent += "\n"
 	}
 	// The remark about the cut needs the room left aside here.
-	room := int(bundle.DefaultLimits().MaxMember) - len(added) - len(head) - 100
-	lines := strings.SplitAfter(sent, "\n")
-	keep := make([]bool, len(lines))
+	room := int(bundle.DefaultLimits().MaxMember) - len(added) - 100
+	said := strings.SplitAfter(sent, "\n")
+	keep := make([]bool, len(said))
 	left := 0
 	// What the collector remarked comes before its list of skipped files.
 	for _, remarks := range []bool{true, false} {
-		for i, l := range lines {
+		for i, l := range said {
 			if (strings.HasPrefix(l, "note ") || strings.HasPrefix(l, "MS-903 ")) != remarks || l == "" {
 				continue
 			}
@@ -456,8 +459,7 @@ func importedNotes(sent, sum string, found []model.Note) string {
 		}
 	}
 	var out strings.Builder
-	out.WriteString(head)
-	for i, l := range lines {
+	for i, l := range said {
 		if keep[i] {
 			out.WriteString(l)
 		}

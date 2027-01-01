@@ -101,8 +101,9 @@ output invisible characters are written as `\uNNNN`.
 
 `export siem-jsonl`, `siem-cef` and `tickets-csv` write the open findings of
 the latest census; `--include accepted,closed` adds the accepted findings and
-the ones the census closed since the one before. `--limit N` writes at most N
-findings (1 to 100 000). Whatever a limit or a check left out is
+the ones the census closed since the one before. A finding whose place the
+latest census did not fully read is not written as closed; its count is on
+stderr. `--limit N` writes at most N findings (1 to 100 000). Whatever a limit or a check left out is
 named on stderr with its count. The exit code is 0 when the file was written.
 
 ## Watch, in detail
@@ -254,7 +255,9 @@ structural pass over every file. A bundle the pass does not change is stored
 byte for byte. When the pass replaces a value, the stored copy is written
 again: the file's `redactions.structural` count grows, `notes.txt` gains an
 `MS-903 <path> line <n>` line and the digest of the bundle as sent, and the
-command prints the `MS-903` warning. A file holding a secret that cannot be
+command prints the `MS-903` warning. These lines share 4 MiB; where the paths
+do not fit, the line is `MS-903 file <number> line <n>`, with the place of the
+file in the manifest (from 1), so that each file keeps its own finding. A file holding a secret that cannot be
 located keeps its manifest entry with empty content and a `skipped` entry
 `dropped at import: …`. A property list that cannot be read is emptied the same
 way, without `MS-903`. Census raises `MS-903` from those notes.

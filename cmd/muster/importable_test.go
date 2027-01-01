@@ -11,6 +11,7 @@ import (
 
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/model"
+	"github.com/Vasant18/muster/internal/redact/scrub"
 	"github.com/Vasant18/muster/internal/tenant"
 	"github.com/Vasant18/muster/internal/testkit/tokens"
 )
@@ -93,19 +94,52 @@ func TestImportMakesRoomInFullNotesForTheSecretsItFinds(t *testing.T) {
 	}
 }
 
-func TestImportCountsTheSecretLinesPastItsRoom(t *testing.T) {
+// Every file with a secret is a critical finding, however long the paths are.
+func TestImportNamesEverySecretPastItsRoom(t *testing.T) {
 	ta := newTestApp(t)
 	ta.initAcme(t)
 	defer func(n int) { maxImportLines = n }(maxImportLines)
-	maxImportLines = 400
+	maxImportLines = 600
 	said := importAndCensus(t, ta, sent(t, ta, "Collected\n", 9))
 	got := storedNotes(t, ta)
-	listed := strings.Count(got, "\nMS-903 ")
-	if listed == 0 || listed == 9 || !strings.Contains(got, fmt.Sprintf("note too-many secrets to list: %d more files had one redacted\n", 9-listed)) {
-		t.Errorf("%d listed: %s", listed, got)
+	if n := strings.Count(got, "\nMS-903 ~bob/"); n == 0 || n == 9 || n+strings.Count(got, "\nMS-903 file ") != 9 {
+		t.Errorf("%d listed with a path: %s", n, got)
 	}
 	if strings.Count(said, "MS-903 critical") != 9 {
 		t.Errorf("the run says of %d secrets", strings.Count(said, "MS-903 critical"))
+	}
+	snap, _ := latestSnapshot(t, ta)
+	paths := map[string]bool{}
+	for _, f := range snap.Findings {
+		if f.Rule == "MS-903" && f.Severity == model.Critical && len(f.Evidence) > 0 {
+			paths[f.Evidence[0].Path.Raw()] = true
+		}
+	}
+	if len(paths) != 9 {
+		t.Errorf("findings of %d files", len(paths))
+	}
+}
+
+func TestTheRoomForSecretLinesTakesTheMostFilesOfABundle(t *testing.T) {
+	long := strings.Repeat("d/", 2040)
+	var found []secretAt
+	for i := range bundle.DefaultLimits().MaxMembers {
+		found = append(found, secretAt{i + 1, scrub.SecretNote(fmt.Sprintf("~bob/%s%d", long, i), 999999, 1)})
+	}
+	got := importedNotes("note kept\n", strings.Repeat("0", 64), found)
+	if n := strings.Count(got, "\nMS-903 "); n != len(found) || len(got) > int(bundle.DefaultLimits().MaxMember) || !strings.Contains(got, "note kept\n") {
+		t.Errorf("%d lines of %d, %d bytes", n, len(found), len(got))
+	}
+	if n := len(importedNotes("", "", found)); n > maxImportLines {
+		t.Errorf("the lines have %d bytes of %d", n, maxImportLines)
+	}
+	// Paths of a usual length are all written out.
+	found = found[:0]
+	for i := range 5000 {
+		found = append(found, secretAt{i + 1, scrub.SecretNote(fmt.Sprintf("~bob/%s%d", long[:600], i), 9, 1)})
+	}
+	if n := strings.Count(importedNotes("", "", found), "MS-903 ~bob/"); n != 5000 {
+		t.Errorf("%d of 5000 with a path", n)
 	}
 }
 

@@ -370,3 +370,58 @@ func TestSecretLinesCountOncePerFile(t *testing.T) {
 		t.Errorf("%d secret notes", len(got))
 	}
 }
+
+func TestASecretLineMayNameItsFileByNumber(t *testing.T) {
+	m := office()
+	var at int
+	for i, f := range m.b.Manifest.Files {
+		if f.Path.Raw() == "~alice/.claude/settings.json" {
+			at = i + 1
+		}
+	}
+	many := len(m.b.Manifest.Files) + 1
+	m.b.Notes = model.T(ingest.NumberedSecretLine(at, 3) + ingest.NumberedSecretLine(at, 4) +
+		"MS-903 ~alice/.claude/settings.json line 5: 1 value(s) replaced in the stored copy\n" +
+		ingest.NumberedSecretLine(0, 1) + ingest.NumberedSecretLine(many, 1) + ingest.NumberedSecretLine(999999999, 1))
+	got := notesOf(m.read(t, model.HostID(tenant, "host-a")), "MS-903", "")
+	if len(got) != 1 || got[0].Path.Raw() != "~alice/.claude/settings.json" || got[0].Line != 3 {
+		t.Errorf("secret notes: %v", got)
+	}
+	if n := len(ingest.NumberedSecretLine(20000, 1<<40)); n > ingest.MaxNumberedLine {
+		t.Errorf("a line of %d bytes", n)
+	}
+}
+
+func TestANumberedSecretLineReachesTheLastFile(t *testing.T) {
+	m := office()
+	last := len(m.b.Manifest.Files)
+	m.b.Notes = model.T(ingest.NumberedSecretLine(last, 2))
+	got := pathsOf(notesOf(m.read(t, model.HostID(tenant, "host-a")), "MS-903", ""))
+	if want := m.b.Manifest.Files[last-1].Path.Raw(); !slices.Equal(got, []string{want}) {
+		t.Errorf("secrets of %q, want %q", got, want)
+	}
+}
+
+// The entry of a file dropped at import already tells of its secret.
+func TestASecretOfADroppedFileIsToldOnce(t *testing.T) {
+	m := office()
+	f := m.b.Manifest.Files[0]
+	m.b.Files[0] = nil
+	m.skip(f.Path.Raw(), "dropped at import: secret-not-located")
+	m.b.Notes = model.T(ingest.NumberedSecretLine(1, 2))
+	got := pathsOf(notesOf(m.read(t, model.HostID(tenant, "host-a")), "MS-903", ""))
+	if !slices.Equal(got, []string{f.Path.Raw()}) {
+		t.Errorf("secrets of %q, want one of %q", got, f.Path.Raw())
+	}
+}
+
+// A file whose path looks like a number does not hide the file with that number.
+func TestAPathThatLooksLikeANumberHidesNoSecret(t *testing.T) {
+	m := office()
+	m.file("file 1", "cursor/mcp", "user", `{}`)
+	m.b.Notes = model.T(ingest.NumberedSecretLine(1, 2))
+	got := pathsOf(notesOf(m.read(t, model.HostID(tenant, "host-a")), "MS-903", ""))
+	if !slices.Contains(got, m.b.Manifest.Files[0].Path.Raw()) {
+		t.Errorf("secrets of %q", got)
+	}
+}

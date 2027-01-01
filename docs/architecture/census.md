@@ -155,9 +155,12 @@ so a server or an approval that a project entry held, and no census shows, is
 closed; only what is known by the whole file is not checked. The import of an account or a network refuses a file past a limit, so only
 records it was refused hold a finding of it.
 
-The new census does not hold an unread finding, so it is listed once. When a
-later census reads the place, a finding that still holds is listed as new, with
-the same ID, and one that was fixed in between is not listed as closed.
+**A limit of this.** A "not checked" finding is listed in the first diff only
+and is not carried to later ones, because the new census does not hold it. When a
+later census reads the place, a setting or file that still gives a finding is
+listed as new, with the same ID; one that was fixed in between is not listed as
+closed. A change that was reported once (`MS-061`, `MS-110` to `MS-112`) is not
+reported again.
 
 Weekly diff order: new agents, removed agents, changed servers (command, pin,
 URL), mode and permission changes, new findings, closed findings, findings and

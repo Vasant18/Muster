@@ -25,7 +25,8 @@
 - What a census did not fully read is not reported as gone. A finding or a
   record in a file that a limit cut, or that could not be read, is listed as not
   checked in `diff`, `watch` and the reports, and `siem-jsonl`, `siem-cef` and
-  `tickets-csv` do not write it as closed.
+  `tickets-csv` do not write it as closed. A "not checked" finding is
+  listed in the first diff only and is not carried to later ones.
 - A limit one machine met no longer keeps another machine's fix from being
   reported closed. Snapshots are written as `muster.snapshot/1.6`, which lists
   what a machine that met a limit did read.

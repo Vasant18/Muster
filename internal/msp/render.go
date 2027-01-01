@@ -55,7 +55,11 @@ func change(t Tenant) string {
 	if t.Trend == nil {
 		return "-"
 	}
-	return fmt.Sprintf("%+d/%+d/%+d", t.Trend.Agents, t.Trend.Critical, t.Trend.High)
+	out := fmt.Sprintf("%+d/%+d/%+d", t.Trend.Agents, t.Trend.Critical, t.Trend.High)
+	if n := t.Trend.NotChecked; n > 0 {
+		out += " (" + strconv.Itoa(n) + " not checked)"
+	}
+	return out
 }
 
 func totalsRow(r Report) []string {

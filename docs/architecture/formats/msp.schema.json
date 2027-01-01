@@ -116,7 +116,8 @@
                 "high": {"$ref": "#/$defs/delta"},
                 "open_findings": {"$ref": "#/$defs/delta"},
                 "opened": {"$ref": "#/$defs/count"},
-                "closed": {"$ref": "#/$defs/count"}
+                "closed": {"$ref": "#/$defs/count"},
+                "not_checked": {"$ref": "#/$defs/count"}
               }
             }
           ]

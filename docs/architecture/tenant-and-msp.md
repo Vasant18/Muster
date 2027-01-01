@@ -140,7 +140,7 @@ A summary holds:
 | new this week | open findings first seen within 7 days before the census |
 | top score, score bands | the highest agent score, and agents per band 0-24, 25-49, 50-74, 75-100 |
 | coverage | hosts collected and expected, stale hosts, stale repositories, stale SaaS accounts, as counts |
-| trend | change since the census before: agents, critical, high, open findings, opened, closed; or a note |
+| trend | change since the census before: agents, critical, high, open findings, opened, closed, and the findings not checked because their place was not fully read, which count as still open; or a note |
 
 It holds no evidence string, no path, no finding explanation and no host ID.
 The table shows tenant, name, agents, unknown agents, critical, high, new this

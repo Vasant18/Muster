@@ -24,6 +24,8 @@
   record in a file that a limit cut, or that could not be read, is listed as not
   checked in `diff`, `watch` and the reports, and `siem-jsonl`, `siem-cef` and
   `tickets-csv` do not write it as closed.
+- `muster msp` does not count a finding that was not checked as closed, and says
+  how many there are.
 - A project entry of a tool's state file that grants something, such as an MCP
   server or an allow rule, is read however many projects are listed before it.
 - A tool's single rule files, such as `.cursorrules`, are read before the files

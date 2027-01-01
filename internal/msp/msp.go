@@ -8,6 +8,7 @@ package msp
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -71,6 +72,9 @@ type Trend struct {
 	Open     int       `json:"open_findings"`
 	Opened   int       `json:"opened"`
 	Closed   int       `json:"closed"`
+	// NotChecked findings were not found again because their place was not
+	// fully read; the differences above count them as still open.
+	NotChecked int `json:"not_checked,omitempty"`
 }
 
 // NamedAgent is an agent a tenant allows to be named.
@@ -257,17 +261,29 @@ func (t *Tenant) trend(in Input, now tally) {
 		t.TrendNote = NoteForeignPrevious
 		return
 	}
+	d, err := census.Compare(in.Previous, in.Latest)
+	if err != nil {
+		t.TrendNote = NoteForeignPrevious
+		return
+	}
 	before := count(in.Slug, in.Previous)
-	b, a := before.severities(), t.Findings
+	after, unread := maps.Clone(now.open), 0
+	for _, f := range d.FindingsUnread {
+		if sev, ok := before.open[f.ID]; ok {
+			after[f.ID] = sev
+			unread++
+		}
+	}
+	b, a := before.severities(), tally{open: after}.severities()
 	tr := &Trend{Since: in.Previous.TakenAt, Agents: now.agents - before.agents, Critical: a.Critical - b.Critical, High: a.High - b.High,
-		Open: len(now.open) - len(before.open)}
+		Open: len(after) - len(before.open), NotChecked: unread}
 	for id := range now.open {
 		if _, ok := before.open[id]; !ok {
 			tr.Opened++
 		}
 	}
 	for id := range before.open {
-		if _, ok := now.open[id]; !ok {
+		if _, ok := after[id]; !ok {
 			tr.Closed++
 		}
 	}

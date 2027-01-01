@@ -367,3 +367,28 @@ func TestRendererEscapesWhatItIsGiven(t *testing.T) {
 		}
 	}
 }
+
+func TestTrendDoesNotCountWhatWasNotReadAsClosed(t *testing.T) {
+	prev := build(spec{slug: "acme", agent: "a", host: "h", agents: 1, takenAt: at.AddDate(0, 0, -7),
+		findings: []finding{open(model.Critical, 9), open(model.High, 9)}})
+	for _, r := range prev.Records {
+		prev.Inputs[0].Records = append(prev.Inputs[0].Records, r.RecordID())
+	}
+	cur := build(spec{slug: "acme", agent: "a", host: "h", agents: 1})
+	cur.Inputs[0].Notes = []model.Note{{Rule: "MS-902", Reason: "collection-note", Path: model.T("notes.txt"),
+		Message: model.T("the bundle holds at most 5000 files; the rest were not read")}}
+	got := Summarize(Input{Slug: "acme", Latest: cur, Previous: prev})
+	tr := got.Trend
+	if tr == nil {
+		t.Fatalf("no trend, note %q", got.TrendNote)
+	}
+	if tr.Closed != 0 || tr.NotChecked != 2 || tr.Opened != 0 || tr.Critical != 0 || tr.High != 0 || tr.Open != 0 {
+		t.Errorf("trend %+v", *tr)
+	}
+	out := Report{Tenants: []Tenant{got}}
+	for name, text := range map[string]string{"table": string(Table(out)), "markdown": string(Markdown(out))} {
+		if !strings.Contains(text, "(2 not checked)") {
+			t.Errorf("%s does not say it:\n%s", name, text)
+		}
+	}
+}

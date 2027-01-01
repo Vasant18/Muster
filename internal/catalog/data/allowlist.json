@@ -877,6 +877,19 @@
         "windows"
       ],
       "root": "project",
+      "path": ".cursorrules",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cursor/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
       "path": ".cursor/rules/*",
       "scope": "project",
       "format": "text",
@@ -930,19 +943,6 @@
       ],
       "root": "project",
       "path": "*/*/.cursor/rules/*",
-      "scope": "project",
-      "format": "text",
-      "size": "instructions"
-    },
-    {
-      "kind": "cursor/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".cursorrules",
       "scope": "project",
       "format": "text",
       "size": "instructions"
@@ -1651,32 +1651,6 @@
         "windows"
       ],
       "root": "project",
-      "path": ".devin/rules/*.md",
-      "scope": "project",
-      "format": "front-matter",
-      "size": "instructions"
-    },
-    {
-      "kind": "windsurf/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".windsurf/rules/*.md",
-      "scope": "project",
-      "format": "front-matter",
-      "size": "instructions"
-    },
-    {
-      "kind": "windsurf/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
       "path": ".devin/global_rules.md",
       "scope": "project",
       "format": "text",
@@ -1715,9 +1689,22 @@
         "linux",
         "windows"
       ],
-      "root": "home",
+      "root": "project",
       "path": ".devin/rules/*.md",
-      "scope": "user",
+      "scope": "project",
+      "format": "front-matter",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".windsurf/rules/*.md",
+      "scope": "project",
       "format": "front-matter",
       "size": "instructions"
     },
@@ -1768,6 +1755,19 @@
       "path": ".codeium/windsurf/memories/global_rules.md",
       "scope": "user",
       "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "windsurf/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
+      "path": ".devin/rules/*.md",
+      "scope": "user",
+      "format": "front-matter",
       "size": "instructions"
     },
     {
@@ -2285,6 +2285,19 @@
         "windows"
       ],
       "root": "home",
+      "path": ".agents/AGENTS.md",
+      "scope": "user",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "cline/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "home",
       "path": ".cline/rules/*.md",
       "scope": "user",
       "format": "front-matter",
@@ -2349,10 +2362,10 @@
         "linux",
         "windows"
       ],
-      "root": "home",
-      "path": ".agents/AGENTS.md",
-      "scope": "user",
-      "format": "text",
+      "root": "project",
+      "path": ".clinerules",
+      "scope": "project",
+      "format": "front-matter",
       "size": "instructions"
     },
     {
@@ -2403,19 +2416,6 @@
       ],
       "root": "project",
       "path": ".clinerules/*.txt",
-      "scope": "project",
-      "format": "front-matter",
-      "size": "instructions"
-    },
-    {
-      "kind": "cline/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".clinerules",
       "scope": "project",
       "format": "front-matter",
       "size": "instructions"
@@ -2748,6 +2748,32 @@
         "windows"
       ],
       "root": "project",
+      "path": ".roorules",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
+      "path": ".roorules-*",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "roo/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
       "path": ".roo/rules/*.md",
       "scope": "project",
       "format": "text",
@@ -2788,32 +2814,6 @@
       ],
       "root": "project",
       "path": ".roo/rules-*/*.txt",
-      "scope": "project",
-      "format": "text",
-      "size": "instructions"
-    },
-    {
-      "kind": "roo/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".roorules",
-      "scope": "project",
-      "format": "text",
-      "size": "instructions"
-    },
-    {
-      "kind": "roo/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".roorules-*",
       "scope": "project",
       "format": "text",
       "size": "instructions"
@@ -3463,6 +3463,19 @@
         "windows"
       ],
       "root": "project",
+      "path": ".junie/guidelines.md",
+      "scope": "project",
+      "format": "text",
+      "size": "instructions"
+    },
+    {
+      "kind": "jetbrains/rules",
+      "os": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "root": "project",
       "path": ".aiassistant/rules/*.md",
       "scope": "project",
       "format": "front-matter",
@@ -3479,19 +3492,6 @@
       "path": ".aiassistant/rules/*/*.md",
       "scope": "project",
       "format": "front-matter",
-      "size": "instructions"
-    },
-    {
-      "kind": "jetbrains/rules",
-      "os": [
-        "darwin",
-        "linux",
-        "windows"
-      ],
-      "root": "project",
-      "path": ".junie/guidelines.md",
-      "scope": "project",
-      "format": "text",
       "size": "instructions"
     },
     {

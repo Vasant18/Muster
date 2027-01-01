@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Vasant18/muster/internal/bundle"
+	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
@@ -18,8 +20,9 @@ type pastLimit struct {
 	of          int // how many of that tool and place are past it
 }
 
-// overLimit finds the rule and instruction files past the limit, chosen by
-// path so that the bundle's order decides nothing.
+// overLimit finds the rule and instruction files past the limit, chosen by the
+// allowlist's order, as the collectors do, and then by path, so that the
+// bundle's order decides nothing.
 func (r *reader) overLimit(gone map[string]bool) []pastLimit {
 	type place struct{ tool, scope, user, project string }
 	files := map[place][]int{}
@@ -48,7 +51,11 @@ func (r *reader) overLimit(gone map[string]bool) []pastLimit {
 		if at.project == "" && at.user != "" {
 			where = "~" + at.user
 		}
-		slices.SortFunc(list, byPath)
+		rank := make(map[int]int, len(list))
+		for _, i := range list {
+			rank[i] = r.allowRank(r.m.Files[i])
+		}
+		slices.SortFunc(list, func(a, b int) int { return cmp.Or(cmp.Compare(rank[a], rank[b]), byPath(a, b)) })
 		left := list[instructions.MaxPerProject:]
 		for _, i := range left {
 			over = append(over, pastLimit{file: i, tool: at.tool, where: where, of: len(left)})
@@ -58,6 +65,26 @@ func (r *reader) overLimit(gone map[string]bool) []pastLimit {
 		return cmp.Or(cmp.Compare(a.tool, b.tool), cmp.Compare(a.where, b.where), byPath(a.file, b.file))
 	})
 	return over
+}
+
+// allowRank is the place in the allowlist of the entry that names a rule file,
+// after every entry when none does. A single file comes before a folder's.
+func (r *reader) allowRank(f bundle.File) int {
+	path := strings.ReplaceAll(f.Path.Raw(), `\`, "/")
+	rel := map[string]string{catalog.RootFixed: path}
+	if home, ok := strings.CutPrefix(path, "~"); ok {
+		_, rel[catalog.RootHome], _ = strings.Cut(home, "/")
+	}
+	root := strings.ReplaceAll(collect.ProjectRoot(collect.File{Path: f.Path, Project: f.Project}), `\`, "/")
+	if in, ok := strings.CutPrefix(path, strings.TrimSuffix(root, "/")+"/"); ok {
+		rel[catalog.RootProject] = in
+	}
+	for i, e := range r.opt.Allowlist.Entries {
+		if at, ok := rel[e.Root]; ok && e.Kind == f.Kind && e.Match(at) {
+			return i
+		}
+	}
+	return len(r.opt.Allowlist.Entries)
 }
 
 // scanOnly reads the files past a limit for hidden text and nothing else: no

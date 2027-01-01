@@ -37,6 +37,7 @@ mu_max_files=5000
 mu_max_matches=500
 mu_max_projects=200
 mu_max_rule_files=200
+mu_max_cut=5000
 mu_max_named=5000
 mu_max_named_bytes=1572864
 mu_max_named_path=1024
@@ -186,12 +187,12 @@ windows	home	AppData/Roaming/Claude/claude_desktop_config.json	claude-desktop/co
 linux	home	.config/Claude/claude_desktop_config.json	claude-desktop/config	user	json	config	content
 darwin,linux,windows	home	.cursor/mcp.json	cursor/mcp	user	json	config	content
 darwin,linux,windows	project	.cursor/mcp.json	cursor/mcp	project	json	config	content
+darwin,linux,windows	project	.cursorrules	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.cursor/rules/*	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.cursor/rules/*/*	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.cursor/rules/*/*/*	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	*/.cursor/rules/*	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	*/*/.cursor/rules/*	cursor/rules	project	text	instructions	content
-darwin,linux,windows	project	.cursorrules	cursor/rules	project	text	instructions	content
 darwin,linux,windows	project	.vscode/mcp.json	vscode/mcp	project	json	config	content
 darwin	home	Library/Application Support/Code/User/mcp.json	vscode/mcp	user	json	config	content
 linux	home	.config/Code/User/mcp.json	vscode/mcp	user	json	config	content
@@ -247,16 +248,16 @@ darwin,linux,windows	project	.devin/config.local.json	windsurf/config	local	json
 darwin,linux,windows	project	.devin/hooks.v1.json	windsurf/hooks	project	json5	config	content
 darwin,linux,windows	project	.windsurf/hooks.json	windsurf/hooks	project	json5	config	content
 darwin,linux,windows	home	.codeium/windsurf/hooks.json	windsurf/hooks	user	json5	config	content
-darwin,linux,windows	project	.devin/rules/*.md	windsurf/rules	project	front-matter	instructions	content
-darwin,linux,windows	project	.windsurf/rules/*.md	windsurf/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.devin/global_rules.md	windsurf/rules	project	text	instructions	content
 darwin,linux,windows	project	.windsurf/global_rules.md	windsurf/rules	project	text	instructions	content
 darwin,linux,windows	project	AGENTS.local.md	windsurf/rules	project	text	instructions	content
-darwin,linux,windows	home	.devin/rules/*.md	windsurf/rules	user	front-matter	instructions	content
+darwin,linux,windows	project	.devin/rules/*.md	windsurf/rules	project	front-matter	instructions	content
+darwin,linux,windows	project	.windsurf/rules/*.md	windsurf/rules	project	front-matter	instructions	content
 darwin,linux,windows	home	.devin/global_rules.md	windsurf/rules	user	front-matter	instructions	content
 darwin,linux	home	.config/devin/AGENTS.md	windsurf/rules	user	text	instructions	content
 windows	home	AppData/Roaming/devin/AGENTS.md	windsurf/rules	user	text	instructions	content
 darwin,linux,windows	home	.codeium/windsurf/memories/global_rules.md	windsurf/rules	user	text	instructions	content
+darwin,linux,windows	home	.devin/rules/*.md	windsurf/rules	user	front-matter	instructions	content
 darwin,linux,windows	project	.devin/skills/*/SKILL.md	windsurf/skill	project	front-matter	instructions	content
 darwin,linux,windows	project	.windsurf/skills/*/SKILL.md	windsurf/skill	project	front-matter	instructions	content
 darwin,linux	home	.config/devin/skills/*/SKILL.md	windsurf/skill	user	front-matter	instructions	content
@@ -302,17 +303,17 @@ linux	home	.config/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mc
 windows	home	AppData/Roaming/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json	cline/mcp	user	json5	config	content
 darwin,linux,windows	home	.cline/data/settings/providers.json	cline/providers	user	json	config	metadata
 darwin,linux,windows	home	.cline/data/settings/global-settings.json	cline/settings	user	json5	config	content
+darwin,linux,windows	home	.agents/AGENTS.md	cline/rules	user	text	instructions	content
 darwin,linux,windows	home	.cline/rules/*.md	cline/rules	user	front-matter	instructions	content
 darwin,linux,windows	home	.cline/rules/*.txt	cline/rules	user	front-matter	instructions	content
 darwin,linux,windows	home	Documents/Cline/Rules/*.md	cline/rules	user	front-matter	instructions	content
 darwin,linux,windows	home	Documents/Cline/Rules/*.txt	cline/rules	user	front-matter	instructions	content
 darwin,linux,windows	home	Cline/Rules/*.md	cline/rules	user	front-matter	instructions	content
-darwin,linux,windows	home	.agents/AGENTS.md	cline/rules	user	text	instructions	content
+darwin,linux,windows	project	.clinerules	cline/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.cline/rules/*.md	cline/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.cline/rules/*.txt	cline/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.clinerules/*.md	cline/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.clinerules/*.txt	cline/rules	project	front-matter	instructions	content
-darwin,linux,windows	project	.clinerules	cline/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.cline/workflows/*.md	cline/rules	project	text	instructions	content
 darwin,linux,windows	project	.clinerules/workflows/*.md	cline/rules	project	text	instructions	content
 darwin,linux,windows	project	.cline/skills/*/SKILL.md	cline/skill	project	front-matter	instructions	content
@@ -339,12 +340,12 @@ windows	home	AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/set
 windows	home	AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.json	roo/modes	user	yaml	config	content
 darwin,linux,windows	project	.roo/mcp.json	roo/mcp	project	json5	config	content
 darwin,linux,windows	project	.roomodes	roo/modes	project	yaml	config	content
+darwin,linux,windows	project	.roorules	roo/rules	project	text	instructions	content
+darwin,linux,windows	project	.roorules-*	roo/rules	project	text	instructions	content
 darwin,linux,windows	project	.roo/rules/*.md	roo/rules	project	text	instructions	content
 darwin,linux,windows	project	.roo/rules/*.txt	roo/rules	project	text	instructions	content
 darwin,linux,windows	project	.roo/rules-*/*.md	roo/rules	project	text	instructions	content
 darwin,linux,windows	project	.roo/rules-*/*.txt	roo/rules	project	text	instructions	content
-darwin,linux,windows	project	.roorules	roo/rules	project	text	instructions	content
-darwin,linux,windows	project	.roorules-*	roo/rules	project	text	instructions	content
 darwin,linux,windows	home	.roo/rules/*.md	roo/rules	user	text	instructions	content
 darwin,linux,windows	home	.roo/rules/*.txt	roo/rules	user	text	instructions	content
 darwin,linux,windows	home	.roo/rules-*/*.md	roo/rules	user	text	instructions	content
@@ -395,9 +396,9 @@ darwin,linux	home	.config/zed/AGENTS.md	zed/instructions	user	text	instructions	
 windows	home	AppData/Roaming/Zed/AGENTS.md	zed/instructions	user	text	instructions	content
 darwin,linux,windows	project	.rules	zed/instructions	project	text	instructions	content
 darwin,linux,windows	home	.jetbrains/acp.json	jetbrains/acp	user	json5	config	content
+darwin,linux,windows	project	.junie/guidelines.md	jetbrains/rules	project	text	instructions	content
 darwin,linux,windows	project	.aiassistant/rules/*.md	jetbrains/rules	project	front-matter	instructions	content
 darwin,linux,windows	project	.aiassistant/rules/*/*.md	jetbrains/rules	project	front-matter	instructions	content
-darwin,linux,windows	project	.junie/guidelines.md	jetbrains/rules	project	text	instructions	content
 darwin	home	Library/Application Support/JetBrains/*/options/llm.mcpServers.xml	jetbrains/product	user	text	config	metadata
 darwin	home	Library/Application Support/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar	jetbrains/product	user	text	config	metadata
 linux	home	.config/JetBrains/*/options/llm.mcpServers.xml	jetbrains/product	user	text	config	metadata
@@ -1465,6 +1466,8 @@ mb_link() {
 mb_state_projects() {
 	mb_scan_json "$mb_w/raw" projects
 	mb_np=0
+	mb_nleft=0
+	mb_least=
 	mb_uniq=$mu_nl
 	: >"$mb_w/leftout"
 	while IFS= read -r mb_pl <&6; do
@@ -1485,7 +1488,10 @@ mb_state_projects() {
 		esac
 		if [ "$mb_np" -ge "$mu_max_projects" ]; then
 			printf '%s\n' "$mb_pp" >>"$mb_w/leftout"
-			continue
+			mb_nleft=$((mb_nleft + 1))
+			[ "$mb_nleft" -lt "$mu_max_cut" ] && continue
+			mb_least='at least '
+			break
 		fi
 		mb_uniq=$mb_uniq$mb_pp$mu_nl
 		mb_np=$((mb_np + 1))
@@ -1493,7 +1499,7 @@ mb_state_projects() {
 	done 6<"$mb_w/scan"
 	if [ -s "$mb_w/leftout" ]; then
 		mb_t=$(($(sort -u "$mb_w/leftout" | wc -l)))
-		mb_note "too-many projects in $1: only the first $mu_max_projects were read; left out: $mb_t"
+		mb_note "too-many projects in $1: only the first $mu_max_projects were read; left out: $mb_least$mb_t"
 	fi
 }
 
@@ -1508,6 +1514,32 @@ mb_user_fields() {
 		mb_json "$mb_project"
 		mb_fields="$mb_fields\"project\":$mb_j,"
 	fi
+}
+
+# mb_rule_key sets mb_rtool and mb_rkey to the tool and place that the file at
+# path $1 of the place counts for. A file that can declare servers has none.
+mb_rule_key() {
+	mb_rtool=
+	case $mb_fkind in
+	claude-code/instructions | cursor/rules | copilot/instructions | codex/instructions | gemini/instructions | \
+		windsurf/rules | cline/rules | roo/rules | continue/rules | goose/hints | zed/instructions | jetbrains/rules)
+		mb_rtool=${mb_fkind%/*}
+		;;
+	esac
+	if [ "$mb_fkind" = copilot/instructions ]; then
+		case $mb_disp$1 in */.github/agents/*) mb_rtool= ;; esac
+	fi
+	mb_rkey=$mb_aroot$mu_tab$mb_rtool$mu_tab$mb_disp
+}
+
+# mb_stopped succeeds if files like $1 are no longer looked for: their tool and
+# place are past the limit, and enough files were left out.
+mb_stopped() {
+	mb_rule_key "$1"
+	case $mb_stops in
+	*"$mu_nl$mb_rkey$mu_nl"*) [ -n "$mb_rtool" ] ;;
+	*) return 1 ;;
+	esac
 }
 
 # mb_file takes the file at path $1 of the place, if it may be copied, for the
@@ -1539,23 +1571,13 @@ mb_file() {
 		mb_credential "$1"
 		return
 	fi
-	# Rule and instruction files are counted by tool and place. A file that can
-	# declare servers is not counted.
-	mb_rtool=
-	case $mb_fkind in
-	claude-code/instructions | cursor/rules | copilot/instructions | codex/instructions | gemini/instructions | \
-		windsurf/rules | cline/rules | roo/rules | continue/rules | goose/hints | zed/instructions | jetbrains/rules)
-		mb_rtool=${mb_fkind%/*}
-		;;
-	esac
-	if [ "$mb_fkind" = copilot/instructions ]; then
-		case $mb_shown in */.github/agents/*) mb_rtool= ;; esac
-	fi
+	mb_rule_key "$1"
 	[ "$mb_kind" = file ] || mb_rtool=
 	if [ -n "$mb_rtool" ]; then
-		mb_rkey=$mb_aroot$mu_tab$mb_rtool$mu_tab$mb_disp
 		if [ "$(grep -c -x -F -e "$mb_rkey" "$mb_w/rkept")" -ge "$mu_max_rule_files" ]; then
 			printf '%s\n' "$mb_rkey" >>"$mb_w/rcut"
+			mb_ncut=$((mb_ncut + 1))
+			[ "$mb_ncut" -lt "$mu_max_cut" ] || mb_stops=$mb_stops$mb_rkey$mu_nl
 			mb_name_cut
 			return
 		fi
@@ -1681,7 +1703,9 @@ mb_notes_text() {
 
 # mb_rule_notes counts what was left out, ahead of the other notes.
 mb_rule_notes() {
+	printf '%s' "$mb_stops" >"$mb_w/rstops"
 	awk -v max="$mu_max_rule_files" '
+		FILENAME == ARGV[1] { least[$0] = "at least "; next }
 		!($0 in n) { k[++c] = $0 }
 		{ n[$0]++ }
 		END {
@@ -1693,9 +1717,9 @@ mb_rule_notes() {
 				sub(/^[^\t]*\t/, "", t)
 				sub(/\/$/, "", t)
 				if (t == "") t = "/"
-				printf "too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d\n", tool, t, max, n[k[i]]
+				printf "too-many rule or instruction files of %s under %s: only the first %d were read; left out: %s%d\n", tool, t, max, least[k[i]], n[k[i]]
 			}
-		}' "$mb_w/rcut" >"$mb_w/rnotes"
+		}' "$mb_w/rstops" "$mb_w/rcut" >"$mb_w/rnotes"
 	[ "$(($(wc -l <"$mb_w/rcut")))" -le "$mb_nnamed" ] ||
 		printf 'too-many rule or instruction files were left out to name: only %s of them are named\n' "$mb_nnamed" >>"$mb_w/rnotes"
 	[ "$mb_unlisted" -eq 0 ] ||
@@ -1984,6 +2008,7 @@ mb_entry() {
 	'*/'*) [ $mb_nested = 1 ] || return ;;
 	*) [ $mb_nested = 0 ] || return ;;
 	esac
+	mb_stopped "$1" && return
 	mb_expand "$1"
 	if [ $mb_capped = 1 ]; then
 		mb_t=${mb_disp%/}
@@ -1991,6 +2016,7 @@ mb_entry() {
 	fi
 	while IFS= read -r mb_rel <&7; do
 		[ $mb_full = 0 ] || return
+		mb_stopped "$1" && return
 		mb_file "$mb_rel"
 	done 7<"$mb_w/list"
 }
@@ -2493,6 +2519,8 @@ mb_bundle() {
 	mb_unlisted=0
 	mb_seen=$mu_nl
 	mb_taken=$mu_nl
+	mb_ncut=0
+	mb_stops=$mu_nl
 	mb_nested=0
 	: >"$mb_w/nested"
 	read -r mb_at mb_stamp mb_epoch <<MUSTER_NOW

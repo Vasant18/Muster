@@ -41,7 +41,9 @@ optional and reports the file version it saw. See
   project paths from the tools' own files (`~/.claude.json` `projects`, recent
   workspace lists) and from `--project DIR` flags, and then collects the
   allowlisted project files under each (bounded: at most 200 projects per user,
-  most recently used first). Nested Cursor rules are looked for at fixed
+  most recently used first). An entry of a state file that grants something,
+  such as an MCP server or an allow rule, is always read: the 200 bound only
+  the entries that grant nothing. Nested Cursor rules are looked for at fixed
   depths, not by crawling: `node_modules` and home folders are passed over,
   links are not followed, a project that is a home folder is not searched, and a
   file reached from two projects is collected once.
@@ -208,7 +210,12 @@ reads is reported at its place (MS-901, `unexpected-shape`, with a JSON
 Pointer) and never dropped without a note. Every cap reports itself (MS-900):
 readings of one server entry (8), servers per file (2,000, with how many were
 not read), OS users per system file (500), the instruction file read limit
-(MS-902, `truncated`). Entries of a servers map that are not maps are counted
+(MS-902, `truncated`). Of the 200 rule and instruction files read per tool and
+place, a tool's single files (`.cursorrules`, `global_rules.md`) come before
+the files of its rule folders, so a full folder cannot push one out. Each file
+past the 200 is named as skipped. Once 5,000 have been left out in one bundle,
+a tool and place past its limit is not searched any further and its note says
+`left out: at least N`; every other tool, place and file is still read. Entries of a servers map that are not maps are counted
 in one note and do not use up the server cap.
 
 **Secrets as keys.** A secret written as a map key is a `config-literal`

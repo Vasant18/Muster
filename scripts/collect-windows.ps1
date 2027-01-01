@@ -132,12 +132,12 @@ $MuAllow = @(
     ,@('linux', 'home', '.config/Claude/claude_desktop_config.json', 'claude-desktop/config', 'user', 'json', 'config', 'content')
     ,@('darwin,linux,windows', 'home', '.cursor/mcp.json', 'cursor/mcp', 'user', 'json', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/mcp.json', 'cursor/mcp', 'project', 'json', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.cursorrules', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/rules/*/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cursor/rules/*/*/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '*/.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '*/*/.cursor/rules/*', 'cursor/rules', 'project', 'text', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.cursorrules', 'cursor/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.vscode/mcp.json', 'vscode/mcp', 'project', 'json', 'config', 'content')
     ,@('darwin', 'home', 'Library/Application Support/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
     ,@('linux', 'home', '.config/Code/User/mcp.json', 'vscode/mcp', 'user', 'json', 'config', 'content')
@@ -193,16 +193,16 @@ $MuAllow = @(
     ,@('darwin,linux,windows', 'project', '.devin/hooks.v1.json', 'windsurf/hooks', 'project', 'json5', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.windsurf/hooks.json', 'windsurf/hooks', 'project', 'json5', 'config', 'content')
     ,@('darwin,linux,windows', 'home', '.codeium/windsurf/hooks.json', 'windsurf/hooks', 'user', 'json5', 'config', 'content')
-    ,@('darwin,linux,windows', 'project', '.devin/rules/*.md', 'windsurf/rules', 'project', 'front-matter', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.windsurf/rules/*.md', 'windsurf/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.devin/global_rules.md', 'windsurf/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.windsurf/global_rules.md', 'windsurf/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', 'AGENTS.local.md', 'windsurf/rules', 'project', 'text', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'home', '.devin/rules/*.md', 'windsurf/rules', 'user', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.devin/rules/*.md', 'windsurf/rules', 'project', 'front-matter', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.windsurf/rules/*.md', 'windsurf/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.devin/global_rules.md', 'windsurf/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux', 'home', '.config/devin/AGENTS.md', 'windsurf/rules', 'user', 'text', 'instructions', 'content')
     ,@('windows', 'home', 'AppData/Roaming/devin/AGENTS.md', 'windsurf/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.codeium/windsurf/memories/global_rules.md', 'windsurf/rules', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'home', '.devin/rules/*.md', 'windsurf/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.devin/skills/*/SKILL.md', 'windsurf/skill', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.windsurf/skills/*/SKILL.md', 'windsurf/skill', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux', 'home', '.config/devin/skills/*/SKILL.md', 'windsurf/skill', 'user', 'front-matter', 'instructions', 'content')
@@ -248,17 +248,17 @@ $MuAllow = @(
     ,@('windows', 'home', 'AppData/Roaming/*/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json', 'cline/mcp', 'user', 'json5', 'config', 'content')
     ,@('darwin,linux,windows', 'home', '.cline/data/settings/providers.json', 'cline/providers', 'user', 'json', 'config', 'metadata')
     ,@('darwin,linux,windows', 'home', '.cline/data/settings/global-settings.json', 'cline/settings', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'home', '.agents/AGENTS.md', 'cline/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.cline/rules/*.md', 'cline/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.cline/rules/*.txt', 'cline/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', 'Documents/Cline/Rules/*.md', 'cline/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', 'Documents/Cline/Rules/*.txt', 'cline/rules', 'user', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', 'Cline/Rules/*.md', 'cline/rules', 'user', 'front-matter', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'home', '.agents/AGENTS.md', 'cline/rules', 'user', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.clinerules', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cline/rules/*.md', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cline/rules/*.txt', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.clinerules/*.md', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.clinerules/*.txt', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.clinerules', 'cline/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cline/workflows/*.md', 'cline/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.clinerules/workflows/*.md', 'cline/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.cline/skills/*/SKILL.md', 'cline/skill', 'project', 'front-matter', 'instructions', 'content')
@@ -285,12 +285,12 @@ $MuAllow = @(
     ,@('windows', 'home', 'AppData/Roaming/*/User/globalStorage/rooveterinaryinc.roo-cline/settings/custom_modes.json', 'roo/modes', 'user', 'yaml', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.roo/mcp.json', 'roo/mcp', 'project', 'json5', 'config', 'content')
     ,@('darwin,linux,windows', 'project', '.roomodes', 'roo/modes', 'project', 'yaml', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.roorules', 'roo/rules', 'project', 'text', 'instructions', 'content')
+    ,@('darwin,linux,windows', 'project', '.roorules-*', 'roo/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.roo/rules/*.md', 'roo/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.roo/rules/*.txt', 'roo/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.roo/rules-*/*.md', 'roo/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.roo/rules-*/*.txt', 'roo/rules', 'project', 'text', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.roorules', 'roo/rules', 'project', 'text', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.roorules-*', 'roo/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.roo/rules/*.md', 'roo/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.roo/rules/*.txt', 'roo/rules', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.roo/rules-*/*.md', 'roo/rules', 'user', 'text', 'instructions', 'content')
@@ -341,9 +341,9 @@ $MuAllow = @(
     ,@('windows', 'home', 'AppData/Roaming/Zed/AGENTS.md', 'zed/instructions', 'user', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.rules', 'zed/instructions', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'home', '.jetbrains/acp.json', 'jetbrains/acp', 'user', 'json5', 'config', 'content')
+    ,@('darwin,linux,windows', 'project', '.junie/guidelines.md', 'jetbrains/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.aiassistant/rules/*.md', 'jetbrains/rules', 'project', 'front-matter', 'instructions', 'content')
     ,@('darwin,linux,windows', 'project', '.aiassistant/rules/*/*.md', 'jetbrains/rules', 'project', 'front-matter', 'instructions', 'content')
-    ,@('darwin,linux,windows', 'project', '.junie/guidelines.md', 'jetbrains/rules', 'project', 'text', 'instructions', 'content')
     ,@('darwin', 'home', 'Library/Application Support/JetBrains/*/options/llm.mcpServers.xml', 'jetbrains/product', 'user', 'text', 'config', 'metadata')
     ,@('darwin', 'home', 'Library/Application Support/JetBrains/*/plugins/ml-llm/lib/ml-llm.jar', 'jetbrains/product', 'user', 'text', 'config', 'metadata')
     ,@('linux', 'home', '.config/JetBrains/*/options/llm.mcpServers.xml', 'jetbrains/product', 'user', 'text', 'config', 'metadata')
@@ -371,6 +371,7 @@ $MuMaxMatches = 500
 $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
 $MuMaxRuleFiles = 200
+$MuMaxCut = 5000
 $MuMaxNamed = 5000
 $MuMaxNamedBytes = 1572864
 $MuMaxNamedPath = 1024
@@ -1104,6 +1105,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
     $names = Read-Json5 $Text 'projects'
     if ($null -eq $names) { return }
     $uniq = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $least = ''
     $leftOut = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($name in $names) {
         if ($name.IndexOfAny([char[]]@(10, 13)) -ge 0) {
@@ -1118,13 +1120,15 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
         if ($uniq.Contains($name)) { continue }
         if ($uniq.Count -ge $MuMaxProjects) {
             [void]$leftOut.Add($name)
-            continue
+            if ($leftOut.Count -lt $MuMaxCut) { continue }
+            $least = 'at least '
+            break
         }
         [void]$uniq.Add($name)
         $script:Projects.Add($name)
     }
     if ($leftOut.Count) {
-        $script:Notes.Add("too-many projects in ${Shown}: only the first $MuMaxProjects were read; left out: $($leftOut.Count)")
+        $script:Notes.Add("too-many projects in ${Shown}: only the first $MuMaxProjects were read; left out: $least$($leftOut.Count)")
     }
 }
 
@@ -1136,7 +1140,7 @@ function Add-File($Place, $Rule, [string]$Rel) {
     if ($e.Why) { Add-Refusal $shown $e.Why; return }
     # A folder that is a project of its own is reached from the one above too.
     if (-not $script:Taken.Add($shown)) { return }
-    if ($shown.Length -gt $MuMaxPath) { Add-Skip $shown 'path-too-long'; return }
+    if ($Loose.GetByteCount($shown) -gt $MuMaxPath) { Add-Skip $shown 'path-too-long'; return }
     if ($e.Kind -ceq 'link') { Add-Link $e.Path $shown; return }
     if ($Rule[7] -ceq 'metadata') { Add-Credential $Place $Rule $e $shown $Rel; return }
     # Rule and instruction files are counted by tool and place. A file that can
@@ -1149,12 +1153,14 @@ function Add-File($Place, $Rule, [string]$Rel) {
             $where = $Place.Disp
             if ($where.EndsWith('/', $Ordinal)) { $where = $where.Substring(0, $where.Length - 1) }
             if (-not $where) { $where = '/' }
-            $count = @{ Tool = $tool; Where = $where; Kept = 0; Left = 0 }
+            $count = @{ Tool = $tool; Where = $where; Kept = 0; Left = 0; Stopped = $false }
             $script:RuleFiles.Add($key, $count)
         }
         if ($count.Kept -ge $MuMaxRuleFiles) {
             if (-not $count.Left) { $script:CutRules.Add($count) }
             $count.Left++
+            $script:Cut++
+            $count.Stopped = $script:Cut -ge $MuMaxCut
             Add-CutName $shown
             return
         }
@@ -1254,7 +1260,9 @@ function Add-RuleNotes {
     $left = 0
     foreach ($c in $script:CutRules) {
         $left += $c.Left
-        $script:Notes.Insert($at, "too-many rule or instruction files of $($c.Tool) under $($c.Where): only the first $MuMaxRuleFiles were read; left out: $($c.Left)")
+        $least = ''
+        if ($c.Stopped) { $least = 'at least ' }
+        $script:Notes.Insert($at, "too-many rule or instruction files of $($c.Tool) under $($c.Where): only the first $MuMaxRuleFiles were read; left out: $least$($c.Left)")
         $at++
     }
     if ($left -gt $script:Named) {
@@ -1404,10 +1412,19 @@ function Find-Names($Place, [string]$Dir, [string]$Segment, [bool]$More, [bool]$
     return , $found
 }
 
+# Test-Stopped says that the rule files of an entry are no longer looked for:
+# its tool and place are past their limit, and enough files were left out.
+function Test-Stopped($Place, $Rule, [string]$Pattern) {
+    $tool = Get-RuleTool $Rule[3] ($Place.Disp + $Pattern)
+    $count = $null
+    return $tool -and $script:RuleFiles.TryGetValue($Rule[1] + "`t" + $tool + "`t" + $Place.Disp, [ref]$count) -and $count.Stopped
+}
+
 # Read-Entry reads the paths that one allowlist path names in the place.
 function Read-Entry($Place, $Rule, [string]$Pattern) {
     # A leading "*" marks an entry that looks for nested folders.
     if ($Pattern.StartsWith('*/', $Ordinal) -ne $script:InNested) { return }
+    if (Test-Stopped $Place $Rule $Pattern) { return }
     $segs = $Pattern.Split([char]'/')
     $current = New-Object 'Collections.Generic.List[string]'
     $current.Add('')
@@ -1436,7 +1453,7 @@ function Read-Entry($Place, $Rule, [string]$Pattern) {
         $script:Notes.Add("too-many matches of ${Pattern}: only the first $MuMaxMatches under $under were read")
     }
     foreach ($rel in $current) {
-        if ($script:Full) { return }
+        if ($script:Full -or (Test-Stopped $Place $Rule $Pattern)) { return }
         Add-File $Place $Rule $rel
     }
 }
@@ -1933,6 +1950,7 @@ function New-Bundle($Arguments) {
     $script:Queued = New-Object 'Collections.Generic.List[object]'
     $script:RuleFiles = New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $script:CutRules = New-Object 'Collections.Generic.List[object]'
+    $script:Cut = 0
     $script:Named = 0
     $script:NamedBytes = 0
     $script:NamesFull = $false

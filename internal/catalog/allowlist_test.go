@@ -122,3 +122,47 @@ func TestAllowlistNeverNamesConversationFiles(t *testing.T) {
 		}
 	}
 }
+
+// A limit cuts the files of a tool and place in the order of the list, so the
+// one file a tool always reads comes before a folder of any number of them.
+func TestARuleFileOfItsOwnComesBeforeAFolderOfThem(t *testing.T) {
+	al, err := AllowlistRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		last := map[string]catalogRank{}
+		for _, e := range al.ForOS(goos) {
+			_, what, _ := strings.Cut(e.Kind, "/")
+			if what != "rules" && what != "instructions" && what != "hints" {
+				continue
+			}
+			at, rest := e.Kind+" "+e.Root, e.Path
+			for s, ok := strings.CutPrefix(rest, "*/"); ok; s, ok = strings.CutPrefix(rest, "*/") {
+				at, rest = e.Kind+" "+e.Root+" nested", s
+			}
+			rank := 0
+			if strings.Contains(rest, "*") {
+				rank = 1
+				if strings.Contains(rest, "/") {
+					rank = 2
+				}
+			}
+			if rank < last[at].rank {
+				t.Errorf("%s, %s: %s comes after %s", goos, at, e.Path, last[at].path)
+				continue
+			}
+			last[at] = catalogRank{rank, e.Path}
+			seen++
+		}
+	}
+	if seen < 150 {
+		t.Errorf("only %d entries checked", seen)
+	}
+}
+
+type catalogRank struct {
+	rank int // a file, a pattern of files, a folder of files
+	path string
+}

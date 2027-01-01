@@ -84,6 +84,40 @@ func TestOnlySoManyFilesLeftOutAreNamed(t *testing.T) {
 	}
 }
 
+// Past a number of files left out, a full place is not searched any further.
+// Its note says so, and everything else is still read.
+func TestTheSearchForFilesLeftOutStops(t *testing.T) {
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	home := filepath.Join(ta.dir, "home", "alice")
+	a, z := filepath.Join(ta.dir, "a"), filepath.Join(ta.dir, "z")
+	for _, p := range []string{a, z} {
+		writeRules(t, filepath.Join(p, ".cursor", "rules"), "r%03d.mdc", instructions.MaxPerProject+20)
+		writeRules(t, filepath.Join(p, "app", ".cursor", "rules"), "r%03d.mdc", 20)
+		writeRules(t, filepath.Join(p, ".windsurf", "rules"), "w%03d.md", 3)
+		write(t, filepath.Join(p, ".mcp.json"), "{}\n")
+	}
+	defer func(n int) { maxCutRules = n }(maxCutRules)
+	maxCutRules = 5
+	b := collectAs(t, ta, "--home", home, "--projects", a, "--projects", z)
+	if got := skippedFor(b, "rule-file-limit"); len(got) != 6 {
+		t.Errorf("%d looked at: %v", len(got), got)
+	}
+	for p, left := range map[string]int{a: 5, z: 1} {
+		sp := filepath.ToSlash(p)
+		want := strings.Replace(ruleCut("cursor", sp, left), "left out: ", "left out: at least ", 1)
+		if !strings.Contains(b.Notes.Raw(), want) {
+			t.Errorf("no %q\n%s", want, b.Notes.Raw())
+		}
+		if got := len(under(b, sp+"/.windsurf/rules")); got != 3 {
+			t.Errorf("%d windsurf rules of %s", got, p)
+		}
+		if !slices.Contains(under(b, sp), ".mcp.json") {
+			t.Errorf(".mcp.json of %s was not read", p)
+		}
+	}
+}
+
 func TestALineBreakInANameDoesNotForgeANote(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows has no file of such a name")

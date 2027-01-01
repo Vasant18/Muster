@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -112,5 +113,96 @@ func TestScriptBundleStaysUnderTheLimitsOfImport(t *testing.T) {
 				takeIn(t, w, tenantHome, bin, out, tw.name)
 			})
 		}
+	}
+}
+
+// Past a number of files left out, a full place is not searched any further.
+func TestScriptsStopTheSearchForFilesLeftOut(t *testing.T) {
+	w := newWorld(t)
+	root := t.TempDir()
+	home, a, z := filepath.Join(root, "alice"), filepath.Join(root, "a"), filepath.Join(root, "z")
+	put(t, filepath.Join(home, ".claude", "CLAUDE.md"), "x\n")
+	for _, p := range []string{a, z} {
+		for i := range 12 {
+			put(t, filepath.Join(p, ".cursor", "rules", fmt.Sprintf("r%02d.mdc", i)), "x\n")
+			put(t, filepath.Join(p, "app", ".cursor", "rules", fmt.Sprintf("r%02d.mdc", i)), "x\n")
+		}
+		put(t, filepath.Join(p, ".windsurf", "rules", "w.md"), "x\n")
+		put(t, filepath.Join(p, ".mcp.json"), "{}\n")
+	}
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			low := lowered(t, lowered(t, tw, "mu_max_rule_files", 2), "mu_max_cut", 5)
+			b, _, _ := w.collect(t, low, "--home", home, "--projects", a, "--projects", z)
+			looked := 0
+			for _, s := range b.Manifest.Skipped {
+				if s.Reason.Raw() == "rule-file-limit" {
+					looked++
+				}
+			}
+			if looked != 6 {
+				t.Errorf("%d files left out were looked at", looked)
+			}
+			var files []string
+			for _, f := range b.Manifest.Files {
+				files = append(files, f.Path.Raw())
+			}
+			for p, left := range map[string]int{a: 5, z: 1} {
+				p = filepath.ToSlash(p)
+				want := fmt.Sprintf("note too-many rule or instruction files of cursor under %s: only the first 2 were read; left out: at least %d\n", p, left)
+				if !strings.Contains(b.Notes.Raw(), want) {
+					t.Errorf("no %q\n%s", want, b.Notes.Raw())
+				}
+				for _, other := range []string{"/.windsurf/rules/w.md", "/.mcp.json"} {
+					if !slices.Contains(files, p+other) {
+						t.Errorf("%s was not read", p+other)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A state file can name a million projects; the scripts stop counting them.
+func TestScriptsStopTheCountOfProjectsLeftOut(t *testing.T) {
+	w := newWorld(t)
+	home := filepath.Join(t.TempDir(), "alice")
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {"/1":{},"/2":{},"/3":{},"/4":{},"/5":{},"/6":{},"/7":{}}}`)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			for cut, left := range map[int]string{3: "at least 3", 9: "5"} {
+				low := lowered(t, lowered(t, tw, "mu_max_projects", 2), "mu_max_cut", cut)
+				b, _, _ := w.collect(t, low, "--home", home)
+				want := "note too-many projects in ~alice/.claude.json: only the first 2 were read; left out: " + left + "\n"
+				if !strings.Contains(b.Notes.Raw(), want) {
+					t.Errorf("no %q\n%s", want, b.Notes.Raw())
+				}
+			}
+		})
+	}
+}
+
+// A path is measured in bytes, as import measures it.
+func TestScriptsMeasureAPathInBytes(t *testing.T) {
+	w := newWorld(t)
+	home := filepath.Join(t.TempDir(), "alice")
+	wide := strings.Repeat("é", 10) // 10 characters in 20 bytes
+	put(t, filepath.Join(home, ".claude", "agents", wide+".md"), "x\n")
+	put(t, filepath.Join(home, ".claude", "agents", strings.Repeat("e", 10)+".md"), "x\n")
+	shown := "~alice/.claude/agents/" + wide + ".md"
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, lowered(t, tw, "mu_max_path", len(shown)-1), "--home", home)
+			var files []string
+			for _, f := range b.Manifest.Files {
+				files = append(files, f.Path.Raw())
+			}
+			if slices.Contains(files, shown) || !slices.Contains(files, "~alice/.claude/agents/eeeeeeeeee.md") {
+				t.Errorf("files: %q", files)
+			}
+			if !strings.Contains(b.Notes.Raw(), "skipped "+shown+": path-too-long\n") {
+				t.Errorf("notes: %s", b.Notes.Raw())
+			}
+		})
 	}
 }

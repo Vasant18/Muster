@@ -35,6 +35,7 @@ import (
 // Variables so that a test can reach them with few files.
 var (
 	maxBundleFiles   = 5000
+	maxCutRules      = 5000    // rule files left out that are looked at
 	maxNamedCuts     = 5000    // rule files left out that are named one by one
 	maxNamedCutBytes = 3 << 19 // their paths, quoted as the manifest holds them
 	maxNamedPath     = 1 << 10 // one such path, quoted
@@ -431,6 +432,7 @@ type collector struct {
 	queued       []queuedProject // named by state files, read after every home
 	rules        map[rulePlace]*ruleCount
 	cutRules     []rulePlace   // in the order first cut
+	cut          int           // rule files left out, in all places
 	contentBytes int           // spent on file contents
 	entryBytes   int           // spent on file and credential entries
 	skippedBytes int           // spent on skipped and link entries
@@ -452,6 +454,7 @@ type rulePlace struct{ tool, root, user, project string }
 
 type ruleCount struct {
 	kept, left int
+	stopped    bool // left is the least it can be
 	where      string
 }
 
@@ -559,8 +562,12 @@ func (c *collector) ruleNotes() {
 	for _, at := range c.cutRules {
 		n := c.rules[at]
 		left += n.left
-		notes = append(notes, fmt.Sprintf("too-many rule or instruction files of %s under %s: only the first %d were read; left out: %d",
-			at.tool, n.where, instructions.MaxPerProject, n.left))
+		least := ""
+		if n.stopped {
+			least = "at least "
+		}
+		notes = append(notes, fmt.Sprintf("too-many rule or instruction files of %s under %s: only the first %d were read; left out: %s%d",
+			at.tool, n.where, instructions.MaxPerProject, least, n.left))
 	}
 	if left > c.named {
 		notes = append(notes, fmt.Sprintf("too-many rule or instruction files were left out to name: only %d of them are named", c.named))
@@ -678,6 +685,13 @@ func (c *collector) entries(p place, seen func(catalog.AllowEntry, string, []byt
 	}
 }
 
+// stopped says that the rule files of an entry are no longer looked for: its
+// tool and place are past their limit, and enough files were left out.
+func (c *collector) stopped(p place, e catalog.AllowEntry) bool {
+	n := c.rules[rulePlace{instructions.CountedTool(e.Kind, p.display(e.Path)), p.root, p.user, p.project}]
+	return n != nil && n.stopped
+}
+
 func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.AllowEntry, string, []byte)) {
 	paths, capped := expand(p.w, e.Path, func(rel string) bool {
 		return path.Base(rel) == "node_modules" || c.isHome(p.display(rel))
@@ -687,7 +701,7 @@ func (c *collector) entry(p place, e catalog.AllowEntry, seen func(catalog.Allow
 		c.notes = append(c.notes, fmt.Sprintf("too-many matches of %s: only the first %d under %s were read", e.Path, maxGlobMatches, dir))
 	}
 	for _, rel := range paths {
-		if c.full {
+		if c.full || c.stopped(p, e) {
 			return
 		}
 		c.file(p, e, rel, seen)
@@ -774,6 +788,8 @@ func (c *collector) file(p place, e catalog.AllowEntry, rel string, seen func(ca
 				c.cutRules = append(c.cutRules, at)
 			}
 			counted.left++
+			c.cut++
+			counted.stopped = c.cut >= maxCutRules
 			c.nameCut(shown)
 			return
 		}

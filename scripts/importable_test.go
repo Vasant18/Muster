@@ -221,7 +221,7 @@ func TestScriptsReadGrantingProjectsPastTheLimit(t *testing.T) {
 		if p == "granting" {
 			entry = `{"x": 1, "enabledMcpjsonServers": [], "allowedTools": ["Bash(*)"]}`
 		}
-		if p == "quiet1" {
+		if p == "quiet2" {
 			entry = `{"allowedTools": [], "mcpServers": {}, "enabledMcpjsonServers": null, "other": {"mcpServers": {"x": {}}}}`
 		}
 		list = append(list, strconv.Quote(dir(p))+": "+entry)

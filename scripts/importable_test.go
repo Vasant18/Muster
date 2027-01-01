@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -202,6 +203,50 @@ func TestScriptsMeasureAPathInBytes(t *testing.T) {
 			}
 			if !strings.Contains(b.Notes.Raw(), "skipped "+shown+": path-too-long\n") {
 				t.Errorf("notes: %s", b.Notes.Raw())
+			}
+		})
+	}
+}
+
+// The scripts, as the binary does, read a project whose entry grants something
+// however late it is listed, and name the ones left out.
+func TestScriptsReadGrantingProjectsPastTheLimit(t *testing.T) {
+	w := newWorld(t)
+	base := t.TempDir()
+	home := filepath.Join(base, "alice")
+	dir := func(name string) string { return filepath.ToSlash(filepath.Join(base, name)) }
+	var list []string
+	for _, p := range []string{"quiet1", "quiet2", "granting", "quiet3", "asked", "unasked"} {
+		entry := `{}`
+		if p == "granting" {
+			entry = `{"x": 1, "enabledMcpjsonServers": [], "allowedTools": ["Bash(*)"]}`
+		}
+		if p == "quiet1" {
+			entry = `{"allowedTools": [], "mcpServers": {}, "enabledMcpjsonServers": null, "other": {"mcpServers": {"x": {}}}}`
+		}
+		list = append(list, strconv.Quote(dir(p))+": "+entry)
+		put(t, filepath.Join(base, p, ".claude", "settings.local.json"), "{}\n")
+	}
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(list, ", ")+`}}`)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			low := lowered(t, lowered(t, tw, "mu_max_projects", 2), "mu_max_named_projects", 3)
+			b, _, _ := w.collect(t, low, "--home", home, "--projects", dir("asked"))
+			var read, named []string
+			for _, f := range b.Manifest.Files {
+				if p, ok := strings.CutSuffix(f.Path.Raw(), "/.claude/settings.local.json"); ok {
+					read = append(read, filepath.Base(p))
+				}
+			}
+			for _, s := range b.Manifest.Skipped {
+				if s.Reason.Raw() == "project-left-out" {
+					named = append(named, filepath.Base(s.Path.Raw()))
+				}
+			}
+			slices.Sort(read)
+			slices.Sort(named)
+			if !slices.Equal(read, []string{"asked", "granting", "quiet1"}) || !slices.Equal(named, []string{"quiet2", "quiet3", "unasked"}) {
+				t.Errorf("read %v, named %v", read, named)
 			}
 		})
 	}

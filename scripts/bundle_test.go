@@ -640,6 +640,8 @@ func TestTwinBundlesAgreePastTheLimits(t *testing.T) {
 	for i := range 203 {
 		listed = append(listed, fmt.Sprintf(`"%s/nowhere/p%03d": {}`, filepath.ToSlash(w.root), i))
 	}
+	last := len(listed) - 1
+	listed[last] = strings.TrimSuffix(listed[last], "{}") + `{"allowedTools": ["Bash(ls)"]}`
 	// A name given twice is one project.
 	listed = append(listed, listed[1], listed[203])
 	put(t, filepath.Join(w.home, ".claude.json"), `{"projects": {`+strings.Join(listed, ", ")+"}}\n")
@@ -651,7 +653,7 @@ func TestTwinBundlesAgreePastTheLimits(t *testing.T) {
 	}
 	want := readBundle(t, out)
 	for _, note := range []string{
-		"note too-many rule or instruction files of cursor under " + filepath.ToSlash(w.project) + ": only the first 200 were read; left out: 5\n",
+		"note too-many rule or instruction files of cursor under " + filepath.ToSlash(w.project) + ": only the first 200 were read; left out: 4\n",
 		"note too-many projects in ~alice/.claude.json: only the first 200 were read; left out: 4\n",
 		"note too-many projects in --projects: only the first 200 were read; left out: 3\n",
 	} {

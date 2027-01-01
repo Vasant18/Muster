@@ -69,6 +69,18 @@ func (b *builder) state() {
 	}
 }
 
+// Grants reports that a project entry gives the agent a server or an approval.
+func Grants(entry *parse.Node) bool {
+	for _, k := range []string{"mcpServers", "allowedTools", "enabledMcpjsonServers"} {
+		for _, n := range entry.All(k) {
+			if !(n.Kind == parse.Null || n.Kind == parse.Map && len(n.Entries) == 0 || n.Kind == parse.List && len(n.Items) == 0) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // listedProjects are the state file's projects, and whether each has a server
 // or an approval.
 func listedProjects(root *parse.Node, user string) []collect.Listed {
@@ -78,14 +90,7 @@ func listedProjects(root *parse.Node, user string) []collect.Listed {
 			continue
 		}
 		for _, pe := range projects.Entries {
-			telling := false
-			for _, k := range []string{"mcpServers", "allowedTools", "enabledMcpjsonServers"} {
-				for _, n := range pe.Value.All(k) {
-					empty := n.Kind == parse.Null || n.Kind == parse.Map && len(n.Entries) == 0 || n.Kind == parse.List && len(n.Items) == 0
-					telling = telling || !empty
-				}
-			}
-			out = append(out, collect.Listed{Key: collect.ProjectKey(pe.Key, user), Telling: telling})
+			out = append(out, collect.Listed{Key: collect.ProjectKey(pe.Key, user), Telling: Grants(pe.Value)})
 		}
 	}
 	return out

@@ -36,6 +36,8 @@ mu_max_file=8388608
 mu_max_files=5000
 mu_max_matches=500
 mu_max_projects=200
+mu_max_granting=2000
+mu_max_named_projects=100
 mu_max_rule_files=200
 mu_max_cut=5000
 mu_max_named=5000
@@ -1093,7 +1095,7 @@ function escape(c) {
 function startstr(c) {
 	st = "str"; q = c
 	len = 0; r = ""; j = ""; f = ""; nul = 0; nl = 0; hi = 0
-	cap = (ps == "K" && (depth == 1 || (depth == 2 && under)))
+	cap = (ps == "K" && (depth == 1 || ((depth == 2 || depth == 3) && under)))
 }
 function key(isword) {
 	if (depth == 1) {
@@ -1101,11 +1103,15 @@ function key(isword) {
 		if (mode == "projects" && isproj) np = 0
 		if (mode == "keys" && stack[1] == "{" && len <= 128) { np++; oj[np] = "\"" j "\""; orw[np] = r }
 	} else if (depth == 2 && under && mode == "projects") {
-		if (nl) { np++; oj[np] = "!newline" }
-		else if (!nul && len < 4096) { np++; oj[np] = f }
+		cur = 0; gk = 0
+		if (nl) { np++; oj[np] = "!newline"; g[np] = 0 }
+		else if (!nul && len < 4096) { np++; oj[np] = f; g[np] = 0; cur = np }
+	} else if (depth == 3 && under && mode == "projects") {
+		gk = (r == "mcpServers" && len == 10) || (r == "allowedTools" && len == 12) || (r == "enabledMcpjsonServers" && len == 21)
 	}
 }
-function count() { if (++values > 200000) fail() }
+# A project entry grants something when one of those holds anything.
+function count() { if (++values > 200000) fail(); if (gk && cur && under && depth >= 4) g[cur] = 1 }
 function after() { ps = depth ? "N" : "END" }
 function punct(c) {
 	if (c == "{" || c == "[") {
@@ -1132,7 +1138,7 @@ function endstr() {
 	st = ""
 	if (hi) { hi = 0; putu(65533) }
 	if (ps == "K") { key(); ps = "C" }
-	else if (ps == "V" || ps == "E") { count(); after() }
+	else if (ps == "V" || ps == "E") { if (gk && cur && under && depth == 3) g[cur] = 1; count(); after() }
 	else fail()
 }
 function endword(w) {
@@ -1140,11 +1146,12 @@ function endword(w) {
 	if (ps == "K") {
 		if (w ~ /^[0-9+.-]/) { fail(); return }
 		len = 0; r = ""; j = ""; f = ""; nul = 0; nl = 0
-		cap = (depth == 1 || (depth == 2 && under))
+		cap = (depth == 1 || ((depth == 2 || depth == 3) && under))
 		take(w)
 		key(); ps = "C"
 	} else if (ps == "V" || ps == "E") {
 		if (w != "true" && w != "false" && w != "null" && w !~ /^[+-]?(Infinity|NaN)$/ && w !~ /^[+-]?0[xX][0-9a-fA-F]+$/ && w !~ /^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/) { fail(); return }
+		if (gk && cur && under && depth == 3 && w != "null") g[cur] = 1
 		count(); after()
 	} else fail()
 }
@@ -1215,9 +1222,15 @@ BEGIN {
 }
 END {
 	if (bad || ps != "END" || (st != "" && st != "lc")) exit
+	if (mode == "projects") {
+		for (i = 1; i <= np; i++) if (g[i]) print oj[i] > out
+		print "!rest" > out
+		for (i = 1; i <= np; i++) if (!g[i]) print oj[i] > out
+		exit
+	}
 	for (i = 1; i <= np; i++) {
 		print oj[i] > out
-		if (mode == "keys") print orw[i] > raw
+		print orw[i] > raw
 	}
 }'
 
@@ -1462,6 +1475,23 @@ mb_link() {
 	printf '%s\n' "$mb_link_line" >>"$mb_w/links"
 }
 
+# mb_name_projects names the listed projects that were left out.
+mb_name_projects() {
+	mb_npn=0
+	while IFS= read -r mb_pdir <&9; do
+		[ "$mb_npn" -lt "$mu_max_named_projects" ] || break
+		mb_clean "$mb_pdir"
+		case $mb_seen in
+		*"$mu_nl$mb_c$mu_nl"*) continue ;;
+		esac
+		mb_json "$mb_pdir"
+		[ ${#mb_j} -le "$mu_max_named_path" ] || continue
+		mb_seen=$mb_seen$mb_c$mu_nl
+		mb_npn=$((mb_npn + 1))
+		mb_skip "$mb_pdir" project-left-out
+	done 9<"$mb_w/unread"
+}
+
 # mb_state_projects adds the projects named in the state file $1.
 mb_state_projects() {
 	mb_scan_json "$mb_w/raw" projects
@@ -1470,7 +1500,12 @@ mb_state_projects() {
 	mb_least=
 	mb_uniq=$mu_nl
 	: >"$mb_w/leftout"
+	mb_granting=1
 	while IFS= read -r mb_pl <&6; do
+		if [ "$mb_pl" = "!rest" ]; then
+			mb_granting=0
+			continue
+		fi
 		if [ "$mb_pl" = "!newline" ]; then
 			mb_note "bad-path: a project name with a line break in $1"
 			continue
@@ -1486,7 +1521,7 @@ mb_state_projects() {
 		case $mb_uniq in
 		*"$mu_nl$mb_pp$mu_nl"*) continue ;;
 		esac
-		if [ "$mb_np" -ge "$mu_max_projects" ]; then
+		if [ "$mb_np" -ge "$mu_max_projects" ] && { [ "$mb_granting" = 0 ] || [ "$mb_np" -ge "$mu_max_granting" ]; }; then
 			printf '%s\n' "$mb_pp" >>"$mb_w/leftout"
 			mb_nleft=$((mb_nleft + 1))
 			[ "$mb_nleft" -lt "$mu_max_cut" ] && continue
@@ -1499,7 +1534,8 @@ mb_state_projects() {
 	done 6<"$mb_w/scan"
 	if [ -s "$mb_w/leftout" ]; then
 		mb_t=$(($(sort -u "$mb_w/leftout" | wc -l)))
-		mb_note "too-many projects in $1: only the first $mu_max_projects were read; left out: $mb_least$mb_t"
+		mb_note "too-many projects in $1: only the first $mb_np were read; left out: $mb_least$mb_t"
+		cat "$mb_w/leftout" >>"$mb_w/unread"
 	fi
 }
 
@@ -2510,6 +2546,7 @@ mb_bundle() {
 	mb_nskip=0
 	mb_ncred=0
 	mb_full=0
+	: >"$mb_w/unread"
 	mb_nnamed=0
 	mb_nbytes=0
 	mb_namesfull=0
@@ -2542,6 +2579,7 @@ MUSTER_HOMES
 		[ "$mb_root" = 1 ] && mb_uid=-1
 		mb_project_place "$mb_pdir" "" "$mb_uid"
 	done 9<"$mb_w/flagged"
+	mb_name_projects
 	mb_nested=1
 	while IFS= read -r mb_nuid <&9 && IFS= read -r mb_nuser <&9 && IFS= read -r mb_pdir <&9; do
 		mb_nested_place "$mb_pdir" "$mb_nuser" "$mb_nuid"

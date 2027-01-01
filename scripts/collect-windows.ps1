@@ -370,6 +370,8 @@ $MuMaxFiles = 5000
 $MuMaxMatches = 500
 $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
+$MuMaxGranting = 2000
+$MuMaxNamedProjects = 100
 $MuMaxRuleFiles = 200
 $MuMaxCut = 5000
 $MuMaxNamed = 5000
@@ -812,6 +814,9 @@ function Read-Json5([string]$Text, [string]$Mode) {
     $isProjects = $false
     $stack = New-Object int[] 66
     $keys = New-Object 'Collections.Generic.List[string]'
+    $grants = New-Object 'Collections.Generic.HashSet[int]'
+    $grantKey = $false
+    $current = -1
     for ($m = $MuToken.Match($Text); $m.Success; $m = $m.NextMatch()) {
         $at = $m.Index + $m.Length
         if ($m.Groups['ws'].Success) { continue }
@@ -821,6 +826,7 @@ function Read-Json5([string]$Text, [string]$Mode) {
                 if ($state -cne 'V' -and $state -cne 'E') { return $null }
                 if ($Mode -ceq 'projects' -and $depth -eq 1 -and $isProjects -and $c -eq 123) { $under = $true }
                 $values++
+                if ($grantKey -and $under -and $current -ge 0 -and $depth -ge 4) { [void]$grants.Add($current) }
                 $depth++
                 if ($depth -gt 64 -or $values -gt 200000) { return $null }
                 $stack[$depth] = $c
@@ -845,23 +851,38 @@ function Read-Json5([string]$Text, [string]$Mode) {
         $word = $m.Groups['w'].Success
         if ($state -ceq 'K') {
             if ($word -and $m.Value -cmatch '^[0-9+.-]') { return $null }
-            if ($depth -eq 1 -or ($depth -eq 2 -and $under)) {
+            if ($depth -eq 1 -or (($depth -eq 2 -or $depth -eq 3) -and $under)) {
                 if ($word) { $name = $m.Value } else { $name = Expand-String $m.Value.Substring(1, $m.Length - 2) }
                 if ($depth -eq 1) {
                     $isProjects = $name.Equals('projects', $Ordinal)
                     if ($Mode -ceq 'projects' -and $isProjects) { $keys.Clear() }
                     if ($Mode -ceq 'keys' -and $Loose.GetByteCount($name) -le 128) { $keys.Add($name) }
-                } elseif ($Mode -ceq 'projects') { $keys.Add($name) }
+                } elseif ($Mode -ceq 'projects' -and $depth -eq 2) {
+                    $keys.Add($name)
+                    $current = $keys.Count - 1
+                    $grantKey = $false
+                } elseif ($Mode -ceq 'projects') {
+                    $grantKey = $name.Equals('mcpServers', $Ordinal) -or $name.Equals('allowedTools', $Ordinal) -or $name.Equals('enabledMcpjsonServers', $Ordinal)
+                }
             }
             $state = 'C'
         } elseif ($state -ceq 'V' -or $state -ceq 'E') {
             if ($word -and -not $MuValue.IsMatch($m.Value)) { return $null }
+            # A project entry grants something when one of those holds anything.
+            if ($grantKey -and $under -and $current -ge 0 -and ($depth -ge 4 -or ($depth -eq 3 -and -not ($word -and $m.Value -ceq 'null')))) { [void]$grants.Add($current) }
             $values++
             if ($values -gt 200000) { return $null }
             if ($depth) { $state = 'N' } else { $state = 'END' }
         } else { return $null }
     }
     if ($at -ne $Text.Length -or $state -cne 'END') { return $null }
+    if ($Mode -ceq 'projects') {
+        $ordered = New-Object 'Collections.Generic.List[string]'
+        for ($i = 0; $i -lt $keys.Count; $i++) { if ($grants.Contains($i)) { $ordered.Add($keys[$i]) } }
+        $script:Granting = $ordered.Count
+        for ($i = 0; $i -lt $keys.Count; $i++) { if (-not $grants.Contains($i)) { $ordered.Add($keys[$i]) } }
+        return , $ordered
+    }
     return , $keys
 }
 
@@ -1100,6 +1121,20 @@ function Add-Credential($Place, $Rule, $Entry, [string]$Shown, [string]$Rel) {
     Add-Skip $Shown 'credential-file: metadata only'
 }
 
+# Add-LeftProjects names the listed projects that were left out.
+function Add-LeftProjects {
+    $named = 0
+    foreach ($p in $script:LeftProjects) {
+        if ($named -ge $MuMaxNamedProjects) { break }
+        $clean = Get-Clean $p
+        if ($script:Seen.Contains($clean)) { continue }
+        if ($Loose.GetByteCount((ConvertTo-Json1 $p)) -gt $MuMaxNamedPath) { continue }
+        [void]$script:Seen.Add($clean)
+        $named++
+        Add-Skip $p 'project-left-out'
+    }
+}
+
 # Add-StateProjects adds the projects named in a state file.
 function Add-StateProjects([string]$Text, [string]$Shown) {
     $names = Read-Json5 $Text 'projects'
@@ -1107,7 +1142,9 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
     $uniq = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $least = ''
     $leftOut = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $at = -1
     foreach ($name in $names) {
+        $at++
         if ($name.IndexOfAny([char[]]@(10, 13)) -ge 0) {
             $script:Notes.Add("bad-path: a project name with a line break in $Shown")
             continue
@@ -1118,8 +1155,8 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
             $name = $name.Replace('\', '/')
         } elseif (-not $name.StartsWith('/', $Ordinal) -or -not (Get-Clean $name).Equals($name, $Ordinal)) { continue }
         if ($uniq.Contains($name)) { continue }
-        if ($uniq.Count -ge $MuMaxProjects) {
-            [void]$leftOut.Add($name)
+        if ($uniq.Count -ge $MuMaxProjects -and ($at -ge $script:Granting -or $uniq.Count -ge $MuMaxGranting)) {
+            if ($leftOut.Add($name)) { $script:LeftProjects.Add($name) }
             if ($leftOut.Count -lt $MuMaxCut) { continue }
             $least = 'at least '
             break
@@ -1128,7 +1165,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
         $script:Projects.Add($name)
     }
     if ($leftOut.Count) {
-        $script:Notes.Add("too-many projects in ${Shown}: only the first $MuMaxProjects were read; left out: $least$($leftOut.Count)")
+        $script:Notes.Add("too-many projects in ${Shown}: only the first $($uniq.Count) were read; left out: $least$($leftOut.Count)")
     }
 }
 
@@ -1948,6 +1985,7 @@ function New-Bundle($Arguments) {
     }
     $script:Contents = New-Object 'Collections.Generic.List[byte[]]'
     $script:Queued = New-Object 'Collections.Generic.List[object]'
+    $script:LeftProjects = New-Object 'Collections.Generic.List[string]'
     $script:RuleFiles = New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $script:CutRules = New-Object 'Collections.Generic.List[object]'
     $script:Cut = 0
@@ -1991,6 +2029,7 @@ function New-Bundle($Arguments) {
     $uid = $script:MyUid
     if ($script:Privileged) { $uid = -1 }
     foreach ($p in @(Get-FlagProjects $projectList)) { Add-Project $p '' $uid }
+    Add-LeftProjects
     # Every project has had its own files read, so a sub-project keeps its rules.
     $script:InNested = $true
     foreach ($place in $script:Nested) {

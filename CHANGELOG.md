@@ -33,7 +33,9 @@
 - `muster msp` does not count a finding that was not checked as closed, and says
   how many there are.
 - A project entry of a tool's state file that grants something, such as an MCP
-  server or an allow rule, is read however many projects are listed before it.
+  server or an allow rule, is read however many projects are listed before it,
+  and its files are collected, by the binary and by both scripts. Up to 100 of
+  the projects left out are named.
 - A tool's single rule files, such as `.cursorrules`, are read before the files
   of its rule folders, so a full folder cannot push one out.
 - The search for rule files past a limit stops after 5000 were left out, and the

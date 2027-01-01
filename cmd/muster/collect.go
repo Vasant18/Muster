@@ -23,6 +23,7 @@ import (
 	"github.com/Vasant18/muster/internal/bundle"
 	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/collect"
+	"github.com/Vasant18/muster/internal/collect/claudecode"
 	"github.com/Vasant18/muster/internal/collect/instructions"
 	"github.com/Vasant18/muster/internal/model"
 	"github.com/Vasant18/muster/internal/parse"
@@ -51,6 +52,7 @@ var (
 
 const (
 	maxProjectsPerUser = collect.MaxProjects
+	maxNamedProjects   = 100
 	maxGlobMatches     = 500
 	maxKeyNames        = 128
 	keyFileName        = "collect.key"
@@ -220,6 +222,9 @@ func (a *app) gatherWith(pl *processList, tslug string, al *catalog.Allowlist, k
 			uid = -1
 		}
 		c.project(p, account{uid: uid})
+	}
+	for _, p := range c.leftProjects {
+		c.nameProject(p)
 	}
 	for _, n := range c.later {
 		c.nested(n.dir, n.as)
@@ -414,34 +419,37 @@ var maxSiblingBytes = bundle.MaxSiblingBytes
 
 type collector struct {
 	siblingBytes int // spent on the names of skill folders
-	a            *app
-	al           *catalog.Allowlist
-	eng          *redact.Engine
-	key          redact.Key
-	at           time.Time
-	files        []bundle.File
-	contents     [][]byte
-	links        []bundle.Link
-	skipped      []bundle.Skipped
-	creds        []bundle.CredentialFile
-	notes        []string
-	users        []string
-	seen         map[string]bool // projects already read
-	read         map[string]bool // files already read, by the path shown
-	later        []nestedSearch
-	queued       []queuedProject // named by state files, read after every home
-	rules        map[rulePlace]*ruleCount
-	cutRules     []rulePlace   // in the order first cut
-	cut          int           // rule files left out, in all places
-	contentBytes int           // spent on file contents
-	entryBytes   int           // spent on file and credential entries
-	skippedBytes int           // spent on skipped and link entries
-	unlisted     int           // skipped paths that are only counted
-	named        int           // rule files left out that are named
-	namedBytes   int           // spent on their paths
-	namesFull    bool          // no room for another such path
-	known        []fs.FileInfo // every user home
-	full         bool
+
+	leftProjects  []string
+	namedProjects int
+	a             *app
+	al            *catalog.Allowlist
+	eng           *redact.Engine
+	key           redact.Key
+	at            time.Time
+	files         []bundle.File
+	contents      [][]byte
+	links         []bundle.Link
+	skipped       []bundle.Skipped
+	creds         []bundle.CredentialFile
+	notes         []string
+	users         []string
+	seen          map[string]bool // projects already read
+	read          map[string]bool // files already read, by the path shown
+	later         []nestedSearch
+	queued        []queuedProject // named by state files, read after every home
+	rules         map[rulePlace]*ruleCount
+	cutRules      []rulePlace   // in the order first cut
+	cut           int           // rule files left out, in all places
+	contentBytes  int           // spent on file contents
+	entryBytes    int           // spent on file and credential entries
+	skippedBytes  int           // spent on skipped and link entries
+	unlisted      int           // skipped paths that are only counted
+	named         int           // rule files left out that are named
+	namedBytes    int           // spent on their paths
+	namesFull     bool          // no room for another such path
+	known         []fs.FileInfo // every user home
+	full          bool
 }
 
 type queuedProject struct {
@@ -495,14 +503,15 @@ func (c *collector) home(dir string) {
 	var projects []string
 	c.entries(p, func(e catalog.AllowEntry, rel string, raw []byte) {
 		if e.Kind == "claude-code/state" && rel == ".claude.json" {
-			var left int
+			var left []string
 			var bad bool
 			projects, left, bad = projectsOf(raw, c.a.goos)
+			c.leftProjects = append(c.leftProjects, left...)
 			if bad {
 				c.notes = append(c.notes, "bad-path: a project name with a line break in "+p.display(rel))
 			}
-			if left > 0 {
-				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read; left out: %d", p.display(rel), maxProjectsPerUser, left))
+			if len(left) > 0 {
+				c.notes = append(c.notes, fmt.Sprintf("too-many projects in %s: only the first %d were read; left out: %d", p.display(rel), len(projects), len(left)))
 			}
 		}
 	})
@@ -1028,20 +1037,22 @@ func cutAtLine(b []byte, max int) []byte {
 	return b
 }
 
-// projectsOf lists the project directories named in a .claude.json, in file
-// order, at most maxProjectsPerUser; left counts the ones past that. A name
+// projectsOf lists the project directories named in a .claude.json: those
+// whose entry grants something, up to collect.MaxGranting, then the others
+// while fewer than maxProjectsPerUser are listed. left are the rest. A name
 // that is not a clean absolute path is ignored; bad says that one with a line
 // break was refused.
-func projectsOf(raw []byte, goos string) (out []string, left int, bad bool) {
+func projectsOf(raw []byte, goos string) (out, left []string, bad bool) {
 	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
 	if res.Tree == nil {
-		return nil, 0, false
+		return nil, nil, false
 	}
 	pm := res.Tree.Root.Get("projects")
 	if pm == nil || pm.Kind != parse.Map {
-		return nil, 0, false
+		return nil, nil, false
 	}
-	seen := map[string]bool{}
+	var listed []string
+	seen, grants := map[string]bool{}, map[string]bool{}
 	for _, e := range pm.Entries {
 		p := e.Key
 		if hasLineBreak(p) {
@@ -1054,15 +1065,42 @@ func projectsOf(raw []byte, goos string) (out []string, left int, bad bool) {
 		} else {
 			ok = ok && strings.HasPrefix(p, "/") && path.Clean(p) == p
 		}
-		if !ok || seen[filepath.FromSlash(p)] {
+		if !ok {
 			continue
 		}
-		seen[filepath.FromSlash(p)] = true
-		if len(out) == maxProjectsPerUser {
-			left++
-			continue
+		key := filepath.FromSlash(p)
+		if !seen[key] {
+			seen[key] = true
+			listed = append(listed, key)
 		}
-		out = append(out, filepath.FromSlash(p))
+		grants[key] = grants[key] || claudecode.Grants(e.Value)
+	}
+	picked := map[string]bool{}
+	for _, p := range listed {
+		if grants[p] && len(out) < collect.MaxGranting {
+			out, picked[p] = append(out, p), true
+		}
+	}
+	for _, p := range listed {
+		switch {
+		case picked[p]:
+		case len(out) < maxProjectsPerUser:
+			out = append(out, p)
+		default:
+			left = append(left, p)
+		}
 	}
 	return out, left, bad
+}
+
+// nameProject names a listed project that was left out, while there is room.
+func (c *collector) nameProject(dir string) {
+	shown := filepath.ToSlash(dir)
+	quoted, _ := jsontext.AppendQuote(nil, shown)
+	if c.seen[filepath.Clean(dir)] || c.namedProjects == maxNamedProjects || len(quoted) > maxNamedPath {
+		return
+	}
+	c.seen[filepath.Clean(dir)] = true
+	c.namedProjects++
+	c.skip(shown, "project-left-out")
 }

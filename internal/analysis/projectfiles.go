@@ -1,7 +1,6 @@
 package analysis
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
@@ -20,11 +19,28 @@ func (w *world) findProjects() {
 			}
 		}
 	}
-	users := map[string]bool{"": true}
 	for _, a := range w.agents {
-		users[a.OSUser.Raw()] = true
+		w.users[a.OSUser.Raw()] = true
 	}
-	w.users = slices.Sorted(maps.Keys(users))
+	// A project in a known user's home, as a path under "~/" names it.
+	for project := range w.projects {
+		if rest, ok := strings.CutPrefix(project, "~"); ok {
+			if user, folder, ok := strings.Cut(rest, "/"); ok && user != "" && w.users[user] {
+				w.homeProjects["~/"+folder] = true
+			}
+		}
+	}
+}
+
+// homeOf is the user whose home the path lies in.
+func homeOf(p string) string {
+	for _, root := range []string{"/Users/", "/home/", "c:/Users/", "c:/users/"} {
+		if rest, ok := strings.CutPrefix(p, root); ok {
+			name, _, _ := strings.Cut(rest, "/")
+			return name
+		}
+	}
+	return ""
 }
 
 func (w *world) userOf(c *model.Context) string {
@@ -44,10 +60,14 @@ func (w *world) inProject(c *model.Context, file string) bool {
 func (w *world) ofAProject(file string) bool {
 	of, ok := w.projectFiles[file]
 	if !ok {
-		for _, user := range w.users {
-			key := collect.ProjectKey(file, user)
+		keys := []string{collect.ProjectKey(file, "")}
+		// Only the home's own user can name the path another way.
+		if user := homeOf(keys[0]); w.users[user] {
+			keys = append(keys, collect.ProjectKey(file, user))
+		}
+		for _, key := range keys {
 			for i := len(key) - 1; i > 0 && !of; i-- {
-				of = key[i] == '/' && w.projects[key[:i]] && !userFolder(key[:i])
+				of = key[i] == '/' && (w.projects[key[:i]] || w.homeProjects[key[:i]]) && !userFolder(key[:i])
 			}
 		}
 		w.projectFiles[file] = of

@@ -21,6 +21,9 @@ func (w *world) emit(rule string, subject model.ID, sev model.Severity, variant,
 	if len(ev) == 0 {
 		ev = []model.Evidence{{Pointer: model.T("record " + string(subject))}}
 	}
+	if c, ok := w.ctxBy[subject]; ok {
+		ev = w.projectEvidence(c, ev)
+	}
 	ids := make([]model.ID, 0, len(keys))
 	for _, k := range keys {
 		ids = append(ids, model.ID(k))

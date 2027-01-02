@@ -83,6 +83,11 @@ census.Take(options, bundles, previous *Snapshot) -> Snapshot:
   `TestCarriedHostsReadingsStillCountAgainstARunHost`,
   `TestDisagreementTiesAreSettledByTheContentHashAlone`,
   `TestOnlyTrustDiffersIsStillRiskier`, `TestMergeSharedRecords`.
+- **Evidence of a project.** A finding or capability of one project does not
+  cite the files or state file entries of another: they say nothing about it,
+  and a census that cited them everywhere would grow with the square of the
+  projects. A file a user context cites, and one in no listed project's folder,
+  is cited as before. `TestAProjectCitesNoOtherProjectsFiles`.
 - **Carry forward.** A host collected before but not in this run keeps its
   records from the previous snapshot with `last_seen` unchanged. When
   `now - last_seen > host_stale_days` the host is listed in

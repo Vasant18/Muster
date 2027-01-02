@@ -135,6 +135,12 @@ type world struct {
 	sources  []*model.Source
 	owners   []*model.Owner
 
+	projects     map[string]bool      // the projects that have a context
+	users        []string             // the agents' users, and none
+	userFiles    map[string]bool      // paths a user context cites
+	projectFiles map[string]bool      // paths, and whether they lie in a project
+	entryKeys    map[[2]string]string // user and pointer segment to the project it names
+
 	ctxa     map[model.ID]*ctxAnalysis
 	caps     []model.Capability
 	findings []model.Finding
@@ -169,7 +175,8 @@ func sortRecords(rs []model.Record) []model.Record {
 
 func newWorld(in *Input, rs []model.Record) *world {
 	w := &world{in: in, cat: in.Catalog, agentBy: map[model.ID]*model.Agent{}, ctxBy: map[model.ID]*model.Context{},
-		ctxOf: map[model.ID][]*model.Context{}, srvBy: map[model.ID][]*model.McpServer{}, ctxa: map[model.ID]*ctxAnalysis{}}
+		ctxOf: map[model.ID][]*model.Context{}, srvBy: map[model.ID][]*model.McpServer{}, ctxa: map[model.ID]*ctxAnalysis{},
+		projects: map[string]bool{}, userFiles: map[string]bool{}, projectFiles: map[string]bool{}, entryKeys: map[[2]string]string{}}
 	for _, r := range sortRecords(rs) {
 		if w.tenant == "" {
 			w.tenant = r.Rec().Tenant
@@ -222,6 +229,7 @@ func newWorld(in *Input, rs []model.Record) *world {
 		}
 	}
 	w.linkContexts()
+	w.findProjects()
 	return w
 }
 

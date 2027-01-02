@@ -20,6 +20,9 @@
 - A census of thousands of projects no longer slows down with the square of
   their number, and at most 2000 listed projects that grant something are read
   from a tool's state file.
+- A finding or capability of one project no longer cites the files and state
+  file entries of every other project, so a snapshot no longer grows with the
+  square of the number of projects and is not refused as too large for it.
 - A project name with a line break is refused with a note, and a line break in
   any name cannot start a line of `notes.txt`.
 

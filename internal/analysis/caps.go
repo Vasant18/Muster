@@ -453,7 +453,7 @@ func (w *world) mergeCands(ca *ctxAnalysis, cs []cand) []capInfo {
 		i, ok := idx[k]
 		if !ok {
 			ci := capInfo{Capability: model.Capability{Common: model.Common{ID: model.CapabilityID(ca.c.Tenant, ca.c.ID, x.class, x.from),
-				Kind: model.KindCapability, Tenant: ca.c.Tenant, Confidence: model.Inferred, Evidence: slices.Clone(x.evidence)},
+				Kind: model.KindCapability, Tenant: ca.c.Tenant, Confidence: model.Inferred, Evidence: slices.Clone(w.projectEvidence(ca.c, x.evidence))},
 				Context: ca.c.ID, Class: x.class, Autonomy: x.aut, Reach: x.reach, DerivedFrom: []model.ID{x.from}, NarrowedTo: model.T(x.narrowed)},
 				tool: x.tool, ifEnabled: x.ifEn, remote: x.remote}
 			if x.from.Kind() == model.KindCapability {

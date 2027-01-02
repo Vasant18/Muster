@@ -80,7 +80,7 @@ notes; it never silently hides anything.
 | rule or instruction file | first 64 KiB | the file is marked truncated (`MS-902`) |
 | hook or plugin script file | first 64 KiB | the file is read as text only for the textual pass; never executed or interpreted |
 | extensions, agent servers or profiles per file | 500 | the rest are counted |
-| projects per user | 200, and up to 2000 whose entry grants something | the rest are counted; user-level findings stay, and nothing found in a granting one that is left out is closed |
+| projects per user | files of 200, those whose entry grants something first; entries in the state file of up to 2000 that grant something | the rest are counted; user-level findings stay, and nothing found in a granting one that is left out is closed |
 | a string copied into a record | 255 bytes | longer URLs, binds and patterns are not copied; the record keeps a length and a hash |
 | a regular expression from a config | 4 KiB | longer is read as match-all |
 

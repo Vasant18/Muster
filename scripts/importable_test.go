@@ -251,3 +251,46 @@ func TestScriptsReadGrantingProjectsPastTheLimit(t *testing.T) {
 		})
 	}
 }
+
+// The limit on the projects whose files the scripts read holds however many
+// grant something.
+func TestScriptsHoldGrantingProjectsToTheLimit(t *testing.T) {
+	w := newWorld(t)
+	base := t.TempDir()
+	home := filepath.Join(base, "alice")
+	var list []string
+	for _, p := range []string{"quiet", "g1", "g2", "g3", "g4"} {
+		entry := `{}`
+		if p != "quiet" {
+			entry = `{"allowedTools": ["Bash(*)"]}`
+		}
+		list = append(list, strconv.Quote(filepath.ToSlash(filepath.Join(base, p)))+": "+entry)
+		put(t, filepath.Join(base, p, ".claude", "settings.local.json"), "{}\n")
+	}
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(list, ", ")+`}}`)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, lowered(t, tw, "mu_max_projects", 2), "--home", home)
+			var read, named []string
+			for _, f := range b.Manifest.Files {
+				if p, ok := strings.CutSuffix(f.Path.Raw(), "/.claude/settings.local.json"); ok {
+					read = append(read, filepath.Base(p))
+				}
+			}
+			for _, s := range b.Manifest.Skipped {
+				if s.Reason.Raw() == "project-left-out" {
+					named = append(named, filepath.Base(s.Path.Raw()))
+				}
+			}
+			slices.Sort(read)
+			slices.Sort(named)
+			if !slices.Equal(read, []string{"g1", "g2"}) || !slices.Equal(named, []string{"g3", "g4", "quiet"}) {
+				t.Errorf("read %v, named %v", read, named)
+			}
+			want := "note too-many projects in ~alice/.claude.json: only the first 2 were read; left out: 3\n"
+			if !strings.Contains(b.Notes.Raw(), want) {
+				t.Errorf("no %q in %s", want, b.Notes.Raw())
+			}
+		})
+	}
+}

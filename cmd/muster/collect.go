@@ -1037,11 +1037,10 @@ func cutAtLine(b []byte, max int) []byte {
 	return b
 }
 
-// projectsOf lists the project directories named in a .claude.json: those
-// whose entry grants something, up to collect.MaxGranting, then the others
-// while fewer than maxProjectsPerUser are listed. left are the rest. A name
-// that is not a clean absolute path is ignored; bad says that one with a line
-// break was refused.
+// projectsOf lists the project directories named in a .claude.json, at most
+// maxProjectsPerUser: those whose entry grants something, then the others. left
+// are the rest. A name that is not a clean absolute path is ignored; bad says
+// that one with a line break was refused.
 func projectsOf(raw []byte, goos string) (out, left []string, bad bool) {
 	res := parse.Parse(parse.JSON5, raw, parse.Limits{MaxBytes: parse.DefaultConfigBytes * 8})
 	if res.Tree == nil {
@@ -1075,22 +1074,17 @@ func projectsOf(raw []byte, goos string) (out, left []string, bad bool) {
 		}
 		grants[key] = grants[key] || claudecode.Grants(e.Value)
 	}
-	picked := map[string]bool{}
+	var quiet []string
 	for _, p := range listed {
-		if grants[p] && len(out) < collect.MaxGranting {
-			out, picked[p] = append(out, p), true
-		}
-	}
-	for _, p := range listed {
-		switch {
-		case picked[p]:
-		case len(out) < maxProjectsPerUser:
+		if grants[p] {
 			out = append(out, p)
-		default:
-			left = append(left, p)
+		} else {
+			quiet = append(quiet, p)
 		}
 	}
-	return out, left, bad
+	out = append(out, quiet...)
+	n := min(len(out), maxProjectsPerUser)
+	return out[:n], out[n:], bad
 }
 
 // nameProject names a listed project that was left out, while there is room.

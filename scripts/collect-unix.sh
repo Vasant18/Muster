@@ -36,7 +36,6 @@ mu_max_file=8388608
 mu_max_files=5000
 mu_max_matches=500
 mu_max_projects=200
-mu_max_granting=2000
 mu_max_named_projects=100
 mu_max_rule_files=200
 mu_max_cut=5000
@@ -1224,7 +1223,6 @@ END {
 	if (bad || ps != "END" || (st != "" && st != "lc")) exit
 	if (mode == "projects") {
 		for (i = 1; i <= np; i++) if (g[i]) print oj[i] > out
-		print "!rest" > out
 		for (i = 1; i <= np; i++) if (!g[i]) print oj[i] > out
 		exit
 	}
@@ -1500,12 +1498,7 @@ mb_state_projects() {
 	mb_least=
 	mb_uniq=$mu_nl
 	: >"$mb_w/leftout"
-	mb_granting=1
 	while IFS= read -r mb_pl <&6; do
-		if [ "$mb_pl" = "!rest" ]; then
-			mb_granting=0
-			continue
-		fi
 		if [ "$mb_pl" = "!newline" ]; then
 			mb_note "bad-path: a project name with a line break in $1"
 			continue
@@ -1521,7 +1514,7 @@ mb_state_projects() {
 		case $mb_uniq in
 		*"$mu_nl$mb_pp$mu_nl"*) continue ;;
 		esac
-		if [ "$mb_np" -ge "$mu_max_projects" ] && { [ "$mb_granting" = 0 ] || [ "$mb_np" -ge "$mu_max_granting" ]; }; then
+		if [ "$mb_np" -ge "$mu_max_projects" ]; then
 			printf '%s\n' "$mb_pp" >>"$mb_w/leftout"
 			mb_nleft=$((mb_nleft + 1))
 			[ "$mb_nleft" -lt "$mu_max_cut" ] && continue

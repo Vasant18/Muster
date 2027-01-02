@@ -370,7 +370,6 @@ $MuMaxFiles = 5000
 $MuMaxMatches = 500
 $MuMaxSiblingBytes = 4194304
 $MuMaxProjects = 200
-$MuMaxGranting = 2000
 $MuMaxNamedProjects = 100
 $MuMaxRuleFiles = 200
 $MuMaxCut = 5000
@@ -879,7 +878,6 @@ function Read-Json5([string]$Text, [string]$Mode) {
     if ($Mode -ceq 'projects') {
         $ordered = New-Object 'Collections.Generic.List[string]'
         for ($i = 0; $i -lt $keys.Count; $i++) { if ($grants.Contains($i)) { $ordered.Add($keys[$i]) } }
-        $script:Granting = $ordered.Count
         for ($i = 0; $i -lt $keys.Count; $i++) { if (-not $grants.Contains($i)) { $ordered.Add($keys[$i]) } }
         return , $ordered
     }
@@ -1142,9 +1140,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
     $uniq = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $least = ''
     $leftOut = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
-    $at = -1
     foreach ($name in $names) {
-        $at++
         if ($name.IndexOfAny([char[]]@(10, 13)) -ge 0) {
             $script:Notes.Add("bad-path: a project name with a line break in $Shown")
             continue
@@ -1155,7 +1151,7 @@ function Add-StateProjects([string]$Text, [string]$Shown) {
             $name = $name.Replace('\', '/')
         } elseif (-not $name.StartsWith('/', $Ordinal) -or -not (Get-Clean $name).Equals($name, $Ordinal)) { continue }
         if ($uniq.Contains($name)) { continue }
-        if ($uniq.Count -ge $MuMaxProjects -and ($at -ge $script:Granting -or $uniq.Count -ge $MuMaxGranting)) {
+        if ($uniq.Count -ge $MuMaxProjects) {
             if ($leftOut.Add($name)) { $script:LeftProjects.Add($name) }
             if ($leftOut.Count -lt $MuMaxCut) { continue }
             $least = 'at least '

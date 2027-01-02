@@ -50,3 +50,45 @@ func TestAGrantingProjectPastTheLimitIsCollected(t *testing.T) {
 		t.Errorf("no %q in %s", want, b.Notes.Raw())
 	}
 }
+
+// The limit on the projects whose files are read holds however many grant
+// something; the rest are named and counted.
+func TestAtMostTheProjectLimitOfGrantingProjectsIsCollected(t *testing.T) {
+	const quiet, granting = 2, collect.MaxProjects + 3
+	ta := newTestApp(t)
+	ta.initAcme(t)
+	home, src := filepath.Join(ta.dir, "home", "alice"), filepath.Join(ta.dir, "src")
+	dir := func(i int) string { return filepath.ToSlash(filepath.Join(src, fmt.Sprintf("p%03d", i))) }
+	var list []string
+	for i := range quiet + granting {
+		entry := `{}`
+		if i >= quiet {
+			entry = `{"allowedTools": ["Bash(*)"]}`
+		}
+		list = append(list, fmt.Sprintf(`%q: %s`, dir(i), entry))
+		write(t, filepath.Join(dir(i), ".claude", "settings.local.json"), `{}`)
+	}
+	write(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(list, ",")+`}}`)
+
+	b := collectAs(t, ta, "--home", home)
+	var read, want []string
+	for i := range quiet + granting {
+		if len(under(b, dir(i))) > 0 {
+			read = append(read, dir(i))
+		}
+		if i >= quiet && i < quiet+collect.MaxProjects {
+			want = append(want, dir(i))
+		}
+	}
+	if !slices.Equal(read, want) {
+		t.Errorf("%d projects gave files, want the first %d that grant something", len(read), collect.MaxProjects)
+	}
+	left := []string{dir(0), dir(1), dir(quiet + collect.MaxProjects), dir(quiet + collect.MaxProjects + 1), dir(quiet + collect.MaxProjects + 2)}
+	if out := skippedFor(b, "project-left-out"); !slices.Equal(slices.Sorted(slices.Values(out)), left) {
+		t.Errorf("named %v", out)
+	}
+	note := fmt.Sprintf("only the first %d were read; left out: %d\n", collect.MaxProjects, len(left))
+	if !strings.Contains(b.Notes.Raw(), note) {
+		t.Errorf("no %q in %s", note, b.Notes.Raw())
+	}
+}

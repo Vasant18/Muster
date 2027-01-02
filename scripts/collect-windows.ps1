@@ -815,6 +815,7 @@ function Read-Json5([string]$Text, [string]$Mode) {
     $keys = New-Object 'Collections.Generic.List[string]'
     $grants = New-Object 'Collections.Generic.HashSet[int]'
     $grantKey = $false
+    $allKey = $false
     $current = -1
     for ($m = $MuToken.Match($Text); $m.Success; $m = $m.NextMatch()) {
         $at = $m.Index + $m.Length
@@ -860,8 +861,11 @@ function Read-Json5([string]$Text, [string]$Mode) {
                     $keys.Add($name)
                     $current = $keys.Count - 1
                     $grantKey = $false
+                    $allKey = $false
                 } elseif ($Mode -ceq 'projects') {
                     $grantKey = $name.Equals('mcpServers', $Ordinal) -or $name.Equals('allowedTools', $Ordinal) -or $name.Equals('enabledMcpjsonServers', $Ordinal)
+                    # This one grants only when it reads as true.
+                    $allKey = $name.Equals('enableAllProjectMcpServers', $Ordinal)
                 }
             }
             $state = 'C'
@@ -869,6 +873,10 @@ function Read-Json5([string]$Text, [string]$Mode) {
             if ($word -and -not $MuValue.IsMatch($m.Value)) { return $null }
             # A project entry grants something when one of those holds anything.
             if ($grantKey -and $under -and $current -ge 0 -and ($depth -ge 4 -or ($depth -eq 3 -and -not ($word -and $m.Value -ceq 'null')))) { [void]$grants.Add($current) }
+            if ($allKey -and $under -and $current -ge 0 -and $depth -eq 3) {
+                if ($word) { $on = $m.Value -ceq 'true' } else { $on = (Expand-String $m.Value.Substring(1, $m.Length - 2)).Trim() -match '^(true|1|yes|on)$' }
+                if ($on) { [void]$grants.Add($current) }
+            }
             $values++
             if ($values -gt 200000) { return $null }
             if ($depth) { $state = 'N' } else { $state = 'END' }

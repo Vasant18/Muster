@@ -294,3 +294,31 @@ func TestScriptsHoldGrantingProjectsToTheLimit(t *testing.T) {
 		})
 	}
 }
+
+// A project that switches on every server of its .mcp.json grants something.
+func TestScriptsTakeAProjectThatEnablesEveryServerFirst(t *testing.T) {
+	w := newWorld(t)
+	base := t.TempDir()
+	home := filepath.Join(base, "alice")
+	var list []string
+	for _, p := range [][2]string{{"q1", `false`}, {"q2", `"no"`}, {"q3", `{"x": true}`}, {"g1", `true`}, {"g2", `" Yes"`}} {
+		list = append(list, strconv.Quote(filepath.ToSlash(filepath.Join(base, p[0])))+`: {"enableAllProjectMcpServers": `+p[1]+`, "x": "true"}`)
+		put(t, filepath.Join(base, p[0], ".claude", "settings.local.json"), "{}\n")
+	}
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {`+strings.Join(list, ", ")+`}}`)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, lowered(t, tw, "mu_max_projects", 2), "--home", home)
+			var read []string
+			for _, f := range b.Manifest.Files {
+				if p, ok := strings.CutSuffix(f.Path.Raw(), "/.claude/settings.local.json"); ok {
+					read = append(read, filepath.Base(p))
+				}
+			}
+			slices.Sort(read)
+			if !slices.Equal(read, []string{"g1", "g2"}) {
+				t.Errorf("read %v", read)
+			}
+		})
+	}
+}

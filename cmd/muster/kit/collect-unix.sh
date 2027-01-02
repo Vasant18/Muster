@@ -1094,7 +1094,7 @@ function escape(c) {
 function startstr(c) {
 	st = "str"; q = c
 	len = 0; r = ""; j = ""; f = ""; nul = 0; nl = 0; hi = 0
-	cap = (ps == "K" && (depth == 1 || ((depth == 2 || depth == 3) && under)))
+	cap = (ps == "K" && (depth == 1 || ((depth == 2 || depth == 3) && under))) || (ps == "V" && ga && under && depth == 3)
 }
 function key(isword) {
 	if (depth == 1) {
@@ -1102,11 +1102,13 @@ function key(isword) {
 		if (mode == "projects" && isproj) np = 0
 		if (mode == "keys" && stack[1] == "{" && len <= 128) { np++; oj[np] = "\"" j "\""; orw[np] = r }
 	} else if (depth == 2 && under && mode == "projects") {
-		cur = 0; gk = 0
+		cur = 0; gk = 0; ga = 0
 		if (nl) { np++; oj[np] = "!newline"; g[np] = 0 }
 		else if (!nul && len < 4096) { np++; oj[np] = f; g[np] = 0; cur = np }
 	} else if (depth == 3 && under && mode == "projects") {
 		gk = (r == "mcpServers" && len == 10) || (r == "allowedTools" && len == 12) || (r == "enabledMcpjsonServers" && len == 21)
+		# This one grants only when it reads as true.
+		ga = (r == "enableAllProjectMcpServers" && len == 26)
 	}
 }
 # A project entry grants something when one of those holds anything.
@@ -1137,7 +1139,7 @@ function endstr() {
 	st = ""
 	if (hi) { hi = 0; putu(65533) }
 	if (ps == "K") { key(); ps = "C" }
-	else if (ps == "V" || ps == "E") { if (gk && cur && under && depth == 3) g[cur] = 1; count(); after() }
+	else if (ps == "V" || ps == "E") { if (cur && under && depth == 3 && (gk || (ga && tolower(r) ~ /^[ \t\r\n]*(true|1|yes|on)[ \t\r\n]*$/))) g[cur] = 1; count(); after() }
 	else fail()
 }
 function endword(w) {
@@ -1150,7 +1152,7 @@ function endword(w) {
 		key(); ps = "C"
 	} else if (ps == "V" || ps == "E") {
 		if (w != "true" && w != "false" && w != "null" && w !~ /^[+-]?(Infinity|NaN)$/ && w !~ /^[+-]?0[xX][0-9a-fA-F]+$/ && w !~ /^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/) { fail(); return }
-		if (gk && cur && under && depth == 3 && w != "null") g[cur] = 1
+		if (cur && under && depth == 3 && ((gk && w != "null") || (ga && w == "true"))) g[cur] = 1
 		count(); after()
 	} else fail()
 }

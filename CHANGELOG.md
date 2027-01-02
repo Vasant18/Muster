@@ -37,7 +37,7 @@
 - `muster msp` does not count a finding that was not checked as closed, and says
   how many there are.
 - A project entry of a tool's state file that grants something, such as an MCP
-  server or an allow rule, is read however many quiet projects are listed
+  server, an allow rule or every server of its `.mcp.json` switched on, is read however many quiet projects are listed
   before it, and the files of projects that grant something are collected first,
   by the binary and by both scripts. The files of at most 200 listed projects
   are collected; the rest are counted and up to 100 of them are named.
@@ -239,8 +239,8 @@
 SHA-256 of the scripts as they stand:
 
 ```
-c96ddbd55373186f0a47487e953d5bbeef49169ca70fe199ac31c9ae37491e5b  collect-unix.sh
-d8ddc6bbb5d16937adeed22199d44097a7582b6e4e787876b579cac4ae6d313d  collect-windows.ps1
+38ed34a4cf3a7711cefbaf69071ae160b4420cb20fb289d158965ca7dbd91a35  collect-unix.sh
+3b0b6db1794fbd5996e260316ee1d06a4587d4d07134225285228a2b2ee90a4e  collect-windows.ps1
 ```
 
 ## v0.1.1 - 2026-12-29

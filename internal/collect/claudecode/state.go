@@ -78,7 +78,7 @@ func Grants(entry *parse.Node) bool {
 			}
 		}
 	}
-	return false
+	return slices.ContainsFunc(entry.All(model.ModeEnableAllProjectMcp), truthyNode)
 }
 
 // listedProjects are the state file's projects, and whether each has a server

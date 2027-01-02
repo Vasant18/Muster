@@ -73,7 +73,8 @@ type Trend struct {
 	Opened   int       `json:"opened"`
 	Closed   int       `json:"closed"`
 	// NotChecked findings were not found again because their place was not
-	// fully read; the differences above count them as still open.
+	// fully read; the differences above count them as still open, and agents
+	// not found for that reason as still there.
 	NotChecked int `json:"not_checked,omitempty"`
 }
 
@@ -274,8 +275,14 @@ func (t *Tenant) trend(in Input, now tally) {
 			unread++
 		}
 	}
+	agents := now.agents
+	for _, r := range d.Unread {
+		if _, ok := before.agentRecs[r.ID]; ok {
+			agents++
+		}
+	}
 	b, a := before.severities(), tally{open: after}.severities()
-	tr := &Trend{Since: in.Previous.TakenAt, Agents: now.agents - before.agents, Critical: a.Critical - b.Critical, High: a.High - b.High,
+	tr := &Trend{Since: in.Previous.TakenAt, Agents: agents - before.agents, Critical: a.Critical - b.Critical, High: a.High - b.High,
 		Open: len(after) - len(before.open), NotChecked: unread}
 	for id := range now.open {
 		if _, ok := before.open[id]; !ok {

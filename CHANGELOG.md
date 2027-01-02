@@ -35,7 +35,7 @@
   reported closed. Snapshots are written as `muster.snapshot/1.6`, which lists
   what a machine that met a limit did read.
 - `muster msp` does not count a finding that was not checked as closed, and says
-  how many there are.
+  how many there are. Nor does it count an agent that was not checked as gone.
 - A project entry of a tool's state file that grants something, such as an MCP
   server, an allow rule or every server of its `.mcp.json` switched on, is read however many quiet projects are listed
   before it, and the files of projects that grant something are collected first,

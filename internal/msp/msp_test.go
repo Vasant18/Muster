@@ -392,3 +392,26 @@ func TestTrendDoesNotCountWhatWasNotReadAsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestTrendDoesNotCountAnAgentThatWasNotReadAsGone(t *testing.T) {
+	prev := build(spec{slug: "acme", agent: "a", host: "h", agents: 3, takenAt: at.AddDate(0, 0, -7)})
+	for _, r := range prev.Records {
+		prev.Inputs[0].Records = append(prev.Inputs[0].Records, r.RecordID())
+	}
+	for _, c := range []struct {
+		name  string
+		notes []model.Note
+		want  int
+	}{
+		{"all was read", nil, -2},
+		{"not all was read", []model.Note{{Rule: "MS-902", Reason: "collection-note", Path: model.T("notes.txt"),
+			Message: model.T("the bundle holds at most 5000 files; the rest were not read")}}, 0},
+	} {
+		cur := build(spec{slug: "acme", agent: "a", host: "h", agents: 1})
+		cur.Inputs[0].Notes = c.notes
+		got := Summarize(Input{Slug: "acme", Latest: cur, Previous: prev})
+		if got.Trend == nil || got.Trend.Agents != c.want || got.Agents != 1 {
+			t.Errorf("%s: %d agents, trend %+v", c.name, got.Agents, got.Trend)
+		}
+	}
+}

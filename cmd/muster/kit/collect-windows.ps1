@@ -855,7 +855,7 @@ function Read-Json5([string]$Text, [string]$Mode) {
                 if ($word) { $name = $m.Value } else { $name = Expand-String $m.Value.Substring(1, $m.Length - 2) }
                 if ($depth -eq 1) {
                     $isProjects = $name.Equals('projects', $Ordinal)
-                    if ($Mode -ceq 'projects' -and $isProjects) { $keys.Clear() }
+                    if ($Mode -ceq 'projects' -and $isProjects) { $keys.Clear(); $grants.Clear(); $current = -1 }
                     if ($Mode -ceq 'keys' -and $Loose.GetByteCount($name) -le 128) { $keys.Add($name) }
                 } elseif ($Mode -ceq 'projects' -and $depth -eq 2) {
                     $keys.Add($name)

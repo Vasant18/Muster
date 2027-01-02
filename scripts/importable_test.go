@@ -322,3 +322,32 @@ func TestScriptsTakeAProjectThatEnablesEveryServerFirst(t *testing.T) {
 		})
 	}
 }
+
+// Of a name given twice the last counts, with what it grants and nothing of the
+// first.
+func TestScriptsForgetTheGrantsOfAnEarlierProjectsMember(t *testing.T) {
+	w := newWorld(t)
+	base := t.TempDir()
+	home := filepath.Join(base, "alice")
+	entry := func(name, body string) string {
+		put(t, filepath.Join(base, name, ".claude", "settings.local.json"), "{}\n")
+		return strconv.Quote(filepath.ToSlash(filepath.Join(base, name))) + ": " + body
+	}
+	const grant = `{"allowedTools": ["Bash(*)"]}`
+	put(t, filepath.Join(home, ".claude.json"), `{"projects": {`+entry("earlier", grant)+`}, "projects": {`+
+		entry("quiet", `{}`)+`, `+entry("granting", grant)+`}}`)
+	for _, tw := range bundleTwins(t) {
+		t.Run(tw.name, func(t *testing.T) {
+			b, _, _ := w.collect(t, lowered(t, tw, "mu_max_projects", 1), "--home", home)
+			var read []string
+			for _, f := range b.Manifest.Files {
+				if p, ok := strings.CutSuffix(f.Path.Raw(), "/.claude/settings.local.json"); ok {
+					read = append(read, filepath.Base(p))
+				}
+			}
+			if !slices.Equal(read, []string{"granting"}) {
+				t.Errorf("read %v", read)
+			}
+		})
+	}
+}

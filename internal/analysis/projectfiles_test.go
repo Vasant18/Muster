@@ -53,3 +53,29 @@ func TestOnlyAProjectsOwnFilesAreLeftOutOfAnotherProjects(t *testing.T) {
 		t.Errorf("cited %v, want %v", got, want)
 	}
 }
+
+// A state file can list folders anywhere: dot folders and Library hold projects
+// too, and citing their files everywhere grows with the square of them.
+func TestProjectsInHiddenAndLibraryFoldersKeepTheirOwnFiles(t *testing.T) {
+	agent := &model.Agent{Common: model.Common{ID: model.NewID("acme", model.KindAgent, "a"), Kind: model.KindAgent, Tenant: "acme"},
+		OSUser: model.T("alice")}
+	records := []model.Record{agent}
+	var p *model.Context
+	for _, dir := range []string{"/srv/p", "~alice/.work/s", "~alice/Library/Mobile Documents/x", "~alice/AppData/Local/y"} {
+		c := &model.Context{Common: model.Common{ID: model.NewID("acme", model.KindContext, dir), Kind: model.KindContext, Tenant: "acme"},
+			Agent: agent.ID, Project: model.T(dir)}
+		records = append(records, c)
+		if p == nil {
+			p = c
+		}
+	}
+	w := newWorld(&Input{}, records)
+	var ev []model.Evidence
+	for _, path := range []string{"/srv/p/.mcp.json", "/Users/alice/.work/s/.mcp.json", "~/.work/s/CLAUDE.md",
+		"/Users/alice/Library/Mobile Documents/x/CLAUDE.md", "~/AppData/Local/y/CLAUDE.md"} {
+		ev = append(ev, model.Evidence{Path: model.T(path)})
+	}
+	if got := w.projectEvidence(w.ctxBy[p.ID], ev); len(got) != 1 || got[0].Path.Raw() != "/srv/p/.mcp.json" {
+		t.Errorf("cited %+v", got)
+	}
+}

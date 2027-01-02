@@ -56,15 +56,15 @@ func (w *world) ofAProject(file string) bool {
 }
 
 // userFolder is a home, or a folder of it that holds a user's own settings:
-// listed as a project, it says nothing about which files are a project's.
+// listed as a project, it says nothing about which files are a project's. What
+// lies deeper is a project like any other, or citing it grows with the square.
 func userFolder(project string) bool {
 	rest, ok := strings.CutPrefix(project, "~")
 	if !ok {
 		return false
 	}
 	_, folder, ok := strings.Cut(rest, "/")
-	first, _, _ := strings.Cut(folder, "/")
-	return !ok || strings.HasPrefix(first, ".") || first == "Library" || first == "AppData"
+	return !ok || folder == ".config" || folder == "Library" || folder == "AppData" || slices.Contains(collect.ToolDirs, folder)
 }
 
 var unescapePointer = strings.NewReplacer("~1", "/", "~0", "~")

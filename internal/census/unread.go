@@ -49,7 +49,8 @@ func newGaps() *gaps {
 }
 
 // aside are the notes at a file's path that are not about reading that file.
-var aside = []string{"collection-note", "context-without-agent", "reference-outside-plugin", "referenced-file-not-read", "about-elsewhere"}
+var aside = []string{"collection-note", "context-without-agent", "reference-outside-plugin", "referenced-file-not-read", "about-elsewhere",
+	"jetbrains-mcp-not-read", "plugin-contents-not-read"}
 
 // unseen answers whether what the new census no longer shows was looked for.
 type unseen struct {

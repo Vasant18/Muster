@@ -56,11 +56,12 @@ type unseen struct {
 	old, now *Snapshot
 	oldIdx   map[model.ID]model.Record
 	owners   map[model.ID][]model.ID // record to the hosts that had it
+	had      map[string][]model.ID   // instruction path to the hosts that listed it
 	gaps     map[model.ID]*gaps      // only the hosts with a place not read
 }
 
 func newUnseen(old, now *Snapshot, oldIdx, nowIdx map[model.ID]model.Record) *unseen {
-	u := &unseen{old: old, now: now, oldIdx: oldIdx, owners: map[model.ID][]model.ID{}, gaps: map[model.ID]*gaps{}}
+	u := &unseen{old: old, now: now, oldIdx: oldIdx, owners: map[model.ID][]model.ID{}, had: map[string][]model.ID{}, gaps: map[model.ID]*gaps{}}
 	for _, in := range now.Inputs {
 		if in.Stale {
 			continue
@@ -80,6 +81,9 @@ func newUnseen(old, now *Snapshot, oldIdx, nowIdx map[model.ID]model.Record) *un
 	for _, in := range old.Inputs {
 		for _, id := range in.Records {
 			u.owners[id] = append(u.owners[id], in.Host)
+		}
+		for _, f := range in.Instructions {
+			u.had[f.Path.Raw()] = append(u.had[f.Path.Raw()], in.Host)
 		}
 	}
 	// A source of two hosts does not say which of them read which path.
@@ -264,6 +268,17 @@ func (u *unseen) record(r model.Record) bool {
 func (u *unseen) finding(f model.Finding, subjectGone bool) bool {
 	if len(u.gaps) == 0 {
 		return false
+	}
+	// Files of one text are one record, whichever hosts and paths had it; a
+	// finding about the text is about its own path.
+	if s, ok := u.oldIdx[f.Subject].(*model.Source); ok && s.SHA256 != "" {
+		var hosts []model.ID
+		for _, e := range f.Evidence {
+			hosts = append(hosts, u.had[e.Path.Raw()]...)
+		}
+		if len(hosts) > 0 {
+			return u.missed(hosts, f.Evidence, false)
+		}
 	}
 	ev := slices.Clone(f.Evidence)
 	if s := u.oldIdx[f.Subject]; s != nil && (subjectGone || len(ev) == 0) {

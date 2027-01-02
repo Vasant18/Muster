@@ -197,15 +197,23 @@ func TestTheCountsOfAWatchHoldWhatWasNotChecked(t *testing.T) {
 // them met says nothing about what the other read.
 func TestOneMachinesLimitDoesNotHoldAnothersFinding(t *testing.T) {
 	const allow, none = `{"permissions": {"allow": ["Bash(*)"]}}`, `{}`
-	for name, fixed := range map[string][]string{"one machine fixes it": {"alice"}, "both fix it": {"alice", "bob"}} {
-		t.Run(name, func(t *testing.T) {
+	for _, c := range []struct {
+		name, rule, file, bad, good string
+		fixed                       []string
+	}{
+		{"one machine fixes a setting", "MS-031", ".claude/settings.json", allow, none, []string{"alice"}},
+		{"both fix a setting", "MS-031", ".claude/settings.json", allow, none, []string{"alice", "bob"}},
+		{"one machine fixes a rule file", "MS-062", ".cursorrules", hiddenRule, "Be kind.\n", []string{"alice"}},
+		{"both fix a rule file", "MS-062", ".cursorrules", hiddenRule, "Be kind.\n", []string{"alice", "bob"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			w := newWatchWorld(t)
-			settings := func(user string) string {
-				return filepath.Join(w.ta.dir, "src-"+user, "app", ".claude", "settings.json")
+			file := func(user string) string {
+				return filepath.Join(w.ta.dir, "src-"+user, "app", c.file)
 			}
 			for _, user := range []string{"alice", "bob"} {
 				write(t, filepath.Join(w.ta.dir, "home", user, ".claude", "settings.json"), `{}`)
-				write(t, settings(user), allow)
+				write(t, file(user), c.bad)
 			}
 			for i := range collect.MaxProjects {
 				write(t, filepath.Join(w.ta.dir, "src-bob", fmt.Sprintf("p%03d", i), ".claude", "settings.json"), `{}`)
@@ -237,7 +245,7 @@ func TestOneMachinesLimitDoesNotHoldAnothersFinding(t *testing.T) {
 			had := map[string]model.ID{}
 			for _, f := range week(t0).Findings {
 				for _, user := range []string{"alice", "bob"} {
-					if f.Rule == "MS-031" && strings.Contains(f.Evidence[0].Path.Raw(), "src-"+user+"/app/") {
+					if f.Rule == c.rule && strings.Contains(f.Evidence[0].Path.Raw(), "src-"+user+"/app/") {
 						had[user] = f.ID
 					}
 				}
@@ -245,8 +253,8 @@ func TestOneMachinesLimitDoesNotHoldAnothersFinding(t *testing.T) {
 			if len(had) != 2 {
 				t.Fatalf("findings to begin with: %v", had)
 			}
-			for _, user := range fixed {
-				write(t, settings(user), none)
+			for _, user := range c.fixed {
+				write(t, file(user), c.good)
 			}
 			week(t0.Add(7 * 24 * time.Hour))
 			_, data := w.file(t, "acme-diff-*.json")
@@ -254,8 +262,8 @@ func TestOneMachinesLimitDoesNotHoldAnothersFinding(t *testing.T) {
 			if err := json.Unmarshal(data, &doc); err != nil || doc.Diff == nil {
 				t.Fatalf("%v: %s", err, data)
 			}
-			for _, user := range fixed {
-				if !slices.ContainsFunc(doc.Diff.FindingsClosed, func(c census.Closed) bool { return c.ID == had[user] }) {
+			for _, user := range c.fixed {
+				if !slices.ContainsFunc(doc.Diff.FindingsClosed, func(x census.Closed) bool { return x.ID == had[user] }) {
 					t.Errorf("%s: the fix is not reported closed; not checked: %+v", user, doc.Diff.FindingsUnread)
 				}
 			}

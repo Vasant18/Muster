@@ -211,6 +211,44 @@ func TestAFindingWhosePlaceWasNotReadIsNotClosed(t *testing.T) {
 	}
 }
 
+// Files of one text are one record, and a finding about the text is about one
+// path: only the hosts that had the path can leave it unread.
+func TestAFindingOfASharedTextIsHeldByTheHostsOfItsPath(t *testing.T) {
+	const mine, theirs = "/srv/app/.cursorrules", "/srv/other/.cursorrules"
+	note := remark("too-many projects in --projects: only the first 200 were read; left out: 1")
+	for _, c := range []struct {
+		name         string
+		here, there  string // the paths the two hosts listed
+		held, refuse bool
+	}{
+		{"the other host had the text elsewhere", mine, theirs, false, false},
+		{"the other host had it at the same path", mine, mine, true, false},
+		{"only the other host lists the path", "", mine, true, false},
+		{"neither listing names the path", "", "", true, false},
+		{"the subject is a stand-in for an unread file", mine, theirs, true, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := gapWorld{path: mine, change: func(old, now *Snapshot) {
+				other := model.HostID(tn, "b")
+				old.Inputs = append(old.Inputs, Input{Host: other, Records: old.Inputs[0].Records})
+				for i, p := range []string{c.here, c.there} {
+					if p != "" {
+						old.Inputs[i].Instructions = []analysis.InstructionFile{{Collector: "instructions", Path: model.T(p)}}
+					}
+				}
+				now.Inputs = append(now.Inputs, Input{Host: other, Notes: []model.Note{note}})
+				if c.refuse {
+					old.Records[0].(*model.Source).SHA256 = ""
+				}
+			}}
+			d := w.diff(t)
+			if got := len(d.FindingsUnread) == 1; got != c.held || len(d.FindingsClosed)+len(d.FindingsUnread) != 1 {
+				t.Errorf("closed %+v, unread %+v; want it held: %v", d.FindingsClosed, d.FindingsUnread, c.held)
+			}
+		})
+	}
+}
+
 // A record that is gone is removed only when its place was read.
 func TestARecordWhosePlaceWasNotReadIsNotRemoved(t *testing.T) {
 	note := remark("too-many projects in ~sam/.claude.json: only the first 200 were read; left out: 9")

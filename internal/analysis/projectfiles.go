@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Vasant18/muster/internal/catalog"
 	"github.com/Vasant18/muster/internal/collect"
 	"github.com/Vasant18/muster/internal/model"
 )
@@ -11,6 +12,13 @@ import (
 // findProjects notes every context's project, the users, and the files a user
 // context cites, which say something about every project.
 func (w *world) findProjects() {
+	if allow, err := catalog.AllowlistRules(); err == nil {
+		for _, e := range allow.Entries {
+			if e.Root == catalog.RootHome {
+				w.homeEntries = append(w.homeEntries, e)
+			}
+		}
+	}
 	for _, c := range w.contexts {
 		w.projects[c.Project.Raw()] = true
 		if c.Project.IsZero() {
@@ -65,6 +73,9 @@ func (w *world) ofAProject(file string) bool {
 		if user := homeOf(keys[0]); w.users[user] {
 			keys = append(keys, collect.ProjectKey(file, user))
 		}
+		if w.userLevel(keys[len(keys)-1]) {
+			keys = nil
+		}
 		for _, key := range keys {
 			for i := len(key) - 1; i > 0 && !of; i-- {
 				of = key[i] == '/' && (w.projects[key[:i]] || w.homeProjects[key[:i]]) && !userFolder(key[:i])
@@ -73,6 +84,20 @@ func (w *world) ofAProject(file string) bool {
 		w.projectFiles[file] = of
 	}
 	return of
+}
+
+// userLevel reports a file the collectors read from a user's home: it stays the
+// user's whoever lists its folder as a project.
+func (w *world) userLevel(key string) bool {
+	rest, ok := strings.CutPrefix(key, "~")
+	if !ok {
+		return false
+	}
+	_, file, _ := strings.Cut(rest, "/")
+	depth := strings.Count(file, "/")
+	return slices.ContainsFunc(w.homeEntries, func(e catalog.AllowEntry) bool {
+		return strings.Count(e.Path, "/") == depth && e.Match(file)
+	})
 }
 
 // userFolder is a home, or a folder of it that holds a user's own settings:

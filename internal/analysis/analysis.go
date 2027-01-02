@@ -138,6 +138,7 @@ type world struct {
 	projects     map[string]bool      // the projects that have a context
 	users        map[string]bool      // the agents' users
 	homeProjects map[string]bool      // their projects, as "~/" paths
+	homeEntries  []catalog.AllowEntry // what is read from a user's home
 	userFiles    map[string]bool      // paths a user context cites
 	projectFiles map[string]bool      // paths, and whether they lie in a project
 	entryKeys    map[[2]string]string // user and pointer segment to the project it names

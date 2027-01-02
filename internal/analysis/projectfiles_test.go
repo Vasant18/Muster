@@ -79,3 +79,28 @@ func TestProjectsInHiddenAndLibraryFoldersKeepTheirOwnFiles(t *testing.T) {
 		t.Errorf("cited %+v", got)
 	}
 }
+
+// A state file can list the folders a user's own settings live in.
+func TestAUsersSettingsStayCitedThoughTheirFolderIsListed(t *testing.T) {
+	agent := &model.Agent{Common: model.Common{ID: model.NewID("acme", model.KindAgent, "a"), Kind: model.KindAgent, Tenant: "acme"},
+		OSUser: model.T("alice")}
+	records := []model.Record{agent}
+	var p *model.Context
+	for _, dir := range []string{"/srv/p", "~alice/.claude/skills", "~alice/.copilot", "~alice/Library/Application Support/Code"} {
+		c := &model.Context{Common: model.Common{ID: model.NewID("acme", model.KindContext, dir), Kind: model.KindContext, Tenant: "acme"},
+			Agent: agent.ID, Project: model.T(dir)}
+		records = append(records, c)
+		if p == nil {
+			p = c
+		}
+	}
+	w := newWorld(&Input{}, records)
+	var ev []model.Evidence
+	for _, path := range []string{"/srv/p/.mcp.json", "~alice/.claude/skills/s/SKILL.md", "/Users/alice/.copilot/mcp-config.json",
+		"~/Library/Application Support/Code/User/mcp.json"} {
+		ev = append(ev, model.Evidence{Path: model.T(path)})
+	}
+	if got := w.projectEvidence(w.ctxBy[p.ID], ev); len(got) != len(ev) {
+		t.Errorf("cited %+v", got)
+	}
+}
